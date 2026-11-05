@@ -6,7 +6,7 @@ import type { FoodItem, ISODate, Portion } from '../lib/types'
 export type View = 'dashboard' | 'foodlog' | 'strategy' | 'more'
 export type Detail = 'expenditure' | 'weight' | 'weights' | 'nutrition' | 'nutrients' | 'body' | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
-export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'goal' | 'program' | 'checkin' | null
+export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | null
 export type MorePage = 'import' | 'backup' | 'sync' | 'algorithm' | 'device' | null
 
 /** Copied/cut timeline entries waiting to be pasted onto an hour or a day. */
@@ -51,12 +51,16 @@ export interface UIState {
   drawerTab: DrawerTab
   /** Food drawer pages on top of the tabs — each is a back-button layer. */
   drawerDetailId: string | null
+  /** Saved meal whose page is open in the drawer. */
+  drawerMealId: string | null
   drawerEditor: DrawerEditor | null
   /** Ingredient picker on top of the recipe builder. */
   drawerPicking: boolean
   /** Survives closing the drawer (until logged or cleared), so an accidental close loses nothing. */
   plate: PlateItem[]
   clipboard: Clipboard | null
+  /** Hour whose menu sheet (`sheet: 'hour'`) is open. */
+  sheetHour: number | null
   toast: { id: number; text: string; action?: ToastAction } | null
   sync: SyncStatus
   set(patch: Partial<Omit<UIState, 'set'>>): void
@@ -91,10 +95,12 @@ export const useUI = create<UIState>()((set) => ({
   drawerHour: null,
   drawerTab: 'search',
   drawerDetailId: null,
+  drawerMealId: null,
   drawerEditor: null,
   drawerPicking: false,
   plate: [],
   clipboard: null,
+  sheetHour: null,
   toast: null,
   sync: { state: 'local' },
   set: (patch) => set(patch),
@@ -103,10 +109,10 @@ export const useUI = create<UIState>()((set) => ({
   closeDetail: () => set((s) => ({ detail: s.prevDetail, prevDetail: null })),
   selectDate: (selectedDate) => set({ selectedDate }),
   openDrawer: (hour, tab = 'search') => set({
-    drawerHour: hour ?? defaultLogHour(), drawerTab: tab, sheet: null, drawerDetailId: null, drawerPicking: false,
+    drawerHour: hour ?? defaultLogHour(), drawerTab: tab, sheet: null, drawerDetailId: null, drawerMealId: null, drawerPicking: false,
     drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
   }),
-  closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerEditor: null, drawerPicking: false }),
+  closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
   openSheet: (sheet) => set({ sheet }),
   setClipboard: (clipboard) => set({ clipboard }),
   showToast: (text, action) => set({ toast: { id: Date.now(), text, action } }),

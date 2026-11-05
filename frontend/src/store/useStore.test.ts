@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { clear, get } from 'idb-keyval'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SCHEMA_VERSION } from '../lib/appState'
 import { entryFromFood } from '../lib/foodLog'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
 import { requestPersistentStorage, STORAGE_KEY } from './storage'
@@ -42,7 +43,7 @@ describe('useStore persistence (IndexedDB via idb-keyval)', () => {
     await persisted((p) => !!(p.state.days as Record<string, unknown>)['2026-11-05'])
 
     const raw = JSON.parse((await get<string>(STORAGE_KEY))!)
-    expect(raw.version).toBe(1)
+    expect(raw.version).toBe(SCHEMA_VERSION)
     expect(Object.values(raw.state).some((v) => typeof v === 'function')).toBe(false)
 
     const b = await freshStore()

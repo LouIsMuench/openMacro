@@ -2,7 +2,7 @@ import { hasValidCalories } from './cleaning'
 import { computeCoachedTargets, initialExpenditure, type ActivityLevel, type MacroTargets, type Sex } from './coachedProgram'
 import { dateRange } from './dates'
 import { computeExpenditure, type ExpenditureParams } from './expenditure'
-import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate } from './types'
+import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, SavedMeal } from './types'
 import { computeTrendWeight } from './weightTrend'
 
 /**
@@ -10,7 +10,7 @@ import { computeTrendWeight } from './weightTrend'
  * these functions to persistence; everything here is unit-testable without a browser.
  */
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export type SyncMode = 'local' | 'server'
 
@@ -63,6 +63,8 @@ export interface AppData {
   days: Record<ISODate, DayLog>
   foodLogs: FoodLogEntry[]
   foods: FoodItem[]
+  /** Saved meals (since schema v2). */
+  meals: SavedMeal[]
   /** Targets confirmed by the last weekly check-in. */
   targets: (MacroTargets & { setOn: ISODate; basisTdee?: number; basisTrendWeight?: number }) | null
   /** Goal phases, oldest first. */
@@ -97,6 +99,7 @@ export function createEmptyData(): AppData {
     days: {},
     foodLogs: [],
     foods: [],
+    meals: [],
     targets: null,
     goals: [],
     settings: { ...DEFAULT_SETTINGS },

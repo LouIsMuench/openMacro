@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { defaultAmount, entryFromFood, hourToTime, quickAddEntry } from '../lib/foodLog'
+import { mealFromParts, mealToParts } from '../lib/meals'
 import { formatDayLabel, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
-import type { FoodItem } from '../lib/types'
+import type { FoodItem, SavedMeal } from '../lib/types'
 import { useDayTotals, useTargets } from '../store/selectors'
 import { newId, useStore } from '../store/useStore'
 import { useUI, type PlateItem } from '../store/useUI'
@@ -11,6 +12,7 @@ import { BarcodeScanner } from './BarcodeScanner'
 import { CatalogSearch } from './drawer/CatalogSearch'
 import { foodActions } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
+import { MealDetail } from './drawer/MealDetail'
 import { CustomFoodEditor } from './drawer/FoodEditor'
 import { Plate } from './drawer/Plate'
 import { addToPlate } from './drawer/plateActions'
@@ -48,9 +50,11 @@ export function FoodDrawer() {
   const detailId = useUI((s) => s.drawerDetailId)
   // Looked up live, so favorites/edits show at once and a deleted food closes its page.
   const detail = useStore((s) => (detailId ? s.foods.find((f) => f.id === detailId) : undefined)) ?? null
+  const mealId = useUI((s) => s.drawerMealId)
+  const meal = useStore((s) => (mealId ? s.meals.find((m) => m.id === mealId) : undefined)) ?? null
   const editing = useStore((s) => (editor?.foodId ? s.foods.find((f) => f.id === editor.foodId) : undefined))
   const { closeDrawer, set: setUI, showToast } = useUI.getState()
-  const { addFoodLogs, saveFood } = useStore.getState()
+  const { addFoodLogs, saveFood, saveMeal, markMealLogged } = useStore.getState()
 
   const [tab, setTab] = useState<Tab>('search')
   const [recipesOnly, setRecipesOnly] = useState(false)
@@ -122,6 +126,27 @@ export function FoodDrawer() {
     showToast('Saved')
   }
 
+  /** All foods of a saved meal onto the plate (deleted foods are reported). */
+  const addMeal = (m: SavedMeal) => {
+    const { parts, missing } = mealToParts(m, useStore.getState().foods)
+    for (const p of parts) addToPlate(p.food, { amount: p.qty, portion: p.portion })
+    markMealLogged(m.id, date)
+    setUI({ drawerMealId: null })
+    showToast(`${m.name} added to plate${missing.length ? ` (${missing.length} no longer in your foods)` : ''}`)
+  }
+
+  const logMeal = (m: SavedMeal) => {
+    const { parts } = mealToParts(m, useStore.getState().foods)
+    markMealLogged(m.id, date)
+    logPlate(parts.map((p) => ({ key: newId(), food: p.food, amount: String(p.qty), portion: p.portion })))
+  }
+
+  const savePlateAsMeal = (name: string) => {
+    const parts = plate.map((i) => ({ food: i.food, qty: parseNum(i.amount) ?? 0, portion: i.portion }))
+    saveMeal(mealFromParts(newId(), name, parts))
+    showToast(`Meal “${name}” saved`)
+  }
+
   const closeEditor = () => setUI({ drawerEditor: null, drawerPicking: false, drawerDetailId: editor?.foodId ?? null })
 
   const rescan = () => {
@@ -129,7 +154,7 @@ export function FoodDrawer() {
     setScanKey((k) => k + 1)
   }
 
-  const page = detail ? 'detail' : editor?.kind === 'recipe' ? 'recipe' : 'tabs'
+  const page = detail ? 'detail' : meal ? 'meal' : editor?.kind === 'recipe' ? 'recipe' : 'tabs'
 
   return (
     <Sheet
@@ -154,7 +179,7 @@ export function FoodDrawer() {
           )}
         </div>
       }
-      footer={page === 'tabs' ? <Plate items={plate} onChange={setPlate} onLog={() => logPlate()} /> : undefined}
+      footer={page === 'tabs' ? <Plate items={plate} onChange={setPlate} onLog={() => logPlate()} onSaveMeal={savePlateAsMeal} /> : undefined}
     >
       {page === 'detail' && detail && (
         <FoodDetail
@@ -170,6 +195,10 @@ export function FoodDrawer() {
           }}
           onLog={(amount, portion) => logPlate([{ key: newId(), food: detail, amount: String(amount), portion }])}
         />
+      )}
+
+      {page === 'meal' && meal && (
+        <MealDetail key={meal.id} meal={meal} onBack={() => setUI({ drawerMealId: null })} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} />
       )}
 
       {page === 'recipe' && (
@@ -245,6 +274,8 @@ export function FoodDrawer() {
             <CatalogSearch
               onPick={(f) => addToPlate(f)}
               onOpen={openFood}
+              onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
+              onAddMeal={addMeal}
               inPlate={new Set(plate.map((p) => p.food.id))}
               onCreateFood={() => setUI({ drawerEditor: { kind: 'food' } })}
               onCreateRecipe={() => setUI({ drawerEditor: { kind: 'recipe' } })}

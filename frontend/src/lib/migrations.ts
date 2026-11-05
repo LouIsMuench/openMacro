@@ -8,8 +8,11 @@ import { hasAppDataShape, SCHEMA_VERSION, type AppData } from './appState'
  */
 export type Migration = (state: Record<string, unknown>) => Record<string, unknown>
 
-/** `MIGRATIONS[n]` upgrades a payload from schema version n to n + 1. Empty while v1 is current. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {}
+/** `MIGRATIONS[n]` upgrades a payload from schema version n to n + 1. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  /** v2: saved meals. */
+  1: (o) => ({ ...o, meals: Array.isArray(o.meals) ? o.meals : [] }),
+}
 
 export class SchemaError extends Error {
   constructor(message: string, readonly kind: 'invalid' | 'too-new' | 'missing-step') {

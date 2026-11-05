@@ -72,6 +72,27 @@ export interface FoodItem {
   favorite?: boolean
 }
 
+/** One food of a saved meal, with the amount and unit it was saved with. */
+export interface MealItem {
+  foodId: string
+  /** Name at save time (shown if the food was deleted from the catalog). */
+  name: string
+  qty: number
+  /** Unit label ("g", "ml", "serving" …) and the weight of one unit in grams. */
+  unit: string
+  unitGrams: number
+}
+
+/** A group of foods logged together again and again ("Breakfast", "Protein shake"). */
+export interface SavedMeal {
+  id: string
+  name: string
+  items: MealItem[]
+  logCount: number
+  lastLogged: ISODate | null
+  favorite?: boolean
+}
+
 export interface SeedMeta {
   generatedAt?: string
   sources: string[]

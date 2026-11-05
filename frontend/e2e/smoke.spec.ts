@@ -286,3 +286,44 @@ test('uncaught errors land in the local error log (More → Device & Data)', asy
   await page.getByRole('button', { name: 'Clear' }).click()
   await expect(page.getByText('No errors recorded.')).toBeVisible()
 })
+
+test('saved meals: save the plate or an hour, then log the meal with one tap', async ({ page }) => {
+  await seed(page)
+  // 1) Plate → "Save as meal"
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+  await dlg.locator('input[type=search]').fill('milch')
+  await dlg.getByRole('button', { name: /Milch.*to plate/ }).click()
+  await dlg.getByRole('button', { name: /Plate · 2 foods/ }).click()
+  await dlg.getByRole('button', { name: 'Save as meal' }).click()
+  await dlg.getByLabel('Meal name').fill('Toast & milk')
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Meal “Toast & milk” saved')).toBeVisible()
+  await dlg.getByRole('button', { name: 'Clear plate' }).click()
+  await closeSheet(page)
+
+  // 2) Hour menu → "Save as meal" (08:00 has oats + milk in the seed)
+  await page.getByRole('button', { name: 'Hour menu 08:00' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Save as meal/ }).click()
+  await expect(page.getByRole('dialog').getByLabel('Meal name')).toHaveValue('Breakfast')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Meal “Breakfast” saved')).toBeVisible()
+
+  // 3) Search shows meals; open one, log it
+  await page.getByLabel('Log food at 19:00').click()
+  await expect(dlg.getByRole('heading', { name: 'Meals' })).toBeVisible()
+  await dlg.locator('input[type=search]').fill('toast &')
+  await dlg.getByRole('button', { name: /^Toast & milk/ }).click()
+  await expect(dlg.getByText('2 foods', { exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Log', exact: true }).click()
+  const evening = page.locator('[data-hour="19"]')
+  await expect(evening.getByText('Toast')).toBeVisible()
+  await expect(evening.getByText('Milch 1,5 %')).toBeVisible()
+
+  // 4) "+" on a meal puts its foods on the plate
+  await page.getByLabel('Log food at 20:00').click()
+  await dlg.getByRole('button', { name: 'Add meal Breakfast to plate' }).click()
+  await expect(dlg.getByText(/Plate · 2 foods/)).toBeVisible()
+})

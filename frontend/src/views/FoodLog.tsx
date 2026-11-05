@@ -228,7 +228,11 @@ export function FoodLog() {
             return (
               <li key={h} data-hour={h} className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}>
                 <div className="flex items-center gap-2">
-                  <span className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums">{hourToTime(h)}</span>
+                  <button className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
+                    aria-label={entries.length ? `Hour menu ${hourToTime(h)}` : undefined}
+                    onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}>
+                    {hourToTime(h)}
+                  </button>
                   <button className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" onClick={() => openDrawer(h)} aria-label={`Log food at ${hourToTime(h)}`}>
                     <IconPlus width={16} height={16} />
                   </button>

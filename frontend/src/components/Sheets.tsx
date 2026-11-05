@@ -1,12 +1,13 @@
 import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
+import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
 import { fmt0, formatDayLabel, parseNum } from '../lib/format'
 import { useDayLogs } from '../store/selectors'
 import { undoable } from '../store/undo'
-import { useStore } from '../store/useStore'
+import { newId, useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import {
   IconBarcode, IconBurger, IconChef, IconChevron, IconCopy, IconEditDay, IconMove, IconPaste, IconRocket, IconScale,
@@ -124,6 +125,67 @@ export function WeightSheet() {
         </div>
         <button type="submit" className="btn btn-primary w-full !rounded-full !py-3 text-base">Save</button>
       </form>
+    </Sheet>
+  )
+}
+
+/** Hour menu (tap on a time in the timeline): save the hour as a meal, copy / move it, delete its entries. */
+export function HourSheet() {
+  const open = useUI((s) => s.sheet === 'hour')
+  const hour = useUI((s) => s.sheetHour)
+  const date = useUI((s) => s.selectedDate)
+  const logs = useDayLogs(date)
+  const { saveMeal, deleteFoodLogs } = useStore.getState()
+  const { openSheet, setClipboard, showToast } = useUI.getState()
+  const [name, setName] = useState<string | null>(null)
+  useEffect(() => { if (open) setName(null) }, [open])
+  if (!open || hour == null) return null
+  const entries = logs.filter((l) => Number((l.time ?? '12:00').slice(0, 2)) === hour)
+  const t = sumNutrients(entries)
+  const time = hourToTime(hour)
+  const close = () => openSheet(null)
+  const label = `${formatDayLabel(date, todayISO())} ${time}`
+
+  const save = (mealName: string) => {
+    const { meal, skipped } = mealFromEntries(newId(), mealName, entries, useStore.getState().foods)
+    if (!meal.items.length) {
+      showToast('Nothing to save – quick adds can’t be part of a meal')
+      return
+    }
+    saveMeal(meal)
+    showToast(`Meal “${meal.name}” saved${skipped.length ? ` (${skipped.length} quick add${skipped.length === 1 ? '' : 's'} left out)` : ''}`)
+    close()
+  }
+
+  return (
+    <Sheet open onClose={close} title={time} size="auto">
+      <div className="px-5 py-3">
+        <p className="pb-2 text-center text-sm text-muted">
+          {formatDayLabel(date, todayISO())} · {entries.length} {entries.length === 1 ? 'entry' : 'entries'} · {fmt0(t.calories)} kcal
+        </p>
+        {name == null ? (
+          <ListRow Icon={IconBurger} label="Save as meal" onClick={() => setName(defaultMealName(hour))} />
+        ) : (
+          <form className="flex gap-2 border-b border-line py-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) save(name.trim()) }}>
+            <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Meal name" autoFocus />
+            <button type="submit" className="btn" disabled={!name.trim()}>Save</button>
+          </form>
+        )}
+        <ListRow Icon={IconCopy} label="Copy hour" onClick={() => {
+          setClipboard({ ids: entries.map((l) => l.id), mode: 'copy', label })
+          showToast('Copied – paste at another hour or day')
+          close()
+        }} />
+        <ListRow Icon={IconMove} label="Move hour" onClick={() => {
+          setClipboard({ ids: entries.map((l) => l.id), mode: 'move', label })
+          showToast('Pick the target hour or day')
+          close()
+        }} />
+        <ListRow Icon={IconTrash} label="Delete entries" onClick={() => {
+          undoable(`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} deleted`, () => deleteFoodLogs(entries.map((l) => l.id)))
+          close()
+        }} />
+      </div>
     </Sheet>
   )
 }

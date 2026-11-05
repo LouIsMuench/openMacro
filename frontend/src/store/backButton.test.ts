@@ -26,14 +26,14 @@ function fakeWindow() {
 }
 
 const reset = () => useUI.getState().set({
-  drawerHour: null, drawerDetailId: null, drawerEditor: null, drawerPicking: false, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: null, prevDetail: null, morePage: null,
+  drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: null, prevDetail: null, morePage: null,
 })
 
 describe('back button', () => {
   it('counts layers', () => {
-    const closedDrawer = { drawerDetailId: 'stale', drawerEditor: null, drawerPicking: false }
+    const closedDrawer = { drawerDetailId: 'stale', drawerMealId: null, drawerEditor: null, drawerPicking: false }
     expect(countLayers({ ...closedDrawer, drawerHour: null, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: null, prevDetail: null, morePage: null })).toBe(0)
-    expect(countLayers({ drawerDetailId: null, drawerEditor: null, drawerPicking: false, drawerHour: 8, sheet: 'weight', editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: 'nutrition', prevDetail: 'expenditure', morePage: null })).toBe(4)
+    expect(countLayers({ drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, drawerHour: 8, sheet: 'weight', editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: 'nutrition', prevDetail: 'expenditure', morePage: null })).toBe(4)
   })
 
   it('back closes the topmost layer, step by step', () => {

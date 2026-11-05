@@ -17,7 +17,8 @@ import {
 import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
-import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion } from '../lib/types'
+import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
+import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
 import { idbStorage, STORAGE_KEY } from './storage'
 
@@ -46,6 +47,11 @@ export interface StoreActions {
   saveFood(food: FoodItem): void
   /** Remove a catalog item (logged entries keep their values). */
   deleteFood(id: string): void
+  /** Insert/replace a saved meal. */
+  saveMeal(meal: SavedMeal): void
+  deleteMeal(id: string): void
+  /** Counts a use of a saved meal (sorting, suggestions). */
+  markMealLogged(id: string, date: ISODate): void
   /**
    * Snapshot of the logged data (days, entries, catalog, goals, targets) for "Undo": calling the returned
    * function restores it. Meant for a few seconds after a destructive action, not as a history.
@@ -80,11 +86,11 @@ export type StoreState = AppData & StoreActions
 export function selectData(s: StoreState): AppData {
   const {
     schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
-    days, foodLogs, foods, targets, goals, settings, updatedAt,
+    days, foodLogs, foods, meals, targets, goals, settings, updatedAt,
   } = s
   return {
     schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
-    days, foodLogs, foods, targets, goals, settings, updatedAt,
+    days, foodLogs, foods, meals, targets, goals, settings, updatedAt,
   }
 }
 
@@ -124,9 +130,12 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         deleteFoodLogs: (ids) => set((s) => deleteLogs(selectData(s), ids)),
         saveFood: (food) => set((s) => upsertFood(selectData(s), food)),
         deleteFood: (id) => set((s) => removeFood(selectData(s), id)),
+        saveMeal: (meal) => set((s) => upsertMeal(selectData(s), meal)),
+        deleteMeal: (id) => set((s) => removeMeal(selectData(s), id)),
+        markMealLogged: (id, date) => set((s) => markMealLogged(selectData(s), id, date)),
         checkpoint: () => {
-          const { days, foodLogs, foods, goals, targets } = get()
-          return () => set({ days, foodLogs, foods, goals, targets, updatedAt: Date.now() })
+          const { days, foodLogs, foods, meals, goals, targets } = get()
+          return () => set({ days, foodLogs, foods, meals, goals, targets, updatedAt: Date.now() })
         },
         setWeighIn: (date, kg, fatPercent = null) => set((s) => setWeighIn(selectData(s), date, kg, fatPercent)),
         setCompletion: (date, choice) => set((s) => setCompletion(selectData(s), date, choice)),

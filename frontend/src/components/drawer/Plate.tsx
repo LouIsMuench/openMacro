@@ -44,8 +44,15 @@ export function AmountInput({ food, amount, portion, onChange, label }: {
 }
 
 /** Multi-Add Plate: collects foods from scan/search, adjust amounts, then log all at once. */
-export function Plate({ items, onChange, onLog }: { items: PlateItem[]; onChange(items: PlateItem[]): void; onLog(): void }) {
+export function Plate({ items, onChange, onLog, onSaveMeal }: {
+  items: PlateItem[]
+  onChange(items: PlateItem[]): void
+  onLog(): void
+  /** Saves the plate as a reusable meal. */
+  onSaveMeal?(name: string): void
+}) {
   const [expanded, setExpanded] = useState(false)
+  const [mealName, setMealName] = useState<string | null>(null)
   if (!items.length) return null
   const t = plateNutrients(items)
 
@@ -63,9 +70,26 @@ export function Plate({ items, onChange, onLog }: { items: PlateItem[]; onChange
               </button>
             </li>
           ))}
-          <li className="flex justify-end">
+          <li className="flex justify-end gap-4">
+            {onSaveMeal && mealName == null && (
+              <button className="px-1 py-1 text-xs underline underline-offset-4" onClick={() => setMealName('')}>Save as meal</button>
+            )}
             <button className="px-1 py-1 text-xs text-muted underline underline-offset-4" onClick={() => onChange([])}>Clear plate</button>
           </li>
+          {onSaveMeal && mealName != null && (
+            <li>
+              <form className="flex gap-2 pb-1" onSubmit={(e) => {
+                e.preventDefault()
+                if (!mealName.trim()) return
+                onSaveMeal(mealName.trim())
+                setMealName(null)
+              }}>
+                <input className="field !py-1.5 text-sm" placeholder="Meal name, e.g. Breakfast" value={mealName} aria-label="Meal name"
+                  onChange={(e) => setMealName(e.target.value)} autoFocus />
+                <button type="submit" className="btn !py-1.5 text-sm" disabled={!mealName.trim()}>Save</button>
+              </form>
+            </li>
+          )}
         </ul>
       )}
       <div className="flex items-center gap-3 px-4 py-3">

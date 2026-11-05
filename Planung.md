@@ -90,12 +90,12 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 
 **Ziel:** Weniger Tipps pro Tag für wiederkehrende Mahlzeiten.
 
-### 1.1 Gespeicherte Mahlzeiten · M
-- [ ] Datenmodell (Migration v2): `meals: { id, name, items: { foodId, name, qty, unit, grams }[], logCount, lastLogged, favorite? }[]`.
-- [ ] Lib: `mealFromPlate(plate)`, `mealToPlate(meal, catalog)` (fehlende Lebensmittel melden), `mealFromHour(logs, hour)`. Tests.
-- [ ] UI: Teller → „Save as meal“; Stunde in der Timeline → „Save hour as meal“; Suche zeigt Abschnitt „Meals“ (Tipp → alle Zutaten auf den Teller, „+“ → direkt loggen).
-- [ ] Bearbeiten/Löschen (mit Undo) über eine Mahlzeiten-Detailseite.
-- [ ] E2E: Teller speichern → am nächsten Tag mit einem Tipp loggen.
+### 1.1 Gespeicherte Mahlzeiten · M ✅
+- [x] Datenmodell (Schema v2 mit Migration): `meals: { id, name, items: { foodId, name, qty, unit, unitGrams }[], logCount, lastLogged, favorite? }[]`.
+- [x] Lib `src/lib/meals.ts`: `mealFromParts`, `mealFromEntries` (Quick Adds/unbekannte werden gemeldet), `mealToParts` (gelöschte Lebensmittel werden gemeldet), `mealTotals`, `searchMeals`, `defaultMealName`. Tests.
+- [x] UI: Teller → „Save as meal“; Tipp auf eine Uhrzeit mit Einträgen → Stundenmenü („Save as meal“ mit Namensvorschlag nach Tageszeit, Copy/Move hour, Delete entries mit Undo); Suche zeigt „Meals“ (Tipp → Mahlzeit-Seite, „+“ → alle Lebensmittel auf den Teller).
+- [x] Mahlzeit-Seite: Inhalt, Summen, Rename, Favorite, Delete (Undo), „Add to Plate“ / „Log“. Inhalt ändern: auf den Teller legen, anpassen, neu speichern.
+- [x] E2E: Teller und Stunde als Mahlzeit speichern → Mahlzeit loggen bzw. auf den Teller legen.
 
 ### 1.2 Vorschläge passend zur Uhrzeit · M
 - [ ] Lib: `suggestFoods(logs, hour, today, { days: 28, window: 1, limit: 8 })` – Häufigkeit in ±1 h um die Stunde, neuere Tage stärker gewichtet. Tests (Wochenende vs. Werktag optional).

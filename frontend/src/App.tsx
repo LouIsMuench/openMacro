@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
-import { DaySheet, EntrySheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
+import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { useStore } from './store/useStore'
 import { useUI } from './store/useUI'
@@ -72,6 +72,7 @@ export function App() {
       <ShortcutsSheet />
       <WeightSheet />
       <DaySheet />
+      <HourSheet />
       <EntrySheet />
       <GoalSheet />
       <ProgramSheet />

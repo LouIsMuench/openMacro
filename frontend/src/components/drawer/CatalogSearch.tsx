@@ -3,7 +3,8 @@ import { todayISO } from '../../lib/dates'
 import { defaultAmount, formatEntryAmount, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
 import { fmt0 } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
-import type { FoodItem } from '../../lib/types'
+import { mealTotals, searchMeals } from '../../lib/meals'
+import type { FoodItem, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
 import { IconCheck, IconPlus, IconSearch } from '../icons'
 
@@ -45,8 +46,11 @@ function FoodRow({ food: f, picked, onPick, onOpen, badge }: { food: FoodItem; p
  * Instant search over the local catalog (most-logged first) plus an explicit Open Food Facts
  * full-text search. Picked online products are cached into the local catalog (IndexedDB).
  */
-export function CatalogSearch({ onPick, onOpen, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
+export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
   onPick(food: FoodItem): void
+  /** Optional: saved meals are listed above the foods (tap → meal page, "+" → onto the plate). */
+  onOpenMeal?(meal: SavedMeal): void
+  onAddMeal?(meal: SavedMeal): void
   /** Optional: tapping a row opens the food's detail page ("+" still adds directly). */
   onOpen?(food: FoodItem): void
   inPlate?: Set<string>
@@ -57,8 +61,10 @@ export function CatalogSearch({ onPick, onOpen, inPlate, onCreateFood, onCreateR
   recipesOnly?: boolean
 }) {
   const foods = useStore((s) => s.foods)
+  const meals = useStore((s) => s.meals)
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query)
+  const mealHits = useMemo(() => (onOpenMeal && !recipesOnly ? searchMeals(meals, q).slice(0, q.trim() ? 20 : 5) : []), [meals, q, onOpenMeal, recipesOnly])
   const results = useMemo(
     () => searchFoods(recipesOnly ? foods.filter((f) => f.source === 'recipe') : foods, q, 60),
     [foods, q, recipesOnly],
@@ -111,9 +117,38 @@ export function CatalogSearch({ onPick, onOpen, inPlate, onCreateFood, onCreateR
         )}
       </div>
 
+      {mealHits.length > 0 && (
+        <>
+          <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">Meals</h3>
+          <ul className="px-2">
+            {mealHits.map((m) => {
+              const t = mealTotals(m, foods)
+              return (
+                <li key={m.id} className="flex items-center gap-1 rounded-xl active:bg-surface-2">
+                  <button onClick={() => onOpenMeal?.(m)} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm">{m.name}{m.favorite && <span className="ml-1 text-[10px] text-muted">★</span>}</div>
+                      <div className="truncate text-xs text-muted">
+                        {m.items.length} {m.items.length === 1 ? 'food' : 'foods'} · {fmt0(t.calories)} kcal ·{' '}
+                        <span className="text-protein">{fmt0(t.protein)}P</span> <span className="text-carbs">{fmt0(t.carbs)}C</span> <span className="text-fat">{fmt0(t.fat)}F</span>
+                      </div>
+                    </div>
+                  </button>
+                  {onAddMeal && (
+                    <button onClick={() => onAddMeal(m)} className="px-2 py-2" aria-label={`Add meal ${m.name} to plate`}>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-muted"><IconPlus width={16} height={16} /></span>
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+
       {(results.length > 0 || !canSearchOnline) && (
         <>
-          {canSearchOnline && <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">Your Catalog</h3>}
+          {(canSearchOnline || mealHits.length > 0) && <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">Your Catalog</h3>}
           <ul className="px-2">
             {results.map((f) => <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => onPick(f)} onOpen={onOpen && (() => onOpen(f))} />)}
           </ul>
