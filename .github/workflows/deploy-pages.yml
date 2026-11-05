@@ -70,8 +70,11 @@ jobs:
             frontend/test-results
           retention-days: 7
 
+  # Deploys only when switched on: repository variable DEPLOY_PAGES=true (Settings → Secrets and variables →
+  # Actions → Variables) and Pages enabled (Settings → Pages → Source: GitHub Actions). Private repositories
+  # need a paid plan for Pages, so deployment is opt-in and CI stays green without it.
   build-pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: vars.DEPLOY_PAGES == 'true' && (github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
     needs: test
     runs-on: ubuntu-latest
     defaults:

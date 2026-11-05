@@ -78,8 +78,9 @@ Using the GitHub Pages PWA with your Pi instead? Enter the full `https://…/api
 ## Deploy your own GitHub Pages copy
 
 1. Fork or push this repo to GitHub.
-2. **Settings → Pages → Source: GitHub Actions**.
-3. Push to `main`. [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) runs the tests, builds with the right base path (`/<repo>/`) and deploys. The workflow fails if a private dev seed ever ends up in the artifact.
+2. **Settings → Pages → Source: GitHub Actions** (public repositories, or private ones on a paid plan).
+3. **Settings → Secrets and variables → Actions → Variables**: add `DEPLOY_PAGES` = `true`. Without it, CI only tests.
+4. Push to `main`. [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) runs the tests, builds with the right base path (`/<repo>/`) and deploys. The workflow fails if a private dev seed ever ends up in the artifact.
 
 ---
 
