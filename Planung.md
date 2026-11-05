@@ -129,9 +129,10 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Export über das Teilen-Menü (Datei direkt nach Drive/Mail/Dateien), sonst Download (`src/store/backup.ts`).
 - [x] E2E: Hinweis erscheint, „Later“ blendet aus, Export lädt die Datei und merkt sich die Zeit.
 
-### 2.2 Automatisches Backup · M
-- [ ] Desktop-Browser: File System Access API – Ordner einmal wählen, Handle in IndexedDB merken, wöchentlich `openmacro-backup-YYYY-MM-DD.json` schreiben (die letzten 8 behalten).
-- [ ] Android-PWA: nicht möglich → bleibt bei 2.1.
+### 2.2 Automatisches Backup · M ✅ (Desktop)
+- [x] Desktop-Browser (Chrome/Edge): Ordner unter More → Backup wählen (z. B. von Google Drive/OneDrive synchronisiert); wöchentlich `openmacro-backup-YYYY-MM-DD.json`, die neuesten 8 bleiben, andere Dateien im Ordner bleiben unberührt (`src/lib/autoBackup.ts`, `src/store/autoBackup.ts`, Tests).
+- [x] Läuft beim Start und beim Verlassen der App; verliert der Browser nach einem Neustart die Berechtigung, zeigt die Seite „Allow access“.
+- [x] Android-PWA/Firefox/Safari: nicht möglich → Hinweis + Erinnerung aus 2.1.
 - [ ] Native App (nach Phase 3): `@capacitor/filesystem` → Documents/openMacro.
 
 ### 2.3 TrackerApp-Import ergänzen statt ersetzen · M

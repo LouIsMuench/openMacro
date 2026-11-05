@@ -65,6 +65,8 @@ export interface UIState {
   sheetHour: number | null
   toast: { id: number; text: string; action?: ToastAction } | null
   sync: SyncStatus
+  /** Automatic folder backup could not run (permission lost after a restart, or a write error). */
+  autoBackupStatus: 'needs-permission' | 'error' | null
   set(patch: Partial<Omit<UIState, 'set'>>): void
   setView(view: View): void
   openDetail(detail: Exclude<Detail, null>): void
@@ -108,6 +110,7 @@ export const useUI = create<UIState>()((set) => ({
   sheetHour: null,
   toast: null,
   sync: { state: 'local' },
+  autoBackupStatus: null,
   set: (patch) => set(patch),
   setView: (view) => set({ view, detail: null, prevDetail: null, morePage: null, selection: null }),
   openDetail: (detail) => set((s) => ({ detail, prevDetail: s.detail })),

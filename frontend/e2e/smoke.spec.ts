@@ -417,6 +417,7 @@ test('backup reminder: shows when never backed up, "Later" hides it, export reme
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Backup/ }).click()
   await expect(page.getByText('No backup from this device yet.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose folder' })).toBeVisible() // automatic backups (desktop Chromium)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   expect((await download).suggestedFilename()).toMatch(/^openmacro-backup-\d{4}-\d{2}-\d{2}\.json$/)

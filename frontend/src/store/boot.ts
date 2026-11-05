@@ -1,4 +1,5 @@
 import { createSyncer, isServerMode, type Syncer } from '../lib/api'
+import { runAutoBackup } from './autoBackup'
 import { requestPersistentStorage } from './storage'
 import { DEV_SEED_URL, selectData, useStore, whenHydrated, type AppStore } from './useStore'
 import { useUI } from './useUI'
@@ -65,7 +66,13 @@ export async function bootApp({
   const flushNow = () => {
     if (isServerMode(store.getState().settings)) void syncer.flush()
   }
-  const onVisibility = () => document.visibilityState === 'hidden' && flushNow()
+  // Weekly folder backup (desktop browsers that granted a folder): at start and when the app is left.
+  void runAutoBackup()
+  const onVisibility = () => {
+    if (document.visibilityState !== 'hidden') return
+    flushNow()
+    void runAutoBackup()
+  }
   globalThis.addEventListener?.('online', flushNow)
   globalThis.document?.addEventListener('visibilitychange', onVisibility)
 

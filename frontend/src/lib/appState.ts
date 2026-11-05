@@ -36,6 +36,9 @@ export interface Settings {
   lastBackupAt?: number
   /** Device-local: backup reminder hidden until (ms epoch). */
   backupReminderSnoozedUntil?: number
+  /** Device-local: name of the folder for automatic backups (desktop browsers) and the last run. */
+  autoBackupFolder?: string
+  autoBackupLastAt?: number
 }
 
 /** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
@@ -79,7 +82,7 @@ export interface AppData {
 }
 
 /** Device-local settings that must never travel to the sync server. */
-export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil'] as const satisfies readonly (keyof Settings)[]
+export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt'] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
   syncMode: 'local',

@@ -4,6 +4,7 @@ import { checkServer, type HealthResult } from '../lib/api'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
 import { formatErrorLog } from '../lib/errorLog'
 import { fmt0, parseNum } from '../lib/format'
+import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBackup } from '../store/autoBackup'
 import { exportBackupFile } from '../store/backup'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
@@ -90,6 +91,46 @@ export function TrackerAppImport() {
   )
 }
 
+/** Weekly backups into a folder of your choice — desktop Chrome/Edge only (File System Access API). */
+function AutoBackupSettings() {
+  const folder = useStore((s) => s.settings.autoBackupFolder)
+  const lastAt = useStore((s) => s.settings.autoBackupLastAt)
+  const status = useUI((s) => s.autoBackupStatus)
+  const { showToast } = useUI.getState()
+  const report = (r: string) =>
+    showToast(r === 'written' ? 'Backup written to the folder' : r === 'needs-permission' ? 'Folder access not granted' : r === 'error' ? 'Backup to folder failed' : 'Done')
+  if (!isAutoBackupSupported()) {
+    return <p className="mt-3 text-xs text-muted">Automatic backups to a folder need a desktop browser (Chrome or Edge). On phones, use Export – the reminder tells you when it is time.</p>
+  }
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2 p-3">
+      <div className="text-sm font-medium">Automatic backup</div>
+      {folder ? (
+        <>
+          <p className="text-xs text-muted">
+            Weekly into “{folder}” (newest 8 are kept){lastAt ? ` · last ${new Date(lastAt).toLocaleDateString('en-US')}` : ''}
+          </p>
+          {status === 'needs-permission' && <p className="mt-1 text-xs">The browser needs your permission again to write into the folder.</p>}
+          {status === 'error' && <p className="mt-1 text-xs">The last automatic backup failed. Choose the folder again.</p>}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button className="btn !py-1.5 text-sm" onClick={async () => report(await runAutoBackup({ interactive: true, force: true }))}>
+              {status === 'needs-permission' ? 'Allow access' : 'Back up now'}
+            </button>
+            <button className="btn !py-1.5 text-sm" onClick={() => void disableAutoBackup()}>Turn off</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-muted">Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.</p>
+          <button className="btn mt-2 w-full !py-1.5 text-sm" onClick={async () => { const r = await chooseBackupFolder(); if (r !== 'cancelled') report(r) }}>
+            Choose folder
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
 export function Backup() {
   const { restoreBackup } = useStore.getState()
   const lastBackupAt = useStore((s) => s.settings.lastBackupAt)
@@ -115,6 +156,7 @@ export function Backup() {
           }} />
         </label>
       </div>
+      <AutoBackupSettings />
       <p className="mt-2 text-xs text-muted">{lastBackupAt ? `Last backup from this device: ${new Date(lastBackupAt).toLocaleString('en-US')}` : 'No backup from this device yet.'}</p>
       {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
     </Section>
