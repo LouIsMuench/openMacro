@@ -6,6 +6,7 @@ import {
   fromPortable,
   initFromDataset,
   initFromOnboarding,
+  SCHEMA_VERSION,
   toPortable,
   upsertDay,
   type AppData,
@@ -17,6 +18,7 @@ import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion } from '../lib/types'
+import { migrateAppData } from '../lib/migrations'
 import { idbStorage, STORAGE_KEY } from './storage'
 
 export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
@@ -145,7 +147,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         exportBackup: () => toPortable(selectData(get())),
 
         restoreBackup: (payload) =>
-          set((s) => ({ ...fromPortable(selectData(s), payload as AppData), source: 'backup', updatedAt: Date.now() })),
+          set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })),
 
         applyRemote: (payload) => set((s) => fromPortable(selectData(s), payload)),
 
@@ -153,7 +155,9 @@ export function createAppStore(storage: StateStorage = idbStorage) {
       }),
       {
         name: STORAGE_KEY,
-        version: 1,
+        // The persist envelope version follows the data schema; older stored states are migrated on load.
+        version: SCHEMA_VERSION,
+        migrate: (persisted) => migrateAppData(persisted),
         storage: createJSONStorage(() => storage),
         partialize: selectData,
       },

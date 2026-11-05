@@ -65,11 +65,11 @@ Phasen 5–7 sind untereinander frei umsortierbar. Phase 4 braucht Phase 3, weil
 - [x] Befunde behoben oder begründet unterdrückt (`biome-ignore` mit Grund). Abgeschaltet: `noNonNullAssertion`, `noArrayIndexKey`, `useButtonType`, `noSvgWithoutTitle` (Icons sind `aria-hidden`), `noAutofocus`, `useSemanticElements`, `useMathMinMax` (bricht Vergleiche von Datums-Strings).
 - [ ] Formatter (Biome) bewusst noch aus: einmaliges Umformatieren aller Dateien als eigener Commit, wenn gewünscht.
 
-### 0.3 Schema-Migrationen · M
+### 0.3 Schema-Migrationen · M ✅
 Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro Tag …). Heute akzeptiert `isAppData()` nur exakt `schemaVersion === 1` – ein neues Feld würde alte Backups und Sync-Stände unbrauchbar machen.
-- [ ] `src/lib/migrations.ts`: `migrate(raw): AppData` mit Schritten `v1 → v2 → …`.
-- [ ] Anwenden bei: Laden aus IndexedDB (zustand `persist` → `migrate`-Option), Backup-Wiederherstellung, Sync-Pull.
-- [ ] Tests: alter v1-Stand wird korrekt hochgezogen; unbekannte, zu neue Version wird mit klarer Meldung abgelehnt.
+- [x] `src/lib/migrations.ts`: `migrateAppData(raw)` mit Schritten `MIGRATIONS[n]` (n → n+1). Neues Feld = `SCHEMA_VERSION` erhöhen + Schritt + Test.
+- [x] Anwenden bei: Laden aus IndexedDB (zustand `persist` → `migrate`-Option), Backup-Wiederherstellung, Sync-Pull.
+- [x] Tests: Schritte in Reihenfolge, zu neue Version wird abgelehnt (Sync bricht mit „Please update the app“ ab, statt Serverdaten zu überschreiben), fremde Dateien werden abgelehnt.
 
 ### 0.4 Pipeline erweitern · M
 - [ ] Bundle-Budget: Pipeline schlägt fehl, wenn das Haupt-Bundle eine Grenze überschreitet (z. B. 250 kB gzip).

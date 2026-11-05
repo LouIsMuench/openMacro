@@ -228,7 +228,10 @@ export function toPortable(data: AppData): AppData {
   return { ...data, settings: settings as Settings }
 }
 
-/** Accepts a backup/remote payload while keeping this device's sync configuration. */
+/**
+ * Accepts a backup/remote payload (already migrated to the current schema, see migrations.ts) while
+ * keeping this device's sync configuration.
+ */
 export function fromPortable(local: AppData, incoming: AppData): AppData {
   if (!isAppData(incoming)) throw new Error('Not an openMacro state payload')
   const deviceSettings = Object.fromEntries(DEVICE_LOCAL_SETTINGS.map((k) => [k, local.settings[k]]))
@@ -239,8 +242,14 @@ export function fromPortable(local: AppData, incoming: AppData): AppData {
   }
 }
 
-export function isAppData(x: unknown): x is AppData {
+/** Minimal structural check shared by every schema version. */
+export function hasAppDataShape(x: unknown): boolean {
   if (!x || typeof x !== 'object') return false
   const o = x as Partial<AppData>
-  return o.schemaVersion === SCHEMA_VERSION && typeof o.updatedAt === 'number' && !!o.days && typeof o.days === 'object'
+  return typeof o.updatedAt === 'number' && !!o.days && typeof o.days === 'object'
+}
+
+/** Payload in the *current* schema version (use migrateAppData for older ones). */
+export function isAppData(x: unknown): x is AppData {
+  return hasAppDataShape(x) && (x as Partial<AppData>).schemaVersion === SCHEMA_VERSION
 }

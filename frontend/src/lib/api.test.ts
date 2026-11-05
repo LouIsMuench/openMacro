@@ -62,6 +62,11 @@ describe('server mode HTTP calls', () => {
     await expect(fetchRemoteState(SERVER, vi.fn<typeof fetch>().mockResolvedValue(json(200, { nope: 1 })))).rejects.toThrow(/invalid/)
   })
 
+  it('refuses server data from a newer app version (asks to update instead of overwriting it)', async () => {
+    const newer = { schemaVersion: 999, updatedAt: 1, days: {} }
+    await expect(fetchRemoteState(SERVER, vi.fn<typeof fetch>().mockResolvedValue(json(200, newer)))).rejects.toThrow(/newer version of openMacro/)
+  })
+
   it('POSTs portable state (no sync token in the body) and handles 409', async () => {
     const local = data(10)
     local.settings = { ...local.settings, syncMode: 'server', syncToken: 'tok' }

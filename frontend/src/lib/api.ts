@@ -1,4 +1,5 @@
-import { isAppData, toPortable, type AppData, type Settings } from './appState'
+import { toPortable, type AppData, type Settings } from './appState'
+import { migrateAppData, SchemaError } from './migrations'
 
 /**
  * Dual-mode persistence.
@@ -43,9 +44,20 @@ export async function fetchRemoteState(c: SyncConfig, fetchImpl: typeof fetch = 
   const res = await fetchImpl(stateEndpoint(c), { method: 'GET', headers: headers(c), cache: 'no-store' })
   if (res.status === 404) return null
   if (!res.ok) throw new SyncError(`GET /state failed: ${res.status}`, res.status)
-  const body: unknown = await res.json()
-  if (!isAppData(body)) throw new SyncError('Server returned an invalid state payload')
-  return body
+  return parseRemote(await res.json())
+}
+
+/**
+ * Server payloads are migrated like backups. Data from a newer app version stops the sync with a clear
+ * message instead of being overwritten by this (older) client.
+ */
+function parseRemote(body: unknown): AppData {
+  try {
+    return migrateAppData(body)
+  } catch (e) {
+    if (e instanceof SchemaError && e.kind === 'too-new') throw new SyncError(e.message)
+    throw new SyncError('Server returned an invalid state payload')
+  }
 }
 
 export type PushResult = { status: 'ok' | 'skipped' } | { status: 'conflict'; remote: AppData }
@@ -62,8 +74,8 @@ export async function pushRemoteState(
   const res = await fetchImpl(url, { method: 'POST', headers: headers(c, true), body: JSON.stringify(toPortable(data)) })
   if (res.status === 409) {
     const body = (await res.json()) as { state?: unknown }
-    if (isAppData(body.state)) return { status: 'conflict', remote: body.state }
-    throw new SyncError('409 without a valid server state', 409)
+    if (!body.state) throw new SyncError('409 without a valid server state', 409)
+    return { status: 'conflict', remote: parseRemote(body.state) }
   }
   if (!res.ok) throw new SyncError(`POST /state failed: ${res.status}`, res.status)
   return { status: 'ok' }

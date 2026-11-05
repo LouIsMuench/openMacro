@@ -1,0 +1,41 @@
+import { hasAppDataShape, SCHEMA_VERSION, type AppData } from './appState'
+
+/**
+ * Data-model migrations. Every stored or transferred state (IndexedDB, JSON backups, sync payloads)
+ * carries `schemaVersion`. When the model changes, bump SCHEMA_VERSION in appState.ts and add the step
+ * `MIGRATIONS[old] = (o) => …` that turns a version-`old` payload into version `old + 1`.
+ * Steps receive plain JSON objects and must be pure (no clock, no randomness), so they are easy to test.
+ */
+export type Migration = (state: Record<string, unknown>) => Record<string, unknown>
+
+/** `MIGRATIONS[n]` upgrades a payload from schema version n to n + 1. Empty while v1 is current. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {}
+
+export class SchemaError extends Error {
+  constructor(message: string, readonly kind: 'invalid' | 'too-new' | 'missing-step') {
+    super(message)
+    this.name = 'SchemaError'
+  }
+}
+
+/**
+ * Brings any older openMacro payload up to the current schema. Throws a SchemaError for payloads that
+ * are not openMacro data, that come from a newer app version (never downgrade them) or that have no
+ * migration path.
+ */
+export function migrateAppData(raw: unknown, { migrations = MIGRATIONS, target = SCHEMA_VERSION }: { migrations?: Readonly<Record<number, Migration>>; target?: number } = {}): AppData {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new SchemaError('Not an openMacro data file', 'invalid')
+  let state = raw as Record<string, unknown>
+  const version = state.schemaVersion
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) throw new SchemaError('Not an openMacro data file', 'invalid')
+  if (version > target) {
+    throw new SchemaError(`This data comes from a newer version of openMacro (data version ${version}, this app supports ${target}). Please update the app.`, 'too-new')
+  }
+  for (let v = version; v < target; v++) {
+    const step = migrations[v]
+    if (!step) throw new SchemaError(`No migration from data version ${v} to ${v + 1}`, 'missing-step')
+    state = { ...step(state), schemaVersion: v + 1 }
+  }
+  if (!hasAppDataShape(state)) throw new SchemaError('Not an openMacro data file', 'invalid')
+  return state as unknown as AppData
+}
