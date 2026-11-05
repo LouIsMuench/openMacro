@@ -1,0 +1,179 @@
+import { create } from 'zustand'
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import {
+  createEmptyData,
+  DEVICE_LOCAL_SETTINGS,
+  fromPortable,
+  initFromDataset,
+  initFromOnboarding,
+  toPortable,
+  upsertDay,
+  type AppData,
+  type DataSource,
+  type OnboardingInput,
+  type Settings,
+} from '../lib/appState'
+import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
+import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
+import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
+import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion } from '../lib/types'
+import { idbStorage, STORAGE_KEY } from './storage'
+
+export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
+
+export const newId = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+
+export interface StoreActions {
+  /** New user path 1: Mifflin-St Jeor onboarding. */
+  completeOnboarding(input: OnboardingInput): void
+  /** New user path 2: the user's own TrackerApp .xlsx/.csv files, parsed in the browser. */
+  importTrackerApp(files: Iterable<File>): Promise<ImportedDataset['meta']>
+  /** New user path 3: local development seed (only offered when /local_seed.json exists). */
+  loadDevSeed(fetchImpl?: typeof fetch): Promise<ImportedDataset['meta']>
+  importDataset(ds: ImportedDataset, source: DataSource): void
+  logDay(date: ISODate, patch: Partial<Omit<DayLog, 'date'>>): void
+  addFoodLogs(entries: FoodLogEntry[]): void
+  updateFoodLogGrams(id: string, grams: number): void
+  /** Re-express an entry as `qty` × `portion` (unit change in the entry sheet). */
+  setFoodLogPortion(id: string, qty: number, portion: Portion): void
+  moveFoodLogs(ids: string[], date: ISODate, time?: string): void
+  copyFoodLogs(ids: string[], date: ISODate, time?: string): void
+  deleteFoodLogs(ids: string[]): void
+  /** Insert/replace a catalog item (custom food, recipe, cached Open Food Facts product). */
+  saveFood(food: FoodItem): void
+  /** Remove a catalog item (logged entries keep their values). */
+  deleteFood(id: string): void
+  /**
+   * Snapshot of the logged data (days, entries, catalog, goals, targets) for "Undo": calling the returned
+   * function restores it. Meant for a few seconds after a destructive action, not as a history.
+   */
+  checkpoint(): () => void
+  /** Data manager: set / clear (kg = null) a weigh-in. */
+  setWeighIn(date: ISODate, kg: number | null, fatPercent?: number | null): void
+  /** Data manager: user override whether a day's nutrition is complete. */
+  setCompletion(date: ISODate, choice: CompletionChoice): void
+  /** Data manager: edit totals of a day without food-log entries. */
+  setDayTotals(date: ISODate, totals: { calories: number | null; protein: number | null; fat: number | null; carbs: number | null }): void
+  /** Data manager: remove all nutrition (entries + totals) of a day. */
+  clearNutrition(date: ISODate): void
+  /** Weekly check-in: recompute daily targets from current expenditure & trend weight. */
+  checkIn(today: ISODate): void
+  /** New goal phase (Strategy → Goal): closes the current phase, sets the weekly rate. */
+  startGoal(goal: { rate: number; goalWeight: number | null }, today: ISODate): void
+  /** Edit the open goal phase (rate / goal weight) in place. */
+  editGoal(patch: { rate?: number; goalWeight?: number | null }): void
+  updateSettings(patch: Partial<Settings>): void
+  /** Backup JSON for download (device-local sync settings stripped). */
+  exportBackup(): AppData
+  restoreBackup(payload: unknown): void
+  /** Applies server state verbatim (keeps its `updatedAt`, so it is not echoed back). */
+  applyRemote(payload: AppData): void
+  reset(): void
+}
+
+export type StoreState = AppData & StoreActions
+
+/** Extracts the persisted data part of the store (drops action functions). */
+export function selectData(s: StoreState): AppData {
+  const {
+    schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
+    days, foodLogs, foods, targets, goals, settings, updatedAt,
+  } = s
+  return {
+    schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
+    days, foodLogs, foods, targets, goals, settings, updatedAt,
+  }
+}
+
+export function createAppStore(storage: StateStorage = idbStorage) {
+  return create<StoreState>()(
+    persist(
+      (set, get) => ({
+        ...createEmptyData(),
+
+        completeOnboarding: (input) => set((s) => initFromOnboarding(selectData(s), input)),
+
+        importTrackerApp: async (files) => {
+          // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
+          const { importTrackerAppFiles } = await import('../lib/importer')
+          const ds = await importTrackerAppFiles(files)
+          get().importDataset(ds, 'TrackerApp-import')
+          return ds.meta
+        },
+
+        loadDevSeed: async (fetchImpl = fetch) => {
+          const res = await fetchImpl(DEV_SEED_URL)
+          if (!res.ok) throw new Error(`Dev seed not available (${res.status})`)
+          const ds = (await res.json()) as ImportedDataset
+          get().importDataset(ds, 'dev-seed')
+          return ds.meta
+        },
+
+        importDataset: (ds, source) => set((s) => initFromDataset(selectData(s), ds, source)),
+
+        logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
+
+        addFoodLogs: (entries) => set((s) => addLogs(selectData(s), entries)),
+        updateFoodLogGrams: (id, grams) => set((s) => updateLogGrams(selectData(s), id, grams)),
+        setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
+        moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
+        copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
+        deleteFoodLogs: (ids) => set((s) => deleteLogs(selectData(s), ids)),
+        saveFood: (food) => set((s) => upsertFood(selectData(s), food)),
+        deleteFood: (id) => set((s) => removeFood(selectData(s), id)),
+        checkpoint: () => {
+          const { days, foodLogs, foods, goals, targets } = get()
+          return () => set({ days, foodLogs, foods, goals, targets, updatedAt: Date.now() })
+        },
+        setWeighIn: (date, kg, fatPercent = null) => set((s) => setWeighIn(selectData(s), date, kg, fatPercent)),
+        setCompletion: (date, choice) => set((s) => setCompletion(selectData(s), date, choice)),
+        setDayTotals: (date, totals) => set((s) => setDayTotals(selectData(s), date, totals)),
+        clearNutrition: (date) => set((s) => clearNutrition(selectData(s), date)),
+        checkIn: (today) => set((s) => performCheckIn(selectData(s), today)),
+        startGoal: (goal, today) => set((s) => startGoal(selectData(s), goal, today)),
+        editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch)),
+
+        // Device-local keys (sync mode/URL/token) are never synced, so they must not bump `updatedAt`:
+        // otherwise switching a second device to server mode would make it "newer" and overwrite the server.
+        updateSettings: (patch) =>
+          set((s) => {
+            const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
+            return { settings: { ...s.settings, ...patch }, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
+          }),
+
+        exportBackup: () => toPortable(selectData(get())),
+
+        restoreBackup: (payload) =>
+          set((s) => ({ ...fromPortable(selectData(s), payload as AppData), source: 'backup', updatedAt: Date.now() })),
+
+        applyRemote: (payload) => set((s) => fromPortable(selectData(s), payload)),
+
+        reset: () => set((s) => ({ ...createEmptyData(), settings: { ...createEmptyData().settings, ...pickSync(s.settings) } })),
+      }),
+      {
+        name: STORAGE_KEY,
+        version: 1,
+        storage: createJSONStorage(() => storage),
+        partialize: selectData,
+      },
+    ),
+  )
+}
+
+const pickSync = ({ syncMode, serverUrl, syncToken }: Settings) => ({ syncMode, serverUrl, syncToken })
+
+export type AppStore = ReturnType<typeof createAppStore>
+
+export const useStore = createAppStore()
+
+/** Resolves once the persisted state has been read from IndexedDB. */
+export function whenHydrated(store: AppStore = useStore): Promise<void> {
+  if (store.persist.hasHydrated()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const unsub = store.persist.onFinishHydration(() => {
+      unsub()
+      resolve()
+    })
+  })
+}

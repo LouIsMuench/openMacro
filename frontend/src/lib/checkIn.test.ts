@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
+import { checkInBasis, clampGoalRate, editCurrentGoal, goalTypeOf, performCheckIn, startGoal } from './checkIn'
+
+const base = () => initFromOnboarding(createEmptyData(), {
+  sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate', goalRatePctPerWeek: -0.5, date: '2026-11-01',
+}, 1)
+
+describe('goal helpers', () => {
+  it('classifies and clamps weekly rates', () => {
+    expect(goalTypeOf(-0.5)).toBe('cut')
+    expect(goalTypeOf(0)).toBe('maintain')
+    expect(goalTypeOf(0.25)).toBe('bulk')
+    expect(clampGoalRate('cut', -3)).toBe(-1.5)
+    expect(clampGoalRate('cut', 0.5)).toBe(-0.1)
+    expect(clampGoalRate('bulk', 0.333)).toBe(0.33)
+    expect(clampGoalRate('maintain', 0.7)).toBe(0)
+  })
+})
+
+describe('weekly check-in', () => {
+  it('needs a trend weight and expenditure', () => {
+    expect(checkInBasis(createEmptyData(), '2026-11-01')).toBeNull()
+    expect(performCheckIn(createEmptyData(), '2026-11-01', 5)).toEqual(createEmptyData())
+  })
+
+  it('updates targets from current TDEE, trend weight and settings', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    d = { ...d, settings: { ...d.settings, goalRatePctPerWeek: 0, proteinGPerKg: 2 } }
+    const c = performCheckIn(d, '2026-11-08', 99)
+    expect(c.targets).toMatchObject({ setOn: '2026-11-08', basisTdee: 2759, kcal: 2759, proteinG: 159 })
+    expect(c.targets!.basisTrendWeight).toBeCloseTo(79.67, 2) // EWMA over the interpolated 80 → 79 kg week lags the scale
+    expect(c.updatedAt).toBe(99)
+  })
+})
+
+describe('goal phases', () => {
+  it('starting a goal closes the open phase at the current trend weight', () => {
+    const d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    const open = d.goals.filter((g) => g.end == null)
+    expect(open).toHaveLength(1)
+
+    const next = startGoal(d, { rate: 0.25, goalWeight: 85 }, '2026-11-08', 7)
+    expect(next.goals).toHaveLength(d.goals.length + 1)
+    const [closed, started] = next.goals.slice(-2)
+    expect(closed.end).toBe('2026-11-08')
+    expect(closed.endWeight).toBeCloseTo(79.67, 2)
+    expect(started).toMatchObject({ start: '2026-11-08', end: null, rate: 0.25, goalWeight: 85 })
+    expect(started.startWeight).toBeCloseTo(79.67, 2)
+    expect(next.settings.goalRatePctPerWeek).toBe(0.25)
+    expect(next.updatedAt).toBe(7)
+  })
+
+  it('editing changes only the open phase', () => {
+    const d = startGoal(base(), { rate: -0.5, goalWeight: 75 }, '2026-11-02', 2)
+    const e = editCurrentGoal(d, { goalWeight: 74, rate: -0.75 }, 3)
+    expect(e.goals.at(-1)).toMatchObject({ goalWeight: 74, rate: -0.75 })
+    expect(e.goals.slice(0, -1)).toEqual(d.goals.slice(0, -1))
+    expect(e.settings.goalRatePctPerWeek).toBe(-0.75)
+    expect(editCurrentGoal(d, { goalWeight: 70 }, 4).settings.goalRatePctPerWeek).toBe(-0.5)
+  })
+})

@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Adherence-neutral dark palette: macros get calm identity colors, nothing ever turns red for "over". */
+@theme {
+  --color-bg: #121212;
+  --color-surface: #1f1f1f;
+  --color-surface-2: #2a2a2a;
+  --color-surface-3: #353535;
+  --color-line: #2e2e2e;
+  --color-muted: #9b9b9b;
+  --color-text: #f2f2f2;
+  --color-accent: #ffffff;
+  --color-kcal: #6f93ee;
+  --color-protein: #ee8669;
+  --color-fat: #efc552;
+  --color-carbs: #6dbd7d;
+  --color-trend: #a68cf5;
+  --color-tdee: #e4835c;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html,
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    overscroll-behavior-y: none;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* prevents iOS zoom on focus */
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility field {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-2);
+  padding: 0.6rem 0.75rem;
+  color: var(--color-text);
+  outline: none;
+  &:focus {
+    border-color: var(--color-accent);
+  }
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  font-weight: 500;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  &:active {
+    transform: scale(0.98);
+  }
+  &:disabled {
+    opacity: 0.4;
+  }
+}
+
+@utility btn-primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #0b0b0d;
+}

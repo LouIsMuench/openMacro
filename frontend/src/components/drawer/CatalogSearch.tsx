@@ -1,0 +1,156 @@
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { todayISO } from '../../lib/dates'
+import { defaultAmount, formatEntryAmount, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
+import { fmt0 } from '../../lib/format'
+import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
+import type { FoodItem } from '../../lib/types'
+import { useStore } from '../../store/useStore'
+import { IconCheck, IconPlus, IconSearch } from '../icons'
+
+
+function FoodRow({ food: f, picked, onPick, onOpen, badge }: { food: FoodItem; picked?: boolean; onPick(): void; onOpen?(): void; badge?: string }) {
+  const { amount, portion } = defaultAmount(f)
+  const n = nutrientsForGrams(f.per100g!, amount * portion.grams)
+  const amountText = formatEntryAmount({ servingSize: portion.label, servingQty: amount, servingWeightG: portion.grams })
+  const plus = (
+    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${picked ? 'bg-accent text-bg' : 'bg-surface-2 text-muted'}`}>
+      {picked ? <IconCheck width={16} height={16} /> : <IconPlus width={16} height={16} />}
+    </span>
+  )
+  // With details: row → detail page, "+" → straight onto the plate. Without: the whole row adds.
+  return (
+    <li className="flex items-center gap-1 rounded-xl active:bg-surface-2">
+      <button onClick={onOpen ?? onPick} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm">
+            {f.name}
+            {f.source === 'recipe' && <span className="ml-1 text-[10px] text-muted">Recipe</span>}
+            {badge && <span className="ml-1 text-[10px] text-muted">{badge}</span>}
+          </div>
+          <div className="truncate text-xs text-muted">
+            {f.brand ? `${f.brand} · ` : ''}{amountText} · {fmt0(n.calories)} kcal ·{' '}
+            <span className="text-protein">{fmt0(n.protein)}P</span> <span className="text-carbs">{fmt0(n.carbs)}C</span>{' '}
+            <span className="text-fat">{fmt0(n.fat)}F</span>
+            {f.logCount > 0 && ` · ${f.logCount}×`}
+          </div>
+        </div>
+        {!onOpen && plus}
+      </button>
+      {onOpen && <button onClick={onPick} className="px-2 py-2" aria-label={`Add ${f.name} to plate`}>{plus}</button>}
+    </li>
+  )
+}
+
+/**
+ * Instant search over the local catalog (most-logged first) plus an explicit Open Food Facts
+ * full-text search. Picked online products are cached into the local catalog (IndexedDB).
+ */
+export function CatalogSearch({ onPick, onOpen, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
+  onPick(food: FoodItem): void
+  /** Optional: tapping a row opens the food's detail page ("+" still adds directly). */
+  onOpen?(food: FoodItem): void
+  inPlate?: Set<string>
+  onCreateFood?(): void
+  onCreateRecipe?(): void
+  autoFocus?: boolean
+  /** "Rezepte" shortcut: only own recipes, no online search. */
+  recipesOnly?: boolean
+}) {
+  const foods = useStore((s) => s.foods)
+  const [query, setQuery] = useState('')
+  const q = useDeferredValue(query)
+  const results = useMemo(
+    () => searchFoods(recipesOnly ? foods.filter((f) => f.source === 'recipe') : foods, q, 60),
+    [foods, q, recipesOnly],
+  )
+  const [online, setOnline] = useState<{ query: string; state: 'loading' } | { query: string; state: 'done'; result: OffSearch } | null>(null)
+  const localCount = foods.filter((f) => !f.isQuickAdd).length
+  const canSearchOnline = !recipesOnly && query.trim().length >= 2
+
+  // A new query invalidates old online results (the user re-triggers explicitly — OFF rate limits searches).
+  useEffect(() => {
+    if (online && online.query !== query.trim()) setOnline(null)
+  }, [query, online])
+
+  async function searchOnline() {
+    const term = query.trim()
+    if (term.length < 2 || online?.state === 'loading') return
+    setOnline({ query: term, state: 'loading' })
+    const result = await searchOffProducts(term, todayISO())
+    setOnline({ query: term, state: 'done', result })
+  }
+
+  /** Online products are cached into the catalog first (saveFood merges by barcode, keeping id & usage). */
+  function cacheOnline(food: FoodItem): FoodItem {
+    useStore.getState().saveFood(food)
+    return (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
+  }
+
+  const knownBarcodes = new Set(results.map((f) => f.barcode).filter(Boolean))
+
+  return (
+    <div className="flex flex-col">
+      <div className="sticky top-0 z-10 space-y-2 bg-surface p-4 pb-2">
+        <form className="relative" onSubmit={(e) => { e.preventDefault(); void searchOnline() }}>
+          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={18} height={18} />
+          <input
+            className="field !pl-9"
+            type="search"
+            enterKeyHint="search"
+            placeholder={localCount ? `Search ${localCount} foods…` : 'Search foods…'}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoFocus={autoFocus}
+          />
+        </form>
+        {(onCreateFood || onCreateRecipe) && (
+          <div className="grid grid-cols-2 gap-2">
+            {onCreateFood && <button className="btn !py-1.5 text-sm" onClick={onCreateFood}><IconPlus width={16} height={16} />Food</button>}
+            {onCreateRecipe && <button className="btn !py-1.5 text-sm" onClick={onCreateRecipe}><IconPlus width={16} height={16} />Recipe</button>}
+          </div>
+        )}
+      </div>
+
+      {(results.length > 0 || !canSearchOnline) && (
+        <>
+          {canSearchOnline && <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">Your Catalog</h3>}
+          <ul className="px-2">
+            {results.map((f) => <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => onPick(f)} onOpen={onOpen && (() => onOpen(f))} />)}
+          </ul>
+        </>
+      )}
+      {!results.length && !canSearchOnline && (
+        <p className="px-6 pb-2 text-center text-sm text-muted">
+          {recipesOnly ? 'No recipes yet – create a new recipe above.' : localCount ? 'Nothing found.' : 'Your catalog is still empty. Type a name and search Open Food Facts online, scan a barcode or create a custom food.'}
+        </p>
+      )}
+
+      {canSearchOnline && (
+        <div className="px-2 pb-4">
+          <h3 className="px-2 pt-3 text-[11px] uppercase tracking-wide text-muted">Open Food Facts</h3>
+          {online?.state === 'done' && online.result.status === 'ok' ? (
+            online.result.foods.length ? (
+              <ul>
+                {online.result.foods.map((f) => (
+                  <FoodRow key={f.id} food={f} badge={knownBarcodes.has(f.barcode) ? 'in catalog' : undefined}
+                    picked={inPlate?.has(f.id) || (!!f.barcode && [...(inPlate ?? [])].some((id) => findByBarcode(foods, f.barcode!)?.id === id))}
+                    onPick={() => onPick(cacheOnline(f))} onOpen={onOpen && (() => onOpen(cacheOnline(f)))} />
+                ))}
+              </ul>
+            ) : (
+              <p className="px-2 py-3 text-sm text-muted">No products with nutrition data found for “{online.query}”.</p>
+            )
+          ) : (
+            <>
+              {online?.state === 'done' && online.result.status === 'error' && <p className="px-2 py-2 text-sm">⚠️ {online.result.error}</p>}
+              <button className="btn mt-1 w-full" onClick={() => void searchOnline()} disabled={online?.state === 'loading'}>
+                <IconSearch width={16} height={16} />
+                {online?.state === 'loading' ? 'Searching Open Food Facts…' : `Search “${query.trim()}” online`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

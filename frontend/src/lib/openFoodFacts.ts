@@ -1,0 +1,227 @@
+import type { FoodItem, ISODate, Portion } from './types'
+
+/** Public Open Food Facts API — called directly from the browser, no backend involved. */
+export const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/'
+const OFF_FIELDS = 'code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_size,product_quantity_unit'
+
+/** GTIN-8/12/13/14 check digit validation (EAN-13, EAN-8, UPC-A; UPC-E is expanded by scanners). */
+export function isValidGtin(code: string): boolean {
+  if (!/^\d+$/.test(code) || ![8, 12, 13, 14].includes(code.length)) return false
+  const digits = code.split('').map(Number)
+  const check = digits.pop()!
+  const sum = digits.reverse().reduce((acc, d, i) => acc + d * (i % 2 === 0 ? 3 : 1), 0)
+  return (10 - (sum % 10)) % 10 === check
+}
+
+/** A UPC-A code and its zero-prefixed EAN-13 form refer to the same product. */
+export function barcodeVariants(raw: string): string[] {
+  const code = raw.replace(/\D/g, '')
+  if (code.length === 12) return [code, `0${code}`]
+  if (code.length === 13 && code.startsWith('0')) return [code, code.slice(1)]
+  return [code]
+}
+
+export function findByBarcode(foods: FoodItem[], raw: string): FoodItem | undefined {
+  const variants = new Set(barcodeVariants(raw))
+  return foods.find((f) => f.barcode && barcodeVariants(f.barcode).some((v) => variants.has(v)))
+}
+
+type OffNutriments = Record<string, number | string | undefined>
+interface OffResponse {
+  status?: number
+  product?: {
+    code?: string
+    product_name?: string
+    product_name_de?: string
+    product_name_en?: string
+    generic_name?: string
+    brands?: string
+    nutriments?: OffNutriments
+    serving_quantity?: number | string
+    serving_size?: string
+    product_quantity_unit?: string
+  }
+}
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === 'string' ? Number(v) : v
+  return typeof n === 'number' && Number.isFinite(n) ? n : null
+}
+const r1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10)
+
+/** Maps an OFF v2 product response to a catalog item. `null` if unknown or without energy data. */
+export function parseOffProduct(json: unknown, barcode: string, today: ISODate): FoodItem | null {
+  const res = json as OffResponse
+  const p = res?.product
+  if (!p || res.status === 0) return null
+  const n = p.nutriments ?? {}
+  const kcal = num(n['energy-kcal_100g']) ?? (num(n['energy_100g']) != null ? num(n['energy_100g'])! / 4.184 : null)
+  if (kcal == null) return null
+  const name = (p.product_name_de || p.product_name || p.product_name_en || p.generic_name || '').trim() || `Produkt ${barcode}`
+  const brand = p.brands?.split(',')[0]?.trim() || undefined
+  const servingG = num(p.serving_quantity)
+  return {
+    id: `off-${p.code || barcode}`,
+    name,
+    brand,
+    barcode: p.code || barcode,
+    source: 'openfoodfacts',
+    logCount: 0,
+    lastLogged: today,
+    per100g: {
+      calories: Math.round(kcal),
+      protein: r1(num(n['proteins_100g'])) ?? 0,
+      carbs: r1(num(n['carbohydrates_100g'])) ?? 0,
+      fat: r1(num(n['fat_100g'])) ?? 0,
+      fiber: r1(num(n['fiber_100g'])),
+      alcohol: r1(num(n['alcohol_100g'])),
+    },
+    ...(servingG && servingG > 0 ? { defaultServing: { label: 'serving', qty: 1, grams: servingG } } : {}),
+    ...offPortions(servingG, p.product_quantity_unit),
+    ...offMicros(n),
+  }
+}
+
+/** Units for an OFF product: its serving and, for drinks sold in ml, millilitres (≈ 1 g/ml). */
+function offPortions(servingG: number | null, quantityUnit?: string): { portions?: Portion[] } {
+  const portions: Portion[] = []
+  if (servingG && servingG > 0) portions.push({ label: 'serving', grams: servingG })
+  if (quantityUnit?.toLowerCase() === 'ml') portions.push({ label: 'ml', grams: 1 })
+  return portions.length ? { portions } : {}
+}
+
+/** OFF nutriment → our nutrient key and factor from OFF's normalized grams (g → mg × 1000, g → µg × 10⁶). */
+const OFF_MICROS: [string, string, number][] = [
+  ['sugars_100g', 'Sugars (g)', 1],
+  ['added-sugars_100g', 'Sugars Added (g)', 1],
+  ['starch_100g', 'Starch (g)', 1],
+  ['saturated-fat_100g', 'Saturated Fat (g)', 1],
+  ['monounsaturated-fat_100g', 'Monounsaturated Fat (g)', 1],
+  ['polyunsaturated-fat_100g', 'Polyunsaturated Fat (g)', 1],
+  ['trans-fat_100g', 'Trans Fat (g)', 1],
+  ['omega-3-fat_100g', 'Omega-3 (g)', 1],
+  ['omega-6-fat_100g', 'Omega-6 (g)', 1],
+  ['cholesterol_100g', 'Cholesterol (mg)', 1e3],
+  ['sodium_100g', 'Sodium (mg)', 1e3],
+  ['potassium_100g', 'Potassium (mg)', 1e3],
+  ['calcium_100g', 'Calcium (mg)', 1e3],
+  ['iron_100g', 'Iron (mg)', 1e3],
+  ['magnesium_100g', 'Magnesium (mg)', 1e3],
+  ['zinc_100g', 'Zinc (mg)', 1e3],
+  ['phosphorus_100g', 'Phosphorus (mg)', 1e3],
+  ['vitamin-c_100g', 'Vitamin C (mg)', 1e3],
+  ['vitamin-e_100g', 'Vitamin E (mg)', 1e3],
+  ['vitamin-b1_100g', 'B1, Thiamine (mg)', 1e3],
+  ['vitamin-b2_100g', 'B2, Riboflavin (mg)', 1e3],
+  ['vitamin-pp_100g', 'B3, Niacin (mg)', 1e3],
+  ['vitamin-b6_100g', 'B6, Pyridoxine (mg)', 1e3],
+  ['caffeine_100g', 'Caffeine (mg)', 1e3],
+  ['vitamin-a_100g', 'Vitamin A (mcg)', 1e6],
+  ['vitamin-d_100g', 'Vitamin D (mcg)', 1e6],
+  ['vitamin-k_100g', 'Vitamin K (mcg)', 1e6],
+  ['vitamin-b12_100g', 'B12, Cobalamin (mcg)', 1e6],
+  ['vitamin-b9_100g', 'Folate (mcg)', 1e6],
+  ['selenium_100g', 'Selenium (mcg)', 1e6],
+]
+
+function offMicros(n: OffNutriments): { micros100g?: Record<string, number> } {
+  const out: Record<string, number> = {}
+  for (const [offKey, key, factor] of OFF_MICROS) {
+    const v = num(n[offKey])
+    if (v != null && v >= 0) out[key] = Math.round(v * factor * 1000) / 1000
+  }
+  // Salt only: sodium ≈ salt / 2.5.
+  if (out['Sodium (mg)'] == null && num(n['salt_100g']) != null) out['Sodium (mg)'] = Math.round((num(n['salt_100g'])! / 2.5) * 1e6) / 1000
+  return Object.keys(out).length ? { micros100g: out } : {}
+}
+
+export type OffLookup = { status: 'found'; food: FoodItem } | { status: 'not_found' } | { status: 'error'; error: string }
+
+/** Full-text product search (CORS-enabled). OFF allows ~10 searches/min → only call on explicit user action. */
+export const OFF_SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl'
+
+export type OffSearch = { status: 'ok'; foods: FoodItem[] } | { status: 'error'; error: string }
+
+const searchCache = new Map<string, FoodItem[]>()
+
+/**
+ * search.pl is frequently overloaded (intermittent 503 without CORS headers → TypeError in browsers).
+ * Up to `attempts` tries with growing pauses (stays far below OFF's ~10 searches/min);
+ * successful results are cached per term for the session.
+ */
+export async function searchOffProducts(
+  query: string,
+  today: ISODate,
+  { pageSize = 24, retryDelayMs = 1500, attempts = 3 }: { pageSize?: number; retryDelayMs?: number; attempts?: number } = {},
+  fetchImpl: typeof fetch = fetch,
+): Promise<OffSearch> {
+  const key = `${query.trim().toLowerCase()}|${pageSize}`
+  const cached = searchCache.get(key)
+  if (cached) return { status: 'ok', foods: cached }
+  let result = await searchOnce(query, today, pageSize, fetchImpl)
+  for (let i = 1; i < attempts && result.status === 'error' && result.retryable; i++) {
+    await new Promise((r) => setTimeout(r, retryDelayMs * (i === 1 ? 1 : 2.3)))
+    result = await searchOnce(query, today, pageSize, fetchImpl)
+  }
+  if (result.status === 'ok') searchCache.set(key, result.foods)
+  return result.status === 'ok' ? result : { status: 'error', error: result.error }
+}
+
+async function searchOnce(
+  query: string,
+  today: ISODate,
+  pageSize: number,
+  fetchImpl: typeof fetch,
+): Promise<{ status: 'ok'; foods: FoodItem[] } | { status: 'error'; error: string; retryable: boolean }> {
+  // Note: adding `cc`/`lc` (country/language) makes search.pl answer 503 (verified Nov 2026) — keep it plain.
+  const params = new URLSearchParams({
+    search_terms: query.trim(),
+    search_simple: '1',
+    action: 'process',
+    json: '1',
+    page_size: String(pageSize),
+    fields: OFF_FIELDS,
+  })
+  try {
+    const res = await fetchImpl(`${OFF_SEARCH_URL}?${params}`, { headers: { Accept: 'application/json' } })
+    if (res.status === 503 || res.status === 429) return { status: 'error', error: 'Open Food Facts is overloaded right now – please try again shortly.', retryable: true }
+    if (!res.ok) return { status: 'error', error: `Open Food Facts: HTTP ${res.status}`, retryable: false }
+    const body = (await res.json()) as { products?: OffResponse['product'][] }
+    const seen = new Set<string>()
+    const products = (body.products ?? []).filter((p) => {
+      const code = p?.code ?? ''
+      if (!code || seen.has(code)) return false
+      seen.add(code)
+      return true
+    })
+    // Products with a German name first (stable), since the API can't be filtered by country.
+    products.sort((a, b) => Number(!!b!.product_name_de) - Number(!!a!.product_name_de))
+    const foods = products.flatMap((p) => {
+      const f = parseOffProduct({ product: p }, p!.code!, today)
+      return f ? [f] : []
+    })
+    return { status: 'ok', foods }
+  } catch (e) {
+    // OFF's 503 / rate-limit pages carry no CORS headers, so browsers surface them as a bare TypeError.
+    return {
+      status: 'error',
+      retryable: e instanceof TypeError,
+      error: e instanceof TypeError
+        ? 'Open Food Facts is unreachable or busy (max. ~10 searches/minute). Please try again in a minute.'
+        : e instanceof Error ? e.message : String(e),
+    }
+  }
+}
+
+export async function fetchOffProduct(barcode: string, today: ISODate, fetchImpl: typeof fetch = fetch): Promise<OffLookup> {
+  const code = barcode.replace(/\D/g, '')
+  try {
+    const res = await fetchImpl(`${OFF_PRODUCT_URL}${code}.json?fields=${OFF_FIELDS}`, { headers: { Accept: 'application/json' } })
+    if (res.status === 404) return { status: 'not_found' }
+    if (!res.ok) return { status: 'error', error: `Open Food Facts: HTTP ${res.status}` }
+    const food = parseOffProduct(await res.json(), code, today)
+    return food ? { status: 'found', food } : { status: 'not_found' }
+  } catch (e) {
+    return { status: 'error', error: e instanceof Error ? e.message : String(e) }
+  }
+}

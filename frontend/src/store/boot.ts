@@ -1,0 +1,82 @@
+import { createSyncer, isServerMode, type Syncer } from '../lib/api'
+import { requestPersistentStorage } from './storage'
+import { DEV_SEED_URL, selectData, useStore, whenHydrated, type AppStore } from './useStore'
+import { useUI } from './useUI'
+
+let activeSyncer: Syncer | null = null
+
+/** Manual "Jetzt synchronisieren": reconcile with the server (newer side wins). No-op in local mode. */
+export const syncNow = () => activeSyncer?.pullOnBoot() ?? Promise.resolve()
+
+/** True when the dev server serves a JSON /local_seed.json (Vite returns 404 for missing public files). */
+export async function probeDevSeed(fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await fetchImpl(DEV_SEED_URL, { method: 'HEAD', cache: 'no-store' })
+    return res.ok && (res.headers.get('content-type') ?? '').includes('json')
+  } catch {
+    return false
+  }
+}
+
+export interface BootOptions {
+  store?: AppStore
+  ui?: typeof useUI
+  fetchImpl?: typeof fetch
+  isDev?: boolean
+}
+
+/**
+ * App start: request persistent storage, wait for IndexedDB hydration, detect the dev seed,
+ * and — only in server mode — reconcile with and debounce-push to the sync API.
+ */
+export async function bootApp({
+  store = useStore,
+  ui = useUI,
+  fetchImpl = (...a) => fetch(...a),
+  isDev = import.meta.env.DEV,
+}: BootOptions = {}): Promise<{ syncer: Syncer; dispose(): void }> {
+  void requestPersistentStorage().then((storagePersisted) => ui.getState().set({ storagePersisted }))
+
+  await whenHydrated(store)
+  ui.getState().set({ hydrated: true })
+
+  // Dev only: offered on the onboarding screen and in Settings (to load your history on any origin).
+  if (isDev) {
+    ui.getState().set({ devSeedAvailable: await probeDevSeed(fetchImpl) })
+  }
+
+  const syncer = createSyncer({
+    getConfig: () => store.getState().settings,
+    getData: () => selectData(store.getState()),
+    applyRemote: (data) => store.getState().applyRemote(data),
+    onStatus: (s) => ui.getState().setSync(s),
+    fetchImpl,
+  })
+  activeSyncer = syncer
+  await syncer.pullOnBoot()
+
+  const unsubscribe = store.subscribe((s, prev) => {
+    const modeChanged = s.settings.syncMode !== prev.settings.syncMode || s.settings.serverUrl !== prev.settings.serverUrl
+    if (modeChanged) void syncer.pullOnBoot()
+    else if (s.updatedAt !== prev.updatedAt) syncer.schedule()
+  })
+
+  // Don't lose a pending debounced push when the tab is hidden or the network comes back.
+  const flushNow = () => {
+    if (isServerMode(store.getState().settings)) void syncer.flush()
+  }
+  const onVisibility = () => document.visibilityState === 'hidden' && flushNow()
+  globalThis.addEventListener?.('online', flushNow)
+  globalThis.document?.addEventListener('visibilitychange', onVisibility)
+
+  return {
+    syncer,
+    dispose() {
+      if (activeSyncer === syncer) activeSyncer = null
+      unsubscribe()
+      syncer.dispose()
+      globalThis.removeEventListener?.('online', flushNow)
+      globalThis.document?.removeEventListener('visibilitychange', onVisibility)
+    },
+  }
+}

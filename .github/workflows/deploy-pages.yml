@@ -1,0 +1,86 @@
+# Builds the static PWA and deploys it to GitHub Pages (Settings → Pages → Source: "GitHub Actions").
+# Friends then get a ready HTTPS URL: https://<user>.github.io/<repo>/  — no server, 100 % local-first.
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # Typecheck + unit tests. Seed-based benchmarks skip automatically (no private data in CI).
+      - run: npm run check
+
+      - name: Test sync API
+        working-directory: api
+        run: npm test
+
+      # Real browser (current Chromium, phone viewport): every screen must render without a JS error.
+      - name: Browser smoke test
+        run: |
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run test:e2e
+
+      - name: Upload browser test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
+      - name: Build
+        run: npm run build
+        env:
+          # Project sites live under /<repo>/, user sites (<user>.github.io) at the root.
+          VITE_BASE: ${{ endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
+
+      - name: Guard against private data in the artifact
+        run: |
+          if [ -e dist/local_seed.json ] || grep -q local_seed dist/sw.js; then
+            echo "::error::local_seed.json must never be deployed"; exit 1
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

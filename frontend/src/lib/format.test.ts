@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { fmt0, fmt1, formatDate, formatDayLabel, kg1, parseNum, signed } from './format'
+
+describe('parseNum', () => {
+  it('accepts decimal points and decimal commas', () => {
+    expect(parseNum('85.5')).toBe(85.5)
+    expect(parseNum('85,5')).toBe(85.5)
+    expect(parseNum(' 0,25 ')).toBe(0.25)
+    expect(parseNum('-1.5')).toBe(-1.5)
+  })
+
+  it('treats English thousands separators as grouping, not as decimals', () => {
+    expect(parseNum('1,500')).toBe(1500)
+    expect(parseNum('12,345,678')).toBe(12345678)
+    expect(parseNum('1,500.5')).toBe(1500.5)
+    expect(parseNum('1 500')).toBe(1500)
+    // Not a thousands pattern → decimal comma
+    expect(parseNum('1,50')).toBe(1.5)
+    expect(parseNum('1234,5')).toBe(1234.5)
+  })
+
+  it('returns null for empty or invalid input', () => {
+    expect(parseNum('')).toBeNull()
+    expect(parseNum('   ')).toBeNull()
+    expect(parseNum('abc')).toBeNull()
+    expect(parseNum('1.2.3')).toBeNull()
+  })
+})
+
+describe('number formatting', () => {
+  it('rounds and groups', () => {
+    expect(fmt0(2618.4)).toBe('2,618')
+    expect(fmt1(88.25)).toBe('88.3')
+    expect(fmt1(88)).toBe('88')
+    expect(kg1(86)).toBe('86.0')
+    expect(fmt0(null)).toBe('–')
+    expect(kg1(undefined)).toBe('–')
+  })
+
+  it('signs values with a typographic minus', () => {
+    expect(signed(120)).toBe('+120')
+    expect(signed(-45)).toBe('−45')
+    expect(signed(0)).toBe('0')
+    expect(signed(-0.25, (n) => n.toFixed(2))).toBe('−0.25')
+  })
+})
+
+describe('dates', () => {
+  it('formats ISO dates in the app styles', () => {
+    expect(formatDate('2026-09-18', 'short')).toBe('Sep 18')
+    expect(formatDate('2026-09-18', 'medium')).toBe('Sep 18, 2026')
+    expect(formatDate('2026-09-18', 'weekday')).toBe('Fri, Sep 18')
+    expect(formatDate('2026-09-18', 'month')).toBe('September 2026')
+    expect(formatDate('2026-09-18', 'dayLetter')).toBe('F')
+  })
+
+  it('labels relative days', () => {
+    expect(formatDayLabel('2026-11-05', '2026-11-05')).toBe('Today')
+    expect(formatDayLabel('2026-11-04', '2026-11-05')).toBe('Yesterday')
+    expect(formatDayLabel('2026-11-06', '2026-11-05')).toBe('Tomorrow')
+    expect(formatDayLabel('2026-11-01', '2026-11-05')).toBe('Sun, Nov 1')
+    // Across a DST switch (late October in Europe) the difference is still whole days.
+    expect(formatDayLabel('2026-10-24', '2026-10-25')).toBe('Yesterday')
+  })
+})

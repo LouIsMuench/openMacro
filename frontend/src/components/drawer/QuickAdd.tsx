@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { kcalFromMacros } from '../../lib/foodLog'
+import { parseNum } from '../../lib/format'
+
+export interface QuickAddValues { name: string; calories: number; protein: number; carbs: number; fat: number }
+
+/** Direct macro entry. Calories follow 4P + 4C + 9F live until the user types their own value. */
+export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
+  const [name, setName] = useState('')
+  const [p, setP] = useState('')
+  const [c, setC] = useState('')
+  const [f, setF] = useState('')
+  const [kcalOverride, setKcalOverride] = useState<string | null>(null)
+
+  const protein = parseNum(p) ?? 0
+  const carbs = parseNum(c) ?? 0
+  const fat = parseNum(f) ?? 0
+  const computed = kcalFromMacros(protein, carbs, fat)
+  const calories = kcalOverride != null ? parseNum(kcalOverride) ?? 0 : computed
+  const valid = calories > 0 || protein + carbs + fat > 0
+
+  const macro = (label: string, value: string, set: (v: string) => void, color: string) => (
+    <label className="block">
+      <span className={`mb-1 block text-xs ${color}`}>{label} (g)</span>
+      <input className="field text-right tabular-nums" inputMode="decimal" placeholder="0" value={value} onChange={(e) => set(e.target.value)} />
+    </label>
+  )
+
+  return (
+    <form
+      className="space-y-3 p-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid) onSubmit({ name, calories, protein, carbs, fat })
+      }}
+    >
+      <div className="grid grid-cols-3 gap-2">
+        {macro('Protein', p, setP, 'text-protein')}
+        {macro('Carbs', c, setC, 'text-carbs')}
+        {macro('Fat', f, setF, 'text-fat')}
+      </div>
+      <label className="block">
+        <span className="mb-1 flex items-center justify-between text-xs text-muted">
+          <span>Calories (kcal)</span>
+          {kcalOverride != null ? (
+            <button type="button" className="text-accent" onClick={() => setKcalOverride(null)}>
+              ↺ from macros ({computed})
+            </button>
+          ) : (
+            <span>= 4·P + 4·C + 9·F</span>
+          )}
+        </span>
+        <input
+          className={`field text-right text-lg font-semibold tabular-nums ${kcalOverride != null ? 'border-accent' : ''}`}
+          inputMode="numeric"
+          value={kcalOverride ?? String(computed)}
+          onChange={(e) => setKcalOverride(e.target.value)}
+          aria-label="Calories"
+        />
+      </label>
+      <input className="field" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+      <button className="btn btn-primary w-full" type="submit" disabled={!valid}>
+        Log {Math.round(calories)} kcal
+      </button>
+    </form>
+  )
+}

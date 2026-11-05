@@ -1,0 +1,128 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+openMacro is an open-source, local-first nutrition, weight-trend & expenditure (TDEE) coaching PWA modeled after TrackerApp (excluding AI/photo logging and workouts).
+It is built for **Dual-Mode operation** and is ready for public GitHub releases:
+1. **Standalone Local-Only Mode (Default):** Runs 100% client-side in the browser (IndexedDB via `idb-keyval`). Can be hosted as static files on GitHub Pages, Cloudflare Pages, or Vercel with zero backend. Only external network requests go directly from the client to the public Open Food Facts API (`world.openfoodfacts.org`) during barcode scans or food searches.
+2. **Optional Self-Hosted Sync Mode (`api` + `web`):** Inspired by `openGym`, users who self-host via Docker (e.g., on a Raspberry Pi) get an optional `node:http` backup/sync server (`api/server.js`) persisting state to `./data/state.json`.
+
+## Project layout
+
+    frontend/  React 19 + Vite + TypeScript + Tailwind v4 PWA (src/views, src/components, src/store, src/lib).
+               Builds to static files (`dist/`) deployable to any static host or served via the `web` container.
+    api/       optional backend — server.js (Node 22, plain node:http, zero framework).
+               Persists user state to ./data/state.json via atomicWrite (write-temp-then-rename).
+    web/       multi-stage Dockerfile (builds frontend → nginx) + nginx.conf.template (serves PWA, proxies /api).
+    scripts/   local calibration/seed helper (prepare_seed.py) for local testing against raw exports.
+    data_raw/  gitignored folder for local user TrackerApp exports (TrackerApp-*.csv and TrackerApp-*.xlsx).
+    data/      gitignored runtime persistence folder mounted into the optional api container.
+
+## Commands
+
+    # 1. Frontend dev server (100% standalone local-first mode works without running api)
+    cd frontend && npm install && npm run dev
+
+    # 2. Run mathematical & domain unit tests (Vitest)
+    cd frontend && npm test
+    npx vitest run src/lib/expenditure.test.ts
+
+    # 3. Generate local test seed from gitignored data_raw/ (if present)
+    python3 scripts/prepare_seed.py
+
+    # 4. Production static build (for GitHub Pages / Cloudflare / Vercel)
+    cd frontend && npm run build
+
+    # 5. Optional self-hosted Docker stack (api + web)
+    docker compose up -d --build
+
+## Privacy & GitHub Release Hygiene (CRITICAL)
+
+- **NEVER commit personal user data:** `data_raw/`, `data/`, and `frontend/public/local_seed.json` MUST be in `.gitignore`.
+- **Multi-User Onboarding & In-Browser Import:** Because new users cloning the repo or opening the static PWA will start with an empty IndexedDB, the app MUST support:
+  1. **Fresh Onboarding Wizard:** Entering sex, age, height (cm), current weight (kg), activity level, and goal to calculate initial expenditure via the Mifflin-St Jeor equation.
+  2. **Client-Side TrackerApp Importer (`src/lib/importer.ts`):** Users can select their own `TrackerApp-*.xlsx` and `TrackerApp-*.csv` files directly in the browser UI (parsed client-side via `xlsx` / SheetJS) to populate their historical logs and personal food catalog without needing Python or a backend.
+  3. **Local Dev Auto-Seed:** In local development, if `/local_seed.json` exists, offer a 1-click "Load Local Dev Seed" button on the onboarding screen.
+
+## Architecture & Hard Rules
+
+### 1. Dependency-Light & Pure Domain Logic (`frontend/src/lib/`)
+- **Rule from openGym:** Anything that calculates weight trends, daily expenditure (TDEE), macro check-ins, or parses imported logs MUST be a pure, framework-free TypeScript function in `frontend/src/lib/` with a colocated `*.test.ts` file.
+- **No external math black-boxes:** Implement all EWMA and TDEE equations in pure TypeScript and verify them with Vitest.
+
+### 2. Mathematical Specifications (`frontend/src/lib/`)
+
+1. **Logical Data Cleaning (`src/lib/cleaning.ts` & `scripts/prepare_seed.py`):**
+   - **Isolated Early Weigh-in Cutoff:** When importing historical datasets with a >180-day unlogged gap after initial setup (such as isolated March 2023 weigh-ins followed by a 391-day gap until `2024-04-10`), automatically trim rows before the start of continuous tracking (`2024-04-10`).
+   - **Steps Sanitization:** Any step count `< 1000` or `0` is treated as an unrecorded sensor dropout (`null`) and replaced by the user's rolling/baseline step average (default `7815` steps/day) during TDEE calculation.
+   - **Partial Logging Filter:** Days with `0 < calories < 800` are flagged `isPartial: true` and excluded from expenditure updates unless explicitly marked complete.
+
+2. **Weight Trend Engine (`src/lib/weightTrend.ts`):**
+   - Build a contiguous daily date grid from the start date to today.
+   - Linearly interpolate missing `scaleWeight` days between known weigh-ins (`wInterp[t]`); forward-fill trailing days after the last weigh-in.
+   - Apply EWMA with $\alpha = 0.10$:
+     - `trendWeight[0] = wInterp[0]`
+     - `trendWeight[t] = 0.10 * wInterp[t] + 0.90 * trendWeight[t - 1]`
+   - Round output to 2 decimal places (`Math.round(val * 100) / 100`).
+   - *Verification benchmark:* On the 924-day reference dataset (`2024-04-10` to `2026-10-20`), this achieves MAE < 0.002 kg against TrackerApp's `Weight Trend`.
+
+3. **Expenditure Engine V3 + Step-Informed Feedforward (`src/lib/expenditure.ts`):**
+   - Default configurable parameters:
+     - `windowK = 14` (rolling window in days)
+     - `minLoggedDays = 5` (minimum valid logged calorie days inside `[t - 13, t]`)
+     - Weekly holding rule (TrackerApp-style): `holdWindowDays = 7`, `minNutritionDaysPerWindow = 3`, `minWeighInsPerWindow = 1`
+       (benchmarked: 5/14 + 3/7 + 1 weigh-in beats 6/14 alone on MAE 15.03 vs 15.27 kcal and update/holding agreement 92.8 % vs 90.2 %;
+       the pure TrackerApp rule without the 14-day minimum matches holding days similarly but worsens MAE to ~20 kcal)
+     - `betaInit = 0.0579` (learning rate for the first 35 cumulative logged calorie days)
+     - `betaSteady = 0.0105` (steady-state learning rate after 35 logged calorie days)
+     - `rho = 5250` (damped kcal/kg tissue constant for V3 stability; user-adjustable up to `7500`)
+     - `maxDailyStep = 10.2` (kcal/day rate limiter)
+     - `stepGamma = 0.032` (net kcal per step deviation from `baselineSteps`, default `7815`)
+   - Daily update loop for $t \ge 1$ on the contiguous date grid:
+     - Slice window $W = [t - 13, t]$. Count valid logged calorie days $N_{\text{cal}}$ in $W$.
+     - `stepAdjToday = stepGamma * ((steps[t] ?? baselineSteps) - baselineSteps)`
+     - If $N_{\text{cal}} \ge 5$, the last 7 days contain ≥ 3 logged calorie days and ≥ 1 weigh-in, and $t \ge 7$:
+       - `avgCal` = mean of valid calories in $W$.
+       - `avgSteps` = mean of valid steps ($\ge 1000$) in $W$ (fallback `baselineSteps`).
+       - `avgStepAdj = stepGamma * (avgSteps - baselineSteps)`.
+       - `deltaTw = (trendWeight[t] - trendWeight[t - lookback]) / lookback`.
+       - `rawBase = avgCal - (rho * deltaTw) - avgStepAdj`.
+       - `beta = (cumLoggedDays <= 35) ? betaInit : betaSteady`.
+       - `proposed = beta * rawBase + (1 - beta) * baseTdee[t - 1]`.
+       - `diff = clamp(proposed - baseTdee[t - 1], -maxDailyStep, +maxDailyStep)`.
+       - `baseTdee[t] = baseTdee[t - 1] + diff`.
+     - Else (hiatus / insufficient logging):
+       - `baseTdee[t] = baseTdee[t - 1]` (freeze expenditure).
+     - `stepInformedTdee[t] = Math.round(baseTdee[t] + stepAdjToday)`.
+     - `baseTdee[t]` is rounded to the nearest integer for display.
+   - *Verification benchmark:* On the 924-day reference dataset, `baseTdee` achieves MAE < 16 kcal against TrackerApp's `Expenditure`.
+
+4. **Pure Coached Macro Engine (`src/lib/coachedProgram.ts`):**
+   - Uniform daily targets across all 7 weekdays (Pure Coached Mode).
+   - Inputs: `currentBaseTdee`, `currentTrendWeight`, `goalRatePctPerWeek` (e.g., `-0.5` for cut, `0` for maintain, `+0.25` for bulk), `proteinGPerKg` (default `2.2`), `fatCalorieShare` (default `0.25`, floor `0.7 g/kg`).
+   - Daily calorie adjustment: `deltaKcal = ((goalRatePctPerWeek / 100) * currentTrendWeight * 7500) / 7`.
+   - `targetKcal = Math.round(currentBaseTdee + deltaKcal)`.
+   - `targetProteinG = Math.round(proteinGPerKg * currentTrendWeight)`.
+   - `targetFatG = Math.round(Math.max(0.7 * currentTrendWeight, (fatCalorieShare * targetKcal) / 9))`.
+   - `targetCarbsG = Math.round(Math.max(0, (targetKcal - 4 * targetProteinG - 9 * targetFatG) / 4))`.
+
+### 3. State Management, Offline Persistence & Optional Sync (`frontend/src/store/`)
+- **`useStore.ts`**: Single Zustand store persisted asynchronously to IndexedDB via `idb-keyval` (`openmacro_state_v1`) and requesting `navigator.storage.persist()` on boot.
+- **`syncMode` setting (`"local"` | `"server"`):**
+  - Default is `"local"`: Zero calls to `/api/state`. Full offline functionality. Users can export/import full JSON backups or TrackerApp `.xlsx`/`.csv` files directly in the browser.
+  - When switched to `"server"` (with configurable `serverUrl`, default `/api` when self-hosted via Docker) and an optional `syncToken`: Debounce-pushes state JSON to `POST /api/state` and pulls on boot.
+
+### 4. Core Views & UX Principles (Adherence-Neutral Dark UI)
+- **Adherence Neutrality:** Never color calorie or macro progress bars red when exceeding targets. Keep feedback neutral and data-driven.
+- **24h Timeline View (`views/Timeline.tsx`):** Hourly slots (`06:00` to `23:00`), date swiper, sticky bottom macro/calorie progress bar (Eaten vs. Remaining), tap-to-edit grams inline, copy/paste hours or days.
+- **Food Logger Drawer (`components/FoodDrawer.tsx`):**
+  1. **Barcode Scanner (`components/BarcodeScanner.tsx`):** Uses native Android Chromium `BarcodeDetector` (`ean_13`, `ean_8`, `upc_a`, `upc_e`) via `getUserMedia({ video: { facingMode: 'environment' } })` with `@zxing/browser` fallback. Checks local catalog first, then queries `[https://world.openfoodfacts.org/api/v2/product/](https://world.openfoodfacts.org/api/v2/product/){barcode}.json` directly from the browser, and caches the product locally in IndexedDB.
+  2. **Quick Add:** Direct entry of `Calories`, `Protein`, `Carbs`, `Fat` (live `4P + 4C + 9F` calculation with manual calorie override).
+  3. **Local Catalog Search & Plate:** Instant search across cached/custom foods (sorted by usage frequency `logCount`) + Multi-Add Plate + Custom Food/Recipe editor.
+- **Dashboard & Coaching (`views/Dashboard.tsx`, `views/Coaching.tsx`, `views/Settings.tsx`):**
+  - Quick daily entry cards for *Scale Weight (kg)* and *Steps*.
+  - Interactive SVG dual-charts for *Scale Weight vs. Trend Weight* and *Expenditure* (with toggle between *Standard V3* and *Step-Informed TDEE*).
+  - Weekly Check-In wizard updating coached macro targets.
+  - Settings screen with In-Browser TrackerApp `.xlsx`/`.csv` Importer, JSON Backup/Restore, Algorithm parameter tuning, and optional Server-Sync configuration.

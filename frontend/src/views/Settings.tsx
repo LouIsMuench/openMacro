@@ -1,0 +1,249 @@
+import { useState, type DragEvent, type ReactNode } from 'react'
+import { IconUpload } from '../components/icons'
+import { checkServer, type HealthResult } from '../lib/api'
+import { todayISO } from '../lib/dates'
+import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
+import { fmt0, parseNum } from '../lib/format'
+import { syncNow } from '../store/boot'
+import { useSeries } from '../store/selectors'
+import { useStore } from '../store/useStore'
+import { useUI } from '../store/useUI'
+
+function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-4">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      {subtitle && <p className="mb-3 text-xs text-muted">{subtitle}</p>}
+      <div className={subtitle ? '' : 'mt-3'}>{children}</div>
+    </section>
+  )
+}
+
+function download(filename: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function TrackerAppImport() {
+  const importTrackerApp = useStore((s) => s.importTrackerApp)
+  const loadDevSeed = useStore((s) => s.loadDevSeed)
+  const devSeedAvailable = useUI((s) => s.devSeedAvailable)
+  const { showToast } = useUI.getState()
+  const [drag, setDrag] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
+
+  async function handle(files: File[]) {
+    const relevant = files.filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name))
+    if (!relevant.length) return setResult('Please choose .xlsx or .csv files from your TrackerApp export.')
+    if (!confirm('The import replaces all daily data, food logs and the catalog. Goals & settings are kept. Continue?')) return
+    setBusy(true)
+    try {
+      const meta = await importTrackerApp(relevant)
+      setResult(`Imported ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods (${meta.startDate} – ${meta.endDate}).`)
+      showToast('TrackerApp import complete')
+    } catch (e) {
+      setResult(`Error: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    setDrag(false)
+    void handle([...e.dataTransfer.files])
+  }
+
+  return (
+    <Section title="Import TrackerApp" subtitle="Export files (.xlsx and/or .csv) are read locally in your browser only.">
+      <label
+        onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={onDrop}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-accent text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
+      >
+        <IconUpload />
+        {busy ? 'Importing…' : 'Drop files here or tap to choose'}
+        <input type="file" multiple accept=".xlsx,.xls,.csv" className="sr-only"
+          onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void handle(f) }} />
+      </label>
+      {result && <p className="mt-2 text-xs text-muted">{result}</p>}
+      {devSeedAvailable && (
+        <button
+          className="btn mt-3 w-full"
+          disabled={busy}
+          onClick={async () => {
+            if (!confirm('Load the local dev seed? Daily data, food logs and catalog will be replaced.')) return
+            setBusy(true)
+            try {
+              const meta = await loadDevSeed()
+              setResult(`Dev seed loaded: ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods.`)
+            } catch (e) {
+              setResult(`Error: ${e instanceof Error ? e.message : String(e)}`)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          Load local dev seed (development only)
+        </button>
+      )}
+    </Section>
+  )
+}
+
+export function Backup() {
+  const { exportBackup, restoreBackup } = useStore.getState()
+  const { showToast } = useUI.getState()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <Section title="JSON Backup" subtitle="Full backup of all data. Sync URL and token are not exported.">
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn" onClick={() => download(`openmacro-backup-${todayISO()}.json`, JSON.stringify(exportBackup()))}>Export</button>
+        <label className="btn cursor-pointer">
+          Restore
+          <input type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (!file || !confirm('Restore this backup? All current data on this device will be replaced.')) return
+            try {
+              restoreBackup(JSON.parse(await file.text()))
+              setError(null)
+              showToast('Backup restored')
+            } catch (err) {
+              setError(err instanceof Error ? err.message : String(err))
+            }
+          }} />
+        </label>
+      </div>
+      {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
+    </Section>
+  )
+}
+
+const PARAMS: { key: keyof ExpenditureParams; label: string; hint: string; step: number; min?: number; max?: number }[] = [
+  { key: 'rho', label: 'ρ (kcal/kg)', hint: 'Tissue energy density, damped (up to 7500)', step: 50, min: 3000, max: 7500 },
+  { key: 'windowK', label: 'Window (days)', hint: 'Rolling window', step: 1, min: 7, max: 28 },
+  { key: 'minLoggedDays', label: 'Min. logged days', hint: 'in window, else holding', step: 1, min: 1, max: 28 },
+  { key: 'minNutritionDaysPerWindow', label: 'Nutrition days / 7 d', hint: 'Holding rule (0 = off)', step: 1, min: 0, max: 7 },
+  { key: 'minWeighInsPerWindow', label: 'Weigh-ins / 7 d', hint: 'Holding rule (0 = off)', step: 1, min: 0, max: 7 },
+  { key: 'betaInit', label: 'β Start', hint: 'Learning rate, first 35 logged days', step: 0.001, min: 0, max: 1 },
+  { key: 'betaSteady', label: 'β Steady', hint: 'Learning rate afterwards', step: 0.001, min: 0, max: 1 },
+  { key: 'maxDailyStep', label: 'Max. Δ/day (kcal)', hint: 'Rate limiter', step: 0.1, min: 0, max: 100 },
+  { key: 'stepGamma', label: 'γ (kcal/step)', hint: 'Step-informed feedforward', step: 0.001, min: 0, max: 0.1 },
+  { key: 'baselineSteps', label: 'Baseline steps', hint: 'Reference for γ', step: 100, min: 1000, max: 30000 },
+]
+
+export function Algorithm() {
+  const algorithm = useStore((s) => s.settings.algorithm)
+  const updateSettings = useStore((s) => s.updateSettings)
+  const series = useSeries()
+  const set = (key: keyof ExpenditureParams, raw: string) => {
+    const v = parseNum(raw)
+    const next = { ...algorithm }
+    if (v == null || v === DEFAULT_EXPENDITURE_PARAMS[key]) delete next[key]
+    else next[key] = v
+    updateSettings({ algorithm: next })
+  }
+  return (
+    <Section title="Algorithm" subtitle={`Expenditure V3. Current expenditure: ${fmt0(series.baseTdee.at(-1))} kcal. Empty fields = default value.`}>
+      <div className="grid grid-cols-2 gap-2">
+        {PARAMS.map((p) => (
+          <label key={p.key} className="block">
+            <span className="block text-xs">{p.label}</span>
+            <input className={`field !py-1.5 tabular-nums ${algorithm[p.key] != null ? 'border-accent' : ''}`} inputMode="decimal"
+              placeholder={String(DEFAULT_EXPENDITURE_PARAMS[p.key])}
+              defaultValue={algorithm[p.key] ?? ''}
+              key={`${p.key}-${algorithm[p.key] ?? 'd'}`}
+              onBlur={(e) => set(p.key, e.target.value)} aria-describedby={`hint-${p.key}`} />
+            <span id={`hint-${p.key}`} className="text-[10px] text-muted">{p.hint}</span>
+          </label>
+        ))}
+      </div>
+      {Object.keys(algorithm).length > 0 && (
+        <button className="btn mt-3 w-full" onClick={() => updateSettings({ algorithm: {} })}>Reset to defaults</button>
+      )}
+    </Section>
+  )
+}
+
+export function SyncSettings() {
+  const settings = useStore((s) => s.settings)
+  const updateSettings = useStore((s) => s.updateSettings)
+  const sync = useUI((s) => s.sync)
+  const [url, setUrl] = useState(settings.serverUrl)
+  const [token, setToken] = useState(settings.syncToken)
+  const [test, setTest] = useState<HealthResult | 'busy' | null>(null)
+  const server = settings.syncMode === 'server'
+
+  return (
+    <Section title="Storage & Sync">
+      <div className="mb-3 grid gap-2">
+        {([
+          ['local', 'Standalone Local Mode', 'No server. Everything stays in this browser (IndexedDB).'],
+          ['server', 'Self-Hosted Pi Sync', 'Syncs with your own openMacro server.'],
+        ] as const).map(([mode, title, desc]) => (
+          <button key={mode} role="radio" aria-checked={settings.syncMode === mode}
+            onClick={() => updateSettings(mode === 'server' ? { syncMode: 'server', serverUrl: url, syncToken: token } : { syncMode: 'local' })}
+            className={`rounded-xl border p-3 text-left ${settings.syncMode === mode ? 'border-accent' : 'border-line'}`}>
+            <div className={`text-sm font-medium ${settings.syncMode === mode ? 'text-accent' : ''}`}>{title}</div>
+            <div className="text-xs text-muted">{desc}</div>
+          </button>
+        ))}
+      </div>
+      <div className="space-y-2">
+        <label className="block">
+          <span className="text-xs text-muted">Server URL</span>
+          <input className="field" placeholder="/api or https://pi.tailnet.ts.net/api" value={url} onChange={(e) => setUrl(e.target.value)}
+            onBlur={() => url !== settings.serverUrl && updateSettings({ serverUrl: url })} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        </label>
+        <label className="block">
+          <span className="text-xs text-muted">Sync token (optional)</span>
+          <input className="field" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)}
+            onBlur={() => token !== settings.syncToken && updateSettings({ syncToken: token })} />
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn" disabled={!url.trim() || test === 'busy'} onClick={async () => { setTest('busy'); setTest(await checkServer({ serverUrl: url, syncToken: token })) }}>
+            {test === 'busy' ? 'Testing…' : 'Test connection'}
+          </button>
+          <button className="btn" disabled={!server} onClick={() => void syncNow()}>Sync now</button>
+        </div>
+        {test && test !== 'busy' && (
+          <p className="text-xs">{test.ok ? `✓ Connected${test.hasState ? ' – server already has data' : ' – server is still empty'}` : `⚠️ ${test.error}`}</p>
+        )}
+        <p className="text-xs text-muted">
+          Status: {sync.state === 'local' ? 'local' : sync.state}
+          {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · last ${new Date(sync.lastSyncedAt).toLocaleTimeString('en-US')}` : ''}
+          {sync.state === 'error' ? ` · ${sync.error}` : ''}
+        </p>
+        <p className="text-[11px] text-muted">When switching, the newer state wins (device or server). An empty device always takes the server data.</p>
+      </div>
+    </Section>
+  )
+}
+
+export function DeviceSettings() {
+  const reset = useStore((s) => s.reset)
+  const source = useStore((s) => s.source)
+  const counts = {
+    days: useStore((s) => Object.keys(s.days).length),
+    logs: useStore((s) => s.foodLogs.length),
+    foods: useStore((s) => s.foods.length),
+  }
+  const persisted = useUI((s) => s.storagePersisted)
+
+  return (
+      <Section title="Device & Data">
+        <p className="text-xs text-muted">
+          {counts.days} days · {counts.logs} food logs · {counts.foods} foods · Source: {source ?? '–'}<br />
+          Persistent storage: {persisted == null ? 'unknown' : persisted ? 'granted' : 'not granted (the browser may evict data when space runs low – backup recommended)'}
+        </p>
+        <button className="btn mt-3 w-full" onClick={() => confirm('Delete all local data on this device?') && reset()}>
+          Reset all data
+        </button>
+      </Section>
+  )
+}

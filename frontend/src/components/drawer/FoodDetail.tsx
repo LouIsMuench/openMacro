@@ -1,0 +1,154 @@
+import { useState, type ComponentType, type SVGProps } from 'react'
+import { calorieShares, foodAtGrams, portionLabel, portionsFor } from '../../lib/foodLog'
+import { fmt0, fmt1, parseNum } from '../../lib/format'
+import type { FoodItem, Nutrients, Portion } from '../../lib/types'
+import { useTargets } from '../../store/selectors'
+import { IconBack } from '../icons'
+import { NutrientBreakdown } from './NutrientBreakdown'
+
+/** Small progress ring: share of a daily target this food uses (neutral colours, may exceed 100 %). */
+function ImpactRing({ label, fraction, color }: { label: string; fraction: number; color: string }) {
+  const r = 26, c = 2 * Math.PI * r
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative h-16 w-16">
+        <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90" aria-hidden>
+          <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-surface-3)" strokeWidth="5" />
+          <circle cx="32" cy="32" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * Math.min(1, fraction)} ${c}`} />
+        </svg>
+        <span className="absolute inset-0 grid place-items-center text-sm font-semibold tabular-nums">{Math.round(fraction * 100)}%</span>
+      </div>
+      <span className="text-xs text-muted">{label}</span>
+    </div>
+  )
+}
+
+/** Big calories number + P/F/C with their share of the energy, as on the reference detail page. */
+export function MacroHeader({ core }: { core: Nutrients }) {
+  const shares = calorieShares(core)
+  return (
+    <div className="grid grid-cols-4 items-end gap-2">
+      <div>
+        <div className="text-[38px] font-bold leading-none tabular-nums">{fmt0(core.calories)}</div>
+        <div className="text-sm text-muted">Calories</div>
+      </div>
+      {([['protein', 'Protein', 'bg-protein/30 text-protein'], ['fat', 'Fat', 'bg-fat/30 text-fat'], ['carbs', 'Carbs', 'bg-carbs/30 text-carbs']] as const).map(([k, label, pill]) => (
+        <div key={k} className="text-center">
+          <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs tabular-nums ${pill}`}>{shares[k]}%</span>
+          <div className="text-xl font-semibold tabular-nums">{fmt1(core[k])}</div>
+          <div className="text-sm text-muted">{label}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export interface FoodAction {
+  label: string
+  Icon: ComponentType<SVGProps<SVGSVGElement>>
+  /** Receives the currently chosen amount in grams (e.g. for "Explode"). */
+  onClick(grams: number): void
+  pressed?: boolean
+}
+
+/**
+ * Food detail before logging: amount + unit, energy split, actions (edit, favorite, explode …),
+ * impact on today's targets and the full nutrient breakdown for exactly this amount.
+ */
+export function FoodDetail({ food, initial, actions = [], onBack, onAdd, onLog }: {
+  food: FoodItem
+  initial: { amount: number; portion: Portion }
+  actions?: FoodAction[]
+  onBack(): void
+  onAdd(amount: number, portion: Portion): void
+  onLog(amount: number, portion: Portion): void
+}) {
+  const targets = useTargets()
+  const [amount, setAmount] = useState(String(initial.amount))
+  const [portion, setPortion] = useState(initial.portion)
+  const qty = parseNum(amount) ?? 0
+  const grams = qty * portion.grams
+  const { core, micros } = foodAtGrams(food, grams)
+  const valid = grams > 0
+  const units = portionsFor(food)
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <div className="flex items-center gap-2 px-2 pt-2">
+        <button className="rounded-full p-2" onClick={onBack} aria-label="Back to search"><IconBack /></button>
+        <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">{food.name}{food.brand ? <span className="font-normal text-muted"> by {food.brand}</span> : ''}</h3>
+      </div>
+
+      <div className="px-5 pt-4"><MacroHeader core={core} /></div>
+
+      {actions.length > 0 && (
+        <div className="mt-4 flex gap-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+          {actions.map(({ label, Icon, onClick, pressed }) => (
+            <button key={label} onClick={() => onClick(grams)} aria-pressed={pressed}
+              className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-[13px]">
+              <span className={`grid h-12 w-12 place-items-center rounded-xl ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}><Icon width={20} height={20} /></span>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {targets && (
+        <section className="mt-4 border-t border-line px-5 pt-4">
+          <h4 className="mb-3 text-lg font-semibold">Impact on Targets</h4>
+          <div className="grid grid-cols-4">
+            <ImpactRing label="Calories" fraction={(core.calories ?? 0) / targets.kcal} color="var(--color-kcal)" />
+            <ImpactRing label="Protein" fraction={(core.protein ?? 0) / targets.proteinG} color="var(--color-protein)" />
+            <ImpactRing label="Fat" fraction={(core.fat ?? 0) / targets.fatG} color="var(--color-fat)" />
+            <ImpactRing label="Carbs" fraction={(core.carbs ?? 0) / targets.carbsG} color="var(--color-carbs)" />
+          </div>
+        </section>
+      )}
+
+      <div className="mt-5 space-y-4 px-5 pb-6">
+        {food.source === 'recipe' && food.ingredients?.length ? (
+          <section>
+            <h4 className="mb-1 text-[17px] font-semibold">Ingredients</h4>
+            <ul className="divide-y divide-line text-[14px]">
+              {food.ingredients.map((i, k) => (
+                <li key={k} className="flex justify-between py-2"><span className="truncate">{i.name}</span><span className="tabular-nums text-muted">{fmt1(i.grams)} g</span></li>
+              ))}
+            </ul>
+            {food.recipeServings && food.recipeServings > 1 && <p className="mt-1 text-xs text-muted">Makes {food.recipeServings} servings</p>}
+          </section>
+        ) : null}
+        <NutrientBreakdown core={core} micros={micros} />
+        {food.source === 'openfoodfacts' && <p className="text-center text-xs text-muted">Data from Open Food Facts (community contributions)</p>}
+      </div>
+
+      <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
+        <label className="flex items-center rounded-xl border border-text/80 bg-surface-2 px-3">
+          <input className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none" inputMode="decimal" value={amount} aria-label="Amount"
+            onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} />
+          <span className="text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
+        </label>
+        {units.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label="Unit">
+            {units.map((u) => (
+              <button key={u.label} role="radio" aria-checked={portion.label === u.label}
+                onClick={() => {
+                  // Keep the weight when switching units (2 servings of 37.5 g → 75 g).
+                  const q = grams > 0 ? grams / u.grams : u.label === 'g' ? 100 : 1
+                  const whole = u.label === 'g' || u.label === 'ml'
+                  setAmount(String(whole ? Math.round(q) : Math.round(q * 10) / 10))
+                  setPortion(u)
+                }}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm ${portion.label === u.label ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+                {u.label === 'g' ? 'g' : portionLabel(u.label)}{u.label !== 'g' && u.label !== 'ml' ? <span className="opacity-60"> {fmt1(u.grams)} g</span> : ''}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn !rounded-xl !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>Add to Plate</button>
+          <button className="btn btn-primary !rounded-xl !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>Log</button>
+        </div>
+      </div>
+    </div>
+  )
+}

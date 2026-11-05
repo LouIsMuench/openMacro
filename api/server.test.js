@@ -1,0 +1,125 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { atomicWrite, createServer } from './server.js'
+
+async function start(opts) {
+  const dataDir = await mkdtemp(join(tmpdir(), 'openmacro-api-'))
+  const server = createServer({ dataDir, ...opts })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  return {
+    dataDir,
+    base,
+    req: (path, init) => fetch(base + path, init),
+    async close() {
+      await new Promise((r) => server.close(r))
+      await rm(dataDir, { recursive: true, force: true })
+    },
+  }
+}
+
+const post = (body, headers = {}) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+})
+
+describe('sync server (no auth)', () => {
+  let s
+  before(async () => (s = await start({ syncToken: '', corsOrigin: '*' })))
+  after(() => s.close())
+
+  it('reports health', async () => {
+    const res = await s.req('/api/health')
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { ok: true })
+  })
+
+  it('returns 404 before any state was stored', async () => {
+    assert.equal((await s.req('/api/state')).status, 404)
+  })
+
+  it('stores and returns state, persisting to state.json without temp leftovers', async () => {
+    const state = { schemaVersion: 1, updatedAt: 1000, days: { '2024-04-10': { scaleWeight: 82.7 } } }
+    const res = await s.req('/api/state', post(state))
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { ok: true, updatedAt: 1000 })
+
+    assert.deepEqual(await (await s.req('/api/state')).json(), state)
+    assert.deepEqual(JSON.parse(await readFile(join(s.dataDir, 'state.json'), 'utf8')), state)
+    assert.deepEqual(await readdir(s.dataDir), ['state.json'])
+  })
+
+  it('rejects an older state with 409 and returns the server copy', async () => {
+    const res = await s.req('/api/state', post({ schemaVersion: 1, updatedAt: 500, days: {} }))
+    assert.equal(res.status, 409)
+    const body = await res.json()
+    assert.equal(body.error, 'conflict')
+    assert.equal(body.state.updatedAt, 1000)
+  })
+
+  it('accepts an older state with ?force=1', async () => {
+    assert.equal((await s.req('/api/state?force=1', post({ schemaVersion: 1, updatedAt: 500, days: {} }))).status, 200)
+    assert.equal((await (await s.req('/api/state')).json()).updatedAt, 500)
+  })
+
+  it('validates payloads', async () => {
+    assert.equal((await s.req('/api/state', post('{nope'))).status, 400)
+    assert.equal((await s.req('/api/state', post({ days: {} }))).status, 400)
+    assert.equal((await s.req('/api/state', post([1, 2]))).status, 400)
+  })
+
+  it('answers CORS preflight and sets CORS headers', async () => {
+    const res = await s.req('/api/state', { method: 'OPTIONS', headers: { Origin: 'https://x.github.io' } })
+    assert.equal(res.status, 204)
+    assert.equal(res.headers.get('access-control-allow-origin'), '*')
+    assert.match(res.headers.get('access-control-allow-headers'), /Authorization/)
+  })
+
+  it('returns 404 / 405 for unknown routes and methods', async () => {
+    assert.equal((await s.req('/api/nope')).status, 404)
+    assert.equal((await s.req('/api/state', { method: 'DELETE' })).status, 405)
+  })
+})
+
+describe('sync server (bearer token, restricted CORS, body limit)', () => {
+  let s
+  before(async () => (s = await start({ syncToken: 's3cret', corsOrigin: 'https://me.github.io', maxBodyBytes: 1024 })))
+  after(() => s.close())
+
+  it('requires the bearer token for /api/state but not /api/health', async () => {
+    assert.equal((await s.req('/api/state')).status, 401)
+    assert.equal((await s.req('/api/state', { headers: { Authorization: 'Bearer wrong' } })).status, 401)
+    assert.equal((await s.req('/api/state', { headers: { Authorization: 'Bearer s3cret' } })).status, 404)
+    assert.equal((await s.req('/api/health')).status, 200)
+  })
+
+  it('only echoes allowed origins', async () => {
+    const ok = await s.req('/api/health', { headers: { Origin: 'https://me.github.io' } })
+    assert.equal(ok.headers.get('access-control-allow-origin'), 'https://me.github.io')
+    const other = await s.req('/api/health', { headers: { Origin: 'https://evil.example' } })
+    assert.equal(other.headers.get('access-control-allow-origin'), null)
+  })
+
+  it('rejects oversized bodies with 413', async () => {
+    const big = { schemaVersion: 1, updatedAt: 1, pad: 'x'.repeat(4096) }
+    const res = await s.req('/api/state', post(big, { Authorization: 'Bearer s3cret' })).catch(() => null)
+    // The server may reset the socket after replying; either a 413 or a reset counts as rejected.
+    if (res) assert.equal(res.status, 413)
+  })
+})
+
+describe('atomicWrite', () => {
+  it('creates parent dirs and replaces the file atomically', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'openmacro-aw-'))
+    const file = join(dir, 'nested', 'state.json')
+    await atomicWrite(file, '{"a":1}')
+    await atomicWrite(file, '{"a":2}')
+    assert.equal(await readFile(file, 'utf8'), '{"a":2}')
+    assert.deepEqual(await readdir(join(dir, 'nested')), ['state.json'])
+    await rm(dir, { recursive: true, force: true })
+  })
+})

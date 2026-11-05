@@ -1,0 +1,189 @@
+import 'fake-indexeddb/auto'
+import { readFileSync } from 'node:fs'
+import { clear, get } from 'idb-keyval'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { entryFromFood } from '../lib/foodLog'
+import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
+import { requestPersistentStorage, STORAGE_KEY } from './storage'
+import { createAppStore, whenHydrated } from './useStore'
+
+const onboarding = {
+  sex: 'male' as const, ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate' as const,
+  goalRatePctPerWeek: -0.5, date: '2026-11-04',
+}
+
+async function freshStore() {
+  const store = createAppStore()
+  await whenHydrated(store)
+  return store
+}
+
+/** Zustand persist writes asynchronously; wait until IndexedDB reflects the predicate. */
+async function persisted(pred: (s: { state: Record<string, unknown> }) => boolean) {
+  await vi.waitFor(async () => {
+    const raw = await get<string>(STORAGE_KEY)
+    expect(raw && pred(JSON.parse(raw))).toBeTruthy()
+  })
+}
+
+beforeEach(() => clear())
+
+describe('useStore persistence (IndexedDB via idb-keyval)', () => {
+  it('starts uninitialized in local mode on an empty IndexedDB', async () => {
+    const s = (await freshStore()).getState()
+    expect(s.initialized).toBe(false)
+    expect(s.settings.syncMode).toBe('local')
+  })
+
+  it(`persists under "${STORAGE_KEY}" and rehydrates into a new store instance`, async () => {
+    const a = await freshStore()
+    a.getState().completeOnboarding(onboarding)
+    a.getState().logDay('2026-11-05', { scaleWeight: 79.8, steps: 9500 })
+    await persisted((p) => !!(p.state.days as Record<string, unknown>)['2026-11-05'])
+
+    const raw = JSON.parse((await get<string>(STORAGE_KEY))!)
+    expect(raw.version).toBe(1)
+    expect(Object.values(raw.state).some((v) => typeof v === 'function')).toBe(false)
+
+    const b = await freshStore()
+    expect(b.getState()).toMatchObject({ initialized: true, source: 'onboarding', initialTdee: 2759 })
+    expect(b.getState().days['2026-11-05']).toMatchObject({ scaleWeight: 79.8, steps: 9500 })
+  })
+
+  it('device-local sync settings do not bump updatedAt; synced settings do', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const before = s.getState().updatedAt
+    await new Promise((r) => setTimeout(r, 2))
+    s.getState().updateSettings({ syncMode: 'server', serverUrl: 'http://pi/api', syncToken: 't' })
+    expect(s.getState().updatedAt).toBe(before)
+    s.getState().updateSettings({ proteinGPerKg: 2 })
+    expect(s.getState().updatedAt).toBeGreaterThan(before)
+  })
+
+  it('reset wipes data but keeps the device sync configuration', async () => {
+    const s = await freshStore()
+    s.getState().updateSettings({ syncMode: 'server', serverUrl: 'http://pi:8787/api', syncToken: 'x' })
+    s.getState().completeOnboarding(onboarding)
+    s.getState().reset()
+    expect(s.getState()).toMatchObject({ initialized: false, days: {} })
+    expect(s.getState().settings).toMatchObject({ syncMode: 'server', serverUrl: 'http://pi:8787/api', syncToken: 'x' })
+  })
+
+  it('backup export strips the sync token; restore round-trips the data', async () => {
+    const s = await freshStore()
+    s.getState().updateSettings({ syncToken: 'secret' })
+    s.getState().completeOnboarding(onboarding)
+    const backup = JSON.parse(JSON.stringify(s.getState().exportBackup()))
+    expect(JSON.stringify(backup)).not.toContain('secret')
+
+    const t = await freshStore()
+    t.getState().reset()
+    t.getState().restoreBackup(backup)
+    expect(t.getState()).toMatchObject({ initialized: true, source: 'backup', initialTdee: 2759 })
+    expect(() => t.getState().restoreBackup({ hello: 'world' })).toThrow()
+  })
+})
+
+describe('new-user initialization paths', () => {
+  it('loadDevSeed imports /local_seed.json', async () => {
+    const ds = {
+      version: 1,
+      meta: { sources: [], cutoffDate: null, startDate: '2024-04-10', endDate: '2024-04-10', dayCount: 1, foodLogCount: 0, foodCount: 0 },
+      days: [{ date: '2024-04-10', scaleWeight: 82.73, steps: null, calories: null, protein: null, carbs: null, fat: null, isPartial: false, mfTrendWeight: 82.89, mfExpenditure: 3120 }],
+      foodLogs: [], foods: [],
+    }
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(ds)))
+    const s = await freshStore()
+    const meta = await s.getState().loadDevSeed(f)
+    expect(f).toHaveBeenCalledWith('/local_seed.json')
+    expect(meta.dayCount).toBe(1)
+    expect(s.getState()).toMatchObject({ initialized: true, source: 'dev-seed', initialTdee: 3120, initialTrendWeight: 82.89 })
+  })
+
+  it('loadDevSeed fails cleanly when the seed is missing', async () => {
+    const s = await freshStore()
+    await expect(s.getState().loadDevSeed(vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 404 })))).rejects.toThrow(/404/)
+    expect(s.getState().initialized).toBe(false)
+  })
+
+  it.skipIf(!hasSeed)('loads the real local_seed.json (924 days, 4010 logs, 258 foods) and persists it', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response(readFileSync(SEED_PATH)))
+    const s = await freshStore()
+    await s.getState().loadDevSeed(f)
+    const seed = loadSeed()
+    expect(Object.keys(s.getState().days)).toHaveLength(seed.days.length)
+    expect(s.getState().foodLogs).toHaveLength(4010)
+    expect(s.getState().foods).toHaveLength(258)
+    await persisted((p) => (p.state.foodLogs as unknown[]).length === 4010)
+  })
+
+  it('importTrackerApp parses user files in the browser', async () => {
+    const csv = [
+      '"Date","Time","Food Name","Serving Size","Serving Qty","Serving Weight (g)","Calories (kcal)","Fat (g)","Carbs (g)","Protein (g)"',
+      '"2025-01-01","08:00 AM","Skyr","g","250","250","158","0.5","10","27.5"',
+    ].join('\n')
+    const s = await freshStore()
+    const meta = await s.getState().importTrackerApp([new File([csv], 'TrackerApp-1.csv', { type: 'text/csv' })])
+    expect(meta).toMatchObject({ foodLogCount: 1, foodCount: 1, sources: ['TrackerApp-1.csv'] })
+    expect(s.getState()).toMatchObject({ initialized: true, source: 'TrackerApp-import', startDate: '2025-01-01' })
+  })
+})
+
+describe('food logging actions', () => {
+  it('add / re-weigh / copy / move / delete keep day totals in sync and persist', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().saveFood({ id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } })
+    const food = s.getState().foods[0]
+    s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'l1')])
+    expect(s.getState().days['2026-11-04']).toMatchObject({ calories: 380, scaleWeight: 80 })
+    expect(s.getState().foods[0].logCount).toBe(1)
+
+    s.getState().updateFoodLogGrams('l1', 50)
+    s.getState().copyFoodLogs(['l1'], '2026-11-05', '09:00')
+    expect(s.getState().days['2026-11-05'].calories).toBe(190)
+    s.getState().moveFoodLogs(['l1'], '2026-11-05')
+    expect(s.getState().days['2026-11-04'].calories).toBeNull()
+    expect(s.getState().days['2026-11-05'].calories).toBe(380)
+    const ids = s.getState().foodLogs.map((l) => l.id)
+    expect(new Set(ids).size).toBe(2)
+
+    await persisted((p) => (p.state.foodLogs as unknown[]).length === 2)
+    s.getState().deleteFoodLogs(ids)
+    expect(s.getState().foodLogs).toEqual([])
+  })
+
+  it('checkpoint restores entries, day totals and catalog (undo)', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().saveFood({ id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } })
+    s.getState().addFoodLogs([entryFromFood(s.getState().foods[0], 100, '2026-11-04', '08:00', 'l1')])
+    const before = s.getState()
+
+    const undo = s.getState().checkpoint()
+    s.getState().deleteFoodLogs(['l1'])
+    s.getState().deleteFood('oats')
+    expect(s.getState().days['2026-11-04'].calories).toBeNull()
+    expect(s.getState().foods).toEqual([])
+
+    await new Promise((r) => setTimeout(r, 2))
+    undo()
+    expect(s.getState().foodLogs).toEqual(before.foodLogs)
+    expect(s.getState().days['2026-11-04'].calories).toBe(380)
+    expect(s.getState().foods).toEqual(before.foods)
+    expect(s.getState().updatedAt).toBeGreaterThan(before.updatedAt) // so sync pushes the restored state
+  })
+})
+
+describe('requestPersistentStorage', () => {
+  it('calls navigator.storage.persist() and never throws', async () => {
+    const persist = vi.fn().mockResolvedValue(true)
+    expect(await requestPersistentStorage({ storage: { persist, persisted: async () => false } } as never)).toBe(true)
+    expect(persist).toHaveBeenCalledOnce()
+    expect(await requestPersistentStorage({ storage: { persisted: async () => true, persist } } as never)).toBe(true)
+    expect(persist).toHaveBeenCalledOnce() // already persisted → no second prompt
+    expect(await requestPersistentStorage({ storage: { persist: () => Promise.reject(new Error('x')) } } as never)).toBe(false)
+    expect(await requestPersistentStorage(undefined)).toBe(false)
+  })
+})

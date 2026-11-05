@@ -1,0 +1,114 @@
+import { create } from 'zustand'
+import type { SyncStatus } from '../lib/api'
+import { todayISO } from '../lib/dates'
+import type { FoodItem, ISODate, Portion } from '../lib/types'
+
+export type View = 'dashboard' | 'foodlog' | 'strategy' | 'more'
+export type Detail = 'expenditure' | 'weight' | 'weights' | 'nutrition' | 'nutrients' | 'body' | null
+export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
+export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'goal' | 'program' | 'checkin' | null
+export type MorePage = 'import' | 'backup' | 'sync' | 'algorithm' | 'device' | null
+
+/** Copied/cut timeline entries waiting to be pasted onto an hour or a day. */
+export interface Clipboard {
+  ids: string[]
+  mode: 'copy' | 'move'
+  label: string
+}
+
+/** A food waiting on the plate (multi-add) with its amount as typed and its unit. */
+export interface PlateItem { key: string; food: FoodItem; amount: string; portion: Portion }
+
+/** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
+export type DrawerEditor = { kind: 'food'; foodId?: string; barcode?: string } | { kind: 'recipe'; foodId?: string }
+
+/** Optional toast button, e.g. "Undo". */
+export interface ToastAction { label: string; run(): void }
+
+/** Ephemeral UI state — never persisted, never synced. */
+export interface UIState {
+  /** Persisted state has been loaded from IndexedDB. */
+  hydrated: boolean
+  /** `navigator.storage.persist()` was granted. */
+  storagePersisted: boolean | null
+  /** /local_seed.json exists (dev server only). */
+  devSeedAvailable: boolean
+  view: View
+  /** Full-screen analytics page on top of the dashboard. */
+  detail: Detail
+  /** Detail page to return to (e.g. Expenditure → Nutrition Data → back). */
+  prevDetail: Detail
+  /** Data manager edit sheets: weigh-in date (or 'new') / nutrition day. */
+  editWeighIn: ISODate | 'new' | null
+  editNutritionDay: ISODate | null
+  morePage: MorePage
+  sheet: SheetKind
+  /** Timeline entry whose edit sheet is open. */
+  editEntryId: string | null
+  selectedDate: ISODate
+  /** Food drawer: `null` = closed, otherwise the hour new entries are logged at. */
+  drawerHour: number | null
+  drawerTab: DrawerTab
+  /** Food drawer pages on top of the tabs — each is a back-button layer. */
+  drawerDetailId: string | null
+  drawerEditor: DrawerEditor | null
+  /** Ingredient picker on top of the recipe builder. */
+  drawerPicking: boolean
+  /** Survives closing the drawer (until logged or cleared), so an accidental close loses nothing. */
+  plate: PlateItem[]
+  clipboard: Clipboard | null
+  toast: { id: number; text: string; action?: ToastAction } | null
+  sync: SyncStatus
+  set(patch: Partial<Omit<UIState, 'set'>>): void
+  setView(view: View): void
+  openDetail(detail: Exclude<Detail, null>): void
+  closeDetail(): void
+  selectDate(date: ISODate): void
+  openDrawer(hour?: number, tab?: DrawerTab): void
+  closeDrawer(): void
+  openSheet(sheet: SheetKind): void
+  setClipboard(clipboard: Clipboard | null): void
+  showToast(text: string, action?: ToastAction): void
+  setSync(sync: SyncStatus): void
+}
+
+/** Default hour for "+": the current hour, clamped into the 06–23 timeline. */
+export const defaultLogHour = (now = new Date()) => Math.min(23, Math.max(6, now.getHours()))
+
+export const useUI = create<UIState>()((set) => ({
+  hydrated: false,
+  storagePersisted: null,
+  devSeedAvailable: false,
+  view: 'foodlog',
+  detail: null,
+  prevDetail: null,
+  editWeighIn: null,
+  editNutritionDay: null,
+  morePage: null,
+  sheet: null,
+  editEntryId: null,
+  selectedDate: todayISO(),
+  drawerHour: null,
+  drawerTab: 'search',
+  drawerDetailId: null,
+  drawerEditor: null,
+  drawerPicking: false,
+  plate: [],
+  clipboard: null,
+  toast: null,
+  sync: { state: 'local' },
+  set: (patch) => set(patch),
+  setView: (view) => set({ view, detail: null, prevDetail: null, morePage: null }),
+  openDetail: (detail) => set((s) => ({ detail, prevDetail: s.detail })),
+  closeDetail: () => set((s) => ({ detail: s.prevDetail, prevDetail: null })),
+  selectDate: (selectedDate) => set({ selectedDate }),
+  openDrawer: (hour, tab = 'search') => set({
+    drawerHour: hour ?? defaultLogHour(), drawerTab: tab, sheet: null, drawerDetailId: null, drawerPicking: false,
+    drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
+  }),
+  closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerEditor: null, drawerPicking: false }),
+  openSheet: (sheet) => set({ sheet }),
+  setClipboard: (clipboard) => set({ clipboard }),
+  showToast: (text, action) => set({ toast: { id: Date.now(), text, action } }),
+  setSync: (sync) => set({ sync }),
+}))

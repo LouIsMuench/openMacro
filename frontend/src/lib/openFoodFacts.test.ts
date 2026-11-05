@@ -1,0 +1,116 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  barcodeVariants, fetchOffProduct, findByBarcode, isValidGtin, OFF_PRODUCT_URL, OFF_SEARCH_URL, parseOffProduct, searchOffProducts,
+} from './openFoodFacts'
+import type { FoodItem } from './types'
+
+const offJson = {
+  status: 1,
+  product: {
+    code: '3017620422003',
+    product_name: 'Nutella',
+    product_name_de: 'Nutella Nuss-Nougat-Creme',
+    brands: 'Ferrero, Nutella',
+    serving_quantity: 15,
+    serving_size: '15 g',
+    nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, carbohydrates_100g: 57.5, fat_100g: 30.9, fiber_100g: '0' },
+  },
+}
+
+describe('barcodes', () => {
+  it('validates GTIN check digits', () => {
+    expect(isValidGtin('3017620422003')).toBe(true) // EAN-13
+    expect(isValidGtin('3017620422004')).toBe(false)
+    expect(isValidGtin('96385074')).toBe(true) // EAN-8
+    expect(isValidGtin('036000291452')).toBe(true) // UPC-A
+    expect(isValidGtin('12345')).toBe(false)
+  })
+
+  it('treats UPC-A and its 0-prefixed EAN-13 as the same product', () => {
+    expect(barcodeVariants('036000291452')).toEqual(['036000291452', '0036000291452'])
+    const foods = [{ id: 'a', name: 'x', logCount: 0, lastLogged: '', barcode: '0036000291452' }] as FoodItem[]
+    expect(findByBarcode(foods, '036000291452')?.id).toBe('a')
+    expect(findByBarcode(foods, '3017620422003')).toBeUndefined()
+  })
+})
+
+describe('Open Food Facts', () => {
+  it('maps a v2 product to a catalog item (German name preferred)', () => {
+    expect(parseOffProduct(offJson, '3017620422003', '2026-11-04')).toEqual({
+      id: 'off-3017620422003',
+      name: 'Nutella Nuss-Nougat-Creme',
+      brand: 'Ferrero',
+      barcode: '3017620422003',
+      source: 'openfoodfacts',
+      logCount: 0,
+      lastLogged: '2026-11-04',
+      per100g: { calories: 539, protein: 6.3, carbs: 57.5, fat: 30.9, fiber: 0, alcohol: null },
+      defaultServing: { label: 'serving', qty: 1, grams: 15 },
+      portions: [{ label: 'serving', grams: 15 }],
+    })
+  })
+
+  it('falls back from kJ and rejects products without energy', () => {
+    const kj = { product: { code: '1', product_name: 'X', nutriments: { energy_100g: 418.4 } } }
+    expect(parseOffProduct(kj, '1', '2026-11-04')!.per100g!.calories).toBe(100)
+    expect(parseOffProduct({ status: 0 }, '1', '2026-11-04')).toBeNull()
+    expect(parseOffProduct({ product: { nutriments: {} } }, '1', '2026-11-04')).toBeNull()
+  })
+
+  it('full-text search maps, de-duplicates and drops products without energy', async () => {
+    const english = { code: '11', product_name: 'Hazelnut spread', nutriments: { 'energy-kcal_100g': 530 } }
+    const body = { products: [english, offJson.product, offJson.product, { code: '42', product_name: 'Ohne Nährwerte', nutriments: {} }] }
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body)))
+    const r = await searchOffProducts('nutella', '2026-11-04', {}, f)
+    expect(r.status === 'ok' && r.foods.map((x) => x.id)).toEqual(['off-3017620422003', 'off-11']) // German name ranked first
+    const url = new URL(String(f.mock.calls[0][0]))
+    expect(url.origin + url.pathname).toBe(OFF_SEARCH_URL)
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ search_terms: 'nutella', json: '1' })
+    expect(url.searchParams.has('cc')).toBe(false) // cc/lc make search.pl return 503
+    const fast = { retryDelayMs: 0 }
+    const overloaded = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 503 }))
+    expect(await searchOffProducts('x1', '2026-11-04', fast, overloaded)).toMatchObject({ status: 'error', error: expect.stringContaining('overloaded') })
+    expect(overloaded).toHaveBeenCalledTimes(3) // up to 3 attempts
+    // Browser view of a 503 without CORS headers:
+    expect(await searchOffProducts('x2', '2026-11-04', fast, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'))))
+      .toMatchObject({ status: 'error', error: expect.stringContaining('try again') })
+  })
+
+  it('search retries once after a blip and caches successful results per term', async () => {
+    const f = vi.fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(new Response(JSON.stringify({ products: [offJson.product] })))
+    const r = await searchOffProducts('Nutella Glas', '2026-11-04', { retryDelayMs: 0 }, f)
+    expect(r.status).toBe('ok')
+    expect(f).toHaveBeenCalledTimes(2)
+    await searchOffProducts('  nutella glas ', '2026-11-04', { retryDelayMs: 0 }, f)
+    expect(f).toHaveBeenCalledTimes(2) // served from cache
+  })
+
+  it('fetches directly from world.openfoodfacts.org', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(offJson)))
+    const r = await fetchOffProduct('3017620422003', '2026-11-04', f)
+    expect(r.status).toBe('found')
+    expect(String(f.mock.calls[0][0])).toMatch(new RegExp(`^${OFF_PRODUCT_URL}3017620422003\\.json`))
+    expect((await fetchOffProduct('1', '2026-11-04', vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 404 })))).status).toBe('not_found')
+    expect(await fetchOffProduct('1', '2026-11-04', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))).toEqual({ status: 'error', error: 'offline' })
+  })
+})
+
+describe('Open Food Facts micronutrients', () => {
+  it('maps nutriments (g → mg/µg) and derives sodium from salt', () => {
+    const json = { product: { code: '1', product_name: 'Müsli', nutriments: {
+      'energy-kcal_100g': 380, 'saturated-fat_100g': 1.5, sugars_100g: 12, salt_100g: 0.5, 'vitamin-d_100g': 0.0000025, iron_100g: 0.0042,
+    } } }
+    expect(parseOffProduct(json, '1', '2026-11-05')!.micros100g).toEqual({
+      'Saturated Fat (g)': 1.5, 'Sugars (g)': 12, 'Iron (mg)': 4.2, 'Vitamin D (mcg)': 2.5, 'Sodium (mg)': 200,
+    })
+  })
+})
+
+describe('Open Food Facts units', () => {
+  it('drinks sold in ml get an ml unit', () => {
+    const json = { product: { code: '2', product_name: 'Hafer Drink', product_quantity_unit: 'ml', serving_quantity: 250, nutriments: { 'energy-kcal_100g': 40 } } }
+    expect(parseOffProduct(json, '2', '2026-11-05')!.portions).toEqual([{ label: 'serving', grams: 250 }, { label: 'ml', grams: 1 }])
+  })
+})

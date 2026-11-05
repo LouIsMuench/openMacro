@@ -1,0 +1,83 @@
+import { useEffect } from 'react'
+import { FoodDrawer } from './components/FoodDrawer'
+import { DaySheet, EntrySheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
+import { TabBar } from './components/TabBar'
+import { useStore } from './store/useStore'
+import { useUI } from './store/useUI'
+import { Dashboard } from './views/Dashboard'
+import { BodyPage } from './views/Body'
+import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } from './views/DataManager'
+import { NutrientsPage } from './views/Nutrients'
+import { ExpenditureDetail, WeightDetail } from './views/Details'
+import { FoodLog } from './views/FoodLog'
+import { More } from './views/More'
+import { Onboarding } from './views/Onboarding'
+import { CheckInSheet, GoalSheet, ProgramSheet, Strategy } from './views/Strategy'
+
+/** Short status message; with an action (e.g. "Undo") it stays longer and the button is tappable. */
+function Toast() {
+  const toast = useUI((s) => s.toast)
+  const set = useUI((s) => s.set)
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => set({ toast: null }), toast.action ? 5000 : 2600)
+    return () => clearTimeout(t)
+  }, [toast, set])
+  if (!toast) return null
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4" role="status">
+      <div className="flex items-center gap-3 rounded-full bg-surface-3 py-2 pl-4 pr-2 text-sm shadow-lg">
+        <span className="py-0.5 pr-2">{toast.text}</span>
+        {toast.action && (
+          <button className="pointer-events-auto rounded-full bg-text px-3 py-1 text-sm font-semibold text-bg"
+            onClick={() => { toast.action!.run(); set({ toast: null }) }}>
+            {toast.action.label}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function App() {
+  const hydrated = useUI((s) => s.hydrated)
+  const view = useUI((s) => s.view)
+  const detail = useUI((s) => s.detail)
+  const initialized = useStore((s) => s.initialized)
+
+  // New screen → start at the top.
+  // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [view, detail])
+
+  if (!hydrated) return <div className="grid min-h-dvh place-items-center text-muted">Loading…</div>
+  if (!initialized) return <Onboarding />
+
+  return (
+    <div className="min-h-dvh">
+      {detail === 'expenditure' ? <ExpenditureDetail /> : detail === 'weight' ? <WeightDetail />
+        : detail === 'weights' ? <WeighInsManager /> : detail === 'nutrition' ? <NutritionManager />
+        : detail === 'nutrients' ? <NutrientsPage /> : detail === 'body' ? <BodyPage /> : (
+        <>
+          {view === 'foodlog' && <FoodLog />}
+          {view === 'dashboard' && <Dashboard />}
+          {view === 'strategy' && <Strategy />}
+          {view === 'more' && <More />}
+        </>
+      )}
+      <TabBar />
+      <FoodDrawer />
+      <ShortcutsSheet />
+      <WeightSheet />
+      <DaySheet />
+      <EntrySheet />
+      <GoalSheet />
+      <ProgramSheet />
+      <CheckInSheet />
+      <WeighInSheet />
+      <NutritionDaySheet />
+      <Toast />
+    </div>
+  )
+}

@@ -1,0 +1,246 @@
+import { hasValidCalories } from './cleaning'
+import { computeCoachedTargets, initialExpenditure, type ActivityLevel, type MacroTargets, type Sex } from './coachedProgram'
+import { dateRange } from './dates'
+import { computeExpenditure, type ExpenditureParams } from './expenditure'
+import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate } from './types'
+import { computeTrendWeight } from './weightTrend'
+
+/**
+ * Pure, framework-free application state model. The Zustand store (src/store/useStore.ts) only wires
+ * these functions to persistence; everything here is unit-testable without a browser.
+ */
+
+export const SCHEMA_VERSION = 1
+
+export type SyncMode = 'local' | 'server'
+
+export interface Profile {
+  sex: Sex
+  ageYears: number
+  heightCm: number
+  activity: ActivityLevel
+}
+
+export interface Settings {
+  syncMode: SyncMode
+  /** Base URL of the sync API, e.g. `/api` (Docker) or `http://raspberrypi:8787/api`. */
+  serverUrl: string
+  syncToken: string
+  goalRatePctPerWeek: number
+  proteinGPerKg: number
+  fatCalorieShare: number
+  algorithm: Partial<ExpenditureParams>
+  /** Sex used for nutrient reference values when no profile exists (e.g. after a TrackerApp import). */
+  referenceSex?: Sex
+}
+
+/** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
+export interface GoalEntry {
+  start: ISODate
+  end: ISODate | null
+  startWeight: number
+  endWeight?: number
+  /** % body weight per week (negative = loss). */
+  rate: number
+  goalWeight: number | null
+}
+
+export type DataSource = 'onboarding' | 'TrackerApp-import' | 'dev-seed' | 'backup' | 'server'
+
+/** Everything that is persisted to IndexedDB and (in server mode) synced. */
+export interface AppData {
+  schemaVersion: typeof SCHEMA_VERSION
+  /** False until onboarding, an import or a dev seed populated the store. */
+  initialized: boolean
+  source: DataSource | null
+  profile: Profile | null
+  /** First day of the contiguous tracking grid. */
+  startDate: ISODate | null
+  /** Expenditure on `startDate` (Mifflin-St Jeor or carried over from an import). */
+  initialTdee: number | null
+  /** Trend weight carried over from an import; `null` = cold start from the first weigh-in. */
+  initialTrendWeight: number | null
+  days: Record<ISODate, DayLog>
+  foodLogs: FoodLogEntry[]
+  foods: FoodItem[]
+  /** Targets confirmed by the last weekly check-in. */
+  targets: (MacroTargets & { setOn: ISODate; basisTdee?: number; basisTrendWeight?: number }) | null
+  /** Goal phases, oldest first. */
+  goals: GoalEntry[]
+  settings: Settings
+  /** ms epoch of the last local mutation — last-writer-wins key for server sync. */
+  updatedAt: number
+}
+
+/** Device-local settings that must never travel to the sync server. */
+export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken'] as const satisfies readonly (keyof Settings)[]
+
+export const DEFAULT_SETTINGS: Settings = {
+  syncMode: 'local',
+  serverUrl: '/api',
+  syncToken: '',
+  goalRatePctPerWeek: 0,
+  proteinGPerKg: 2.2,
+  fatCalorieShare: 0.25,
+  algorithm: {},
+}
+
+export function createEmptyData(): AppData {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    initialized: false,
+    source: null,
+    profile: null,
+    startDate: null,
+    initialTdee: null,
+    initialTrendWeight: null,
+    days: {},
+    foodLogs: [],
+    foods: [],
+    targets: null,
+    goals: [],
+    settings: { ...DEFAULT_SETTINGS },
+    updatedAt: 0,
+  }
+}
+
+export function emptyDay(date: ISODate): DayLog {
+  return { date, scaleWeight: null, steps: null, calories: null, protein: null, carbs: null, fat: null, isPartial: false }
+}
+
+// ---------------------------------------------------------------- initialization paths
+
+export interface OnboardingInput extends Profile {
+  weightKg: number
+  goalRatePctPerWeek: number
+  date: ISODate
+}
+
+/** Path 1: fresh onboarding with a Mifflin-St Jeor start expenditure. */
+export function initFromOnboarding(base: AppData, input: OnboardingInput, now = Date.now()): AppData {
+  const { weightKg, goalRatePctPerWeek, date, ...profile } = input
+  const initialTdee = initialExpenditure({ ...profile, weightKg })
+  const settings = { ...base.settings, goalRatePctPerWeek }
+  return {
+    ...base,
+    initialized: true,
+    source: 'onboarding',
+    profile,
+    startDate: date,
+    initialTdee,
+    initialTrendWeight: null,
+    days: { [date]: { ...emptyDay(date), scaleWeight: weightKg } },
+    foodLogs: [],
+    foods: [],
+    targets: {
+      ...computeCoachedTargets({
+        currentBaseTdee: initialTdee,
+        currentTrendWeight: weightKg,
+        goalRatePctPerWeek,
+        proteinGPerKg: settings.proteinGPerKg,
+        fatCalorieShare: settings.fatCalorieShare,
+      }),
+      setOn: date,
+    },
+    goals: [{ start: date, end: null, startWeight: weightKg, rate: goalRatePctPerWeek, goalWeight: null }],
+    settings,
+    updatedAt: now,
+  }
+}
+
+/** Fallback start expenditure when an import has no Expenditure sheet: mean of the first 14 logged days. */
+function estimateInitialTdee(days: DayLog[]): number {
+  const cals = days.filter(hasValidCalories).slice(0, 14).map((d) => d.calories!)
+  return cals.length ? Math.round(cals.reduce((a, b) => a + b, 0) / cals.length) : 2500
+}
+
+/**
+ * Paths 2 & 3: TrackerApp import (browser) or local dev seed. Replaces all tracked data but keeps
+ * profile and settings, so it works both for first launch and for a re-import from Settings.
+ */
+export function initFromDataset(base: AppData, ds: ImportedDataset, source: DataSource, now = Date.now()): AppData {
+  const first = ds.days[0]
+  return {
+    ...base,
+    initialized: true,
+    source,
+    startDate: ds.meta.startDate,
+    initialTdee: first?.mfExpenditure ?? estimateInitialTdee(ds.days),
+    initialTrendWeight: first?.mfTrendWeight ?? null,
+    days: Object.fromEntries(ds.days.map((d) => [d.date, d])),
+    foodLogs: ds.foodLogs,
+    foods: ds.foods,
+    updatedAt: now,
+  }
+}
+
+// ---------------------------------------------------------------- mutations
+
+export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayLog, 'date'>>, now = Date.now()): AppData {
+  const day = { ...(data.days[date] ?? emptyDay(date)), ...patch, date }
+  const startDate = !data.startDate || date < data.startDate ? date : data.startDate
+  return { ...data, startDate, days: { ...data.days, [date]: day }, updatedAt: now }
+}
+
+// ---------------------------------------------------------------- derived values
+
+/** Contiguous daily grid from `startDate` to `end` (inclusive), filling unrecorded days. */
+export function buildDayGrid(data: Pick<AppData, 'days' | 'startDate'>, end: ISODate): DayLog[] {
+  if (!data.startDate || end < data.startDate) return []
+  return dateRange(data.startDate, end).map((d) => data.days[d] ?? emptyDay(d))
+}
+
+export interface DerivedSeries {
+  grid: DayLog[]
+  trendWeight: (number | null)[]
+  baseTdee: number[]
+  stepInformedTdee: number[]
+  /** Expenditure updated (true) or held (false) per day. */
+  updated: boolean[]
+  /** Unsmoothed window estimate per update day (for the uncertainty band). */
+  raw: (number | null)[]
+}
+
+/** Runs the weight-trend and expenditure engines over the stored data. */
+export function deriveSeries(data: AppData, end: ISODate): DerivedSeries {
+  const grid = buildDayGrid(data, end)
+  const trendWeight = computeTrendWeight(grid.map((d) => d.scaleWeight), { initialTrend: data.initialTrendWeight })
+  if (!grid.length || data.initialTdee == null) return { grid, trendWeight, baseTdee: [], stepInformedTdee: [], updated: [], raw: [] }
+  const { baseTdee, stepInformedTdee, updated, raw } = computeExpenditure(
+    {
+      trendWeight,
+      calories: grid.map((d) => (hasValidCalories(d) ? d.calories : null)),
+      steps: grid.map((d) => d.steps),
+      weighIns: grid.map((d) => d.scaleWeight != null),
+      initialTdee: data.initialTdee,
+    },
+    data.settings.algorithm,
+  )
+  return { grid, trendWeight, baseTdee, stepInformedTdee, updated, raw }
+}
+
+// ---------------------------------------------------------------- backup / sync payloads
+
+/** Strips device-local settings (sync mode, server URL, token) before data leaves this device. */
+export function toPortable(data: AppData): AppData {
+  const settings = { ...data.settings }
+  for (const k of DEVICE_LOCAL_SETTINGS) delete (settings as Partial<Settings>)[k]
+  return { ...data, settings: settings as Settings }
+}
+
+/** Accepts a backup/remote payload while keeping this device's sync configuration. */
+export function fromPortable(local: AppData, incoming: AppData): AppData {
+  if (!isAppData(incoming)) throw new Error('Not an openMacro state payload')
+  const deviceSettings = Object.fromEntries(DEVICE_LOCAL_SETTINGS.map((k) => [k, local.settings[k]]))
+  return {
+    ...createEmptyData(),
+    ...incoming,
+    settings: { ...DEFAULT_SETTINGS, ...incoming.settings, ...deviceSettings },
+  }
+}
+
+export function isAppData(x: unknown): x is AppData {
+  if (!x || typeof x !== 'object') return false
+  const o = x as Partial<AppData>
+  return o.schemaVersion === SCHEMA_VERSION && typeof o.updatedAt === 'number' && !!o.days && typeof o.days === 'object'
+}

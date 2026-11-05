@@ -1,0 +1,323 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { DetailChart, Sparkline } from '../components/charts'
+import { MonthList } from '../components/MonthList'
+import { IconArrowDown, IconArrowRight, IconArrowUp, IconAxis, IconBack, IconBurger, IconChevron, IconScale } from '../components/icons'
+import { aggregateAny, aggregateMean, bucketDates, interpolateGaps, RANGES, rangeStart, type Buckets, type Granularity, type RangeKey } from '../lib/analytics'
+import { DEFAULT_EXPENDITURE_PARAMS } from '../lib/expenditure'
+import { fmt0, fmt1, formatDate, kg1, signed } from '../lib/format'
+import { CHANGE_WINDOWS, changeOver, expenditureBand, holdingStatus, rangeSummary, weightInsights } from '../lib/insights'
+import type { ISODate } from '../lib/types'
+import { useSeries } from '../store/selectors'
+import { useStore } from '../store/useStore'
+import { useUI } from '../store/useUI'
+
+
+
+export function Screen({ title, children }: { title: string; children: ReactNode }) {
+  const closeDetail = useUI((s) => s.closeDetail)
+  return (
+    <div className="min-h-dvh pb-28">
+      <header className="pt-safe sticky top-0 z-20 bg-bg">
+        <div className="mx-auto flex max-w-xl items-center px-2 py-3">
+          <button className="rounded-full p-2" onClick={closeDetail} aria-label="Back"><IconBack width={26} height={26} /></button>
+          <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{title}</h1>
+        </div>
+      </header>
+      <main className="mx-auto max-w-xl">{children}</main>
+    </div>
+  )
+}
+
+function Header({ label, value, unit, diff, sub, right }: { label: [string, string]; value: string; unit: string; diff: string; sub: string; right?: ReactNode }) {
+  return (
+    <div className="px-5 pb-2">
+      <div className="grid grid-cols-[1fr_1fr_auto] items-start">
+        <div>
+          <div className="text-[15px] text-muted">{label[0]}</div>
+          <div className="text-[34px] font-semibold leading-tight tabular-nums">{value}<span className="ml-1 text-base font-normal">{unit}</span></div>
+        </div>
+        <div>
+          <div className="text-[15px] text-muted">{label[1]}</div>
+          <div className="text-[34px] font-semibold leading-tight tabular-nums">{diff}<span className="ml-1 text-base font-normal">{unit}</span></div>
+        </div>
+        {right}
+      </div>
+      <div className="mt-1 text-[15px] text-muted">{sub}</div>
+    </div>
+  )
+}
+
+const GRANULARITY: { key: Granularity; short: string; label: string }[] = [
+  { key: 'D', short: 'D', label: 'Day' },
+  { key: 'W', short: 'W', label: 'Week' },
+  { key: 'M', short: 'M', label: 'Month' },
+]
+
+/** Range chips + day/week/month menu (native select: works well on touch devices). */
+function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
+  return (
+    <div className="mx-4 mt-3 flex gap-2">
+      <div className="flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Range">
+        {RANGES.map((r) => (
+          <button key={r.key} role="radio" aria-checked={c.range === r.key} onClick={() => c.setRange(r.key)}
+            className={`flex-1 rounded-full py-2 text-[15px] font-medium ${c.range === r.key ? 'bg-text text-bg' : 'text-text'}`}>
+            {r.key}
+          </button>
+        ))}
+      </div>
+      <label className="relative flex items-center gap-1 rounded-full bg-surface-2 px-4 text-[15px] font-medium">
+        {GRANULARITY.find((g) => g.key === c.granularity)!.short}
+        <IconChevron width={14} height={14} className="rotate-90" />
+        <select className="absolute inset-0 cursor-pointer opacity-0" value={c.granularity} aria-label="Group by"
+          onChange={(e) => c.setGranularity(e.target.value as Granularity)}>
+          {GRANULARITY.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+        </select>
+      </label>
+    </div>
+  )
+}
+
+function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
+  return (
+    <button onClick={() => c.setAxis(c.axis === 'fit' ? 'expanded' : 'fit')} aria-pressed={c.axis === 'expanded'}
+      aria-label={c.axis === 'fit' ? 'Expand axis' : 'Fit axis'}
+      className={`mt-2 grid h-12 w-12 place-items-center rounded-full ${c.axis === 'expanded' ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+      <IconAxis />
+    </button>
+  )
+}
+
+/** Label of a chart point for the hover header. */
+function bucketLabel(date: ISODate, g: Granularity): string {
+  if (g === 'M') return formatDate(date, 'month')
+  if (g === 'W') return `Week of ${formatDate(date, 'medium')}`
+  return formatDate(date, 'medium')
+}
+
+function Card({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="mx-4 rounded-2xl bg-surface p-4">
+      {title && <h3 className="mb-2 text-lg font-semibold">{title}</h3>}
+      {children}
+    </section>
+  )
+}
+
+function Direction({ v, threshold, color }: { v: number | null; threshold: number; color: string }) {
+  if (v == null) return <span className="text-muted">–</span>
+  const [Icon, text] = Math.abs(v) < threshold ? [IconArrowRight, 'No change'] : v < 0 ? [IconArrowDown, 'Decrease'] : [IconArrowUp, 'Increase']
+  return <span className="flex items-center gap-1.5 text-[14px]"><Icon width={16} height={16} style={{ color }} />{text}</span>
+}
+
+function ChangesCard({ title, values, color, unit, threshold, fmt }: {
+  title: string; values: (number | null)[]; color: string; unit: string; threshold: number; fmt(n: number): string
+}) {
+  return (
+    <Card title={title}>
+      <div className="divide-y divide-line">
+        {CHANGE_WINDOWS.map((d) => {
+          const c = changeOver(values, d)
+          return (
+            <div key={d} className="grid grid-cols-[64px_64px_1fr_auto] items-center gap-3 py-2.5 text-[15px]">
+              <span className="text-muted">{d}-day</span>
+              <div className="min-w-0 overflow-hidden"><Sparkline values={values.slice(-d - 1)} color={color} height={24} fill /></div>
+              <span className="font-semibold tabular-nums">{c == null ? '–' : `${signed(Math.abs(c) < threshold ? 0 : c, fmt)} ${unit}`}</span>
+              <Direction v={c} threshold={threshold} color={color} />
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
+
+/** "Data Sources" card linking to the data managers. */
+function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] }) {
+  const openDetail = useUI((s) => s.openDetail)
+  const rows = { nutrition: [IconBurger, 'Nutrition Data'], weights: [IconScale, 'Scale Weight'] } as const
+  return (
+    <div>
+      <h3 className="mx-5 mb-2 text-xl font-semibold">Data Sources</h3>
+      <section className="mx-4 divide-y divide-line rounded-2xl bg-surface">
+        {sources.map((k) => {
+          const [Icon, label] = rows[k]
+          return (
+            <button key={k} onClick={() => openDetail(k)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left active:bg-surface-2">
+              <Icon width={22} height={22} />
+              <span className="flex-1"><span className="block text-[15px] font-medium">{label}</span><span className="block text-sm text-muted">Manage data</span></span>
+              <IconChevron width={18} height={18} className="text-muted" />
+            </button>
+          )
+        })}
+      </section>
+    </div>
+  )
+}
+
+function Tile({ value, unit, title, text }: { value: string; unit?: string; title: string; text: string }) {
+  return (
+    <div className="flex gap-4 py-3">
+      <div className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-xl bg-surface-2 text-center">
+        <div><div className="text-2xl font-semibold tabular-nums">{value}</div>{unit && <div className="text-xs text-muted">{unit}</div>}</div>
+      </div>
+      <div>
+        <div className="text-lg font-semibold">{title}</div>
+        <p className="text-sm text-muted">{text}</p>
+      </div>
+    </div>
+  )
+}
+
+/** Daily values, newest first, under month headings. */
+function DailyList({ rows }: { rows: { date: ISODate; value: string; right: ReactNode }[] }) {
+  return (
+    <MonthList rows={rows} render={(r) => (
+      <div key={r.date} className="flex items-center justify-between px-4 py-3">
+        <div>
+          <div className="text-[16px] font-medium tabular-nums">{r.value}</div>
+          <div className="text-sm text-muted">{formatDate(r.date, 'weekday')}</div>
+        </div>
+        <div className="text-sm">{r.right}</div>
+      </div>
+    )} />
+  )
+}
+
+function useChartControls(length: number) {
+  const [range, setRange] = useState<RangeKey>('1M')
+  const [granularity, setGranularity] = useState<Granularity>('D')
+  const [axis, setAxis] = useState<'fit' | 'expanded'>('fit')
+  const start = rangeStart(length, range)
+  return { range, setRange, start, granularity, setGranularity, axis, setAxis }
+}
+
+const useBuckets = (dates: ISODate[], g: Granularity): Buckets => useMemo(() => bucketDates(dates, g), [dates, g])
+
+export function ExpenditureDetail() {
+  const s = useSeries()
+  const algorithm = useStore((st) => st.settings.algorithm)
+  const c = useChartControls(s.grid.length)
+  const { start, granularity: g } = c
+  const [hover, setHover] = useState<number | null>(null)
+  const band = useMemo(() => expenditureBand(s.baseTdee, s.raw, s.updated), [s])
+  const dailyValues = s.baseTdee.slice(start)
+  const dailyDates = s.grid.slice(start).map((d) => d.date)
+  const sum = rangeSummary(dailyValues)
+  // Chart points: per day, or averaged per week / month ("updated" if any day in the bucket updated).
+  const b = useBuckets(dailyDates, g)
+  const dates = b.dates
+  const values = aggregateMean(dailyValues, b).map((v) => (v == null ? null : Math.round(v)))
+  const updated = aggregateAny(s.updated.slice(start), b)
+  const bandLo = aggregateMean(band.slice(start).map((x) => x.lo), b)
+  const bandHi = aggregateMean(band.slice(start).map((x) => x.hi), b)
+  const chartBand = bandLo.map((lo, i) => ({ lo: lo ?? 0, hi: bandHi[i] ?? 0 }))
+  const holding = s.updated.length > 0 && !s.updated.at(-1)
+  const hs = holdingStatus(s.grid, { ...DEFAULT_EXPENDITURE_PARAMS, ...algorithm })
+
+  const rows = useMemo(() => s.baseTdee.map((v, i) => ({
+    date: s.grid[i].date,
+    value: `${fmt0(v)} kcal`,
+    right: s.updated[i]
+      ? <span className="flex items-center gap-1.5 text-tdee"><span className="h-2.5 w-2.5 rounded-full border-2 border-tdee" />{signed(v - (s.baseTdee[i - 1] ?? v), fmt0)} kcal</span>
+      : <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 border-2 border-tdee" />Holding</span>,
+  })).reverse(), [s])
+
+  return (
+    <Screen title="Expenditure">
+      {hover != null && dates[hover] ? (
+        <Header label={['Expenditure', 'Status']} value={fmt0(values[hover])} unit="kcal" diff={updated[hover] ? 'Update' : 'Holding'}
+          sub={bucketLabel(dates[hover], g)} right={<AxisButton c={c} />} />
+      ) : (
+        <Header label={['Average', 'Difference']} value={sum ? fmt0(sum.average) : '–'} unit="kcal"
+          diff={sum ? signed(Math.round(sum.difference), fmt0) : '–'} right={<AxisButton c={c} />}
+          sub={dailyDates.length ? `${formatDate(dailyDates[0], 'medium')} – ${formatDate(dailyDates.at(-1)!, 'medium')}` : ''} />
+      )}
+      <DetailChart dates={dates} band={chartBand} format={fmt0} minSpan={100} onHover={setHover} axis={c.axis} granularity={g}
+        main={{ values, color: 'var(--color-tdee)', marker: (i) => (updated[i] ? 'hollow' : 'square') }} />
+      <ChartControls c={c} />
+      <div className="mx-4 mt-6 flex justify-around rounded-2xl bg-surface px-3 py-4 text-[15px]">
+        <span className="flex items-center gap-2"><span className="h-3 w-5 rounded-sm bg-tdee/40" />Range of uncertainty</span>
+        <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full border-2 border-tdee" />Expenditure</span>
+        <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 border-2 border-tdee" />Holding</span>
+      </div>
+      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">Insights & Data</h2>
+      <div className="space-y-4">
+        <ChangesCard title="Expenditure Change" values={s.baseTdee} color="var(--color-tdee)" unit="kcal" threshold={1} fmt={fmt0} />
+        <DataSources sources={['nutrition', 'weights']} />
+        <Card>
+          <Tile value={fmt0(s.baseTdee.at(-1))} unit="kcal" title="Current Expenditure" text="Your latest estimate of daily energy expenditure, based on trend weight and nutrition data." />
+          <Tile value={holding ? 'Holding' : 'Update'} title="Current Strategy"
+            text={holding
+              ? `Holding protects the estimate from insufficient data. An update needs at least ${hs.needNutrition} days with nutrition data in the last ${hs.windowDays} days (currently ${hs.nutritionDays}) and ${hs.needWeighIns} weigh-in (currently ${hs.weighIns}), plus ${hs.needLong} logged days within ${hs.longWindow} days (currently ${hs.loggedLong}).`
+              : 'The estimate is adjusted daily based on your latest data.'} />
+        </Card>
+        <DailyList rows={rows} />
+      </div>
+    </Screen>
+  )
+}
+
+export function WeightDetail() {
+  const s = useSeries()
+  const c = useChartControls(s.grid.length)
+  const { start, granularity: g } = c
+  const [hover, setHover] = useState<number | null>(null)
+  const dailyTrend = s.trendWeight.slice(start)
+  const dailyDates = s.grid.slice(start).map((d) => d.date)
+  const sum = rangeSummary(dailyTrend)
+  const ins = weightInsights(s.trendWeight)
+  const deficit = ins ? Math.round(ins.dailyEnergyBalance) : null
+  const b = useBuckets(dailyDates, g)
+  const dates = b.dates
+  const trend = aggregateMean(dailyTrend, b)
+  // Mean of the actual weigh-ins per bucket; drawn as a continuous line between them (like the reference UI).
+  const scale = aggregateMean(s.grid.slice(start).map((d) => d.scaleWeight), b)
+  const scaleLine = interpolateGaps(scale)
+
+  const rows = useMemo(() => s.trendWeight.map((v, i) => {
+    const prev = s.trendWeight[i - 1]
+    const d = v != null && prev != null ? Math.round((v - prev) * 10) / 10 : 0
+    return {
+      date: s.grid[i].date,
+      value: v != null ? `${fmt1(v)} kg` : '–',
+      right: <Direction v={d} threshold={0.05} color="var(--color-trend)" />,
+    }
+  }).reverse(), [s])
+
+  return (
+    <Screen title="Weight Trend">
+      {hover != null && dates[hover] ? (
+        <Header label={['Trend', 'Scale']} value={trend[hover] != null ? kg1(trend[hover]) : '–'} unit="kg"
+          diff={scale[hover] != null ? kg1(scale[hover]) : '–'} sub={bucketLabel(dates[hover], g)} right={<AxisButton c={c} />} />
+      ) : (
+        <Header label={['Average', 'Difference']} value={sum ? kg1(sum.average) : '–'} unit="kg"
+          diff={sum ? signed(Math.round(sum.difference * 10) / 10, kg1) : '–'} right={<AxisButton c={c} />}
+          sub={dailyDates.length ? `${formatDate(dailyDates[0], 'medium')} – ${formatDate(dailyDates.at(-1)!, 'medium')}` : ''} />
+      )}
+      <DetailChart dates={dates} format={(v) => fmt1(v)} minSpan={1} onHover={setHover} axis={c.axis} granularity={g}
+        secondary={{ values: scaleLine, color: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)', width: 2 }}
+        main={{ values: trend, color: 'var(--color-trend)', marker: () => 'hollow', width: 2 }} />
+      <ChartControls c={c} />
+      <div className="mx-4 mt-6 flex justify-around rounded-2xl bg-surface px-3 py-4 text-[15px]">
+        <span className="flex items-center gap-2"><span className="h-0.5 w-5 rounded" style={{ background: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)' }} />Scale weight</span>
+        <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full border-2 border-trend" />Trend weight</span>
+      </div>
+      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">Insights & Data</h2>
+      <div className="space-y-4">
+        <ChangesCard title="Weight Change" values={s.trendWeight} color="var(--color-trend)" unit="kg" threshold={0.05} fmt={fmt1} />
+        <DataSources sources={['weights']} />
+        {ins && (
+          <Card>
+            <Tile value={fmt1(ins.current)} unit="kg" title="Current Weight" text="Estimate of your true weight, smoothed for daily fluctuations." />
+            <Tile value={signed(Math.round(ins.weeklyChange * 100) / 100, (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} unit="kg per week"
+              title="Weekly Change" text="Typical weekly weight change over the last three weeks." />
+            <Tile value={deficit != null ? signed(deficit, fmt0) : '–'} unit="kcal per day" title={deficit != null && deficit > 0 ? 'Energy Surplus' : 'Energy Deficit'}
+              text="Estimated average daily deficit or surplus, derived from your weight change over the last three weeks." />
+            <Tile value={fmt1(ins.projection30)} unit="kg" title="30-Day Projection" text="Your projected weight in 30 days at the current rate." />
+          </Card>
+        )}
+        <DailyList rows={rows} />
+      </div>
+    </Screen>
+  )
+}

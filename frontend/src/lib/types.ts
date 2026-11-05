@@ -1,0 +1,95 @@
+/** ISO calendar date, `YYYY-MM-DD`. */
+export type ISODate = string
+
+/** One row of the contiguous daily grid. `null` always means "not recorded". */
+export interface DayLog {
+  date: ISODate
+  scaleWeight: number | null
+  fatPercent?: number | null
+  steps: number | null
+  calories: number | null
+  protein: number | null
+  carbs: number | null
+  fat: number | null
+  /** 0 < calories < 800: excluded from expenditure updates unless `markedComplete`. */
+  isPartial: boolean
+  markedComplete?: boolean
+  /** User says the day is incomplete (e.g. unlogged meal): never feeds the expenditure model. */
+  markedIncomplete?: boolean
+  /** Reference values from a TrackerApp export (only present for imported data). */
+  mfTrendWeight?: number | null
+  mfExpenditure?: number | null
+}
+
+export interface Nutrients {
+  calories: number | null
+  protein: number | null
+  carbs: number | null
+  fat: number | null
+  alcohol?: number | null
+  fiber?: number | null
+}
+
+export interface FoodLogEntry extends Nutrients {
+  id: string
+  /** Catalog item this entry was logged from (absent for imported logs and quick adds). */
+  foodId?: string
+  date: ISODate
+  /** `HH:MM`, 24h. */
+  time: string | null
+  foodName: string
+  servingSize: string | null
+  servingQty: number | null
+  servingWeightG: number | null
+  /** Any further nutrient columns, keyed by their export header (e.g. `"Sodium (mg)"`). */
+  micros: Record<string, number>
+}
+
+/** A unit an amount can be logged in: `grams` is the weight of ONE unit (TrackerApp "Serving Weight"). */
+export interface Portion { label: string; grams: number }
+
+export interface FoodItem {
+  id: string
+  name: string
+  logCount: number
+  lastLogged: ISODate
+  isQuickAdd?: boolean
+  barcode?: string
+  brand?: string
+  source?: 'TrackerApp' | 'custom' | 'recipe' | 'openfoodfacts'
+  per100g?: Nutrients
+  /** Further nutrients per 100 g, keyed like FoodLogEntry.micros (e.g. "Sodium (mg)"). */
+  micros100g?: Record<string, number>
+  defaultServing?: { label: string | null; qty: number | null; grams: number }
+  /** Selectable units besides grams, e.g. { label: "Scheibe", grams: 37.5 } or { label: "ml", grams: 0.92 }. */
+  portions?: Portion[]
+  /** Recipes only: ingredients the per-100 g values were computed from (qty + unit as entered, for editing). */
+  ingredients?: { foodId: string; name: string; grams: number; qty?: number; unit?: string }[]
+  /** Recipes only: number of servings the whole recipe makes, and its total (cooked) weight. */
+  recipeServings?: number
+  recipeWeightG?: number
+  /** Pinned to the top of the catalog search. */
+  favorite?: boolean
+}
+
+export interface SeedMeta {
+  generatedAt?: string
+  sources: string[]
+  cutoffDate: ISODate | null
+  startDate: ISODate
+  endDate: ISODate
+  dayCount: number
+  foodLogCount: number
+  foodCount: number
+  stepsNulled?: number
+  partialDays?: number
+}
+
+/** Shape of `local_seed.json` and of the in-browser importer's result. */
+export interface ImportedDataset {
+  version: 1
+  meta: SeedMeta
+  days: DayLog[]
+  foodLogs: FoodLogEntry[]
+  foods: FoodItem[]
+}

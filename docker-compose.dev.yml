@@ -1,0 +1,79 @@
+# Development stack: everything runs inside Linux containers (no native Windows binaries needed).
+#
+#   docker compose -f docker-compose.dev.yml up            # http :5173, https :5443 (camera), sync API :8787
+#   docker compose -f docker-compose.dev.yml run --rm frontend npm test
+#   docker compose -f docker-compose.dev.yml run --rm api npm test
+#
+# node_modules live in named volumes so Linux binaries never mix with a host (Windows) install.
+
+x-node: &node
+  image: node:22-bookworm-slim
+  init: true
+  # Come back automatically when Docker Desktop starts (e.g. after a reboot).
+  restart: unless-stopped
+  environment:
+    # Bind mounts from Windows do not emit inotify events → poll for changes.
+    CHOKIDAR_USEPOLLING: "1"
+    VITE_POLL: "1"
+
+services:
+  frontend:
+    <<: *node
+    working_dir: /app/frontend
+    volumes:
+      - ./frontend:/app/frontend
+      - ./data_raw:/app/data_raw:ro
+      - ./api:/app/api:ro # end-to-end sync tests start the real server
+      - frontend_node_modules:/app/frontend/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "1"
+      VITE_POLL: "1"
+      VITE_API_PROXY: http://api:8787
+    # Plain HTTP, no certificate warning: http://localhost:5173 (PC) or http://<PC-IP>:5173 (phone).
+    ports:
+      - "5173:5173"
+    command: >
+      sh -c 'h=$$(sha1sum package-lock.json | cut -c1-40);
+             [ "$$(cat node_modules/.lockhash 2>/dev/null)" = "$$h" ] ||
+             { npm install --no-audit --no-fund && echo "$$h" > node_modules/.lockhash; };
+             exec npm run dev -- --host 0.0.0.0'
+    depends_on:
+      - api
+
+  # Second dev server with self-signed HTTPS → https://<PC-IP>:5443 on the phone.
+  # Only needed for the camera / barcode scanner (requires a secure context); accept the warning once.
+  frontend-https:
+    <<: *node
+    working_dir: /app/frontend
+    volumes:
+      - ./frontend:/app/frontend
+      - frontend_node_modules:/app/frontend/node_modules
+    environment:
+      CHOKIDAR_USEPOLLING: "1"
+      VITE_POLL: "1"
+      VITE_API_PROXY: http://api:8787
+      VITE_HTTPS: "1"
+    ports:
+      - "5443:5173"
+    # Reuses the dependencies installed by `frontend`.
+    command: sh -c 'until [ -f node_modules/.lockhash ]; do sleep 2; done; exec npx vite --host 0.0.0.0'
+    depends_on:
+      - frontend
+
+  api:
+    <<: *node
+    working_dir: /app/api
+    volumes:
+      - ./api:/app/api
+      - ./data:/app/data
+    environment:
+      PORT: "8787"
+      DATA_DIR: /app/data
+      # SYNC_TOKEN: change-me     # optional Bearer token
+      # CORS_ORIGIN: "*"
+    ports:
+      - "8787:8787"
+    command: node --watch server.js
+
+volumes:
+  frontend_node_modules:

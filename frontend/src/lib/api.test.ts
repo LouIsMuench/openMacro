@@ -1,0 +1,173 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { checkServer, createSyncer, fetchRemoteState, pushRemoteState, stateEndpoint, type SyncConfig, type SyncStatus } from './api'
+import { createEmptyData, initFromOnboarding, type AppData } from './appState'
+
+const LOCAL: SyncConfig = { syncMode: 'local', serverUrl: '/api', syncToken: '' }
+const SERVER: SyncConfig = { syncMode: 'server', serverUrl: 'http://pi:8787/api/', syncToken: 'tok' }
+
+function data(updatedAt: number): AppData {
+  return {
+    ...initFromOnboarding(createEmptyData(), {
+      sex: 'female', ageYears: 28, heightCm: 168, weightKg: 62, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01',
+    }),
+    updatedAt,
+  }
+}
+
+const json = (status: number, body?: unknown) =>
+  new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+describe('local mode makes zero network calls', () => {
+  it('fetch/push return early', async () => {
+    const f = vi.fn<typeof fetch>()
+    expect(await fetchRemoteState(LOCAL, f)).toBeNull()
+    expect(await pushRemoteState(LOCAL, data(1), {}, f)).toEqual({ status: 'skipped' })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('the syncer never fetches, even after many changes', async () => {
+    vi.useFakeTimers()
+    const f = vi.fn<typeof fetch>()
+    const statuses: SyncStatus[] = []
+    const s = createSyncer({ getConfig: () => LOCAL, getData: () => data(5), applyRemote: vi.fn(), onStatus: (x) => statuses.push(x), fetchImpl: f })
+    await s.pullOnBoot()
+    for (let i = 0; i < 10; i++) s.schedule()
+    await vi.runAllTimersAsync()
+    await s.flush()
+    expect(f).not.toHaveBeenCalled()
+    expect(statuses.every((x) => x.state === 'local')).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it('also treats server mode with an empty URL as local', async () => {
+    const f = vi.fn<typeof fetch>()
+    await fetchRemoteState({ ...SERVER, serverUrl: '  ' }, f)
+    expect(f).not.toHaveBeenCalled()
+  })
+})
+
+describe('server mode HTTP calls', () => {
+  it('GETs {serverUrl}/state with the bearer token', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json(200, data(7)))
+    const remote = await fetchRemoteState(SERVER, f)
+    expect(remote?.updatedAt).toBe(7)
+    const [url, init] = f.mock.calls[0]
+    expect(url).toBe('http://pi:8787/api/state')
+    expect((init!.headers as Record<string, string>).Authorization).toBe('Bearer tok')
+  })
+
+  it('maps 404 to null and other errors to SyncError', async () => {
+    expect(await fetchRemoteState(SERVER, vi.fn<typeof fetch>().mockResolvedValue(json(404, {})))).toBeNull()
+    await expect(fetchRemoteState(SERVER, vi.fn<typeof fetch>().mockResolvedValue(json(401, {})))).rejects.toThrow(/401/)
+    await expect(fetchRemoteState(SERVER, vi.fn<typeof fetch>().mockResolvedValue(json(200, { nope: 1 })))).rejects.toThrow(/invalid/)
+  })
+
+  it('POSTs portable state (no sync token in the body) and handles 409', async () => {
+    const local = data(10)
+    local.settings = { ...local.settings, syncMode: 'server', syncToken: 'tok' }
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json(200, { ok: true }))
+    expect(await pushRemoteState(SERVER, local, {}, f)).toEqual({ status: 'ok' })
+    const [, init] = f.mock.calls[0]
+    expect(init!.method).toBe('POST')
+    expect(String(init!.body)).not.toContain('tok')
+
+    const conflict = vi.fn<typeof fetch>().mockResolvedValue(json(409, { error: 'conflict', state: data(99) }))
+    const r = await pushRemoteState(SERVER, local, {}, conflict)
+    expect(r.status === 'conflict' && r.remote.updatedAt).toBe(99)
+  })
+
+  it('checkServer reports reachability and token problems', async () => {
+    const ok = vi.fn<typeof fetch>().mockResolvedValueOnce(json(200, { ok: true })).mockResolvedValueOnce(json(404, {}))
+    expect(await checkServer(SERVER, ok)).toEqual({ ok: true, hasState: false })
+    expect(ok.mock.calls[0][0]).toBe('http://pi:8787/api/health')
+    const denied = vi.fn<typeof fetch>().mockResolvedValueOnce(json(200, { ok: true })).mockResolvedValueOnce(json(401, {}))
+    expect(await checkServer(SERVER, denied)).toEqual({ ok: false, error: 'Token rejected (401)' })
+    expect(await checkServer(SERVER, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))).toEqual({ ok: false, error: 'Failed to fetch' })
+  })
+
+  it('normalizes trailing slashes in the endpoint', () => {
+    expect(stateEndpoint({ ...SERVER, serverUrl: '/api//' })).toBe('/api/state')
+  })
+})
+
+describe('syncer in server mode', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  /** Minimal in-memory fake of api/server.js semantics. */
+  function fakeServer(initial: AppData | null = null) {
+    let stored = initial
+    const f = vi.fn<typeof fetch>(async (_url, init) => {
+      if (!init?.method || init.method === 'GET') return stored ? json(200, stored) : json(404, {})
+      const body = JSON.parse(String(init.body)) as AppData
+      if (stored && stored.updatedAt > body.updatedAt) return json(409, { error: 'conflict', state: stored })
+      stored = body
+      return json(200, { ok: true })
+    })
+    return { f, get stored() { return stored }, posts: () => f.mock.calls.filter(([, i]) => i?.method === 'POST').length }
+  }
+
+  it('debounces many changes into one push', async () => {
+    const srv = fakeServer()
+    let local = data(1)
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => local, applyRemote: vi.fn(), fetchImpl: srv.f, debounceMs: 1000 })
+    for (let i = 2; i <= 6; i++) {
+      local = { ...local, updatedAt: i }
+      s.schedule()
+      await vi.advanceTimersByTimeAsync(200)
+    }
+    expect(srv.posts()).toBe(0)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(srv.posts()).toBe(1)
+    expect(srv.stored?.updatedAt).toBe(6)
+    await s.flush() // nothing new → no extra request
+    expect(srv.posts()).toBe(1)
+  })
+
+  it('pullOnBoot adopts newer server state', async () => {
+    const srv = fakeServer(data(50))
+    const apply = vi.fn()
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), applyRemote: apply, fetchImpl: srv.f })
+    await s.pullOnBoot()
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ updatedAt: 50 }))
+    expect(srv.posts()).toBe(0)
+  })
+
+  it('pullOnBoot pushes newer local state (and when the server is empty)', async () => {
+    const srv = fakeServer(data(5))
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), applyRemote: vi.fn(), fetchImpl: srv.f })
+    await s.pullOnBoot()
+    expect(srv.stored?.updatedAt).toBe(10)
+
+    const empty = fakeServer()
+    await createSyncer({ getConfig: () => SERVER, getData: () => data(3), applyRemote: vi.fn(), fetchImpl: empty.f }).pullOnBoot()
+    expect(empty.stored?.updatedAt).toBe(3)
+  })
+
+  it('a fresh device adopts server data even if its own clock is ahead', async () => {
+    const srv = fakeServer(data(5))
+    const apply = vi.fn()
+    const fresh = { ...createEmptyData(), updatedAt: 999 }
+    await createSyncer({ getConfig: () => SERVER, getData: () => fresh, applyRemote: apply, fetchImpl: srv.f }).pullOnBoot()
+    expect(apply).toHaveBeenCalledOnce()
+  })
+
+  it('adopts the server copy on a 409 conflict', async () => {
+    const srv = fakeServer(data(100))
+    const apply = vi.fn()
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(20), applyRemote: apply, fetchImpl: srv.f })
+    await s.flush()
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ updatedAt: 100 }))
+  })
+
+  it('reports errors and retries on the next flush', async () => {
+    const f = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(json(200, { ok: true }))
+    const statuses: SyncStatus[] = []
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(1), applyRemote: vi.fn(), onStatus: (x) => statuses.push(x), fetchImpl: f })
+    await s.flush()
+    expect(statuses.at(-1)).toMatchObject({ state: 'error', error: 'Failed to fetch' })
+    await s.flush()
+    expect(statuses.at(-1)?.state).toBe('synced')
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+})

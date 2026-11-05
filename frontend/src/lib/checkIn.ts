@@ -1,0 +1,64 @@
+import { deriveSeries, type AppData } from './appState'
+import { computeCoachedTargets } from './coachedProgram'
+import { latestBasis } from './progress'
+import type { ISODate } from './types'
+
+/** Pure Coached Mode goal presets (rate = % body weight per week). */
+export type GoalType = 'cut' | 'maintain' | 'bulk'
+export const GOALS: Record<GoalType, { label: string; min: number; max: number; default: number; step: number }> = {
+  cut: { label: 'Cut', min: -1.5, max: -0.1, default: -0.5, step: 0.05 },
+  maintain: { label: 'Maintain', min: 0, max: 0, default: 0, step: 0 },
+  bulk: { label: 'Bulk', min: 0.05, max: 1, default: 0.25, step: 0.05 },
+}
+
+export const goalTypeOf = (rate: number): GoalType => (rate < 0 ? 'cut' : rate > 0 ? 'bulk' : 'maintain')
+
+export function clampGoalRate(type: GoalType, rate: number): number {
+  const g = GOALS[type]
+  return Math.round(Math.min(g.max, Math.max(g.min, rate)) * 100) / 100
+}
+
+/** Latest expenditure + trend weight the targets are based on. */
+export function checkInBasis(data: AppData, today: ISODate): { tdee: number; trendWeight: number } | null {
+  return latestBasis(deriveSeries(data, today))
+}
+
+/** Starts a new goal phase: closes the open one at the current trend weight and sets the new rate. */
+export function startGoal(data: AppData, { rate, goalWeight }: { rate: number; goalWeight: number | null }, today: ISODate, now = Date.now()): AppData {
+  const current = checkInBasis(data, today)?.trendWeight
+  const goals = data.goals.map((g) => (g.end == null ? { ...g, end: today, ...(current != null ? { endWeight: current } : {}) } : g))
+  const startWeight = current ?? data.goals.at(-1)?.startWeight ?? 0
+  return {
+    ...data,
+    goals: [...goals, { start: today, end: null, startWeight, rate, goalWeight }],
+    settings: { ...data.settings, goalRatePctPerWeek: rate },
+    updatedAt: now,
+  }
+}
+
+/** Edits the open goal phase in place (rate / goal weight) without starting a new phase. */
+export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeight?: number | null }, now = Date.now()): AppData {
+  let idx = -1
+  data.goals.forEach((g, i) => { if (g.end == null) idx = i })
+  const goals = idx < 0 ? data.goals : data.goals.map((g, i) => (i === idx ? { ...g, ...patch } : g))
+  return {
+    ...data,
+    goals,
+    settings: patch.rate != null ? { ...data.settings, goalRatePctPerWeek: patch.rate } : data.settings,
+    updatedAt: now,
+  }
+}
+
+/** Weekly check-in: recompute uniform daily targets from the current expenditure and trend weight. */
+export function performCheckIn(data: AppData, today: ISODate, now = Date.now()): AppData {
+  const basis = checkInBasis(data, today)
+  if (!basis) return data
+  const t = computeCoachedTargets({
+    currentBaseTdee: basis.tdee,
+    currentTrendWeight: basis.trendWeight,
+    goalRatePctPerWeek: data.settings.goalRatePctPerWeek,
+    proteinGPerKg: data.settings.proteinGPerKg,
+    fatCalorieShare: data.settings.fatCalorieShare,
+  })
+  return { ...data, targets: { ...t, setOn: today, basisTdee: basis.tdee, basisTrendWeight: basis.trendWeight }, updatedAt: now }
+}

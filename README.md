@@ -1,0 +1,156 @@
+# openMacro
+
+**Local-first nutrition, weight-trend & adaptive expenditure (TDEE) coaching — as an installable PWA.**
+Inspired by TrackerApp's coaching approach, without AI/photo logging and without workouts.
+Open source, no account, no tracking: your data stays in your browser.
+
+- 📈 **Weight trend** – EWMA trend weight (α = 0.10) with linear interpolation over missing weigh-ins
+- 🔥 **Adaptive expenditure** – Expenditure Engine V3 learns your real TDEE from logged calories + trend weight, optionally with *step-informed* daily feedforward
+- 🎯 **Coached macros** – Cut / Maintain / Bulk at a chosen rate (% body weight per week), protein per kg trend weight, fat share; weekly check-in updates your targets
+- 🕒 **24h timeline** – hourly slots, tap to edit amounts, drag & drop entries between hours (long press), copy / move / paste hours or whole days; deletes and moves can be undone
+- 📷 **Barcode scanner** – native Android `BarcodeDetector` with ZXing fallback; looks products up directly on [Open Food Facts](https://world.openfoodfacts.org) and caches them locally
+- ⚡ **Quick Add**, catalog search (favorites first, then by usage), food pages with nutrient breakdown and impact on targets, a multi-add plate that survives closing the logger, custom foods and a recipe builder (servings, cooked weight, explode into ingredients)
+- 📊 **Dashboard** – weekly nutrition, 30-day energy balance and daily nutrition, insight cards, nutrients and body metrics
+- 📥 **TrackerApp import** – drop your own `TrackerApp-*.xlsx` / `.csv` export into the browser; parsed client-side, nothing is uploaded
+- 💾 **JSON backup / restore**, works fully **offline**, installable on Android/iOS/desktop
+- 🫥 **Adherence-neutral** dark UI – going over a target is shown neutrally, never in red
+
+> Verified against a real 924-day TrackerApp export: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
+
+---
+
+## Use it — no server needed
+
+Open the hosted PWA (GitHub Pages) on your phone:
+
+```
+https://<github-user>.github.io/<repo>/
+```
+
+1. Chrome on Android → menu → **“App installieren”** (or *Add to Home Screen* on iOS Safari).
+2. Pick a start: **Start fresh** (Mifflin-St Jeor estimate), **Import TrackerApp**, or restore a JSON backup later under **More → Backup**.
+3. Everything is stored in your browser's IndexedDB. The only network requests go from your browser to Open Food Facts when you scan or look up a barcode.
+
+> Your data lives on *that* device/browser. Use **More → Backup** regularly, or the optional self-hosted sync below.
+
+### Importing your TrackerApp data
+
+Use TrackerApp's data export and save both files: the **.xlsx** (daily weight, calories, steps, trend & expenditure) and the **.csv** (granular food log). Then in openMacro: **More → Import Data** and drop both files. Isolated early weigh-ins before a gap of more than 180 days are trimmed automatically, step counts below 1,000 are treated as sensor dropouts, and your TrackerApp trend weight and expenditure at the start date are carried over.
+
+---
+
+## Self-hosting on a Raspberry Pi (optional sync)
+
+Want the same data on phone and laptop? Run the tiny sync server (plain `node:http`, zero dependencies) plus the PWA on a Pi (arm64) or any Docker host:
+
+```bash
+git clone https://github.com/<github-user>/<repo>.git openmacro && cd openmacro
+echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env      # protect the API
+docker compose up -d --build
+```
+
+- `web` → `http://<pi>:8080` serves the PWA and proxies `/api` to the `api` container.
+- State is written atomically to `./data/state.json` (write-temp-then-rename). Back up that file.
+- In the app: **Settings → Speicherung & Sync → Self-Hosted Pi Sync**, server URL `/api` (or the full URL), and the token from `.env`. *Verbindung testen* checks reachability and the token.
+- Sync is last-writer-wins on the data's `updatedAt`; a fresh, empty device always adopts the server state. Sync URL and token are device settings and never leave the device.
+
+### HTTPS via Tailscale (needed for install + camera)
+
+Browsers only allow PWA installation, service workers and the camera on HTTPS (or `localhost`). The simplest way on a Pi is [Tailscale](https://tailscale.com):
+
+```bash
+sudo tailscale serve --bg 8080
+# → https://<pi-name>.<tailnet>.ts.net  (valid certificate, reachable from all your Tailscale devices)
+```
+
+Open that URL on your phone, install the app, and use `/api` as the sync URL. Alternatively put any reverse proxy with TLS (Caddy, Traefik, nginx) in front of port 8080.
+
+Using the GitHub Pages PWA with your Pi instead? Enter the full `https://…/api` URL; the API sends CORS headers (`CORS_ORIGIN` in `docker-compose.yml`, default `*`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SYNC_TOKEN` | *(empty = no auth)* | Bearer token required for `/api/state` |
+| `CORS_ORIGIN` | `*` | Allowed origins (comma-separated) |
+| `WEB_PORT` | `8080` | Published port of the web container |
+
+---
+
+## Deploy your own GitHub Pages copy
+
+1. Fork or push this repo to GitHub.
+2. **Settings → Pages → Source: GitHub Actions**.
+3. Push to `main`. [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) runs the tests, builds with the right base path (`/<repo>/`) and deploys. The workflow fails if a private dev seed ever ends up in the artifact.
+
+---
+
+## Development
+
+Everything runs in Docker, so no native tooling is needed on the host:
+
+```bash
+docker compose -f docker-compose.dev.yml up            # Vite http :5173, https :5443 (camera), sync API :8787
+docker compose -f docker-compose.dev.yml run --rm frontend npm run check   # typecheck + unit tests
+docker compose -f docker-compose.dev.yml run --rm frontend npm run build
+docker compose -f docker-compose.dev.yml run --rm api npm test
+```
+
+Without Docker: `cd frontend && npm install && npm run dev` (Node 22).
+
+Open `http://localhost:5173` (or `http://<pc-ip>:5173` on your phone). The camera / barcode scanner needs a secure context: on a phone use `https://<pc-ip>:5443` (self-signed certificate, accept the warning once).
+
+### Browser smoke tests
+
+[`frontend/e2e/smoke.spec.ts`](frontend/e2e/smoke.spec.ts) opens the production build in a current Chromium at phone size and clicks through every screen (new user, 90 days of synthetic history, back button); any JavaScript error fails the test. It also runs in the GitHub Actions workflow.
+
+```bash
+docker run --rm -v "$PWD:/app" -v TrackerApp20_frontend_node_modules:/app/frontend/node_modules -w /app/frontend \
+  mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build && npm run test:e2e"
+```
+
+### Local dev seed from your own export
+
+Put your exports in `data_raw/` (gitignored) and run:
+
+```bash
+python3 scripts/prepare_seed.py   # needs: pip install openpyxl
+```
+
+This writes `frontend/public/local_seed.json` (gitignored). On an empty store, the dev server then offers **Load Local Dev Seed**, and the benchmark tests compare the engines against TrackerApp's own trend & expenditure values. The production build strips the file, and `.dockerignore` keeps it out of images.
+
+### Project layout
+
+```
+frontend/   React 19 + Vite + TypeScript + Tailwind v4 PWA
+  src/lib/      pure, framework-free domain logic + Vitest tests
+                (weightTrend, expenditure, coachedProgram, cleaning, importer, foodLog, checkIn, api …)
+  src/store/    Zustand store persisted to IndexedDB (idb-keyval), boot & sync wiring
+  src/views/    Dashboard, Timeline, Coaching, Settings, Onboarding
+  src/components/ FoodDrawer, BarcodeScanner, TimeChart, …
+api/        optional sync server (node:http, zero deps) + node:test tests
+web/        nginx image: serves the PWA, proxies /api
+scripts/    prepare_seed.py (local dev seed from your own export)
+```
+
+### Algorithms
+
+| | |
+|---|---|
+| Trend weight | daily grid, linear interpolation, `trend[t] = 0.1·w[t] + 0.9·trend[t−1]` |
+| Expenditure V3 | 14-day window, ≥ 6 logged days, `raw = avgCal − ρ·ΔTrend − γ·(avgSteps − baseline)`, β = 0.0579 for the first 35 logged days then 0.0105, ±10.2 kcal/day rate limit, ρ = 5250 |
+| Step-informed TDEE | `base + γ·(steps − baseline)` with γ = 0.032 kcal/step, baseline 7815 |
+| Coached targets | `kcal = TDEE + rate%·weight·7500/7`, protein g/kg, fat = max(0.7 g/kg, share·kcal/9), rest carbs |
+
+All parameters are adjustable under **Settings → Algorithmus**.
+
+---
+
+## Privacy
+
+- No analytics, no accounts, no third-party requests except Open Food Facts lookups you trigger.
+- `data_raw/`, `data/` and `frontend/public/local_seed.json` are gitignored and dockerignored. **Never commit personal exports.**
+
+## License
+
+*Not chosen yet — add a `LICENSE` file before publishing.*
+
+openMacro is an independent project and is not affiliated with or endorsed by TrackerApp / Stronger By Science.

@@ -1,0 +1,42 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# PRIVATE HEALTH DATA — never commit
+data/
+data_raw/
+frontend/public/local_seed.json
+*.xlsx
+TrackerApp-*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+
+# Playwright
+test-results/
+playwright-report/
+
+# Android signing (Phase 3) — never commit
+*.jks
+*.keystore
+keystore.properties

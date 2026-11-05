@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { nutrientsForGrams, portionLabel, portionsFor, sumNutrients } from '../../lib/foodLog'
+import { fmt0, fmt1, parseNum } from '../../lib/format'
+import type { FoodItem, Portion } from '../../lib/types'
+import type { PlateItem } from '../../store/useUI'
+import { IconTrash } from '../icons'
+
+export const plateGrams = (i: PlateItem) => (parseNum(i.amount) ?? 0) * i.portion.grams
+
+export const plateNutrients = (items: PlateItem[]) =>
+  sumNutrients(items.map((i) => nutrientsForGrams(i.food.per100g!, plateGrams(i))))
+
+/** Amount input + unit picker (g, ml, serving, slice …) for one food. */
+export function AmountInput({ food, amount, portion, onChange, label }: {
+  food: Pick<FoodItem, 'portions' | 'defaultServing'>
+  amount: string
+  portion: Portion
+  onChange(amount: string, portion: Portion): void
+  label: string
+}) {
+  const options = portionsFor(food)
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <input className="field !w-16 shrink-0 !px-2 !py-1.5 text-right tabular-nums" inputMode="decimal" value={amount} aria-label={`Amount ${label}`}
+        onChange={(e) => onChange(e.target.value, portion)} />
+      {options.length > 1 ? (
+        <select className="min-w-0 max-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-1.5 py-1.5 text-xs" value={portion.label} aria-label={`Unit ${label}`}
+          onChange={(e) => {
+            const next = options.find((o) => o.label === e.target.value)!
+            // Keep the same total weight when switching units, rounded to a sensible amount.
+            const grams = (parseNum(amount) ?? 0) * portion.grams
+            const q = grams > 0 ? grams / next.grams : next.label === 'g' ? 100 : 1
+            onChange(String(Math.round(q * (next.label === 'g' || next.label === 'ml' ? 1 : 10)) / (next.label === 'g' || next.label === 'ml' ? 1 : 10)), next)
+          }}>
+          {options.map((o) => (
+            <option key={o.label} value={o.label}>{o.label === 'g' ? 'g' : `${portionLabel(o.label)}${o.label === 'ml' ? '' : ` (${fmt1(o.grams)} g)`}`}</option>
+          ))}
+        </select>
+      ) : (
+        <span className="text-xs text-muted">g</span>
+      )}
+    </div>
+  )
+}
+
+/** Multi-Add Plate: collects foods from scan/search, adjust amounts, then log all at once. */
+export function Plate({ items, onChange, onLog }: { items: PlateItem[]; onChange(items: PlateItem[]): void; onLog(): void }) {
+  const [expanded, setExpanded] = useState(false)
+  if (!items.length) return null
+  const t = plateNutrients(items)
+
+  return (
+    <div className="bg-surface-2/60">
+      {expanded && (
+        <ul className="max-h-56 space-y-1.5 overflow-y-auto px-4 pt-3">
+          {items.map((it) => (
+            <li key={it.key} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-sm">{it.food.name}</span>
+              <AmountInput food={it.food} amount={it.amount} portion={it.portion} label={it.food.name}
+                onChange={(amount, portion) => onChange(items.map((x) => (x.key === it.key ? { ...x, amount, portion } : x)))} />
+              <button className="p-1 text-muted" onClick={() => onChange(items.filter((x) => x.key !== it.key))} aria-label="Remove from plate">
+                <IconTrash width={16} height={16} />
+              </button>
+            </li>
+          ))}
+          <li className="flex justify-end">
+            <button className="px-1 py-1 text-xs text-muted underline underline-offset-4" onClick={() => onChange([])}>Clear plate</button>
+          </li>
+        </ul>
+      )}
+      <div className="flex items-center gap-3 px-4 py-3">
+        <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
+          <div className="text-sm font-medium">Plate · {items.length} {items.length === 1 ? 'food' : 'foods'} {expanded ? '▾' : '▴'}</div>
+          <div className="text-xs tabular-nums text-muted">
+            {fmt0(t.calories)} kcal · <span className="text-protein">{fmt0(t.protein)}P</span> <span className="text-carbs">{fmt0(t.carbs)}C</span>{' '}
+            <span className="text-fat">{fmt0(t.fat)}F</span>
+          </div>
+        </button>
+        <button className="btn btn-primary" onClick={onLog} disabled={items.some((i) => !(plateGrams(i) > 0))}>
+          Log
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,292 @@
+import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
+import {
+  IconBarcode, IconCalendar, IconChef, IconDots, IconFlame, IconPaste, IconPencil, IconPlus, IconScale, IconSearch, IconSliders,
+} from '../components/icons'
+import { addDays, todayISO } from '../lib/dates'
+import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, sumNutrients, type MacroTotals } from '../lib/foodLog'
+import { fmt0, formatDate, isoToLocalDate } from '../lib/format'
+import { weekOf } from '../lib/insights'
+import { useEntryDrag } from '../components/useEntryDrag'
+import { macroProgress } from '../lib/progress'
+import type { FoodLogEntry, ISODate } from '../lib/types'
+import { useDayLogs, useDayTotals, useTargets } from '../store/selectors'
+import { undoable } from '../store/undo'
+import { useStore } from '../store/useStore'
+import { defaultLogHour, useUI } from '../store/useUI'
+
+const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
+/** Compact numbers without thousands separator, like the reference header ("1722 / 1514"). */
+const plain = (n: number | null | undefined) => (n == null ? '–' : String(Math.round(n)))
+
+/** Pill outline that fills clockwise with the day's calorie progress (neutral colour, also when over). */
+function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate; selected: boolean; fraction: number; isToday: boolean; onClick(): void }) {
+  const d = isoToLocalDate(date)
+  return (
+    <button onClick={onClick} className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center" aria-pressed={selected} aria-label={date}>
+      <svg className="absolute inset-0" width="42" height="66" viewBox="0 0 42 66" aria-hidden>
+        <rect x="2" y="2" width="38" height="62" rx="19" fill={selected ? 'var(--color-surface-3)' : 'none'} stroke="var(--color-surface-3)" strokeWidth="2.5" />
+        {fraction > 0 && (
+          <rect x="2" y="2" width="38" height="62" rx="19" fill="none" stroke="var(--color-kcal)" strokeWidth="2.5" pathLength={100}
+            strokeDasharray={`${Math.min(1, fraction) * 100} 100`} strokeLinecap="round" />
+        )}
+      </svg>
+      <span className="relative text-lg font-semibold leading-none">{d.getDate()}</span>
+      <span className="relative mt-1 text-[11px] text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
+      {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
+    </button>
+  )
+}
+
+function MacroSummary({ totals, mode }: { totals: MacroTotals; mode: 'eaten' | 'remaining' }) {
+  const targets = useTargets()
+  const items = [
+    { key: 'calories', label: <IconFlame width={14} height={14} />, target: targets?.kcal, color: 'bg-kcal' },
+    { key: 'protein', label: 'P', target: targets?.proteinG, color: 'bg-protein' },
+    { key: 'fat', label: 'F', target: targets?.fatG, color: 'bg-fat' },
+    { key: 'carbs', label: 'C', target: targets?.carbsG, color: 'bg-carbs' },
+  ] as const
+  return (
+    <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-3 px-4 pb-3">
+      {items.map(({ key, label, target, color }) => {
+        const p = macroProgress(totals[key], target ?? 0)
+        return (
+          <div key={key} className="min-w-0">
+            <div className="flex items-center gap-1 text-[13px] font-semibold tabular-nums">
+              <span className="text-muted">{label}</span>
+              {mode === 'eaten' ? (
+                <span className="truncate">{plain(totals[key])}<span className="font-normal text-muted"> / {plain(target)}</span></span>
+              ) : (
+                <span className="truncate">{plain(p.over > 0 ? -p.over : p.remaining)}<span className="font-normal text-muted"> left</span></span>
+              )}
+            </div>
+            <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-surface-3">
+              <div className={`h-full rounded-full ${color}`} style={{ width: `${p.fraction * 100}%` }} />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Avatar tinted by the entry's dominant macro (by calories). */
+function EntryAvatar({ e }: { e: FoodLogEntry }) {
+  const p = 4 * (e.protein ?? 0), c = 4 * (e.carbs ?? 0), f = 9 * (e.fat ?? 0)
+  const color = p >= c && p >= f ? 'var(--color-protein)' : c >= f ? 'var(--color-carbs)' : 'var(--color-fat)'
+  return (
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
+      style={{ background: `color-mix(in srgb, ${color} 22%, transparent)`, color }}>
+      {e.foodName.trim().charAt(0).toUpperCase() || '?'}
+    </span>
+  )
+}
+
+function MacroLine({ t }: { t: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
+  return (
+    <span className="tabular-nums">
+      {fmt0(t.calories)}<IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(t.protein)}P {fmt0(t.fat)}F {fmt0(t.carbs)}C
+    </span>
+  )
+}
+
+function EntryCard({ e, dragging, dragProps, consumeClick }: {
+  e: FoodLogEntry
+  dragging: boolean
+  dragProps: ReturnType<ReturnType<typeof useEntryDrag>['handlers']>
+  consumeClick(): boolean
+}) {
+  const open = () => {
+    if (consumeClick()) return // release after a drag, not a tap
+    useUI.getState().set({ editEntryId: e.id })
+  }
+  const g = entryGrams(e)
+  return (
+    <li>
+      <div {...dragProps} onClick={open}
+        className={`flex select-none items-center gap-3 rounded-2xl bg-surface px-3 py-3 [-webkit-touch-callout:none] ${dragging ? 'opacity-30' : ''}`}>
+        <EntryAvatar e={e} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-semibold">{e.foodName}</div>
+          <div className="truncate text-[13px] text-muted">
+            <MacroLine t={e} />{isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
+          </div>
+        </div>
+        <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3" aria-label={`Edit ${e.foodName}`}
+          onClick={(ev) => { ev.stopPropagation(); open() }}>
+          <IconPencil width={16} height={16} />
+        </button>
+      </div>
+    </li>
+  )
+}
+
+function Badge({ v, l }: { v: number; l: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1 tabular-nums">
+      {fmt0(v)}<span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-[10px] font-bold">{l}</span>
+    </span>
+  )
+}
+
+function useWeekSwipe() {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  return {
+    onTouchStart: (e: TouchEvent) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
+    onTouchEnd: (e: TouchEvent) => {
+      const s = start.current
+      start.current = null
+      if (!s) return
+      const dx = e.changedTouches[0].clientX - s.x
+      if (Math.abs(dx) < 50 || Math.abs(e.changedTouches[0].clientY - s.y) > Math.abs(dx)) return
+      const { selectedDate, selectDate } = useUI.getState()
+      selectDate(addDays(selectedDate, dx < 0 ? 7 : -7))
+    },
+  }
+}
+
+export function FoodLog() {
+  const date = useUI((s) => s.selectedDate)
+  const clipboard = useUI((s) => s.clipboard)
+  const { selectDate, openDrawer, openSheet, setClipboard, showToast } = useUI.getState()
+  const { copyFoodLogs, moveFoodLogs } = useStore.getState()
+  const days = useStore((s) => s.days)
+  const logs = useDayLogs(date)
+  const totals = useDayTotals(date)
+  const targets = useTargets()
+  const [mode, setMode] = useState<'eaten' | 'remaining'>('eaten')
+  const picker = useRef<HTMLInputElement>(null)
+  const today = todayISO()
+  const week = weekOf(date)
+  const swipe = useWeekSwipe()
+
+  const { drag, handlers, consumeClick } = useEntryDrag((id, hour) => {
+    undoable(`Moved to ${hourToTime(hour)}`, () => moveFoodLogs([id], date, hourToTime(hour)))
+  })
+  const dragged = drag ? logs.find((l) => l.id === drag.id) : undefined
+
+  const byHour = useMemo(() => groupByHour(logs), [logs])
+  const hours = useMemo(() => [...[...byHour.keys()].filter((h) => h < 6).sort((a, b) => a - b), ...DAY_HOURS], [byHour])
+
+  const paste = (hour: number) => {
+    if (!clipboard) return
+    if (clipboard.mode === 'move') { moveFoodLogs(clipboard.ids, date, hourToTime(hour)); setClipboard(null) }
+    else copyFoodLogs(clipboard.ids, date, hourToTime(hour))
+    showToast(clipboard.mode === 'move' ? 'Moved' : 'Pasted')
+  }
+
+  const title = date === today ? 'TODAY' : date === addDays(today, -1) ? 'YESTERDAY' : formatDate(date, 'weekday').replace(/[.,]/g, '').toUpperCase()
+
+  return (
+    <div className="min-h-dvh">
+      <header className="pt-safe sticky top-0 z-20 bg-bg">
+        <div className="mx-auto max-w-xl">
+          <div className="flex items-center gap-2 px-4 pb-2 pt-4">
+            <h1 className="flex-1 text-[28px] font-black tracking-tight">{title}</h1>
+            <button className="relative grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Pick date" onClick={() => picker.current?.showPicker?.()}>
+              <IconCalendar />
+              <input ref={picker} type="date" value={date} onChange={(e) => e.target.value && selectDate(e.target.value)}
+                className="pointer-events-none absolute inset-0 opacity-0" tabIndex={-1} aria-hidden />
+            </button>
+            <button className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-text text-bg' : 'bg-surface-2'}`}
+              aria-label={mode === 'eaten' ? 'Show remaining' : 'Show eaten'} onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}>
+              <IconSliders />
+            </button>
+            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Edit day" onClick={() => openSheet('day')}>
+              <IconDots />
+            </button>
+          </div>
+          <div className="flex justify-between px-3 pb-3" {...swipe}>
+            {week.map((d) => {
+              const kcal = days[d]?.calories ?? 0
+              return <DayPill key={d} date={d} selected={d === date} isToday={d === today} fraction={targets ? kcal / targets.kcal : 0} onClick={() => selectDate(d)} />
+            })}
+          </div>
+          <MacroSummary totals={totals} mode={mode} />
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-xl pb-44">
+        {clipboard && (
+          <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
+            <span className="truncate">{clipboard.mode === 'move' ? 'Moving' : 'Clipboard'}: {clipboard.label}</span>
+            <button className="text-text" onClick={() => setClipboard(null)}>Cancel</button>
+          </div>
+        )}
+        {logs.length === 0 && !clipboard && (
+          <div className="mx-4 mb-2 mt-1 rounded-2xl bg-surface px-4 py-3 text-sm">
+            <div className="font-medium">Nothing logged {date === today ? 'yet today' : 'on this day'}</div>
+            <div className="text-muted">Tap + next to an hour, or search, scan or add a recipe with the buttons below.</div>
+          </div>
+        )}
+        <ol className="relative pl-4 pr-3">
+          <span className="absolute bottom-0 left-[46px] top-0 w-px bg-line" aria-hidden />
+          {hours.map((h) => {
+            const entries = byHour.get(h) ?? []
+            const t = entries.length ? sumNutrients(entries) : null
+            const isTarget = drag?.hour === h && drag.fromHour !== h
+            return (
+              <li key={h} data-hour={h} className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}>
+                <div className="flex items-center gap-2">
+                  <span className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums">{hourToTime(h)}</span>
+                  <button className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" onClick={() => openDrawer(h)} aria-label={`Log food at ${hourToTime(h)}`}>
+                    <IconPlus width={16} height={16} />
+                  </button>
+                  {clipboard && (
+                    <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(h)}>
+                      <IconPaste width={14} height={14} />{clipboard.mode === 'move' ? 'Move here' : 'Paste'}
+                    </button>
+                  )}
+                  {t && (
+                    <span className="ml-auto flex gap-3 text-[13px] font-semibold">
+                      <Badge v={t.calories} l={<IconFlame width={11} height={11} />} />
+                      <Badge v={t.protein} l="P" />
+                      <Badge v={t.fat} l="F" />
+                      <Badge v={t.carbs} l="C" />
+                    </span>
+                  )}
+                </div>
+                {entries.length > 0 && (
+                  <ul className="mt-2 space-y-2 pl-[52px]">
+                    {entries.map((e) => (
+                      <EntryCard key={e.id} e={e} dragging={drag?.id === e.id} consumeClick={consumeClick}
+                        dragProps={handlers({ id: e.id, label: e.foodName, hour: h })} />
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        {!drag && logs.length > 0 && <p className="px-6 pt-4 text-center text-xs text-muted">Tip: press and hold an entry, then drag it to another hour.</p>}
+      </main>
+
+      {/* Floating copy of the dragged entry, following the finger. */}
+      {drag && dragged && (
+        <div className="pointer-events-none fixed inset-x-0 z-50 px-4" style={{ top: drag.y - 32 }}>
+          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-surface-3 px-3 py-3 shadow-2xl ring-2 ring-kcal">
+            <EntryAvatar e={dragged} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[15px] font-semibold">{dragged.foodName}</div>
+              <div className="text-[13px] text-muted">{drag.hour != null && drag.hour !== drag.fromHour ? `→ ${hourToTime(drag.hour)}` : 'Drag to an hour'}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 bg-bg/95 backdrop-blur">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
+          {([
+            [IconChef, 'Recipes', () => openDrawer(defaultLogHour(), 'recipes')],
+            [IconBarcode, 'Barcode', () => openDrawer(defaultLogHour(), 'scan')],
+            [IconScale, 'Weight', () => openSheet('weight')],
+            [IconSearch, 'Search', () => openDrawer(defaultLogHour(), 'search')],
+          ] as const).map(([Icon, label, onClick]) => (
+            <button key={label} onClick={onClick} aria-label={label} className="grid h-12 place-items-center rounded-full bg-surface-2 active:bg-surface-3">
+              <Icon />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

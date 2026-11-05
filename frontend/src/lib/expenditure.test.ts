@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { computeExpenditure, DEFAULT_EXPENDITURE_PARAMS as P } from './expenditure'
+import { hasValidCalories } from './cleaning'
+import { computeTrendWeight } from './weightTrend'
+import { hasSeed, loadSeed, mae } from './testing/seed'
+
+const flat = <T>(n: number, v: T) => Array.from({ length: n }, () => v)
+
+describe('computeExpenditure', () => {
+  it('stays at the initial value at energy balance with baseline steps', () => {
+    const r = computeExpenditure({
+      trendWeight: flat(60, 80), calories: flat(60, 2500), steps: flat(60, P.baselineSteps), initialTdee: 2500,
+    })
+    expect(new Set(r.baseTdee)).toEqual(new Set([2500]))
+    expect(r.stepInformedTdee.every((v) => v === 2500)).toBe(true)
+  })
+
+  it('freezes during a logging hiatus and before warm-up', () => {
+    const calories = [...flat(20, 3000), ...flat(30, null)]
+    const r = computeExpenditure({ trendWeight: flat(50, 80), calories, steps: flat(50, null), initialTdee: 2500 })
+    expect(r.updated.slice(0, P.warmupDays).some(Boolean)).toBe(false)
+    expect(r.updated[P.warmupDays]).toBe(true)
+    // Window [t-13, t] has < 6 logged days from t = 20 + 9 onward.
+    expect(r.updated.slice(29).some(Boolean)).toBe(false)
+    expect(new Set(r.baseTdee.slice(29)).size).toBe(1)
+  })
+
+  it('holds without a weigh-in or with < 3 logged days in the last 7 days (TrackerApp rule)', () => {
+    const n = 30
+    const base = { trendWeight: flat(n, 80), steps: flat(n, null), initialTdee: 2500 }
+    // Weigh-ins only on days 0–9: day 15's window (9–15) still has one, from day 16 on → holding.
+    const weighIns = Array.from({ length: n }, (_, i) => i < 10)
+    const r = computeExpenditure({ ...base, calories: flat(n, 3000), weighIns })
+    expect(r.updated[15]).toBe(true)
+    expect(r.updated.slice(16).some(Boolean)).toBe(false)
+    // Logging only every fourth day: at most 2 logged days per 7 → always holding.
+    const sparse = Array.from({ length: n }, (_, i) => (i % 4 === 0 ? 3000 : null))
+    expect(computeExpenditure({ ...base, calories: sparse, weighIns: flat(n, true) }).updated.some(Boolean)).toBe(false)
+  })
+
+  it('rate-limits daily changes to ±maxDailyStep', () => {
+    const r = computeExpenditure({ trendWeight: flat(40, 80), calories: flat(40, 5000), steps: flat(40, null), initialTdee: 2000 })
+    // betaInit·(5000-2000) ≈ 174 kcal ≫ 10.2 → clamped every update day.
+    expect(r.baseTdee[P.warmupDays] - r.baseTdee[P.warmupDays - 1]).toBe(10)
+    expect(r.baseTdee[39]).toBe(Math.round(2000 + 33 * P.maxDailyStep))
+  })
+
+  it('subtracts the tissue-change term ρ·ΔTW', () => {
+    // Losing 0.1 kg/day while eating 2000 → raw ≈ 2000 + 525 = 2525.
+    const tw = Array.from({ length: 200 }, (_, i) => 90 - 0.1 * i)
+    const r = computeExpenditure({ trendWeight: tw, calories: flat(200, 2000), steps: flat(200, null), initialTdee: 2525 })
+    expect(Math.abs(r.baseTdee[199] - 2525)).toBeLessThanOrEqual(1)
+  })
+
+  it('step-informed TDEE adds γ·(steps − baseline) for today', () => {
+    const steps = flat(10, P.baselineSteps + 5000)
+    const r = computeExpenditure({ trendWeight: flat(10, 80), calories: flat(10, null), steps, initialTdee: 2500 })
+    expect(r.stepInformedTdee[0]).toBe(Math.round(2500 + P.stepGamma * 5000))
+  })
+})
+
+describe.skipIf(!hasSeed)('benchmark vs. TrackerApp export (local_seed.json)', () => {
+  it('baseTdee MAE < 16 kcal over 924 days', () => {
+    const { days } = loadSeed()
+    const trendWeight = computeTrendWeight(days.map((d) => d.scaleWeight), { initialTrend: days[0].mfTrendWeight })
+    const r = computeExpenditure({
+      trendWeight,
+      calories: days.map((d) => (hasValidCalories(d) ? d.calories : null)),
+      steps: days.map((d) => d.steps),
+      weighIns: days.map((d) => d.scaleWeight != null),
+      initialTdee: days[0].mfExpenditure!,
+    })
+    const ref = days.map((d) => d.mfExpenditure)
+    const base = mae(r.baseTdee, ref)
+    const stepInformed = mae(r.stepInformedTdee, ref)
+    // TrackerApp "holds" on days where its exported expenditure did not change.
+    const mfUpdated = ref.map((v, i) => i > 0 && v !== ref[i - 1])
+    const agree = r.updated.slice(1).filter((u, i) => u === mfUpdated[i + 1]).length / (ref.length - 1)
+    console.info(
+      `[expenditure] baseTdee MAE = ${base.mae.toFixed(2)} kcal over ${base.n} days; ` +
+        `update/holding agreement ${(agree * 100).toFixed(1)} % ` +
+        `(step-informed vs. MF standard: ${stepInformed.mae.toFixed(2)} kcal, informational)`,
+    )
+    expect(base.n).toBe(924)
+    expect(base.mae).toBeLessThan(16)
+    expect(agree).toBeGreaterThan(0.92)
+  })
+})

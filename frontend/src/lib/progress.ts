@@ -1,0 +1,49 @@
+import { deriveSeries, type AppData, type DerivedSeries } from './appState'
+import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
+import type { ISODate } from './types'
+
+export interface MacroProgress {
+  eaten: number
+  target: number
+  /** target − eaten, never negative. */
+  remaining: number
+  /** eaten − target, never negative (shown neutrally — adherence-neutral UI). */
+  over: number
+  /** Bar fill 0..1 (clamped). */
+  fraction: number
+}
+
+export function macroProgress(eaten: number, target: number): MacroProgress {
+  const t = Math.max(0, target)
+  return {
+    eaten,
+    target: t,
+    remaining: Math.max(0, t - eaten),
+    over: Math.max(0, eaten - t),
+    fraction: t > 0 ? Math.min(1, Math.max(0, eaten / t)) : 0,
+  }
+}
+
+/**
+ * Targets for display: the last check-in's targets if any, otherwise derived on the fly from the
+ * current expenditure & trend weight with the configured goal (Pure Coached Mode).
+ */
+/** Latest expenditure and trend weight of a derived series (what check-ins and targets are based on). */
+export function latestBasis(s: Pick<DerivedSeries, 'baseTdee' | 'trendWeight'>): { tdee: number; trendWeight: number } | null {
+  const tdee = s.baseTdee.at(-1)
+  const trendWeight = [...s.trendWeight].reverse().find((w) => w != null)
+  return tdee == null || trendWeight == null ? null : { tdee, trendWeight }
+}
+
+export function currentTargets(data: AppData, today: ISODate, series: DerivedSeries = deriveSeries(data, today)): MacroTargets | null {
+  if (data.targets) return data.targets
+  const basis = latestBasis(series)
+  if (!basis) return null
+  return computeCoachedTargets({
+    currentBaseTdee: basis.tdee,
+    currentTrendWeight: basis.trendWeight,
+    goalRatePctPerWeek: data.settings.goalRatePctPerWeek,
+    proteinGPerKg: data.settings.proteinGPerKg,
+    fatCalorieShare: data.settings.fatCalorieShare,
+  })
+}

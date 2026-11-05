@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildDayGrid,
+  createEmptyData,
+  deriveSeries,
+  fromPortable,
+  initFromDataset,
+  initFromOnboarding,
+  toPortable,
+  upsertDay,
+} from './appState'
+import type { ImportedDataset } from './types'
+
+const onboarding = {
+  sex: 'male' as const, ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate' as const,
+  goalRatePctPerWeek: -0.5, date: '2026-11-04',
+}
+
+describe('initialization paths', () => {
+  it('starts empty, local-only', () => {
+    const d = createEmptyData()
+    expect(d.initialized).toBe(false)
+    expect(d.settings.syncMode).toBe('local')
+    expect(d.settings.serverUrl).toBe('/api')
+  })
+
+  it('onboarding sets a Mifflin-St Jeor start TDEE, first weigh-in and targets', () => {
+    const d = initFromOnboarding(createEmptyData(), onboarding, 123)
+    expect(d).toMatchObject({ initialized: true, source: 'onboarding', startDate: '2026-11-04', initialTdee: 2759, updatedAt: 123 })
+    expect(d.days['2026-11-04'].scaleWeight).toBe(80)
+    expect(d.targets).toMatchObject({ kcal: 2330, proteinG: 176, setOn: '2026-11-04' }) // 2759 − 428.6
+    expect(d.settings.goalRatePctPerWeek).toBe(-0.5)
+  })
+
+  it('dataset import carries over TrackerApp start trend & expenditure', () => {
+    const ds: ImportedDataset = {
+      version: 1,
+      meta: { sources: [], cutoffDate: null, startDate: '2024-04-10', endDate: '2024-04-11', dayCount: 2, foodLogCount: 0, foodCount: 0 },
+      days: [
+        { date: '2024-04-10', scaleWeight: 82.73, steps: null, calories: null, protein: null, carbs: null, fat: null, isPartial: false, mfTrendWeight: 82.89, mfExpenditure: 3120 },
+        { date: '2024-04-11', scaleWeight: null, steps: 8000, calories: 2000, protein: 150, carbs: 200, fat: 60, isPartial: false },
+      ],
+      foodLogs: [],
+      foods: [],
+    }
+    const base = { ...createEmptyData(), settings: { ...createEmptyData().settings, syncMode: 'server' as const } }
+    const d = initFromDataset(base, ds, 'dev-seed', 5)
+    expect(d).toMatchObject({ initialized: true, source: 'dev-seed', startDate: '2024-04-10', initialTdee: 3120, initialTrendWeight: 82.89 })
+    expect(Object.keys(d.days)).toEqual(['2024-04-10', '2024-04-11'])
+    expect(d.settings.syncMode).toBe('server') // settings survive an import
+  })
+
+  it('estimates the start TDEE from logged calories when the export has no Expenditure sheet', () => {
+    const ds = {
+      version: 1, meta: { startDate: '2024-01-01' },
+      days: [{ date: '2024-01-01', scaleWeight: 80, steps: null, calories: 2400, protein: null, carbs: null, fat: null, isPartial: false }],
+      foodLogs: [], foods: [],
+    } as unknown as ImportedDataset
+    expect(initFromDataset(createEmptyData(), ds, 'TrackerApp-import').initialTdee).toBe(2400)
+  })
+})
+
+describe('day grid & derived series', () => {
+  it('upsertDay creates days, extends startDate backwards and bumps updatedAt', () => {
+    let d = initFromOnboarding(createEmptyData(), onboarding, 1)
+    d = upsertDay(d, '2026-11-06', { scaleWeight: 79.5 }, 2)
+    d = upsertDay(d, '2026-11-02', { steps: 9000 }, 3)
+    expect(d.startDate).toBe('2026-11-02')
+    expect(d.updatedAt).toBe(3)
+    expect(buildDayGrid(d, '2026-11-06').map((x) => x.date)).toEqual([
+      '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06',
+    ])
+  })
+
+  it('deriveSeries runs trend + expenditure over the grid', () => {
+    const d = initFromOnboarding(createEmptyData(), onboarding, 1)
+    const s = deriveSeries(d, '2026-11-10')
+    expect(s.grid).toHaveLength(7)
+    expect(s.trendWeight.at(-1)).toBe(80)
+    expect(s.baseTdee.every((v) => v === 2759)).toBe(true) // no logging → frozen
+  })
+})
+
+describe('portable payloads (backup / sync)', () => {
+  it('never exports device-local sync settings', () => {
+    const d = createEmptyData()
+    d.settings = { ...d.settings, syncMode: 'server', serverUrl: 'http://pi:8787/api', syncToken: 'secret' }
+    const p = toPortable(d)
+    expect(p.settings).not.toHaveProperty('syncToken')
+    expect(p.settings).not.toHaveProperty('syncMode')
+    expect(p.settings).not.toHaveProperty('serverUrl')
+    expect(p.settings.proteinGPerKg).toBe(2.2)
+  })
+
+  it('keeps this device’s sync settings when importing a payload', () => {
+    const local = createEmptyData()
+    local.settings = { ...local.settings, syncMode: 'server', syncToken: 'mine' }
+    const remote = { ...toPortable(initFromOnboarding(createEmptyData(), onboarding, 99)) }
+    const merged = fromPortable(local, remote)
+    expect(merged.settings).toMatchObject({ syncMode: 'server', syncToken: 'mine', goalRatePctPerWeek: -0.5 })
+    expect(merged.updatedAt).toBe(99)
+    expect(() => fromPortable(local, { foo: 1 } as never)).toThrow()
+  })
+})

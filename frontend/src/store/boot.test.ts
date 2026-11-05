@@ -1,0 +1,114 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { StateStorage } from 'zustand/middleware'
+import { bootApp, probeDevSeed } from './boot'
+import { createAppStore, whenHydrated } from './useStore'
+import { useUI } from './useUI'
+
+const memoryStorage = (): StateStorage => {
+  const m = new Map<string, string>()
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }
+}
+
+const onboarding = {
+  sex: 'female' as const, ageYears: 35, heightCm: 170, weightKg: 68, activity: 'light' as const,
+  goalRatePctPerWeek: 0, date: '2026-11-04',
+}
+
+describe('bootApp in local mode (default)', () => {
+  it('never calls the network — not on boot, not after changes', async () => {
+    vi.useFakeTimers()
+    const f = vi.fn<typeof fetch>()
+    const store = createAppStore(memoryStorage())
+    const app = await bootApp({ store, fetchImpl: f, isDev: false })
+    store.getState().completeOnboarding(onboarding)
+    for (let i = 0; i < 5; i++) store.getState().logDay('2026-11-05', { steps: 8000 + i })
+    await vi.runAllTimersAsync()
+    expect(f).not.toHaveBeenCalled()
+    expect(useUI.getState()).toMatchObject({ hydrated: true, sync: { state: 'local' } })
+    app.dispose()
+    vi.useRealTimers()
+  })
+
+  it('probes /local_seed.json only in dev', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { headers: { 'Content-Type': 'application/json' } }))
+    const app = await bootApp({ store: createAppStore(memoryStorage()), fetchImpl: f, isDev: true })
+    expect(f).toHaveBeenCalledWith('/local_seed.json', expect.objectContaining({ method: 'HEAD' }))
+    expect(useUI.getState().devSeedAvailable).toBe(true)
+    app.dispose()
+
+    const g = vi.fn<typeof fetch>()
+    const app2 = await bootApp({ store: createAppStore(memoryStorage()), fetchImpl: g, isDev: false })
+    expect(g).not.toHaveBeenCalled()
+    app2.dispose()
+  })
+
+  it('probeDevSeed rejects HTML fallbacks and network errors', async () => {
+    expect(await probeDevSeed(vi.fn<typeof fetch>().mockResolvedValue(new Response('<html>', { headers: { 'Content-Type': 'text/html' } })))).toBe(false)
+    expect(await probeDevSeed(vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))).toBe(false)
+  })
+})
+
+const SERVER_JS = fileURLToPath(new URL('../../../api/server.js', import.meta.url))
+
+describe.skipIf(!existsSync(SERVER_JS))('server mode end-to-end against api/server.js', () => {
+  let base = ''
+  let dataDir = ''
+  let close = () => {}
+
+  beforeAll(async () => {
+    const { createServer } = await import('../../../api/server.js')
+    dataDir = mkdtempSync(join(tmpdir(), 'openmacro-e2e-'))
+    const server = createServer({ dataDir, syncToken: 'pi-token', corsOrigin: '*' })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
+    close = () => server.close()
+  })
+  afterAll(() => {
+    close()
+    rmSync(dataDir, { recursive: true, force: true })
+  })
+
+  it('device A pushes (debounced), device B pulls on boot, B’s edit flows back to A', async () => {
+    const sync = { syncMode: 'server' as const, serverUrl: base, syncToken: 'pi-token' }
+
+    const a = createAppStore(memoryStorage())
+    await whenHydrated(a)
+    a.getState().updateSettings(sync)
+    const appA = await bootApp({ store: a, isDev: false })
+    a.getState().completeOnboarding(onboarding)
+    a.getState().logDay('2026-11-05', { scaleWeight: 67.6 })
+    await appA.syncer.flush()
+
+    const b = createAppStore(memoryStorage())
+    await whenHydrated(b)
+    b.getState().updateSettings(sync)
+    const appB = await bootApp({ store: b, isDev: false })
+    expect(b.getState()).toMatchObject({ initialized: true, source: 'onboarding' })
+    expect(b.getState().days['2026-11-05'].scaleWeight).toBe(67.6)
+    expect(b.getState().settings.syncToken).toBe('pi-token') // device settings untouched by the pull
+
+    await new Promise((r) => setTimeout(r, 5)) // distinct updatedAt
+    b.getState().logDay('2026-11-06', { scaleWeight: 67.4 })
+    await appB.syncer.flush()
+
+    await appA.syncer.pullOnBoot()
+    expect(a.getState().days['2026-11-06']?.scaleWeight).toBe(67.4)
+
+    appA.dispose()
+    appB.dispose()
+  })
+
+  it('reports an auth error with a wrong token', async () => {
+    const c = createAppStore(memoryStorage())
+    await whenHydrated(c)
+    c.getState().updateSettings({ syncMode: 'server', serverUrl: base, syncToken: 'wrong' })
+    const app = await bootApp({ store: c, isDev: false })
+    expect(useUI.getState().sync).toMatchObject({ state: 'error', error: expect.stringContaining('401') })
+    app.dispose()
+  })
+})
