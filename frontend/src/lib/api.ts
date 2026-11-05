@@ -1,5 +1,6 @@
 import { toPortable, type AppData, type Settings } from './appState'
 import { migrateAppData, SchemaError } from './migrations'
+import { mergeStates } from './syncMerge'
 
 /**
  * Dual-mode persistence.
@@ -106,15 +107,21 @@ export async function checkServer(c: Pick<SyncConfig, 'serverUrl' | 'syncToken'>
 export interface SyncerDeps {
   getConfig(): SyncConfig
   getData(): AppData
-  /** Replace local data with the server copy (must keep its `updatedAt`). */
+  /** Replace local data with the given state (server copy or merge result; keeps its `updatedAt`). */
   applyRemote(data: AppData): void
+  /**
+   * State both sides had at the last successful sync (device-local). Enables the three-way merge;
+   * without it the first sync keeps everything from both sides.
+   */
+  getBase?(): Promise<AppData | null> | AppData | null
+  setBase?(data: AppData): Promise<void> | void
   onStatus?(status: SyncStatus): void
   fetchImpl?: typeof fetch
   debounceMs?: number
 }
 
 export interface Syncer {
-  /** Reconcile with the server: newer side wins. No-op in local mode. */
+  /** Reconcile with the server: adopt, push, or merge both sides per record. No-op in local mode. */
   pullOnBoot(): Promise<void>
   /** Debounced push after a local change. No-op in local mode. */
   schedule(): void
@@ -123,12 +130,21 @@ export interface Syncer {
   dispose(): void
 }
 
-export function createSyncer({ getConfig, getData, applyRemote, onStatus, fetchImpl = (...a) => fetch(...a), debounceMs = 1500 }: SyncerDeps): Syncer {
+export function createSyncer({
+  getConfig, getData, applyRemote, onStatus, fetchImpl = (...a) => fetch(...a), debounceMs = 1500, getBase, setBase,
+}: SyncerDeps): Syncer {
   let timer: ReturnType<typeof setTimeout> | undefined
   /** `updatedAt` of the newest state known to be on the server. */
   let serverUpdatedAt = -1
   let lastSyncedAt: number | undefined
   let inflight: Promise<void> | null = null
+  let memoryBase: AppData | null = null
+  const loadBase = async () => (getBase ? await getBase() : memoryBase)
+  const saveBase = async (d: AppData) => {
+    const portable = toPortable(d)
+    if (setBase) await setBase(portable)
+    else memoryBase = portable
+  }
 
   const report = (s: SyncStatus) => onStatus?.(s)
   const fail = (e: unknown) => report({ state: 'error', error: e instanceof Error ? e.message : String(e), lastSyncedAt })
@@ -137,21 +153,36 @@ export function createSyncer({ getConfig, getData, applyRemote, onStatus, fetchI
     report({ state: 'synced', lastSyncedAt })
   }
 
-  function adopt(remote: AppData) {
+  async function adopt(remote: AppData) {
     serverUpdatedAt = remote.updatedAt
     applyRemote(remote)
+    await saveBase(remote)
+  }
+
+  /** Both sides changed since the last sync: merge per record, apply locally; the next push uploads it. */
+  async function merge(remote: AppData) {
+    const { data } = mergeStates(await loadBase(), getData(), remote)
+    serverUpdatedAt = remote.updatedAt
+    applyRemote(data)
   }
 
   async function doFlush(): Promise<void> {
     const cfg = getConfig()
     if (!isServerMode(cfg)) return report({ state: 'local' })
-    const data = getData()
-    if (!data.initialized || data.updatedAt <= serverUpdatedAt) return
     report({ state: 'syncing', lastSyncedAt })
     try {
-      const r = await pushRemoteState(cfg, data, {}, fetchImpl)
-      if (r.status === 'conflict') adopt(r.remote)
-      else serverUpdatedAt = data.updatedAt
+      // Another device may push in between: merge and retry a few times.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const data = getData()
+        if (!data.initialized || data.updatedAt <= serverUpdatedAt) break
+        const r = await pushRemoteState(cfg, data, {}, fetchImpl)
+        if (r.status !== 'conflict') {
+          serverUpdatedAt = data.updatedAt
+          await saveBase(data)
+          break
+        }
+        await merge(r.remote)
+      }
       synced()
     } catch (e) {
       fail(e)
@@ -175,13 +206,29 @@ export function createSyncer({ getConfig, getData, applyRemote, onStatus, fetchI
       try {
         const remote = await fetchRemoteState(cfg, fetchImpl)
         const local = getData()
-        if (remote && (remote.updatedAt > local.updatedAt || !local.initialized)) {
-          adopt(remote)
+        const base = await loadBase()
+        if (!remote) {
+          serverUpdatedAt = -1
+          if (local.initialized) await flush()
+          else synced()
+          return
+        }
+        if (!local.initialized) {
+          await adopt(remote)
+          return synced()
+        }
+        const remoteChanged = !base || remote.updatedAt !== base.updatedAt
+        const localChanged = !base || local.updatedAt !== base.updatedAt
+        if (!remoteChanged) {
+          serverUpdatedAt = remote.updatedAt
+          if (localChanged) await flush()
+          else synced()
+        } else if (!localChanged) {
+          await adopt(remote)
           synced()
         } else {
-          serverUpdatedAt = remote?.updatedAt ?? -1
-          if (local.initialized && local.updatedAt > serverUpdatedAt) await flush()
-          else synced()
+          await merge(remote)
+          await flush()
         }
       } catch (e) {
         fail(e)

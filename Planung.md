@@ -140,11 +140,12 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Vorschau vor dem Import: Tage, Einträge, neue Lebensmittel, Überschneidungen, ersetzte/bleibende Einträge → „Merge (recommended)“ oder „Replace everything“ (mit Rückfrage). Leere App importiert direkt.
 - [x] E2E: CSV mit einem Tag importieren → Vorschau → Merge → andere Tage unverändert.
 
-### 2.4 Sync zwischen Geräten zusammenführen · L
-- [ ] Datensätze bekommen Änderungszeitpunkte (`days[date].updatedAt`, `foodLogs[i].updatedAt`) und Löschmarker (Tombstones) – Migration.
-- [ ] Lib: `mergeStates(local, remote)` pro Datensatz (neuerer gewinnt, Löschungen werden übernommen). Ausführliche Tests (gleichzeitige Bearbeitung, Löschen vs. Ändern, alte Stände).
-- [ ] Ablauf: Pull → Merge → Push. Server bleibt unverändert (speichert weiterhin den Gesamtstand).
-- [ ] Tombstones nach 90 Tagen aufräumen.
+### 2.4 Sync zwischen Geräten zusammenführen · L ✅
+- [x] Dreiwege-Merge statt Zeitstempeln/Tombstones pro Datensatz (keine Migration nötig): jedes Gerät speichert den Stand des letzten erfolgreichen Syncs (`openmacro_sync_base`, gerätelokal). Pro Tag, Eintrag, Lebensmittel, Mahlzeit und Einstellung gewinnt die Seite, die seitdem geändert hat; nur bei Änderungen auf beiden Seiten am selben Datensatz gewinnt der neuere Stand. Löschungen werden als „geändert zu nicht vorhanden“ erkannt.
+- [x] Lib `src/lib/syncMerge.ts` (`mergeStates`) mit Tests: parallele Änderungen, Löschungen, Konflikt, Einstellungen (gerätelokale bleiben lokal), erster Sync ohne Basis (alles von beiden Seiten bleibt), keine Änderung.
+- [x] Ablauf (`src/lib/api.ts`): Pull → nur Server geändert = übernehmen; nur lokal = pushen; beide = mergen → pushen. Push mit 409 → mergen → erneut pushen (bis 3×). Server unverändert.
+- [x] Integrationstest gegen den echten Sync-Server: zwei Geräte ändern offline parallel → beide Änderungen auf beiden Geräten.
+- Hinweis: Beim allerersten Sync nach diesem Update gibt es noch keine Basis – dann wird vereinigt (nichts geht verloren, aber auf einem Gerät gelöschte Einträge können einmalig zurückkommen).
 
 ---
 

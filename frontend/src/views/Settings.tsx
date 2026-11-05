@@ -291,7 +291,7 @@ export function SyncSettings() {
           {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · last ${new Date(sync.lastSyncedAt).toLocaleTimeString('en-US')}` : ''}
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
-        <p className="text-[11px] text-muted">When switching, the newer state wins (device or server). An empty device always takes the server data.</p>
+        <p className="text-[11px] text-muted">Changes from several devices are merged per day, entry, food and meal; if the same item changed on both, the newer one wins. An empty device takes the server data.</p>
       </div>
     </Section>
   )

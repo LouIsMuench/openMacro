@@ -103,6 +103,40 @@ describe.skipIf(!existsSync(SERVER_JS))('server mode end-to-end against api/serv
     appB.dispose()
   })
 
+  it('two devices edit in parallel: the three-way merge keeps both sides', async () => {
+    const sync = { syncMode: 'server' as const, serverUrl: base, syncToken: 'pi-token' }
+    const memBase = () => {
+      let v: import('../lib/appState').AppData | null = null
+      return { get: async () => v, set: async (d: import('../lib/appState').AppData) => { v = d } }
+    }
+    const device = async () => {
+      const store = createAppStore(memoryStorage())
+      await whenHydrated(store)
+      store.getState().updateSettings(sync)
+      return { store, app: await bootApp({ store, isDev: false, syncBase: memBase() }) }
+    }
+    const a = await device()
+    a.store.getState().completeOnboarding({ ...onboarding, date: '2026-12-01' })
+    await a.app.syncer.flush()
+    const b = await device() // adopts A's state
+    expect(b.store.getState().days['2026-12-01']).toBeDefined()
+
+    // Offline on both: A logs a weigh-in, B logs another day; then both sync.
+    a.store.getState().logDay('2026-12-02', { scaleWeight: 66.1 })
+    await new Promise((r) => setTimeout(r, 5))
+    b.store.getState().logDay('2026-12-03', { scaleWeight: 65.9 })
+    await b.app.syncer.flush()
+    await a.app.syncer.flush() // server is newer → 409 → merge → push
+    await b.app.syncer.pullOnBoot()
+
+    for (const s of [a.store.getState(), b.store.getState()]) {
+      expect(s.days['2026-12-02']?.scaleWeight).toBe(66.1)
+      expect(s.days['2026-12-03']?.scaleWeight).toBe(65.9)
+    }
+    a.app.dispose()
+    b.app.dispose()
+  })
+
   it('reports an auth error with a wrong token', async () => {
     const c = createAppStore(memoryStorage())
     await whenHydrated(c)

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { createEmptyData, initFromOnboarding, upsertDay, type AppData } from './appState'
+import { addLogs, deleteLogs, entryFromFood, updateLogGrams, upsertFood } from './foodLog'
+import { upsertMeal } from './meals'
+import { mergeStates } from './syncMerge'
+import type { FoodItem } from './types'
+
+const oats: FoodItem = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-01', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+const skyr: FoodItem = { id: 'skyr', name: 'Skyr', logCount: 0, lastLogged: '2026-11-01', per100g: { calories: 63, protein: 11, carbs: 4, fat: 0.2 } }
+
+/** Both devices start from this synced state. */
+function base(): AppData {
+  let d = initFromOnboarding(createEmptyData(), { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' }, 10)
+  d = upsertFood(d, oats, 11)
+  d = addLogs(d, [entryFromFood(oats, 100, '2026-11-02', '08:00', 'e1'), entryFromFood(oats, 50, '2026-11-03', '08:00', 'e2')], 12)
+  return d
+}
+
+describe('three-way sync merge', () => {
+  it('keeps changes from both devices on different records', () => {
+    const b = base()
+    const phone = addLogs(upsertDay(b, '2026-11-04', { scaleWeight: 79.4 }, 20), [entryFromFood(oats, 30, '2026-11-04', '07:00', 'p1')], 21)
+    const laptop = upsertFood(addLogs(b, [entryFromFood(skyr, 200, '2026-11-02', '12:00', 'l1')], 30), skyr, 31)
+    const { data, conflicts } = mergeStates(b, phone, laptop, 100)
+    expect(conflicts).toBe(0)
+    expect(data.foodLogs.map((l) => l.id).sort()).toEqual(['e1', 'e2', 'l1', 'p1'])
+    expect(data.days['2026-11-04'].scaleWeight).toBe(79.4)
+    expect(data.foods.map((f) => f.id)).toEqual(['oats', 'skyr'])
+    expect(data.days['2026-11-02'].calories).toBe(380 + 126) // totals follow the merged entries
+    expect(data.days['2026-11-04'].calories).toBe(114)
+    expect(data.updatedAt).toBe(100)
+  })
+
+  it('applies deletions from either side (no tombstones needed)', () => {
+    const b = base()
+    const phone = deleteLogs(b, ['e1'], 20)
+    const laptop = addLogs(b, [entryFromFood(skyr, 100, '2026-11-05', '12:00', 'l1')], 30)
+    const { data } = mergeStates(b, phone, laptop, 100)
+    expect(data.foodLogs.map((l) => l.id).sort()).toEqual(['e2', 'l1'])
+    expect(data.days['2026-11-02'].calories).toBeNull()
+  })
+
+  it('a record changed on both sides: the newer device wins, and it is counted', () => {
+    const b = base()
+    const phone = updateLogGrams(b, 'e1', 60, 20)
+    const laptop = updateLogGrams(b, 'e1', 80, 30) // newer
+    const { data, conflicts } = mergeStates(b, phone, laptop, 100)
+    expect(data.foodLogs.find((l) => l.id === 'e1')!.calories).toBe(304)
+    expect(conflicts).toBe(1)
+    expect(mergeStates(b, laptop, phone, 100).data.foodLogs.find((l) => l.id === 'e1')!.calories).toBe(304) // symmetric
+  })
+
+  it('merges synced settings per field and never touches device-local ones', () => {
+    const b = base()
+    const phone = { ...b, settings: { ...b.settings, proteinGPerKg: 2.0, syncMode: 'server' as const, serverUrl: 'http://pi/api' }, updatedAt: 20 }
+    const laptop = { ...b, settings: { ...b.settings, fatCalorieShare: 0.3, serverUrl: 'http://other/api' }, updatedAt: 30 }
+    const { data } = mergeStates(b, phone, laptop, 100)
+    expect(data.settings).toMatchObject({ proteinGPerKg: 2.0, fatCalorieShare: 0.3, syncMode: 'server', serverUrl: 'http://pi/api' })
+  })
+
+  it('without a base (first sync) keeps everything from both sides', () => {
+    const b = base()
+    const phone = addLogs(b, [entryFromFood(oats, 30, '2026-11-04', '07:00', 'p1')], 20)
+    const laptop = upsertMeal(addLogs(createEmptyData(), [entryFromFood(skyr, 100, '2026-10-30', '12:00', 'l1')], 30), { id: 'm', name: 'M', items: [], logCount: 0, lastLogged: null }, 31)
+    const { data } = mergeStates(null, phone, { ...laptop, initialized: true }, 100)
+    expect(data.foodLogs.map((l) => l.id).sort()).toEqual(['e1', 'e2', 'l1', 'p1'])
+    expect(data.meals.map((m) => m.id)).toEqual(['m'])
+    expect(data.startDate).toBe('2026-10-30')
+    expect(data.profile).toEqual(phone.profile)
+  })
+
+  it('nothing changed remotely → the local state comes back unchanged', () => {
+    const b = base()
+    const phone = addLogs(b, [entryFromFood(oats, 30, '2026-11-04', '07:00', 'p1')], 20)
+    const { data, conflicts } = mergeStates(b, phone, b, 100)
+    expect({ ...data, updatedAt: 0 }).toEqual({ ...phone, updatedAt: 0 })
+    expect(conflicts).toBe(0)
+  })
+})

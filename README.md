@@ -52,7 +52,7 @@ docker compose up -d --build
 - `web` → `http://<pi>:8080` serves the PWA and proxies `/api` to the `api` container.
 - State is written atomically to `./data/state.json` (write-temp-then-rename). Back up that file.
 - In the app: **Settings → Speicherung & Sync → Self-Hosted Pi Sync**, server URL `/api` (or the full URL), and the token from `.env`. *Verbindung testen* checks reachability and the token.
-- Sync is last-writer-wins on the data's `updatedAt`; a fresh, empty device always adopts the server state. Sync URL and token are device settings and never leave the device.
+- Sync merges per record (three-way, against the state of the last sync): changes from several devices to different days, entries, foods or meals are all kept, deletions included; only when the same record changed on both sides does the newer device win. A fresh, empty device adopts the server state. The server itself stays a simple last-writer-wins store. Sync URL, token and backup settings are device settings and never leave the device.
 
 ### HTTPS via Tailscale (needed for install + camera)
 

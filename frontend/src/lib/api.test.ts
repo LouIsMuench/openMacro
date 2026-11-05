@@ -129,24 +129,37 @@ describe('syncer in server mode', () => {
     expect(srv.posts()).toBe(1)
   })
 
-  it('pullOnBoot adopts newer server state', async () => {
+  it('pullOnBoot adopts the server state when nothing changed locally since the last sync', async () => {
     const srv = fakeServer(data(50))
     const apply = vi.fn()
-    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), applyRemote: apply, fetchImpl: srv.f })
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), getBase: () => data(10), applyRemote: apply, fetchImpl: srv.f })
     await s.pullOnBoot()
     expect(apply).toHaveBeenCalledWith(expect.objectContaining({ updatedAt: 50 }))
     expect(srv.posts()).toBe(0)
   })
 
-  it('pullOnBoot pushes newer local state (and when the server is empty)', async () => {
+  it('pullOnBoot pushes local changes when the server has nothing new (and when it is empty)', async () => {
     const srv = fakeServer(data(5))
-    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), applyRemote: vi.fn(), fetchImpl: srv.f })
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), getBase: () => data(5), applyRemote: vi.fn(), fetchImpl: srv.f })
     await s.pullOnBoot()
     expect(srv.stored?.updatedAt).toBe(10)
 
     const empty = fakeServer()
     await createSyncer({ getConfig: () => SERVER, getData: () => data(3), applyRemote: vi.fn(), fetchImpl: empty.f }).pullOnBoot()
     expect(empty.stored?.updatedAt).toBe(3)
+  })
+
+  it('both sides changed: merges per record, applies it locally and pushes the merge', async () => {
+    vi.setSystemTime(1_000)
+    const srv = fakeServer(data(50))
+    let local = data(10)
+    const s = createSyncer({
+      getConfig: () => SERVER, getData: () => local, getBase: () => data(5),
+      applyRemote: (d) => { local = d }, fetchImpl: srv.f,
+    })
+    await s.pullOnBoot()
+    expect(local.updatedAt).toBeGreaterThan(50)
+    expect(srv.stored?.updatedAt).toBe(local.updatedAt)
   })
 
   it('a fresh device adopts server data even if its own clock is ahead', async () => {
@@ -157,12 +170,15 @@ describe('syncer in server mode', () => {
     expect(apply).toHaveBeenCalledOnce()
   })
 
-  it('adopts the server copy on a 409 conflict', async () => {
+  it('on a 409 conflict it merges with the server copy and pushes again', async () => {
+    vi.setSystemTime(1_000)
     const srv = fakeServer(data(100))
-    const apply = vi.fn()
-    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(20), applyRemote: apply, fetchImpl: srv.f })
+    let local = data(20)
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => local, applyRemote: (d) => { local = d }, fetchImpl: srv.f })
     await s.flush()
-    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ updatedAt: 100 }))
+    expect(srv.posts()).toBe(2)
+    expect(srv.stored?.updatedAt).toBe(local.updatedAt)
+    expect(local.updatedAt).toBeGreaterThan(100)
   })
 
   it('reports errors and retries on the next flush', async () => {

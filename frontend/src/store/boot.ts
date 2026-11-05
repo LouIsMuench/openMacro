@@ -1,10 +1,29 @@
+import { get, set } from 'idb-keyval'
 import { createSyncer, isServerMode, type Syncer } from '../lib/api'
+import type { AppData } from '../lib/appState'
 import { runAutoBackup } from './autoBackup'
 import { requestPersistentStorage } from './storage'
 import { DEV_SEED_URL, selectData, useStore, whenHydrated, type AppStore } from './useStore'
 import { useUI } from './useUI'
 
 let activeSyncer: Syncer | null = null
+export const SYNC_BASE_KEY = 'openmacro_sync_base'
+
+/** Device-local copy of the last synced state; failures (no IndexedDB) just mean "no base". */
+const idbSyncBase = {
+  async get(): Promise<AppData | null> {
+    try {
+      return (await get<AppData>(SYNC_BASE_KEY)) ?? null
+    } catch {
+      return null
+    }
+  },
+  async set(d: AppData) {
+    try {
+      await set(SYNC_BASE_KEY, d)
+    } catch { /* ignore */ }
+  },
+}
 
 /** Manual "Jetzt synchronisieren": reconcile with the server (newer side wins). No-op in local mode. */
 export const syncNow = () => activeSyncer?.pullOnBoot() ?? Promise.resolve()
@@ -24,6 +43,8 @@ export interface BootOptions {
   ui?: typeof useUI
   fetchImpl?: typeof fetch
   isDev?: boolean
+  /** Where the last synced state is kept (default: its own IndexedDB key). */
+  syncBase?: { get(): Promise<AppData | null>; set(d: AppData): Promise<void> }
 }
 
 /**
@@ -35,6 +56,7 @@ export async function bootApp({
   ui = useUI,
   fetchImpl = (...a) => fetch(...a),
   isDev = import.meta.env.DEV,
+  syncBase = idbSyncBase,
 }: BootOptions = {}): Promise<{ syncer: Syncer; dispose(): void }> {
   void requestPersistentStorage().then((storagePersisted) => ui.getState().set({ storagePersisted }))
 
@@ -50,6 +72,9 @@ export async function bootApp({
     getConfig: () => store.getState().settings,
     getData: () => selectData(store.getState()),
     applyRemote: (data) => store.getState().applyRemote(data),
+    // Last synced state for the three-way merge (device-local IndexedDB key, never synced itself).
+    getBase: syncBase.get,
+    setBase: syncBase.set,
     onStatus: (s) => ui.getState().setSync(s),
     fetchImpl,
   })
