@@ -39,6 +39,21 @@ Use TrackerApp's data export and save both files: the **.xlsx** (daily weight, c
 
 ---
 
+## Android app (APK)
+
+The same app also ships as an Android app (Capacitor): it starts offline from the APK, scans barcodes with Google's ML Kit scanner, uses the system share sheet for backups and handles the hardware back button. App ID: `io.github.louismuench.openmacro` (permanent — updates, data and permissions are tied to it).
+
+**Install:** download the APK from a GitHub release (or build it, below), open it on the phone and allow "Install unknown apps" once for your browser/file manager. **Move your data:** in the browser version export a backup (More → Backup → Export), then choose **Restore a backup** on the app's first screen — or use the same sync server on both.
+
+**Build without Android Studio** (Docker; the SDK image comes with the Android SDK licenses accepted):
+
+```bash
+cd frontend && bash scripts/build-apk.sh        # signed release APK → dist-android/
+cd frontend && bash scripts/build-apk.sh debug  # debug APK for testing
+```
+
+Signing: the keystore lives **outside** the repository in `~/openmacro-signing/` (`release.jks` + `signing.properties`). Back that folder up — without it the installed app can never be updated. For releases from GitHub, add the secrets `OPENMACRO_KEYSTORE_BASE64` and `OPENMACRO_KEYSTORE_PASSWORD`, then push a tag (`git tag v0.2.0 && git push origin v0.2.0`); [`.github/workflows/android.yml`](.github/workflows/android.yml) builds the APK and attaches it to the release. App icons are generated from `public/icon.svg` with `node scripts/make-app-icons.mjs` and `@capacitor/assets`.
+
 ## Self-hosting on a Raspberry Pi (optional sync)
 
 Want the same data on phone and laptop? Run the tiny sync server (plain `node:http`, zero dependencies) plus the PWA on a Pi (arm64) or any Docker host:

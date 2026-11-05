@@ -44,3 +44,6 @@ keystore.properties
 # Lighthouse CI
 lighthouse-report/
 .lighthouseci/
+
+# Built Android apps (attach to releases, never commit)
+dist-android/
