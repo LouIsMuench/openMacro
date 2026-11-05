@@ -76,6 +76,7 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
 
   // Active drag: follow the pointer, auto-scroll near the edges, drop on release.
   const active = drag != null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only (re)subscribe when a drag starts or ends; everything else is read from refs
   useEffect(() => {
     if (!active) return
     const move = (x: number, y: number) => update({ x, y, hour: hourAt(x, y) })

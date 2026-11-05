@@ -55,7 +55,7 @@ export function parseOffProduct(json: unknown, barcode: string, today: ISODate):
   const p = res?.product
   if (!p || res.status === 0) return null
   const n = p.nutriments ?? {}
-  const kcal = num(n['energy-kcal_100g']) ?? (num(n['energy_100g']) != null ? num(n['energy_100g'])! / 4.184 : null)
+  const kcal = num(n['energy-kcal_100g']) ?? (num(n.energy_100g) != null ? num(n.energy_100g)! / 4.184 : null)
   if (kcal == null) return null
   const name = (p.product_name_de || p.product_name || p.product_name_en || p.generic_name || '').trim() || `Produkt ${barcode}`
   const brand = p.brands?.split(',')[0]?.trim() || undefined
@@ -70,11 +70,11 @@ export function parseOffProduct(json: unknown, barcode: string, today: ISODate):
     lastLogged: today,
     per100g: {
       calories: Math.round(kcal),
-      protein: r1(num(n['proteins_100g'])) ?? 0,
-      carbs: r1(num(n['carbohydrates_100g'])) ?? 0,
-      fat: r1(num(n['fat_100g'])) ?? 0,
-      fiber: r1(num(n['fiber_100g'])),
-      alcohol: r1(num(n['alcohol_100g'])),
+      protein: r1(num(n.proteins_100g)) ?? 0,
+      carbs: r1(num(n.carbohydrates_100g)) ?? 0,
+      fat: r1(num(n.fat_100g)) ?? 0,
+      fiber: r1(num(n.fiber_100g)),
+      alcohol: r1(num(n.alcohol_100g)),
     },
     ...(servingG && servingG > 0 ? { defaultServing: { label: 'serving', qty: 1, grams: servingG } } : {}),
     ...offPortions(servingG, p.product_quantity_unit),
@@ -131,7 +131,7 @@ function offMicros(n: OffNutriments): { micros100g?: Record<string, number> } {
     if (v != null && v >= 0) out[key] = Math.round(v * factor * 1000) / 1000
   }
   // Salt only: sodium ≈ salt / 2.5.
-  if (out['Sodium (mg)'] == null && num(n['salt_100g']) != null) out['Sodium (mg)'] = Math.round((num(n['salt_100g'])! / 2.5) * 1e6) / 1000
+  if (out['Sodium (mg)'] == null && num(n.salt_100g) != null) out['Sodium (mg)'] = Math.round((num(n.salt_100g)! / 2.5) * 1e6) / 1000
   return Object.keys(out).length ? { micros100g: out } : {}
 }
 

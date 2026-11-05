@@ -75,27 +75,27 @@ export function parseTrackerAppWorkbook(data: ArrayBuffer | Uint8Array): Workboo
     weights: new Map(), macros: new Map(), steps: new Map(), mfTrend: new Map(), mfExpenditure: new Map(),
   }
   for (const r of sheetRows(wb, 'Scale Weight')) {
-    const d = toISODate(r['Date']), w = toNum(r['Weight (kg)'])
+    const d = toISODate(r.Date), w = toNum(r['Weight (kg)'])
     if (d && w) out.weights.set(d, { scaleWeight: w, fatPercent: toNum(r['Fat Percent']) })
   }
   for (const r of sheetRows(wb, 'Calories & Macros')) {
-    const d = toISODate(r['Date'])
+    const d = toISODate(r.Date)
     if (d) out.macros.set(d, {
       calories: toNum(r['Calories (kcal)']), protein: toNum(r['Protein (g)']),
       carbs: toNum(r['Carbs (g)']), fat: toNum(r['Fat (g)']),
     })
   }
   for (const r of sheetRows(wb, 'Steps')) {
-    const d = toISODate(r['Date'])
-    if (d) out.steps.set(d, toNum(r['Steps']))
+    const d = toISODate(r.Date)
+    if (d) out.steps.set(d, toNum(r.Steps))
   }
   for (const r of sheetRows(wb, 'Weight Trend')) {
-    const d = toISODate(r['Date'])
+    const d = toISODate(r.Date)
     if (d) out.mfTrend.set(d, toNum(r['Trend Weight (kg)']))
   }
   for (const r of sheetRows(wb, 'Expenditure')) {
-    const d = toISODate(r['Date'])
-    if (d) out.mfExpenditure.set(d, toNum(r['Expenditure']))
+    const d = toISODate(r.Date)
+    if (d) out.mfExpenditure.set(d, toNum(r.Expenditure))
   }
   return out
 }
@@ -121,7 +121,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
   const activity: ISODate[] = [
     ...wbd.weights.keys(),
     ...[...wbd.macros].filter(([, m]) => m.calories).map(([d]) => d),
-    ...foodLogCsv.map((r) => toISODate(r['Date'])).filter((d): d is ISODate => !!d),
+    ...foodLogCsv.map((r) => toISODate(r.Date)).filter((d): d is ISODate => !!d),
   ]
   if (!activity.length) throw new Error('No TrackerApp data found in the selected files.')
 
@@ -158,7 +158,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
   const foodLogs: FoodLogEntry[] = []
   const catalog = new Map<string, FoodItem>()
   foodLogCsv.forEach((r, idx) => {
-    const date = toISODate(r['Date'])
+    const date = toISODate(r.Date)
     if (!date || date < start) return
     const foodName = (r['Food Name'] ?? '').trim()
     const grams = toNum(r['Serving Weight (g)'])
@@ -173,18 +173,22 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
       if (v != null) micros[col] = v
     }
     foodLogs.push({
-      id: `mf-${idx}`, date, time: to24h(r['Time']), foodName,
+      id: `mf-${idx}`, date, time: to24h(r.Time), foodName,
       servingSize: r['Serving Size'] || null, servingQty: qty, servingWeightG: grams,
       ...core, micros,
     })
 
     let entry = catalog.get(foodName)
-    if (!entry) catalog.set(foodName, (entry = { id: '', name: foodName, logCount: 0, lastLogged: date }))
+    if (!entry) {
+      entry = { id: '', name: foodName, logCount: 0, lastLogged: date }
+      catalog.set(foodName, entry)
+    }
     entry.logCount++
     // Every unit this food was logged in (latest weight wins), so it can be re-logged the same way.
     const unit = (r['Serving Size'] ?? '').trim()
     if (unit && unit !== 'g' && grams && grams > 0) {
-      const portions = (entry.portions ??= [])
+      entry.portions ??= []
+      const portions = entry.portions
       const existing = portions.find((p) => p.label === unit)
       if (existing) existing.grams = grams
       else portions.push({ label: unit, grams })

@@ -90,6 +90,7 @@ export function GoalSheet() {
   const [rate, setRate] = useState(0)
   const [goalWeight, setGoalWeight] = useState('')
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form once when the sheet opens
   useEffect(() => {
     if (!open) return
     const r = current?.rate ?? settings.goalRatePctPerWeek

@@ -51,7 +51,10 @@ export function BarcodeScanner({ onDetected, paused = false }: { onDetected(code
       } catch (e) {
         return setStatus(e instanceof DOMException && e.name === 'NotAllowedError' ? 'denied' : 'unsupported')
       }
-      if (cancelled || !video.current) return stream.getTracks().forEach((t) => t.stop())
+      if (cancelled || !video.current) {
+        for (const t of stream.getTracks()) t.stop()
+        return
+      }
       const el = video.current
       el.srcObject = stream
       await el.play().catch(() => {})
@@ -93,7 +96,7 @@ export function BarcodeScanner({ onDetected, paused = false }: { onDetected(code
       cancelled = true
       clearTimeout(timer)
       stopZxing?.()
-      stream?.getTracks().forEach((t) => t.stop())
+      for (const t of stream?.getTracks() ?? []) t.stop()
     }
   }, [paused])
 

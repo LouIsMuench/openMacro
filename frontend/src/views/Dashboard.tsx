@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { MiniBars, Sparkline } from '../components/charts'
 import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../components/icons'
@@ -152,16 +152,16 @@ function NutrientCard({ nutrientKey, logs, onClick }: { nutrientKey: string; log
 function TopCarousel() {
   const ref = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
-  const pages: [string, ReactNode][] = [['Weekly Nutrition', <WeeklyNutrition />], ['Energy Balance', <EnergyBalance />], ['Daily Nutrition', <DailyNutrition />]]
+  const pages: [string, ComponentType][] = [['Weekly Nutrition', WeeklyNutrition], ['Energy Balance', EnergyBalance], ['Daily Nutrition', DailyNutrition]]
   const go = (i: number) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: 'smooth' })
   return (
     <div>
       <div ref={ref} className="-mx-4 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
-        {pages.map(([title, content]) => (
+        {pages.map(([title, Page]) => (
           <section key={title} className="w-full shrink-0 snap-center px-4" aria-label={title}>
             <SectionTitle>{title}</SectionTitle>
-            {content}
+            <Page />
           </section>
         ))}
       </div>

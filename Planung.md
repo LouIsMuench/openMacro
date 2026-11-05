@@ -59,11 +59,11 @@ Phasen 5–7 sind untereinander frei umsortierbar. Phase 4 braucht Phase 3, weil
 
 **Abnahme:** Push auf `main` → Pipeline grün → PWA unter `https://<user>.github.io/<repo>/` erreichbar.
 
-### 0.2 Linting und Formatierung · S
-- [ ] ESLint (Flat Config) mit `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`.
-- [ ] Prettier (bestehender Stil: keine Semikolons, einfache Anführungszeichen, Zeilenbreite ~140).
-- [ ] Skript `npm run lint`; in `npm run check` und in die Pipeline aufnehmen.
-- [ ] Befunde beheben (vor allem `react-hooks/exhaustive-deps`).
+### 0.2 Linting und Formatierung · S ✅
+- [x] **Biome** statt ESLint: `typescript-eslint` unterstützt das installierte TypeScript 7 noch nicht. Biome bringt Hooks-, A11y- und Korrektheitsregeln mit und braucht die TypeScript-API nicht (`frontend/biome.json`).
+- [x] Skript `npm run lint`; Teil von `npm run check` und damit der Pipeline.
+- [x] Befunde behoben oder begründet unterdrückt (`biome-ignore` mit Grund). Abgeschaltet: `noNonNullAssertion`, `noArrayIndexKey`, `useButtonType`, `noSvgWithoutTitle` (Icons sind `aria-hidden`), `noAutofocus`, `useSemanticElements`, `useMathMinMax` (bricht Vergleiche von Datums-Strings).
+- [ ] Formatter (Biome) bewusst noch aus: einmaliges Umformatieren aller Dateien als eigener Commit, wenn gewünscht.
 
 ### 0.3 Schema-Migrationen · M
 Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro Tag …). Heute akzeptiert `isAppData()` nur exakt `schemaVersion === 1` – ein neues Feld würde alte Backups und Sync-Stände unbrauchbar machen.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { buildRecipe, defaultAmount, foodAtGrams, GRAMS, nutrientsForGrams, portionsFor, type RecipeIngredient } from '../../lib/foodLog'
 import { fmt0, fmt1, parseNum } from '../../lib/format'
@@ -31,6 +31,7 @@ function restoreItems(recipe: FoodItem | undefined, catalog: FoodItem[]): { item
 
 function Field({ label, required, children, hint }: { label: string; required?: boolean; children: React.ReactNode; hint?: string }) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the input is passed in as children
     <label className="block">
       <span className="mb-1.5 flex justify-between text-[15px] font-medium">{label}{required && <span className="text-sm font-normal text-muted">Required</span>}</span>
       {children}
@@ -61,7 +62,7 @@ function MacroCard({ label, value, unit, per, target, color }: { label: string; 
 export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodItem; onSave(f: FoodItem): void; onCancel(): void }) {
   const catalog = useStore((s) => s.foods)
   const targets = useTargets()
-  const restored = useMemo(() => restoreItems(initial, catalog), []) // once, on open
+  const [restored] = useState(() => restoreItems(initial, catalog)) // once, on open
   const [name, setName] = useState(initial?.name ?? '')
   const [servings, setServings] = useState(String(initial?.recipeServings ?? 1))
   const rawInitial = initial?.ingredients?.reduce((a, i) => a + i.grams, 0) ?? 0

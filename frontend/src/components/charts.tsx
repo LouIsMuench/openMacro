@@ -112,7 +112,7 @@ export function DetailChart({ dates, main, secondary, band, format, height = 300
   const xTicks = n > 1 ? Array.from({ length: 6 }, (_, k) => Math.round((k / 5) * (n - 1))) : [0]
   const showMarkers = n <= 62
 
-  const bandPath = band && band.length
+  const bandPath = band?.length
     ? `M${band.map((b, i) => `${x(i).toFixed(1)},${y(b.hi).toFixed(1)}`).join('L')}L${[...band].reverse().map((b, k) => `${x(n - 1 - k).toFixed(1)},${y(b.lo).toFixed(1)}`).join('L')}Z`
     : ''
 

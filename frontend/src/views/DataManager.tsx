@@ -60,6 +60,7 @@ export function WeighInSheet() {
   const [fat, setFat] = useState('')
   const close = () => set({ editWeighIn: null })
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form once when the sheet opens
   useEffect(() => {
     if (!target) return
     const d = isNew ? todayISO() : target
@@ -163,6 +164,7 @@ export function NutritionDaySheet() {
   const [totals, setTotals] = useState({ calories: '', protein: '', fat: '', carbs: '' })
   const close = () => set({ editNutritionDay: null })
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form once per opened day
   useEffect(() => {
     if (!day) return
     const s = (v: number | null) => (v == null ? '' : String(Math.round(v * 10) / 10))

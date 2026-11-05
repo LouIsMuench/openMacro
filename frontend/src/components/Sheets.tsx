@@ -180,6 +180,7 @@ export function EntrySheet() {
   const close = () => set({ editEntryId: null })
   const amount = entry ? entryGrams(entry) : null
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form once per opened entry, not on every data change
   useEffect(() => {
     if (!entry) return
     setQty(String(entry.servingQty ?? amount ?? ''))

@@ -26,6 +26,7 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
   if (!open) return null
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: backdrop tap; keyboard users have Escape and the close button */}
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
         className={`pb-safe relative flex w-full max-w-xl flex-col rounded-t-3xl bg-surface sm:rounded-3xl ${

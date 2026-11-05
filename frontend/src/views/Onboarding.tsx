@@ -32,6 +32,7 @@ function Card({ title, subtitle, children }: { title: string; subtitle: string; 
 
 function Labeled({ label, children }: { label: string; children: ReactNode }) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the input is passed in as children
     <label className="block">
       <span className="mb-1 block text-xs text-muted">{label}</span>
       {children}

@@ -102,6 +102,7 @@ function EntryCard({ e, dragging, dragProps, consumeClick }: {
   const g = entryGrams(e)
   return (
     <li>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
       <div {...dragProps} onClick={open}
         className={`flex select-none items-center gap-3 rounded-2xl bg-surface px-3 py-3 [-webkit-touch-callout:none] ${dragging ? 'opacity-30' : ''}`}>
         <EntryAvatar e={e} />

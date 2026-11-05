@@ -57,7 +57,10 @@ const formatters = new Map<DateStyle, Intl.DateTimeFormat>()
 /** Formats an ISO date in one of the app's date styles (formatters are created once and reused). */
 export function formatDate(d: ISODate, style: DateStyle): string {
   let f = formatters.get(style)
-  if (!f) formatters.set(style, (f = new Intl.DateTimeFormat(LOCALE, DATE_STYLES[style])))
+  if (!f) {
+    f = new Intl.DateTimeFormat(LOCALE, DATE_STYLES[style])
+    formatters.set(style, f)
+  }
   return f.format(isoToLocalDate(d))
 }
 

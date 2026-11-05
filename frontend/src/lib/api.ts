@@ -120,7 +120,10 @@ export function createSyncer({ getConfig, getData, applyRemote, onStatus, fetchI
 
   const report = (s: SyncStatus) => onStatus?.(s)
   const fail = (e: unknown) => report({ state: 'error', error: e instanceof Error ? e.message : String(e), lastSyncedAt })
-  const synced = () => report({ state: 'synced', lastSyncedAt: (lastSyncedAt = Date.now()) })
+  const synced = () => {
+    lastSyncedAt = Date.now()
+    report({ state: 'synced', lastSyncedAt })
+  }
 
   function adopt(remote: AppData) {
     serverUpdatedAt = remote.updatedAt

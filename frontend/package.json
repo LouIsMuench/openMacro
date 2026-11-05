@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",
-    "check": "tsc -b && vitest run",
+    "lint": "biome lint .",
+    "check": "tsc -b && biome lint . && vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.5",
     "@playwright/test": "1.64.1",
     "@tailwindcss/vite": "4.1.18",
     "@types/node": "^26.6.6",

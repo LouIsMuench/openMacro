@@ -89,7 +89,7 @@ Everything runs in Docker, so no native tooling is needed on the host:
 
 ```bash
 docker compose -f docker-compose.dev.yml up            # Vite http :5173, https :5443 (camera), sync API :8787
-docker compose -f docker-compose.dev.yml run --rm frontend npm run check   # typecheck + unit tests
+docker compose -f docker-compose.dev.yml run --rm frontend npm run check   # typecheck + lint (Biome) + unit tests
 docker compose -f docker-compose.dev.yml run --rm frontend npm run build
 docker compose -f docker-compose.dev.yml run --rm api npm test
 ```

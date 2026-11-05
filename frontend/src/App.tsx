@@ -47,6 +47,7 @@ export function App() {
 
   // New screen → start at the top.
   // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on screen changes on purpose; the deps are the trigger, not inputs
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [view, detail])
