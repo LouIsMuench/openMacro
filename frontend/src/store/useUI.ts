@@ -59,6 +59,8 @@ export interface UIState {
   /** Survives closing the drawer (until logged or cleared), so an accidental close loses nothing. */
   plate: PlateItem[]
   clipboard: Clipboard | null
+  /** Timeline multi-select: selected entry ids, `null` = not selecting (a back-button layer). */
+  selection: string[] | null
   /** Hour whose menu sheet (`sheet: 'hour'`) is open. */
   sheetHour: number | null
   toast: { id: number; text: string; action?: ToastAction } | null
@@ -72,6 +74,8 @@ export interface UIState {
   closeDrawer(): void
   openSheet(sheet: SheetKind): void
   setClipboard(clipboard: Clipboard | null): void
+  /** Starts selecting with this entry, or toggles it while selecting. */
+  toggleSelected(id: string): void
   showToast(text: string, action?: ToastAction): void
   setSync(sync: SyncStatus): void
 }
@@ -100,14 +104,15 @@ export const useUI = create<UIState>()((set) => ({
   drawerPicking: false,
   plate: [],
   clipboard: null,
+  selection: null,
   sheetHour: null,
   toast: null,
   sync: { state: 'local' },
   set: (patch) => set(patch),
-  setView: (view) => set({ view, detail: null, prevDetail: null, morePage: null }),
+  setView: (view) => set({ view, detail: null, prevDetail: null, morePage: null, selection: null }),
   openDetail: (detail) => set((s) => ({ detail, prevDetail: s.detail })),
   closeDetail: () => set((s) => ({ detail: s.prevDetail, prevDetail: null })),
-  selectDate: (selectedDate) => set({ selectedDate }),
+  selectDate: (selectedDate) => set({ selectedDate, selection: null }),
   openDrawer: (hour, tab = 'search') => set({
     drawerHour: hour ?? defaultLogHour(), drawerTab: tab, sheet: null, drawerDetailId: null, drawerMealId: null, drawerPicking: false,
     drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
@@ -115,6 +120,9 @@ export const useUI = create<UIState>()((set) => ({
   closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
   openSheet: (sheet) => set({ sheet }),
   setClipboard: (clipboard) => set({ clipboard }),
+  toggleSelected: (id) => set((s) => ({
+    selection: s.selection == null ? [id] : s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id],
+  })),
   showToast: (text, action) => set({ toast: { id: Date.now(), text, action } }),
   setSync: (sync) => set({ sync }),
 }))

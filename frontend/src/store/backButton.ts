@@ -8,7 +8,7 @@ import type { UIState } from './useUI'
  * which keeps it independent of re-renders and StrictMode double effects.
  */
 
-type UI = Pick<UIState, 'drawerHour' | 'drawerDetailId' | 'drawerMealId' | 'drawerEditor' | 'drawerPicking' | 'sheet' | 'editEntryId' | 'editWeighIn' | 'editNutritionDay' | 'detail' | 'prevDetail' | 'morePage'>
+type UI = Pick<UIState, 'drawerHour' | 'drawerDetailId' | 'drawerMealId' | 'drawerEditor' | 'drawerPicking' | 'sheet' | 'editEntryId' | 'editWeighIn' | 'editNutritionDay' | 'selection' | 'detail' | 'prevDetail' | 'morePage'>
 
 /** Number of layers currently stacked on top of the base tab view. */
 export function countLayers(s: UI): number {
@@ -18,6 +18,7 @@ export function countLayers(s: UI): number {
     (s.editEntryId ? 1 : 0) +
     (s.editWeighIn ? 1 : 0) +
     (s.editNutritionDay ? 1 : 0) +
+    (s.selection != null ? 1 : 0) +
     (s.detail ? (s.prevDetail ? 2 : 1) : 0) +
     (s.morePage ? 1 : 0)
   )
@@ -37,6 +38,7 @@ export function closeTopLayer(s: UI): Partial<UIState> | null {
     if (s.drawerMealId) return { drawerMealId: null }
     return { drawerHour: null }
   }
+  if (s.selection != null) return { selection: null }
   if (s.detail) return { detail: s.prevDetail, prevDetail: null }
   if (s.morePage) return { morePage: null }
   return null

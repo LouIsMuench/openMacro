@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import {
-  IconBarcode, IconCalendar, IconChef, IconDots, IconFlame, IconPaste, IconPencil, IconPlus, IconScale, IconSearch, IconSliders,
+  IconBarcode, IconCalendar, IconCheck, IconChef, IconCopy, IconDots, IconFlame, IconMove, IconPaste, IconPencil, IconPlus, IconScale, IconSearch, IconSliders,
+  IconTrash,
 } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, sumNutrients, type MacroTotals } from '../lib/foodLog'
@@ -89,35 +90,76 @@ function MacroLine({ t }: { t: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat'
   )
 }
 
-function EntryCard({ e, dragging, dragProps, consumeClick }: {
+function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected }: {
   e: FoodLogEntry
   dragging: boolean
-  dragProps: ReturnType<ReturnType<typeof useEntryDrag>['handlers']>
+  dragProps: ReturnType<ReturnType<typeof useEntryDrag>['handlers']> | Record<string, never>
   consumeClick(): boolean
+  /** Multi-select mode: a tap toggles the entry instead of opening it. */
+  selecting: boolean
+  selected: boolean
 }) {
+  const { toggleSelected } = useUI.getState()
   const open = () => {
     if (consumeClick()) return // release after a drag, not a tap
-    useUI.getState().set({ editEntryId: e.id })
+    if (selecting) toggleSelected(e.id)
+    else useUI.getState().set({ editEntryId: e.id })
   }
   const g = entryGrams(e)
   return (
     <li>
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
       <div {...dragProps} onClick={open}
-        className={`flex select-none items-center gap-3 rounded-2xl bg-surface px-3 py-3 [-webkit-touch-callout:none] ${dragging ? 'opacity-30' : ''}`}>
-        <EntryAvatar e={e} />
+        className={`flex select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}>
+        {/* The avatar starts multi-select (and toggles while selecting). */}
+        <button className="shrink-0 rounded-full" aria-label={`Select ${e.foodName}`} aria-pressed={selected}
+          onClick={(ev) => { ev.stopPropagation(); toggleSelected(e.id) }}>
+          {selecting ? (
+            <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-text bg-text text-bg' : 'border-line'}`}>
+              {selected && <IconCheck width={18} height={18} />}
+            </span>
+          ) : <EntryAvatar e={e} />}
+        </button>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">{e.foodName}</div>
           <div className="truncate text-[13px] text-muted">
             <MacroLine t={e} />{isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
           </div>
         </div>
-        <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3" aria-label={`Edit ${e.foodName}`}
-          onClick={(ev) => { ev.stopPropagation(); open() }}>
-          <IconPencil width={16} height={16} />
-        </button>
+        {!selecting && (
+          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3" aria-label={`Edit ${e.foodName}`}
+            onClick={(ev) => { ev.stopPropagation(); open() }}>
+            <IconPencil width={16} height={16} />
+          </button>
+        )}
       </div>
     </li>
+  )
+}
+
+/** Action bar while entries are selected: copy / move (then paste at an hour or another day), delete. */
+function SelectionBar({ ids }: { ids: string[] }) {
+  const { set, setClipboard, showToast } = useUI.getState()
+  const n = ids.length
+  const label = `${n} ${n === 1 ? 'entry' : 'entries'}`
+  const toClipboard = (mode: 'copy' | 'move') => {
+    setClipboard({ ids, mode, label })
+    set({ selection: null })
+    showToast(mode === 'copy' ? 'Copied – tap Paste at an hour (Edit Day → Paste for another day)' : 'Tap Move here at an hour (or another day)')
+  }
+  return (
+    <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 bg-bg/95 backdrop-blur" role="toolbar" aria-label="Selected entries">
+      <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
+        <span className="flex-1 text-sm font-medium tabular-nums">{n ? `${label} selected` : 'Tap entries to select'}</span>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}><IconCopy width={16} height={16} />Copy</button>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('move')}><IconMove width={16} height={16} />Move</button>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} aria-label="Delete selected" onClick={() => {
+          undoable(`${label} deleted`, () => useStore.getState().deleteFoodLogs(ids))
+          set({ selection: null })
+        }}><IconTrash width={16} height={16} /></button>
+        <button className="btn !px-3 !py-2 text-sm" onClick={() => set({ selection: null })}>Done</button>
+      </div>
+    </div>
   )
 }
 
@@ -160,6 +202,7 @@ export function FoodLog() {
   const week = weekOf(date)
   const swipe = useWeekSwipe()
 
+  const selection = useUI((s) => s.selection)
   const { drag, handlers, consumeClick } = useEntryDrag((id, hour) => {
     undoable(`Moved to ${hourToTime(hour)}`, () => moveFoodLogs([id], date, hourToTime(hour)))
   })
@@ -254,7 +297,8 @@ export function FoodLog() {
                   <ul className="mt-2 space-y-2 pl-[52px]">
                     {entries.map((e) => (
                       <EntryCard key={e.id} e={e} dragging={drag?.id === e.id} consumeClick={consumeClick}
-                        dragProps={handlers({ id: e.id, label: e.foodName, hour: h })} />
+                        selecting={selection != null} selected={!!selection?.includes(e.id)}
+                        dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })} />
                     ))}
                   </ul>
                 )}
@@ -278,7 +322,8 @@ export function FoodLog() {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 bg-bg/95 backdrop-blur">
+      {selection != null && <SelectionBar ids={selection} />}
+      <div className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 bg-bg/95 backdrop-blur ${selection != null ? 'hidden' : ''}`}>
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
           {([
             [IconChef, 'Recipes', () => openDrawer(defaultLogHour(), 'recipes')],

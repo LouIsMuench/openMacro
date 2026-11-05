@@ -26,14 +26,15 @@ function fakeWindow() {
 }
 
 const reset = () => useUI.getState().set({
+  selection: null,
   drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: null, prevDetail: null, morePage: null,
 })
 
 describe('back button', () => {
   it('counts layers', () => {
     const closedDrawer = { drawerDetailId: 'stale', drawerMealId: null, drawerEditor: null, drawerPicking: false }
-    expect(countLayers({ ...closedDrawer, drawerHour: null, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: null, prevDetail: null, morePage: null })).toBe(0)
-    expect(countLayers({ drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, drawerHour: 8, sheet: 'weight', editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: 'nutrition', prevDetail: 'expenditure', morePage: null })).toBe(4)
+    expect(countLayers({ ...closedDrawer, drawerHour: null, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, selection: null, detail: null, prevDetail: null, morePage: null })).toBe(0)
+    expect(countLayers({ drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, drawerHour: 8, sheet: 'weight', editEntryId: null, editWeighIn: null, editNutritionDay: null, selection: [], detail: 'nutrition', prevDetail: 'expenditure', morePage: null })).toBe(5)
   })
 
   it('back closes the topmost layer, step by step', () => {
@@ -114,5 +115,24 @@ describe('back button', () => {
     expect(ui().plate).toHaveLength(1)
     ui().openDrawer(13)
     expect(ui().drawerEditor).toBeNull()
+  })
+
+  it('multi-select is a layer: back leaves selection mode, changing the day ends it', () => {
+    reset()
+    const win = fakeWindow()
+    const dispose = installBackButton(useUI, win)
+    const ui = () => useUI.getState()
+    ui().toggleSelected('a')
+    ui().toggleSelected('b')
+    ui().toggleSelected('a')
+    expect(ui().selection).toEqual(['b'])
+    expect(win.stack).toHaveLength(2)
+    win.back()
+    expect(ui().selection).toBeNull()
+    ui().toggleSelected('c')
+    ui().selectDate('2026-11-01')
+    expect(ui().selection).toBeNull()
+    expect(win.stack).toHaveLength(1)
+    dispose()
   })
 })

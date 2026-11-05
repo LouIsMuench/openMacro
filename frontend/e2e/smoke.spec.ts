@@ -343,3 +343,29 @@ test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(morning.getByText('Haferflocken')).toHaveCount(1)
 })
+
+test('multi-select: copy several entries to another hour, delete with undo, back leaves the mode', async ({ page }) => {
+  await seed(page)
+  const bar = page.getByRole('toolbar', { name: 'Selected entries' })
+  await page.getByRole('button', { name: 'Select Toast' }).click()
+  await page.locator('[data-hour="8"] li').filter({ hasText: 'Haferflocken' }).click() // tap toggles while selecting
+  await expect(bar.getByText('2 entries selected')).toBeVisible()
+  await bar.getByRole('button', { name: 'Copy' }).click()
+  await page.locator('[data-hour="18"]').getByRole('button', { name: 'Paste' }).click()
+  const evening = page.locator('[data-hour="18"]')
+  await expect(evening.getByText('Toast')).toBeVisible()
+  await expect(evening.getByText('Haferflocken')).toBeVisible()
+
+  await evening.getByRole('button', { name: 'Select Toast' }).click()
+  await evening.getByRole('button', { name: 'Select Haferflocken' }).click()
+  await bar.getByRole('button', { name: 'Delete selected' }).click()
+  await expect(evening.locator('ul > li')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(evening.locator('ul > li')).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Select Milch 1,5 %' }).click()
+  await expect(bar).toBeVisible()
+  await page.goBack()
+  await expect(bar).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit Toast' }).first()).toBeVisible()
+})

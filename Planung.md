@@ -104,11 +104,12 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Nebenbei behoben: Die Meldung „Plate kept“ hat beim Schließen des Drawers ein gerade angebotenes „Undo“ verdrängt.
 - Gespeicherte Mahlzeiten erscheinen direkt darunter (sortiert nach Favorit/Nutzung); eine uhrzeitabhängige Sortierung der Mahlzeiten wäre ein späterer Ausbau.
 
-### 1.3 Mehrfachauswahl in der Timeline · M
-- [ ] UI-Store: `selection: string[]`; Auswahlmodus über das Tagesmenü („Select entries“) oder Tipp auf den Avatar eines Eintrags (langes Drücken bleibt Drag & Drop).
-- [ ] Aktionsleiste: Move to hour/day, Copy to hour/day, Delete – alles mit Undo.
-- [ ] Zurück-Taste beendet den Auswahlmodus (neue Ebene in `backButton.ts`).
-- [ ] E2E: drei Einträge auswählen → auf morgen kopieren → Undo.
+### 1.3 Mehrfachauswahl in der Timeline · M ✅
+- [x] UI-Store: `selection: string[] | null` mit `toggleSelected()`; endet bei Tageswechsel und Tab-Wechsel.
+- [x] Start: Tipp auf das runde Symbol eines Eintrags oder Tagesmenü → „Select entries“. Im Auswahlmodus schaltet ein Tipp auf den Eintrag die Auswahl um; Drag & Drop und Bearbeiten-Knopf sind aus.
+- [x] Aktionsleiste: Copy / Move (dann „Paste“/„Move here“ an einer Stunde oder per Edit Day an einem anderen Tag), Delete mit Undo, Done.
+- [x] Zurück-Taste beendet den Auswahlmodus (Ebene in `backButton.ts`, Test).
+- [x] E2E: zwei Einträge auswählen → zu 18:00 kopieren → löschen → Undo → Zurück verlässt den Modus.
 
 ### 1.4 Wischgesten auf Einträgen · S
 - [ ] Nach links wischen → löschen (Undo), nach rechts → kopieren.

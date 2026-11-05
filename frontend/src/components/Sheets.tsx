@@ -11,7 +11,7 @@ import { newId, useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import {
   IconBarcode, IconBurger, IconChef, IconChevron, IconCopy, IconEditDay, IconMove, IconPaste, IconRocket, IconScale,
-  IconSearch, IconTrash,
+  IconSearch, IconTrash, IconCheck,
 } from './icons'
 import { Sheet } from './Sheet'
 
@@ -219,6 +219,7 @@ export function DaySheet() {
             close()
           }} />
         )}
+        <ListRow Icon={IconCheck} label="Select entries" onClick={() => { useUI.getState().set({ selection: [] }); close() }} />
         <ListRow Icon={IconMove} label="Copy to tomorrow" onClick={() => { copyFoodLogs(logs.map((l) => l.id), addDays(date, 1)); showToast('Copied to the next day'); close() }} />
         <ListRow Icon={IconTrash} label="Delete all entries" onClick={() => {
           if (!logs.length) return
