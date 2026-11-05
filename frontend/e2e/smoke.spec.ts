@@ -369,3 +369,39 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await expect(bar).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Edit Toast' }).first()).toBeVisible()
 })
+
+test('swipe gestures with real touch: left deletes (undo), right copies, vertical still scrolls', async ({ page }) => {
+  await seed(page)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  const swipe = async (text: string, dx: number) => {
+    const card = page.locator('li li').filter({ hasText: text }).first()
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const b = (await card.boundingBox())!
+    const x0 = b.x + b.width / 2, y = b.y + b.height / 2
+    await touch('touchStart', x0, y)
+    for (let i = 1; i <= 10; i++) await touch('touchMove', x0 + (dx * i) / 10, y + i * 0.3) // fast, before the long press
+    await touch('touchEnd', x0 + dx, y)
+  }
+
+  await swipe('Toast', -160)
+  await expect(page.getByText('Toast deleted')).toBeVisible()
+  await expect(page.locator('[data-hour="12"]').getByText('Toast')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible()
+
+  await swipe('Haferflocken', 160)
+  await expect(page.getByText('Clipboard: Haferflocken')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0) // a swipe is not a tap
+
+  // A vertical drag over a card scrolls the page and neither swipes nor opens anything.
+  const before = await page.evaluate(() => window.scrollY)
+  const b = (await page.locator('li li').filter({ hasText: 'Milch' }).first().boundingBox())!
+  await touch('touchStart', b.x + 100, b.y + 10)
+  for (let i = 1; i <= 8; i++) await touch('touchMove', b.x + 100 + i, b.y + 10 - i * 25)
+  await touch('touchEnd', b.x + 108, b.y - 190)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('[data-hour="8"]').getByText('Milch 1,5 %')).toBeVisible()
+})

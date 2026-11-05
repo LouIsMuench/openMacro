@@ -8,6 +8,7 @@ import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable,
 import { fmt0, formatDate, isoToLocalDate } from '../lib/format'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
+import { useSwipe } from '../components/useSwipe'
 import { macroProgress } from '../lib/progress'
 import type { FoodLogEntry, ISODate } from '../lib/types'
 import { useDayLogs, useDayTotals, useTargets } from '../store/selectors'
@@ -90,7 +91,7 @@ function MacroLine({ t }: { t: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat'
   )
 }
 
-function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected }: {
+function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, swipeEnabled }: {
   e: FoodLogEntry
   dragging: boolean
   dragProps: ReturnType<ReturnType<typeof useEntryDrag>['handlers']> | Record<string, never>
@@ -98,19 +99,36 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected }
   /** Multi-select mode: a tap toggles the entry instead of opening it. */
   selecting: boolean
   selected: boolean
+  /** Off while selecting or while another entry is being dragged. */
+  swipeEnabled: boolean
 }) {
-  const { toggleSelected } = useUI.getState()
+  const { toggleSelected, setClipboard, showToast } = useUI.getState()
+  // Swipe left → delete (undo), right → copy to the clipboard (then paste at an hour or another day).
+  const swipe = useSwipe((action) => {
+    if (action === 'delete') undoable(`${e.foodName} deleted`, () => useStore.getState().deleteFoodLogs([e.id]))
+    else {
+      setClipboard({ ids: [e.id], mode: 'copy', label: e.foodName })
+      showToast('Copied – tap Paste at an hour')
+    }
+  }, swipeEnabled)
   const open = () => {
-    if (consumeClick()) return // release after a drag, not a tap
+    if (consumeClick() || swipe.consumeSwipe()) return // release after a drag or swipe, not a tap
     if (selecting) toggleSelected(e.id)
     else useUI.getState().set({ editEntryId: e.id })
   }
   const g = entryGrams(e)
   return (
-    <li>
+    <li className="relative overflow-hidden rounded-2xl">
+      {swipe.direction && (
+        <div aria-hidden className={`absolute inset-0 flex items-center rounded-2xl bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}>
+          {swipe.direction === 'left' ? <span className="flex items-center gap-2"><IconTrash width={18} height={18} />Delete</span> : <span className="flex items-center gap-2"><IconCopy width={18} height={18} />Copy</span>}
+        </div>
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
-      <div {...dragProps} onClick={open}
-        className={`flex select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}>
+      <div {...dragProps} {...swipe.handlers} onClick={open}
+        onPointerDown={(ev) => { dragProps.onPointerDown?.(ev); swipe.handlers.onPointerDown(ev) }}
+        style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${swipe.offset ? '' : 'transition-transform'}`}>
         {/* The avatar starts multi-select (and toggles while selecting). */}
         <button className="shrink-0 rounded-full" aria-label={`Select ${e.foodName}`} aria-pressed={selected}
           onClick={(ev) => { ev.stopPropagation(); toggleSelected(e.id) }}>
@@ -297,7 +315,7 @@ export function FoodLog() {
                   <ul className="mt-2 space-y-2 pl-[52px]">
                     {entries.map((e) => (
                       <EntryCard key={e.id} e={e} dragging={drag?.id === e.id} consumeClick={consumeClick}
-                        selecting={selection != null} selected={!!selection?.includes(e.id)}
+                        selecting={selection != null} selected={!!selection?.includes(e.id)} swipeEnabled={selection == null && !drag}
                         dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })} />
                     ))}
                   </ul>

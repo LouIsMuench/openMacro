@@ -111,10 +111,10 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Zurück-Taste beendet den Auswahlmodus (Ebene in `backButton.ts`, Test).
 - [x] E2E: zwei Einträge auswählen → zu 18:00 kopieren → löschen → Undo → Zurück verlässt den Modus.
 
-### 1.4 Wischgesten auf Einträgen · S
-- [ ] Nach links wischen → löschen (Undo), nach rechts → kopieren.
-- [ ] Keine Kollision mit vertikalem Scrollen und Drag & Drop (Richtung erst nach ~10 px entscheiden).
-- [ ] E2E mit echten Touch-Events (CDP, wie beim Drag-Test).
+### 1.4 Wischgesten auf Einträgen · S ✅
+- [x] Nach links wischen → löschen (Undo), nach rechts → kopieren (Zwischenablage, dann „Paste“ an einer Stunde).
+- [x] Keine Kollision mit Scrollen und Drag & Drop: Karte mit `touch-action: pan-y`, Richtung erst nach 10 px und nur bei klar seitlicher Bewegung (`src/lib/gestures.ts`, Tests); ein Wisch öffnet den Eintrag nicht; während Drag & Drop oder Auswahlmodus aus.
+- [x] E2E mit echten Touch-Events (CDP): links löschen + Undo, rechts kopieren, senkrechtes Wischen scrollt weiter.
 
 ---
 
