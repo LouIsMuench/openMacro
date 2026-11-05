@@ -141,7 +141,7 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
           <ul className="px-2">
             {suggestions.map((sg) => (
               <FoodRow key={sg.food.id} food={sg.food} amount={sg} picked={inPlate?.has(sg.food.id)}
-                badge={`${sg.days}×`} onPick={() => (onPickSuggestion ? onPickSuggestion(sg) : onPick(sg.food))} onOpen={onOpen && (() => onOpen(sg.food))} />
+                onPick={() => (onPickSuggestion ? onPickSuggestion(sg) : onPick(sg.food))} onOpen={onOpen && (() => onOpen(sg.food))} />
             ))}
           </ul>
         </>
