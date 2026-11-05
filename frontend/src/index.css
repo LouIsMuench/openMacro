@@ -16,7 +16,8 @@
   --color-carbs: #6dbd7d;
   --color-trend: #a68cf5;
   --color-tdee: #e4835c;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* System font first: it ships optical sizing and tuned tracking on every platform. */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
 @layer base {
@@ -29,6 +30,30 @@
     background: var(--color-bg);
     color: var(--color-text);
     overscroll-behavior-y: none;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    font-optical-sizing: auto;
+  }
+  /* Tracking is size-specific: large text tighter, body neutral. */
+  h1 {
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+  }
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+    }
   }
   input,
   select,
@@ -72,11 +97,87 @@
   font-weight: 500;
   background: var(--color-surface-2);
   border: 1px solid var(--color-line);
-  &:active {
-    transform: scale(0.98);
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+  /* Feedback on press, not on release. */
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+    background-color: var(--color-surface-3);
   }
   &:disabled {
     opacity: 0.4;
+  }
+}
+
+/* Press feedback for round buttons and tappable rows. */
+@utility pressable {
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+    opacity: 0.85;
+  }
+}
+
+/*
+ * Materials: translucent layers that float over scrolling content (tab bar, headers, toolbars).
+ * The bright 1px top edge reads as light catching the surface.
+ */
+@utility material {
+  background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-bg);
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background: var(--color-bg);
+    backdrop-filter: none;
+    border-color: var(--color-muted);
+  }
+}
+/* Thicker material for structural bars (tab bar, toolbars): more opaque, stronger blur — text on them stays legible. */
+@utility material-thick {
+  background: color-mix(in srgb, var(--color-bg) 90%, transparent);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-bg);
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background: var(--color-bg);
+    backdrop-filter: none;
+  }
+}
+@utility material-edge-top {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+
+/* Sheets are a thicker, solid surface (they hold content), lifted by a deep shadow. */
+@utility sheet-material {
+  background: var(--color-surface);
+  box-shadow: 0 -18px 50px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+
+/* Scroll edge effect instead of a hard divider: content fades out under the floating header. */
+@utility scroll-edge {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 10px);
+}
+
+/* Toast: materializes (blur + scale + opacity together) instead of just fading. */
+@utility toast-in {
+  animation: toast-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.94);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
   }
 }
 

@@ -17,7 +17,7 @@ export function Screen({ title, children }: { title: string; children: ReactNode
   const closeDetail = useUI((s) => s.closeDetail)
   return (
     <div className="min-h-dvh pb-28">
-      <header className="pt-safe sticky top-0 z-20 bg-bg">
+      <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-2 py-3">
           <button className="rounded-full p-2" onClick={closeDetail} aria-label="Back"><IconBack width={26} height={26} /></button>
           <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{title}</h1>

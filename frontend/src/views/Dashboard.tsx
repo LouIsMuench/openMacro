@@ -202,7 +202,7 @@ export function Dashboard() {
 
   return (
     <div className="min-h-dvh pb-28">
-      <header className="pt-safe sticky top-0 z-20 bg-bg">
+      <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
           <h1 className="flex-1 text-[28px] font-black tracking-tight">DASHBOARD</h1>
           <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Settings" onClick={() => useUI.getState().setView('more')}>

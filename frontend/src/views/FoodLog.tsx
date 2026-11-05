@@ -127,8 +127,8 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
       <div {...dragProps} {...swipe.handlers} onClick={open}
         onPointerDown={(ev) => { dragProps.onPointerDown?.(ev); swipe.handlers.onPointerDown(ev) }}
-        style={swipe.offset ? { transform: `translateX(${swipe.offset}px)` } : undefined}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${swipe.offset ? '' : 'transition-transform'}`}>
+        ref={swipe.ref}
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}>
         {/* The avatar starts multi-select (and toggles while selecting). */}
         <button className="shrink-0 rounded-full" aria-label={`Select ${e.foodName}`} aria-pressed={selected}
           onClick={(ev) => { ev.stopPropagation(); toggleSelected(e.id) }}>
@@ -166,7 +166,7 @@ function SelectionBar({ ids }: { ids: string[] }) {
     showToast(mode === 'copy' ? 'Copied – tap Paste at an hour (Edit Day → Paste for another day)' : 'Tap Move here at an hour (or another day)')
   }
   return (
-    <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 bg-bg/95 backdrop-blur" role="toolbar" aria-label="Selected entries">
+    <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 material-thick material-edge-top" role="toolbar" aria-label="Selected entries">
       <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
         <span className="flex-1 text-sm font-medium tabular-nums">{n ? `${label} selected` : 'Tap entries to select'}</span>
         <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}><IconCopy width={16} height={16} />Copy</button>
@@ -240,7 +240,7 @@ export function FoodLog() {
 
   return (
     <div className="min-h-dvh">
-      <header className="pt-safe sticky top-0 z-20 bg-bg">
+      <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto max-w-xl">
           <div className="flex items-center gap-2 px-4 pb-2 pt-4">
             <h1 className="flex-1 text-[28px] font-black tracking-tight">{title}</h1>
@@ -341,7 +341,7 @@ export function FoodLog() {
       )}
 
       {selection != null && <SelectionBar ids={selection} />}
-      <div className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 bg-bg/95 backdrop-blur ${selection != null ? 'hidden' : ''}`}>
+      <div className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}>
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
           {([
             [IconChef, 'Recipes', () => openDrawer(defaultLogHour(), 'recipes')],
@@ -349,7 +349,7 @@ export function FoodLog() {
             [IconScale, 'Weight', () => openSheet('weight')],
             [IconSearch, 'Search', () => openDrawer(defaultLogHour(), 'search')],
           ] as const).map(([Icon, label, onClick]) => (
-            <button key={label} onClick={onClick} aria-label={label} className="grid h-12 place-items-center rounded-full bg-surface-2 active:bg-surface-3">
+            <button key={label} onClick={onClick} aria-label={label} className="pressable grid h-12 place-items-center rounded-full bg-surface-2">
               <Icon />
             </button>
           ))}

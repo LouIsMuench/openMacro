@@ -1,51 +1,92 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { lockAxis, swipeAction, swipeOffset, type SwipeAction } from '../lib/gestures'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { lockAxis, swipeOffset, swipeRelease, type SwipeAction } from '../lib/gestures'
+import { SPRINGS, VelocityTracker } from '../lib/physics'
+import { haptic, SpringValue } from './motion'
 
 /**
- * Horizontal swipe on a card (touch or mouse). Vertical movement stays a normal scroll: the card uses
- * `touch-action: pan-y`, and a gesture only becomes a swipe once it is clearly sideways (lib/gestures).
+ * Horizontal swipe on a card (touch or mouse), physically: the card tracks the finger 1:1 (respecting
+ * where it was grabbed), rubber-bands past the limit, and at release the decision follows the flick.
+ * Delete throws the card out with the finger's velocity; otherwise it springs home. Vertical movement
+ * stays a normal scroll (`touch-action: pan-y` + axis lock). Writes the transform directly — no
+ * re-render per frame.
  */
 export function useSwipe(onAction: (action: SwipeAction) => void, enabled: boolean) {
-  const [dx, setDx] = useState(0)
-  const g = useRef<{ x: number; y: number; id: number; axis: 'x' | 'y' | null; width: number } | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
+  const [direction, setDirection] = useState<'left' | 'right' | null>(null)
+  const dir = useRef<'left' | 'right' | null>(null)
+  const g = useRef<{ x: number; y: number; id: number; axis: 'x' | 'y' | null; width: number; from: number } | null>(null)
   const swiped = useRef(false)
+  const tracker = useRef(new VelocityTracker())
+  const spring = useRef<SpringValue | null>(null)
 
-  const reset = () => {
-    g.current = null
-    setDx(0)
+  const render = (x: number) => {
+    if (card.current) card.current.style.transform = Math.abs(x) < 0.5 ? '' : `translate3d(${x}px, 0, 0)`
+    const d = x < -0.5 ? 'left' : x > 0.5 ? 'right' : null
+    if (d !== dir.current) {
+      dir.current = d
+      setDirection(d)
+    }
   }
+  spring.current ??= new SpringValue(0, render)
+  useEffect(() => () => spring.current?.stop(), [])
+
+  const home = (velocity = 0) => spring.current!.to(0, { velocity, params: Math.abs(velocity) > 600 ? SPRINGS.flick : SPRINGS.default })
 
   return {
-    offset: dx,
-    /** Swipe direction while moving (for the hint behind the card). */
-    direction: dx < 0 ? ('left' as const) : dx > 0 ? ('right' as const) : null,
+    ref: card,
+    direction,
     handlers: {
       onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
         if (!enabled || (e.pointerType === 'mouse' && e.button !== 0)) return
-        g.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null, width: e.currentTarget.offsetWidth }
+        const s = spring.current!
+        s.stop() // grab it mid-flight, from where it is
+        g.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null, width: e.currentTarget.offsetWidth, from: s.x }
+        tracker.current.reset()
+        tracker.current.add(s.x, e.timeStamp)
       },
       onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
-        const s = g.current
-        if (!s || e.pointerId !== s.id) return
-        if (!enabled) return reset() // a long-press drag took over
-        const mx = e.clientX - s.x, my = e.clientY - s.y
-        if (!s.axis) {
-          s.axis = lockAxis(mx, my)
-          if (s.axis === 'x') e.currentTarget.setPointerCapture?.(e.pointerId)
+        const st = g.current
+        if (!st || e.pointerId !== st.id) return
+        if (!enabled) {
+          g.current = null // a long-press drag took over
+          home()
+          return
         }
-        if (s.axis === 'x') setDx(swipeOffset(mx, s.width))
+        const mx = e.clientX - st.x, my = e.clientY - st.y
+        if (!st.axis) {
+          st.axis = lockAxis(mx, my)
+          if (st.axis === 'x') e.currentTarget.setPointerCapture?.(e.pointerId)
+        }
+        if (st.axis !== 'x') return
+        const x = swipeOffset(st.from + mx, st.width)
+        spring.current!.set(x)
+        tracker.current.add(x, e.timeStamp)
       },
       onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
-        const s = g.current
-        if (!s || e.pointerId !== s.id) return
-        if (s.axis === 'x') {
-          swiped.current = true // the click after a swipe must not open the entry
-          const action = swipeAction(e.clientX - s.x, s.width)
-          reset()
+        const st = g.current
+        g.current = null
+        if (!st || e.pointerId !== st.id) return
+        if (st.axis !== 'x') {
+          if (Math.abs(spring.current!.x) > 0.5) home()
+          return
+        }
+        swiped.current = true // the click after a swipe must not open the entry
+        const s = spring.current!
+        const v = tracker.current.velocity()
+        const action = swipeRelease(s.x, v, st.width)
+        if (action === 'delete') {
+          haptic()
+          s.to(-st.width * 1.1, { velocity: Math.min(v, -800), params: SPRINGS.sheet, onRest: () => onAction('delete') })
+        } else {
+          if (action) haptic()
+          home(v)
           if (action) onAction(action)
-        } else reset()
+        }
       },
-      onPointerCancel: reset,
+      onPointerCancel: () => {
+        g.current = null
+        home()
+      },
     },
     /** True once after a swipe — use to ignore the click it produces. */
     consumeSwipe: () => {

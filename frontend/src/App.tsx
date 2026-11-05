@@ -26,10 +26,10 @@ function Toast() {
   if (!toast) return null
   return (
     <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4" role="status">
-      <div className="flex items-center gap-3 rounded-full bg-surface-3 py-2 pl-4 pr-2 text-sm shadow-lg">
+      <div key={toast.id} className="toast-in flex items-center gap-3 rounded-full bg-surface-3/80 py-2 pl-4 pr-2 text-sm font-medium shadow-[0_10px_30px_rgb(0_0_0/0.5)] backdrop-blur-xl backdrop-saturate-150 material-edge-top">
         <span className="py-0.5 pr-2">{toast.text}</span>
         {toast.action && (
-          <button className="pointer-events-auto rounded-full bg-text px-3 py-1 text-sm font-semibold text-bg"
+          <button className="pressable pointer-events-auto rounded-full bg-text px-3 py-1 text-sm font-semibold text-bg"
             onClick={() => { toast.action!.run(); set({ toast: null }) }}>
             {toast.action.label}
           </button>

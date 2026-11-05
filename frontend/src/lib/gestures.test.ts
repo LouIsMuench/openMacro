@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lockAxis, swipeAction, swipeOffset } from './gestures'
+import { lockAxis, swipeAction, swipeOffset, swipeRelease } from './gestures'
 
 describe('swipe gestures', () => {
   it('locks the axis only after a clear movement', () => {
@@ -18,8 +18,18 @@ describe('swipe gestures', () => {
     expect(swipeAction(-119, 1000)).toBeNull() // max threshold 120 px
   })
 
-  it('follows the finger, then resists', () => {
+  it('follows the finger, then rubber-bands', () => {
     expect(swipeOffset(-50, 300)).toBe(-50)
-    expect(swipeOffset(235, 300)).toBe(135 + 25)
+    const far = swipeOffset(300, 300)
+    expect(far).toBeGreaterThan(135)
+    expect(far).toBeLessThan(300)
+    expect(swipeOffset(-300, 300)).toBeCloseTo(-far, 6)
+  })
+
+  it('decides by momentum and direction at release', () => {
+    expect(swipeRelease(-60, 0, 300)).toBeNull() // short, slow → back
+    expect(swipeRelease(-60, -900, 300)).toBe('delete') // short but flicked
+    expect(swipeRelease(-110, 800, 300)).toBeNull() // far out, but flicked back
+    expect(swipeRelease(110, 0, 300)).toBe('copy')
   })
 })
