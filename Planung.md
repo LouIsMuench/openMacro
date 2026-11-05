@@ -71,11 +71,12 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Anwenden bei: Laden aus IndexedDB (zustand `persist` → `migrate`-Option), Backup-Wiederherstellung, Sync-Pull.
 - [x] Tests: Schritte in Reihenfolge, zu neue Version wird abgelehnt (Sync bricht mit „Please update the app“ ab, statt Serverdaten zu überschreiben), fremde Dateien werden abgelehnt.
 
-### 0.4 Pipeline erweitern · M
-- [ ] Bundle-Budget: Pipeline schlägt fehl, wenn das Haupt-Bundle eine Grenze überschreitet (z. B. 250 kB gzip).
-- [ ] Screenshot-Vergleiche in Playwright für Kernansichten (Food Log, Dashboard, Food-Detail) mit festem Datum (`page.clock.setFixedTime`).
-- [ ] Lighthouse-CI (PWA, Performance, Accessibility) als Bericht.
-- [ ] Renovate oder Dependabot für Abhängigkeits-Updates (Tailwind/Vite bleiben gepinnt, solange Smart App Control neuere native Binaries blockiert).
+### 0.4 Pipeline erweitern · M ✅
+- [x] Bundle-Budget: `npm run size` (`frontend/scripts/check-bundle.mjs`) – Start-Bundle und jeder Lazy-Chunk ≤ 160 kB gzip, CSS ≤ 15 kB. Stand: Start 124 kB, Importer 123 kB.
+- [x] Screenshot-Vergleiche (`frontend/e2e/visual.spec.ts`) für Food Log, Dashboard, Food-Detail und Expenditure mit festem Datum (`page.clock.setFixedTime`). Gemeinsame Test-Helfer in `e2e/fixtures.ts`.
+- [x] CI läuft im selben Playwright-Container wie lokal (gleiche Schriften → stabile Screenshots); Tests laufen jetzt auch für Pull Requests, Deploy nur von `main`.
+- [x] Lighthouse-CI als Bericht (`frontend/lighthouserc.json`). Stand Startbildschirm: Performance 99, Accessibility 100, Best Practices 100.
+- [x] Dependabot (`.github/dependabot.yml`): npm (frontend, api) und GitHub Actions wöchentlich; Tailwind/Vite-Minor/Major und Playwright bewusst ausgenommen.
 
 ### 0.5 Lokales Fehlerprotokoll · S
 - [ ] `window.onerror`/`unhandledrejection` → Ringpuffer (letzte 50 Fehler) in IndexedDB, **kein** Versand.

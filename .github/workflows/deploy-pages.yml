@@ -1,23 +1,78 @@
-# Builds the static PWA and deploys it to GitHub Pages (Settings → Pages → Source: "GitHub Actions").
-# Friends then get a ready HTTPS URL: https://<user>.github.io/<repo>/  — no server, 100 % local-first.
-name: Deploy PWA to GitHub Pages
+# Tests every push and pull request; on `main` it then builds the static PWA and deploys it to GitHub Pages
+# (Settings → Pages → Source: "GitHub Actions"). Friends get a ready HTTPS URL: https://<user>.github.io/<repo>/
+name: CI & GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  test:
+    runs-on: ubuntu-latest
+    # Same image the screenshot baselines were made in (fonts and rendering must match).
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: npm ci
+
+      # Typecheck + lint + unit tests. Seed-based benchmarks skip automatically (no private data in CI).
+      - run: npm run check
+
+      - name: Test sync API
+        working-directory: api
+        run: npm test
+
+      - run: npm run build
+
+      - name: Bundle-size budget
+        run: npm run size
+
+      # Real browser (Chromium, phone viewport): every screen must render without a JS error,
+      # and the core screens must match their screenshots.
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Lighthouse (report only)
+        run: |
+          export CHROME_PATH=$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | head -1)
+          npx -y @lhci/cli@0.16.0 autorun
+
+      - name: Upload Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: frontend/lighthouse-report
+          retention-days: 14
+
+      - name: Upload browser test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
+  build-pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    needs: test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,30 +87,6 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
-
-      # Typecheck + unit tests. Seed-based benchmarks skip automatically (no private data in CI).
-      - run: npm run check
-
-      - name: Test sync API
-        working-directory: api
-        run: npm test
-
-      # Real browser (current Chromium, phone viewport): every screen must render without a JS error.
-      - name: Browser smoke test
-        run: |
-          npx playwright install --with-deps chromium
-          npm run build
-          npm run test:e2e
-
-      - name: Upload browser test report
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: |
-            frontend/playwright-report
-            frontend/test-results
-          retention-days: 7
 
       - name: Build
         run: npm run build
@@ -76,8 +107,11 @@ jobs:
           path: frontend/dist
 
   deploy:
-    needs: build
+    needs: build-pages
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

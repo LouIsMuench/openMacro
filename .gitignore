@@ -40,3 +40,7 @@ playwright-report/
 *.jks
 *.keystore
 keystore.properties
+
+# Lighthouse CI
+lighthouse-report/
+.lighthouseci/

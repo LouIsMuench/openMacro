@@ -98,13 +98,16 @@ Without Docker: `cd frontend && npm install && npm run dev` (Node 22).
 
 Open `http://localhost:5173` (or `http://<pc-ip>:5173` on your phone). The camera / barcode scanner needs a secure context: on a phone use `https://<pc-ip>:5443` (self-signed certificate, accept the warning once).
 
-### Browser smoke tests
+### Browser tests, screenshots, bundle budget, Lighthouse
 
-[`frontend/e2e/smoke.spec.ts`](frontend/e2e/smoke.spec.ts) opens the production build in a current Chromium at phone size and clicks through every screen (new user, 90 days of synthetic history, back button); any JavaScript error fails the test. It also runs in the GitHub Actions workflow.
+- [`frontend/e2e/smoke.spec.ts`](frontend/e2e/smoke.spec.ts) opens the production build in Chromium at phone size and clicks through every screen (new user, 90 days of synthetic history, back button, drawer, undo …); any JavaScript error fails the test ([`e2e/fixtures.ts`](frontend/e2e/fixtures.ts)).
+- [`frontend/e2e/visual.spec.ts`](frontend/e2e/visual.spec.ts) compares the core screens with screenshot baselines (fixed date and data). Baselines are made in the same container as CI; after an intended UI change run `npx playwright test visual --update-snapshots` in that container and commit the new images.
+- `npm run size` checks the gzip size of the startup bundle and every lazy chunk against a budget ([`scripts/check-bundle.mjs`](frontend/scripts/check-bundle.mjs)).
+- CI also runs Lighthouse (report only, [`lighthouserc.json`](frontend/lighthouserc.json)) and uploads the report as an artifact. Dependabot opens weekly update PRs.
 
 ```bash
 docker run --rm -v "$PWD:/app" -v TrackerApp20_frontend_node_modules:/app/frontend/node_modules -w /app/frontend \
-  mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build && npm run test:e2e"
+  mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build && npm run size && npm run test:e2e"
 ```
 
 ### Local dev seed from your own export

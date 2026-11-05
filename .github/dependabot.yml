@@ -1,0 +1,31 @@
+# Weekly dependency updates as pull requests (they run through CI like any other change).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned on purpose: newer native binaries were blocked by Windows Smart App Control on the dev machine.
+      - dependency-name: tailwindcss
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: "@tailwindcss/*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: vite
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # Must match the CI container image and the screenshot baselines; update together.
+      - dependency-name: "@playwright/test"
+
+  - package-ecosystem: npm
+    directory: /api
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
