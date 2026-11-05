@@ -3,10 +3,12 @@ import { IconUpload } from '../components/icons'
 import { checkServer, type HealthResult } from '../lib/api'
 import { todayISO } from '../lib/dates'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
+import { formatErrorLog } from '../lib/errorLog'
 import { fmt0, parseNum } from '../lib/format'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
 import { useStore } from '../store/useStore'
+import { clearErrorLog, useErrorLog } from '../store/errorLog'
 import { useUI } from '../store/useUI'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
@@ -245,5 +247,36 @@ export function DeviceSettings() {
           Reset all data
         </button>
       </Section>
+  )
+}
+
+/** Local error log: last uncaught errors on this device, for bug reports. Nothing is sent anywhere. */
+export function ErrorLogSettings() {
+  const entries = useErrorLog((s) => s.entries)
+  const { showToast } = useUI.getState()
+  return (
+    <Section title="Error log" subtitle="The last errors on this device. Stays here – nothing is sent anywhere.">
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted">No errors recorded.</p>
+      ) : (
+        <>
+          <ul className="max-h-60 space-y-2 overflow-y-auto">
+            {[...entries].reverse().map((e) => (
+              <li key={`${e.at}-${e.message}`} className="rounded-lg bg-surface-2 p-2 text-xs">
+                <div className="text-muted">{new Date(e.at).toLocaleString('en-US')} · {e.kind}{e.count > 1 ? ` ×${e.count}` : ''}</div>
+                <div className="break-words font-mono">{e.message}</div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button className="btn" onClick={async () => {
+              const text = formatErrorLog(entries, { now: Date.now(), userAgent: navigator.userAgent })
+              try { await navigator.clipboard.writeText(text); showToast('Error log copied') } catch { showToast('Copy failed') }
+            }}>Copy</button>
+            <button className="btn" onClick={() => void clearErrorLog()}>Clear</button>
+          </div>
+        </>
+      )}
+    </Section>
   )
 }

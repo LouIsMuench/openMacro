@@ -51,10 +51,11 @@ Phasen 5–7 sind untereinander frei umsortierbar. Phase 4 braucht Phase 3, weil
 
 **Ziel:** Saubere Arbeitsgrundlage, damit alle weiteren Phasen nachvollziehbar und abgesichert sind.
 
-### 0.1 Git-Repository und erster Commit · S
-- [ ] `git init`, Prüfung der `.gitignore` (Privacy-Guard: `data_raw/`, `data/`, `local_seed.json`, später `*.jks`, `*.keystore`, `android/app/release/`).
-- [ ] Erster Commit, GitHub-Repository anlegen, pushen.
-- [ ] GitHub Pages aktivieren; der vorhandene Workflow `.github/workflows/deploy-pages.yml` baut, testet und veröffentlicht.
+### 0.1 Git-Repository und erster Commit · S (lokal ✅, GitHub offen)
+- [x] `git init`, `.gitignore` geprüft (Privacy-Guard: `data_raw/`, `data/`, `local_seed.json`, neu `*.jks`, `*.keystore`), `.gitattributes` (LF für Docker/CI).
+- [x] Erster Commit.
+- [ ] GitHub-Repository anlegen, pushen (Name und öffentlich/privat entscheiden).
+- [ ] GitHub Pages aktivieren (Settings → Pages → Source: GitHub Actions); der Workflow `.github/workflows/deploy-pages.yml` testet, baut und veröffentlicht.
 - [ ] Branch-Schutz für `main`: Pipeline muss grün sein.
 
 **Abnahme:** Push auf `main` → Pipeline grün → PWA unter `https://<user>.github.io/<repo>/` erreichbar.
@@ -78,9 +79,10 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Lighthouse-CI als Bericht (`frontend/lighthouserc.json`). Stand Startbildschirm: Performance 99, Accessibility 100, Best Practices 100.
 - [x] Dependabot (`.github/dependabot.yml`): npm (frontend, api) und GitHub Actions wöchentlich; Tailwind/Vite-Minor/Major und Playwright bewusst ausgenommen.
 
-### 0.5 Lokales Fehlerprotokoll · S
-- [ ] `window.onerror`/`unhandledrejection` → Ringpuffer (letzte 50 Fehler) in IndexedDB, **kein** Versand.
-- [ ] More → Device & Data: Fehler anzeigen, kopieren, löschen. Hilft bei Problemen auf dem Handy ohne Telemetrie.
+### 0.5 Lokales Fehlerprotokoll · S ✅
+- [x] `window.onerror`/`unhandledrejection` → Ringpuffer (letzte 50, gleiche Fehler zusammengefasst) unter eigenem IndexedDB-Schlüssel, **kein** Versand, nicht in Backups/Sync (`src/lib/errorLog.ts`, `src/store/errorLog.ts`).
+- [x] Error Boundary: ein Renderfehler zeigt „Something went wrong · Reload“ statt eines weißen Bildschirms und landet im Protokoll.
+- [x] More → Device & Data → Error log: anzeigen, kopieren (für Bug-Reports), löschen. Unit- und Browser-Test.
 
 ---
 

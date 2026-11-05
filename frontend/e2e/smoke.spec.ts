@@ -274,3 +274,15 @@ test('English number input: "1,500" kcal in Quick Add means fifteen hundred', as
   await dlg.getByRole('button', { name: 'Log 1500 kcal' }).click()
   await expect(page.locator('[data-hour="20"]').getByText(/1,500/).first()).toBeVisible() // hour total + entry
 })
+
+test('uncaught errors land in the local error log (More → Device & Data)', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Device & Data/ }).click()
+  await expect(page.getByText('No errors recorded.')).toBeVisible()
+  // Same event the browser fires for an uncaught error (dispatched, so the test itself stays error-free).
+  await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'e2e probe', error: new Error('e2e probe') })))
+  await expect(page.getByText('Error: e2e probe')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.getByText('No errors recorded.')).toBeVisible()
+})

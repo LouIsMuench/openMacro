@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { IconBack, IconBurger, IconChevron, IconCopy, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { useUI, type MorePage } from '../store/useUI'
-import { Algorithm, Backup, DeviceSettings, TrackerAppImport, SyncSettings } from './Settings'
+import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, TrackerAppImport, SyncSettings } from './Settings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -10,7 +10,7 @@ const PAGES: { page: Exclude<MorePage, null>; title: string; subtitle: string; I
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
   { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSettings, render: () => <SyncSettings /> },
   { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSettings, render: () => <Algorithm /> },
-  { page: 'device', title: 'Device & Data', subtitle: 'Storage, reset', Icon: IconSettings, render: () => <DeviceSettings /> },
+  { page: 'device', title: 'Device & Data', subtitle: 'Storage, reset, error log', Icon: IconSettings, render: () => <><DeviceSettings /><ErrorLogSettings /></> },
 ]
 
 export function More() {
