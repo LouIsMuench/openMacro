@@ -1,4 +1,4 @@
-import { back, closeSheet, expect, seed, tab, test } from './fixtures'
+import { back, closeSheet, expect, seed, syntheticState, tab, test } from './fixtures'
 
 /**
  * Smoke tests in a real browser: every screen must render without a JavaScript error.
@@ -445,4 +445,12 @@ test('TrackerApp import: preview, then merge keeps your other days', async ({ pa
   await page.getByRole('button', { name: day(-1) }).click()
   await expect(page.locator('[data-hour="9"]').getByText('Kiwi')).toBeVisible() // yesterday: from the export
   await expect(page.getByText('Haferflocken')).toHaveCount(0)
+})
+
+test('first start: restore a backup file (moving from the browser to the app)', async ({ page }) => {
+  await page.goto('./')
+  const backup = JSON.stringify(syntheticState().state) // same shape as an exported backup
+  await page.locator('input[type=file][accept="application/json,.json"]').setInputFiles({ name: 'openmacro-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
+  await expect(page.locator('nav')).toBeVisible()
+  await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible()
 })

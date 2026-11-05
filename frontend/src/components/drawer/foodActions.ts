@@ -1,6 +1,7 @@
 import { todayISO } from '../../lib/dates'
 import { duplicateFood, explodeRecipe, foodShareText, GRAMS, recipeToCustom } from '../../lib/foodLog'
 import type { FoodItem } from '../../lib/types'
+import { shareText } from '../../platform'
 import { newId, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { IconBox, IconCopy, IconExplode, IconHeart, IconPencil, IconShare, IconTrash } from '../icons'
@@ -8,14 +9,7 @@ import type { FoodAction } from './FoodDetail'
 import { addToPlate } from './plateActions'
 
 async function share(food: FoodItem) {
-  const text = foodShareText(food)
-  try {
-    if (navigator.share) await navigator.share({ title: food.name, text })
-    else {
-      await navigator.clipboard.writeText(text)
-      useUI.getState().showToast('Copied to clipboard')
-    }
-  } catch { /* share sheet dismissed */ }
+  if ((await shareText(food.name, foodShareText(food))) === 'copied') useUI.getState().showToast('Copied to clipboard')
 }
 
 /**

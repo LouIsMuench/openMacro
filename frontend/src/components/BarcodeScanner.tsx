@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { isValidGtin } from '../lib/openFoodFacts'
+import { isNative, scanBarcodeNative } from '../platform'
 
 /** Minimal typing for the Shape Detection API (Chromium/Android); not in TS's DOM lib. */
 interface DetectedBarcode { rawValue: string; format: string }
@@ -16,12 +17,49 @@ const plausible = (code: string, format: string) => format === 'upc_e' || /upc_e
 
 type Status = 'starting' | 'scanning' | 'unsupported' | 'denied' | 'error'
 
+/** Android app: Google's ML Kit code scanner (own camera screen, works offline, no camera permission). */
+function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
+  const [state, setState] = useState<'idle' | 'scanning' | 'error'>('idle')
+  const [manual, setManual] = useState('')
+  const start = async () => {
+    setState('scanning')
+    try {
+      const code = await scanBarcodeNative()
+      setState('idle')
+      if (code) {
+        navigator.vibrate?.(40)
+        onDetected(code)
+      }
+    } catch {
+      setState('error')
+    }
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open the scanner once when the tab opens
+  useEffect(() => { void start() }, [])
+  return (
+    <div className="space-y-3">
+      <button className="btn btn-primary w-full !py-4 text-base" onClick={() => void start()} disabled={state === 'scanning'}>
+        {state === 'scanning' ? 'Scanning…' : 'Scan barcode'}
+      </button>
+      {state === 'error' && <p className="text-sm text-muted">The scanner could not start. Enter the barcode below.</p>}
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const c = manual.replace(/\D/g, ''); if (c.length >= 8) onDetected(c) }}>
+        <input className="field" inputMode="numeric" placeholder="Enter barcode manually" value={manual} onChange={(e) => setManual(e.target.value)} aria-label="Barcode" />
+        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>Search</button>
+      </form>
+    </div>
+  )
+}
+
 /**
  * Camera barcode scanner. Uses the native BarcodeDetector (Android Chrome) via
  * getUserMedia({ video: { facingMode: 'environment' } }) and falls back to @zxing/browser.
  * Calls `onDetected` once per mount; remount (change `key`) to scan again.
  */
-export function BarcodeScanner({ onDetected, paused = false }: { onDetected(code: string): void; paused?: boolean }) {
+export function BarcodeScanner(props: { onDetected(code: string): void; paused?: boolean }) {
+  return isNative() ? <NativeScanner onDetected={props.onDetected} /> : <WebScanner {...props} />
+}
+
+function WebScanner({ onDetected, paused = false }: { onDetected(code: string): void; paused?: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
   const [status, setStatus] = useState<Status>('starting')
   const [engine, setEngine] = useState<'native' | 'zxing' | null>(null)

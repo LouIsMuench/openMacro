@@ -21,16 +21,19 @@ function stripLocalSeed(): Plugin {
   }
 }
 
+/** Android build (Capacitor): files load from the APK, so relative paths and no service worker. */
+const native = !!process.env.OPENMACRO_NATIVE
+
 export default defineConfig({
   // GitHub Pages serves project sites under /<repo>/ — the deploy workflow sets VITE_BASE accordingly.
-  base: process.env.VITE_BASE ?? '/',
+  base: native ? './' : (process.env.VITE_BASE ?? '/'),
   plugins: [
     react(),
     tailwindcss(),
     stripLocalSeed(),
     // VITE_HTTPS=1: self-signed HTTPS so phones on the LAN get a secure context (camera / getUserMedia).
     process.env.VITE_HTTPS ? basicSsl({ name: 'openmacro-dev' }) : null,
-    VitePWA({
+    native ? null : VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icon.svg'],

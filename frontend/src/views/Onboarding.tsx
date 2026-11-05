@@ -45,6 +45,7 @@ export function Onboarding() {
   const completeOnboarding = useStore((s) => s.completeOnboarding)
   const importTrackerApp = useStore((s) => s.importTrackerApp)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
+  const restoreBackup = useStore((s) => s.restoreBackup)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
 
   const [sex, setSex] = useState<Sex>('male')
@@ -144,6 +145,23 @@ export function Onboarding() {
               const files = [...(e.target.files ?? [])]
               e.target.value = ''
               if (files.length) void run('import', () => importTrackerApp(files))
+            }}
+          />
+        </label>
+      </Card>
+
+      <Card title="Restore a backup" subtitle="Moving from the browser version or another device? Choose an openMacro backup file (.json).">
+        <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+          <IconUpload />
+          {busy === 'restore' ? 'Restoring…' : 'Choose backup file'}
+          <input
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) void run('restore', async () => restoreBackup(JSON.parse(await file.text())))
             }}
           />
         </label>
