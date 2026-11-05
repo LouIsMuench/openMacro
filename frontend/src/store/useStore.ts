@@ -17,6 +17,7 @@ import {
 import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
+import { mergeDataset } from '../lib/importMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
@@ -35,6 +36,10 @@ export interface StoreActions {
   /** New user path 3: local development seed (only offered when /local_seed.json exists). */
   loadDevSeed(fetchImpl?: typeof fetch): Promise<ImportedDataset['meta']>
   importDataset(ds: ImportedDataset, source: DataSource): void
+  /** Reads TrackerApp files without applying them (for the merge/replace choice). */
+  parseTrackerApp(files: Iterable<File>): Promise<ImportedDataset>
+  /** Adds an import to the existing data instead of replacing it (lib/importMerge). */
+  mergeDataset(ds: ImportedDataset): void
   logDay(date: ISODate, patch: Partial<Omit<DayLog, 'date'>>): void
   addFoodLogs(entries: FoodLogEntry[]): void
   updateFoodLogGrams(id: string, grams: number): void
@@ -119,6 +124,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         },
 
         importDataset: (ds, source) => set((s) => initFromDataset(selectData(s), ds, source)),
+        parseTrackerApp: async (files) => {
+          const { importTrackerAppFiles } = await import('../lib/importer')
+          return importTrackerAppFiles(files)
+        },
+        mergeDataset: (ds) => set((s) => mergeDataset(selectData(s), ds)),
 
         logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
 

@@ -159,7 +159,7 @@ export function initFromOnboarding(base: AppData, input: OnboardingInput, now = 
 }
 
 /** Fallback start expenditure when an import has no Expenditure sheet: mean of the first 14 logged days. */
-function estimateInitialTdee(days: DayLog[]): number {
+export function estimateInitialTdee(days: DayLog[]): number {
   const cals = days.filter(hasValidCalories).slice(0, 14).map((d) => d.calories!)
   return cals.length ? Math.round(cals.reduce((a, b) => a + b, 0) / cals.length) : 2500
 }

@@ -423,3 +423,26 @@ test('backup reminder: shows when never backed up, "Later" hides it, export reme
   expect((await download).suggestedFilename()).toMatch(/^openmacro-backup-\d{4}-\d{2}-\d{2}\.json$/)
   await expect(page.getByText(/Last backup from this device:/)).toBeVisible()
 })
+
+test('TrackerApp import: preview, then merge keeps your other days', async ({ page }) => {
+  await seed(page) // entries on the last three days
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const csv = [
+    '"Date","Time","Food Name","Serving Size","Serving Qty","Serving Weight (g)","Calories (kcal)","Fat (g)","Carbs (g)","Protein (g)"',
+    `"${day(-1)}","09:00 AM","Kiwi","g","150","1","92","0.8","22","1.7"`,
+  ].join('\n')
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Import Data/ }).click()
+  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'TrackerApp-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  const preview = page.getByRole('group', { name: 'Import preview' })
+  await expect(preview.getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
+  await expect(preview.getByText(/3 of your entries on those dates are replaced/)).toBeVisible()
+  await preview.getByRole('button', { name: 'Merge (recommended)' }).click()
+  await expect(page.getByText(/^Merged 1 days/)).toBeVisible()
+
+  await tab(page, 'Food Log')
+  await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible() // today: untouched
+  await page.getByRole('button', { name: day(-1) }).click()
+  await expect(page.locator('[data-hour="9"]').getByText('Kiwi')).toBeVisible() // yesterday: from the export
+  await expect(page.getByText('Haferflocken')).toHaveCount(0)
+})

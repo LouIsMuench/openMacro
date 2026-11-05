@@ -5,10 +5,12 @@ import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expen
 import { formatErrorLog } from '../lib/errorLog'
 import { fmt0, parseNum } from '../lib/format'
 import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBackup } from '../store/autoBackup'
+import { previewMerge, type MergePreview } from '../lib/importMerge'
+import type { ImportedDataset } from '../lib/types'
 import { exportBackupFile } from '../store/backup'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
-import { useStore } from '../store/useStore'
+import { selectData, useStore } from '../store/useStore'
 import { clearErrorLog, useErrorLog } from '../store/errorLog'
 import { useUI } from '../store/useUI'
 
@@ -23,7 +25,8 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 }
 
 export function TrackerAppImport() {
-  const importTrackerApp = useStore((s) => s.importTrackerApp)
+  const parseTrackerApp = useStore((s) => s.parseTrackerApp)
+  const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview } | null>(null)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
   const { showToast } = useUI.getState()
@@ -31,20 +34,31 @@ export function TrackerAppImport() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
 
+  /** Read first, then let the user choose: merge into the existing data or replace it. */
   async function handle(files: File[]) {
     const relevant = files.filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name))
     if (!relevant.length) return setResult('Please choose .xlsx or .csv files from your TrackerApp export.')
-    if (!confirm('The import replaces all daily data, food logs and the catalog. Goals & settings are kept. Continue?')) return
     setBusy(true)
+    setResult(null)
     try {
-      const meta = await importTrackerApp(relevant)
-      setResult(`Imported ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods (${meta.startDate} – ${meta.endDate}).`)
-      showToast('TrackerApp import complete')
+      const ds = await parseTrackerApp(relevant)
+      const data = selectData(useStore.getState())
+      if (!data.initialized || (!data.foodLogs.length && !Object.keys(data.days).length)) apply(ds, 'replace')
+      else setPending({ ds, preview: previewMerge(data, ds) })
     } catch (e) {
       setResult(`Error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setBusy(false)
     }
+  }
+
+  function apply(ds: ImportedDataset, mode: 'merge' | 'replace') {
+    const { meta } = ds
+    if (mode === 'merge') useStore.getState().mergeDataset(ds)
+    else useStore.getState().importDataset(ds, 'TrackerApp-import')
+    setPending(null)
+    setResult(`${mode === 'merge' ? 'Merged' : 'Imported'} ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods (${meta.startDate} – ${meta.endDate}).`)
+    showToast(mode === 'merge' ? 'TrackerApp data merged' : 'TrackerApp import complete')
   }
 
   const onDrop = (e: DragEvent) => {
@@ -66,6 +80,25 @@ export function TrackerAppImport() {
         <input type="file" multiple accept=".xlsx,.xls,.csv" className="sr-only"
           onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void handle(f) }} />
       </label>
+      {pending && (
+        <div className="mt-3 space-y-3 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label="Import preview">
+          <div className="font-medium">
+            {pending.preview.importedDays} days · {pending.preview.importedEntries} entries · {pending.preview.newFoods} new foods
+            <span className="block text-xs font-normal text-muted">{pending.preview.range[0]} – {pending.preview.range[1]}</span>
+          </div>
+          <p className="text-xs text-muted">
+            Merge keeps your data: {pending.preview.overlapDays} overlapping days take the export's values where it has them,
+            {' '}{pending.preview.replacedEntries} of your entries on those dates are replaced by the export, {pending.preview.keptEntries} other entries stay.
+          </p>
+          <button className="btn btn-primary w-full" onClick={() => apply(pending.ds, 'merge')}>Merge (recommended)</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn" onClick={() => setPending(null)}>Cancel</button>
+            <button className="btn" onClick={() => {
+              if (confirm('Replace all daily data, food logs and the catalog with the export? Goals & settings are kept.')) apply(pending.ds, 'replace')
+            }}>Replace everything</button>
+          </div>
+        </div>
+      )}
       {result && <p className="mt-2 text-xs text-muted">{result}</p>}
       {devSeedAvailable && (
         <button

@@ -135,10 +135,10 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Android-PWA/Firefox/Safari: nicht möglich → Hinweis + Erinnerung aus 2.1.
 - [ ] Native App (nach Phase 3): `@capacitor/filesystem` → Documents/openMacro.
 
-### 2.3 TrackerApp-Import ergänzen statt ersetzen · M
-- [ ] Lib: `mergeDataset(data, ds, { mode: 'replace' | 'merge' })` – im Merge-Modus ersetzen importierte Tage nur ihren Zeitraum; eigene openMacro-Einträge außerhalb bleiben; Katalog wird per Name/Barcode zusammengeführt.
-- [ ] Vorschau-Dialog vor dem Import: „214 days, 1,830 entries, 37 new foods – 12 days overlap“.
-- [ ] Tests mit Teil-Überlappung.
+### 2.3 TrackerApp-Import ergänzen statt ersetzen · M ✅
+- [x] Lib `src/lib/importMerge.ts`: `mergeDataset()` – Tage feldweise (Export gewinnt, wo er Werte hat; eigene Werte füllen Lücken; Vollständig/Unvollständig-Markierungen bleiben); Einträge nur an Tagen ersetzt, für die der Export Einträge hat; Katalog per Barcode/Name zusammengeführt (eigene IDs, Favoriten, Einheiten bleiben); kollidierende `mf-…`-IDs werden umbenannt; reicht der Export weiter zurück, startet das Modell am ersten Exporttag. Tests.
+- [x] Vorschau vor dem Import: Tage, Einträge, neue Lebensmittel, Überschneidungen, ersetzte/bleibende Einträge → „Merge (recommended)“ oder „Replace everything“ (mit Rückfrage). Leere App importiert direkt.
+- [x] E2E: CSV mit einem Tag importieren → Vorschau → Merge → andere Tage unverändert.
 
 ### 2.4 Sync zwischen Geräten zusammenführen · L
 - [ ] Datensätze bekommen Änderungszeitpunkte (`days[date].updatedAt`, `foodLogs[i].updatedAt`) und Löschmarker (Tombstones) – Migration.
