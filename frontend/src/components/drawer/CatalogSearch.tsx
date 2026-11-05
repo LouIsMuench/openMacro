@@ -4,13 +4,18 @@ import { defaultAmount, formatEntryAmount, nutrientsForGrams, searchFoods } from
 import { fmt0 } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
 import { mealTotals, searchMeals } from '../../lib/meals'
-import type { FoodItem, SavedMeal } from '../../lib/types'
+import type { Suggestion } from '../../lib/suggestions'
+import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
 import { IconCheck, IconPlus, IconSearch } from '../icons'
 
 
-function FoodRow({ food: f, picked, onPick, onOpen, badge }: { food: FoodItem; picked?: boolean; onPick(): void; onOpen?(): void; badge?: string }) {
-  const { amount, portion } = defaultAmount(f)
+function FoodRow({ food: f, picked, onPick, onOpen, badge, amount: chosen }: {
+  food: FoodItem; picked?: boolean; onPick(): void; onOpen?(): void; badge?: string
+  /** Amount to show (and add) instead of the food's default, e.g. the usual amount at this hour. */
+  amount?: { qty: number; portion: Portion }
+}) {
+  const { amount, portion } = chosen ? { amount: chosen.qty, portion: chosen.portion } : defaultAmount(f)
   const n = nutrientsForGrams(f.per100g!, amount * portion.grams)
   const amountText = formatEntryAmount({ servingSize: portion.label, servingQty: amount, servingWeightG: portion.grams })
   const plus = (
@@ -46,11 +51,16 @@ function FoodRow({ food: f, picked, onPick, onOpen, badge }: { food: FoodItem; p
  * Instant search over the local catalog (most-logged first) plus an explicit Open Food Facts
  * full-text search. Picked online products are cached into the local catalog (IndexedDB).
  */
-export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
+export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestions = [], suggestLabel, onPickSuggestion, yesterday, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
   onPick(food: FoodItem): void
   /** Optional: saved meals are listed above the foods (tap → meal page, "+" → onto the plate). */
   onOpenMeal?(meal: SavedMeal): void
   onAddMeal?(meal: SavedMeal): void
+  /** Shown while the search is empty: foods usually eaten at this hour, and "same as yesterday". */
+  suggestions?: Suggestion[]
+  suggestLabel?: string
+  onPickSuggestion?(s: Suggestion): void
+  yesterday?: { label: string; count: number; kcal: number; onCopy(): void }
   /** Optional: tapping a row opens the food's detail page ("+" still adds directly). */
   onOpen?(food: FoodItem): void
   inPlate?: Set<string>
@@ -116,6 +126,26 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, inPlate, 
           </div>
         )}
       </div>
+
+      {!query.trim() && !recipesOnly && yesterday && yesterday.count > 0 && (
+        <div className="px-4 pb-1">
+          <button className="flex w-full items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5 text-left text-sm active:bg-surface-3" onClick={yesterday.onCopy}>
+            <span>{yesterday.label}</span>
+            <span className="text-xs tabular-nums text-muted">{yesterday.count} {yesterday.count === 1 ? 'entry' : 'entries'} · {fmt0(yesterday.kcal)} kcal</span>
+          </button>
+        </div>
+      )}
+      {!query.trim() && !recipesOnly && suggestions.length > 0 && (
+        <>
+          <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">{suggestLabel ?? 'Suggested'}</h3>
+          <ul className="px-2">
+            {suggestions.map((sg) => (
+              <FoodRow key={sg.food.id} food={sg.food} amount={sg} picked={inPlate?.has(sg.food.id)}
+                badge={`${sg.days}×`} onPick={() => (onPickSuggestion ? onPickSuggestion(sg) : onPick(sg.food))} onOpen={onOpen && (() => onOpen(sg.food))} />
+            ))}
+          </ul>
+        </>
+      )}
 
       {mealHits.length > 0 && (
         <>

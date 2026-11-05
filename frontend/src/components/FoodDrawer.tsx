@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { defaultAmount, entryFromFood, hourToTime, quickAddEntry } from '../lib/foodLog'
 import { mealFromParts, mealToParts } from '../lib/meals'
+import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { formatDayLabel, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
 import type { FoodItem, SavedMeal } from '../lib/types'
 import { useDayTotals, useTargets } from '../store/selectors'
 import { newId, useStore } from '../store/useStore'
+import { undoable } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
 import { CatalogSearch } from './drawer/CatalogSearch'
@@ -61,6 +63,14 @@ export function FoodDrawer() {
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
   const dayTotals = useDayTotals(date)
+  const foodLogs = useStore((s) => s.foodLogs)
+  const foods = useStore((s) => s.foods)
+  const onPlate = useMemo(() => new Set(plate.map((p) => p.food.id)), [plate])
+  const suggestions = useMemo(
+    () => (hour == null ? [] : suggestFoods(foodLogs, foods, hour, date, { exclude: onPlate })),
+    [foodLogs, foods, hour, date, onPlate],
+  )
+  const yesterdayEntries = useMemo(() => (hour == null ? [] : sameHourYesterday(foodLogs, date, hour)), [foodLogs, date, hour])
   const targets = useTargets()
 
   const open = hour != null
@@ -73,7 +83,8 @@ export function FoodDrawer() {
     } else {
       setScan({ state: 'scanning' })
       const items = useUI.getState().plate.length
-      if (wasOpen.current && items) showToast(`Plate kept · ${plural(items, 'food', 'foods')}`)
+      // Don't push away an "Undo" that the closing action just offered.
+      if (wasOpen.current && items && !useUI.getState().toast?.action) showToast(`Plate kept · ${plural(items, 'food', 'foods')}`)
     }
     wasOpen.current = open
   }, [open, drawerTab, showToast])
@@ -276,7 +287,20 @@ export function FoodDrawer() {
               onOpen={openFood}
               onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
               onAddMeal={addMeal}
-              inPlate={new Set(plate.map((p) => p.food.id))}
+              suggestions={suggestions}
+              suggestLabel={`Suggested for ${time}`}
+              onPickSuggestion={(sg) => addToPlate(sg.food, { amount: sg.qty, portion: sg.portion })}
+              yesterday={{
+                label: `Same as yesterday at ${time}`,
+                count: yesterdayEntries.length,
+                kcal: yesterdayEntries.reduce((a, e) => a + (e.calories ?? 0), 0),
+                onCopy: () => {
+                  undoable(`Copied ${yesterdayEntries.length} ${yesterdayEntries.length === 1 ? 'entry' : 'entries'} from yesterday`,
+                    () => useStore.getState().copyFoodLogs(yesterdayEntries.map((e) => e.id), date, time))
+                  closeDrawer()
+                },
+              }}
+              inPlate={onPlate}
               onCreateFood={() => setUI({ drawerEditor: { kind: 'food' } })}
               onCreateRecipe={() => setUI({ drawerEditor: { kind: 'recipe' } })}
               recipesOnly={recipesOnly}

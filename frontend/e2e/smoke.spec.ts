@@ -327,3 +327,19 @@ test('saved meals: save the plate or an hour, then log the meal with one tap', a
   await dlg.getByRole('button', { name: 'Add meal Breakfast to plate' }).click()
   await expect(dlg.getByText(/Plate · 2 foods/)).toBeVisible()
 })
+
+test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
+  await seed(page) // oats + milk at 08:00 and toast at 12:00 on the last three days
+  await page.getByLabel('Log food at 08:00').click()
+  const dlg = page.getByRole('dialog')
+  await expect(dlg.getByRole('heading', { name: 'Suggested for 08:00' })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Add Haferflocken to plate' }).first().click()
+  await dlg.getByRole('button', { name: /Plate · 1 food/ }).click()
+  await expect(dlg.getByLabel('Amount Haferflocken')).toHaveValue('80') // the usual amount at this time
+
+  await dlg.getByRole('button', { name: /^Same as yesterday at 08:00/ }).click()
+  const morning = page.locator('[data-hour="8"]')
+  await expect(morning.getByText('Haferflocken')).toHaveCount(2) // today's + yesterday's copy
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(morning.getByText('Haferflocken')).toHaveCount(1)
+})

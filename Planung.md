@@ -97,10 +97,12 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Mahlzeit-Seite: Inhalt, Summen, Rename, Favorite, Delete (Undo), „Add to Plate“ / „Log“. Inhalt ändern: auf den Teller legen, anpassen, neu speichern.
 - [x] E2E: Teller und Stunde als Mahlzeit speichern → Mahlzeit loggen bzw. auf den Teller legen.
 
-### 1.2 Vorschläge passend zur Uhrzeit · M
-- [ ] Lib: `suggestFoods(logs, hour, today, { days: 28, window: 1, limit: 8 })` – Häufigkeit in ±1 h um die Stunde, neuere Tage stärker gewichtet. Tests (Wochenende vs. Werktag optional).
-- [ ] UI: Suche ohne Eingabe zeigt „Suggested for 08:00“ (inklusive gespeicherter Mahlzeiten) und „Same as yesterday at 08:00“ (kopiert die Stunde).
-- [ ] E2E: Seed mit wiederkehrendem Frühstück → Vorschlag erscheint oben.
+### 1.2 Vorschläge passend zur Uhrzeit · M ✅
+- [x] Lib `src/lib/suggestions.ts`: `suggestFoods(logs, catalog, hour, date, { days: 28, window: 1, limit: 6 })` – jeder Tag zählt einmal pro Lebensmittel, neuere Tage stärker; Menge = zuletzt zu dieser Zeit gegessene Menge; `sameHourYesterday()`. Tests.
+- [x] UI: leere Suche zeigt „Same as yesterday at 08:00“ (kopiert die Stunde, mit Undo) und „Suggested for 08:00“ mit der üblichen Menge (Lebensmittel auf dem Teller werden ausgeblendet).
+- [x] E2E: Vorschlag mit üblicher Menge auf den Teller, „Same as yesterday“ + Undo.
+- [x] Nebenbei behoben: Die Meldung „Plate kept“ hat beim Schließen des Drawers ein gerade angebotenes „Undo“ verdrängt.
+- Gespeicherte Mahlzeiten erscheinen direkt darunter (sortiert nach Favorit/Nutzung); eine uhrzeitabhängige Sortierung der Mahlzeiten wäre ein späterer Ausbau.
 
 ### 1.3 Mehrfachauswahl in der Timeline · M
 - [ ] UI-Store: `selection: string[]`; Auswahlmodus über das Tagesmenü („Select entries“) oder Tipp auf den Avatar eines Eintrags (langes Drücken bleibt Drag & Drop).
