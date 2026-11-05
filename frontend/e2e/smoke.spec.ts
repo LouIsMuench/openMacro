@@ -405,3 +405,20 @@ test('swipe gestures with real touch: left deletes (undo), right copies, vertica
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('[data-hour="8"]').getByText('Milch 1,5 %')).toBeVisible()
 })
+
+test('backup reminder: shows when never backed up, "Later" hides it, export remembers the time', async ({ page }) => {
+  await seed(page, undefined, { backedUp: false })
+  await tab(page, 'Dashboard')
+  const card = page.getByRole('region', { name: 'Backup reminder' })
+  await expect(card.getByText('Back up your data')).toBeVisible()
+  await card.getByRole('button', { name: 'Later' }).click()
+  await expect(card).toHaveCount(0)
+
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Backup/ }).click()
+  await expect(page.getByText('No backup from this device yet.')).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  expect((await download).suggestedFilename()).toMatch(/^openmacro-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  await expect(page.getByText(/Last backup from this device:/)).toBeVisible()
+})

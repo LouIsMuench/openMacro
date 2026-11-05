@@ -122,11 +122,12 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 
 **Ziel:** Kein Datenverlust, auch ohne eigenen Server und beim Wechsel PWA → App.
 
-### 2.1 Backup-Erinnerung · S
-- [ ] Gerätelokale Einstellung `lastBackupAt` (wird nicht synchronisiert).
-- [ ] Lib: `backupDue(lastBackupAt, now, intervalDays = 14)`. Tests.
-- [ ] Hinweis-Karte auf dem Dashboard und unter More: „Last backup 23 days ago – Back up now“. Bei aktivem Server-Sync ausgeblendet.
-- [ ] Export über das Teilen-Menü (`navigator.share` mit Datei), damit die Datei auf Android direkt in Drive o. Ä. landet.
+### 2.1 Backup-Erinnerung · S ✅
+- [x] Gerätelokale Einstellungen `lastBackupAt` und `backupReminderSnoozedUntil` (nie synchronisiert, nicht im Backup).
+- [x] Lib `src/lib/backup.ts`: `backupReminder()` – nie bei Server-Sync oder ohne Daten; direkt nach einem Import; sonst alle 14 Tage; „Later“ = 3 Tage Ruhe. Tests.
+- [x] Hinweis-Karte auf dem Dashboard und unter More („Back up now“ / „Later“); Backup-Seite zeigt den letzten Export.
+- [x] Export über das Teilen-Menü (Datei direkt nach Drive/Mail/Dateien), sonst Download (`src/store/backup.ts`).
+- [x] E2E: Hinweis erscheint, „Later“ blendet aus, Export lädt die Datei und merkt sich die Zeit.
 
 ### 2.2 Automatisches Backup · M
 - [ ] Desktop-Browser: File System Access API – Ordner einmal wählen, Handle in IndexedDB merken, wöchentlich `openmacro-backup-YYYY-MM-DD.json` schreiben (die letzten 8 behalten).

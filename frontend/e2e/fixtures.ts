@@ -21,7 +21,7 @@ export const test = base.extend({
 export const iso = (d: Date) => d.toISOString().slice(0, 10)
 
 /** 90 days of plausible synthetic history, written straight into the app's IndexedDB store. */
-export function syntheticState(today: Date = new Date()) {
+export function syntheticState(today: Date = new Date(), { backedUp = true }: { backedUp?: boolean } = {}) {
   const days: Record<string, unknown> = {}
   const foodLogs: unknown[] = []
   const N = 90
@@ -61,14 +61,14 @@ export function syntheticState(today: Date = new Date()) {
       startDate: start, initialTdee: 2650, initialTrendWeight: null,
       days, foodLogs, foods, targets: null,
       goals: [{ start, end: null, startWeight: 90, rate: -0.5, goalWeight: 84 }],
-      settings: { syncMode: 'local', serverUrl: '/api', syncToken: '', goalRatePctPerWeek: -0.5, proteinGPerKg: 2.2, fatCalorieShare: 0.25, algorithm: {} },
+      settings: { syncMode: 'local', serverUrl: '/api', syncToken: '', goalRatePctPerWeek: -0.5, proteinGPerKg: 2.2, fatCalorieShare: 0.25, algorithm: {}, ...(backedUp ? { lastBackupAt: today.getTime() } : {}) },
       updatedAt: Date.now(),
     },
     version: 1,
   }
 }
 
-export async function seed(page: Page, today?: Date) {
+export async function seed(page: Page, today?: Date, opts?: { backedUp?: boolean }) {
   await page.goto('./')
   await page.evaluate(async (payload) => {
     await new Promise<void>((resolve, reject) => {
@@ -81,7 +81,7 @@ export async function seed(page: Page, today?: Date) {
         tx.oncomplete = () => { open.result.close(); resolve() }
       }
     })
-  }, JSON.stringify(syntheticState(today)))
+  }, JSON.stringify(syntheticState(today, opts)))
   await page.reload()
   await expect(page.locator('nav')).toBeVisible()
 }

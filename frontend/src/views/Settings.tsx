@@ -1,10 +1,10 @@
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { IconUpload } from '../components/icons'
 import { checkServer, type HealthResult } from '../lib/api'
-import { todayISO } from '../lib/dates'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
 import { formatErrorLog } from '../lib/errorLog'
 import { fmt0, parseNum } from '../lib/format'
+import { exportBackupFile } from '../store/backup'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
 import { useStore } from '../store/useStore'
@@ -19,13 +19,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
       <div className={subtitle ? '' : 'mt-3'}>{children}</div>
     </section>
   )
-}
-
-function download(filename: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function TrackerAppImport() {
@@ -98,13 +91,14 @@ export function TrackerAppImport() {
 }
 
 export function Backup() {
-  const { exportBackup, restoreBackup } = useStore.getState()
+  const { restoreBackup } = useStore.getState()
+  const lastBackupAt = useStore((s) => s.settings.lastBackupAt)
   const { showToast } = useUI.getState()
   const [error, setError] = useState<string | null>(null)
   return (
     <Section title="JSON Backup" subtitle="Full backup of all data. Sync URL and token are not exported.">
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn" onClick={() => download(`openmacro-backup-${todayISO()}.json`, JSON.stringify(exportBackup()))}>Export</button>
+        <button className="btn" onClick={() => void exportBackupFile()}>Export</button>
         <label className="btn cursor-pointer">
           Restore
           <input type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => {
@@ -121,6 +115,7 @@ export function Backup() {
           }} />
         </label>
       </div>
+      <p className="mt-2 text-xs text-muted">{lastBackupAt ? `Last backup from this device: ${new Date(lastBackupAt).toLocaleString('en-US')}` : 'No backup from this device yet.'}</p>
       {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
     </Section>
   )

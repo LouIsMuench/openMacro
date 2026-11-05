@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { IconBack, IconBurger, IconChevron, IconCopy, IconScale, IconSettings, IconUpload } from '../components/icons'
+import { BackupReminder } from '../components/BackupReminder'
 import { useUI, type MorePage } from '../store/useUI'
 import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, TrackerAppImport, SyncSettings } from './Settings'
 
@@ -35,6 +36,7 @@ export function More() {
       <main className="mx-auto max-w-xl space-y-3 px-4">
         {current ? current.render() : (
           <>
+          <BackupReminder />
           <h2 className="px-1 pt-1 text-sm font-semibold text-muted">Your Data</h2>
           <section className="divide-y divide-line rounded-2xl bg-surface">
             {([['nutrition', 'Nutrition Data', 'Review days, mark (in)complete', IconBurger], ['weights', 'Scale Weight', 'Add, correct, delete weigh-ins', IconScale]] as const).map(([d, title, subtitle, Icon]) => (

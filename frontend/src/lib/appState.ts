@@ -32,6 +32,10 @@ export interface Settings {
   algorithm: Partial<ExpenditureParams>
   /** Sex used for nutrient reference values when no profile exists (e.g. after a TrackerApp import). */
   referenceSex?: Sex
+  /** Device-local: last JSON backup exported from this device (ms epoch). */
+  lastBackupAt?: number
+  /** Device-local: backup reminder hidden until (ms epoch). */
+  backupReminderSnoozedUntil?: number
 }
 
 /** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
@@ -75,7 +79,7 @@ export interface AppData {
 }
 
 /** Device-local settings that must never travel to the sync server. */
-export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken'] as const satisfies readonly (keyof Settings)[]
+export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil'] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
   syncMode: 'local',

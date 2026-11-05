@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
+import { BackupReminder } from '../components/BackupReminder'
 import { MiniBars, Sparkline } from '../components/charts'
 import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../components/icons'
 import { hasValidCalories } from '../lib/cleaning'
@@ -211,6 +212,7 @@ export function Dashboard() {
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4">
+        <BackupReminder className="mt-2" />
         <TopCarousel />
 
         <SectionTitle>Insights & Analytics</SectionTitle>
