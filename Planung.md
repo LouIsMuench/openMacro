@@ -149,58 +149,20 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 
 ---
 
-## Phase 3 – Android-App (APK) mit Capacitor
+## Phase 3 – Android-App (APK) mit Capacitor ✅ (gebaut, noch nicht auf dem Gerät getestet)
 
-**Ziel:** Installierbare APK, die offline startet und native Funktionen nutzen kann (Voraussetzung für Health Connect). Die PWA bleibt parallel bestehen. Begründung der Wahl: Anhang A.
+**Ziel:** Installierbare APK, die offline startet und native Funktionen nutzen kann (Voraussetzung für Health Connect). Die PWA bleibt parallel bestehen.
 
-### 3.1 Capacitor einrichten · S
-- [ ] `@capacitor/core`, `@capacitor/cli`, `@capacitor/android` installieren.
-- [ ] `capacitor.config.ts`: `appId` (z. B. `io.github.<user>.openmacro`), `appName: 'openMacro'`, `webDir: 'dist'`.
-- [ ] `npx cap add android`; der Ordner `frontend/android/` wird versioniert (Build-Ausgaben ignorieren).
-- [ ] Nativer Build mit `VITE_BASE=./` und ohne Service Worker (der WebView lädt ohnehin lokal).
-
-### 3.2 Plattform-Schicht · M
-Native Funktionen hinter einer schmalen Schnittstelle, damit `lib/` rein bleibt und die PWA unverändert funktioniert.
-- [ ] `src/platform/index.ts`: `isNative()`, `share()`, `saveFile()`, `scanBarcode()`, `health` (Phase 4), `notifications` (Phase 7).
-- [ ] Web-Implementierung = heutiges Verhalten; native Implementierung über Capacitor-Plugins.
-- [ ] Ansichten verwenden nur noch `platform.*`.
-
-### 3.3 Native Anpassungen · M
-- [ ] Hardware-Zurück: `@capacitor/app` → `backButton` → `history.back()`, wenn eine Ebene offen ist (`countLayers > 0`), sonst App minimieren. Die bestehende Ebenen-Logik bleibt die Grundlage.
-- [ ] Statusleiste und Edge-to-Edge (`@capacitor/status-bar`, Safe-Area-Abstände prüfen).
-- [ ] App-Icons und Splashscreen aus `public/icon.svg` erzeugen (`@capacitor/assets`).
-- [ ] Tastatur: Sheets dürfen beim Tippen nicht unter der Tastatur verschwinden (`@capacitor/keyboard`, `resize: body`).
-- [ ] Open Food Facts: Anfragen funktionieren aus dem WebView (CORS erlaubt); bei Problemen `CapacitorHttp` verwenden.
-
-### 3.4 Barcode-Scanner nativ · S
-- [ ] `@capacitor-mlkit/barcode-scanning` (Google ML Kit, offline) für EAN-13/EAN-8/UPC-A/UPC-E.
-- [ ] Kamera-Berechtigung zur Laufzeit; Ablehnung sauber behandeln (manuelle Eingabe bleibt).
-- [ ] PWA behält `BarcodeDetector` + ZXing.
-
-### 3.5 APK bauen ohne Android Studio · M
-- [ ] Docker-Image mit JDK 21 und Android SDK (Command-line Tools, passende Build-Tools/Plattform).
-- [ ] Skript `scripts/build-apk.sh`: `npm run build` → `npx cap sync android` → `./gradlew assembleDebug` bzw. `assembleRelease`.
-- [ ] GitHub-Actions-Workflow `android.yml`: baut bei Tag `v*` eine signierte APK und hängt sie an das Release.
-
-### 3.6 Signieren · S
-- [ ] Keystore mit `keytool` erzeugen; **sicher aufbewahren** (ohne ihn sind keine Updates der installierten App möglich).
-- [ ] Keystore + Passwörter nur als GitHub-Secrets (Base64), nie im Repository.
-- [ ] Erst Debug-APK (unsigniert/Debug-Key) testen, dann Release-APK.
-
-### 3.7 Datenübernahme PWA → App · S
-- [ ] Die App hat einen eigenen Speicher (getrennt vom Browser). Weg: in der PWA **More → Backup → Export**, in der App **Restore**.
-- [ ] Alternativ: Server-Sync in beiden einrichten, die App übernimmt den Serverstand.
-- [ ] Erststart-Bildschirm der App bietet „Restore backup“ prominent an.
-
-### 3.8 Testen und Installieren · S
-- [ ] Installation per `adb install` oder Datei-Download (Android: „Unbekannte Apps installieren“ für Browser/Dateimanager erlauben).
-- [ ] Manuelle Checkliste: Start offline, Loggen, Scanner, Zurück-Taste, Backup, Sync.
-- [ ] Optional später: automatisierte Gerätetests (z. B. Maestro).
-
-### 3.9 Optional: Google Play · M
-- [ ] AAB statt APK (`bundleRelease`), Play-Entwicklerkonto, interner Testtrack.
-- [ ] Datenschutzerklärung (Seite im Repo/auf Pages), Data-Safety-Formular.
-- [ ] Bei Health Connect zusätzlich die Gesundheitsdaten-Deklaration in der Play Console (siehe Phase 4).
+- [x] 3.1 Capacitor 8, `appId` **io.github.louismuench.openmacro** (dauerhaft), `npm run build:native` (relative Pfade, ohne Service Worker), Ordner `frontend/android/` versioniert.
+- [x] 3.2 Plattform-Schicht `src/platform/`: Teilen (Text, Backup-Datei über das native Teilen-Menü), Hardware-Zurück (durchläuft die App-Ebenen, sonst App in den Hintergrund), ML-Kit-Scanner; Plugins werden nur in der App geladen.
+- [x] 3.3 Edge-to-Edge über Capacitor SystemBars (Safe-Area per `env()`), Tastatur `resize: body`, App-Icons und Splash aus `public/icon.svg` (`scripts/make-app-icons.mjs` + `@capacitor/assets`).
+- [x] 3.4 Barcode nativ: Google Code Scanner (ML Kit) – eigene Kameraansicht, offline, **keine Kamera-Berechtigung nötig**; manuelle Eingabe bleibt.
+- [x] 3.5 Build ohne Android Studio: `frontend/scripts/build-apk.sh` (Web-Build im Dev-Container, Gradle im Container `ghcr.io/cirruslabs/android-sdk:36`; Android-SDK-Lizenz akzeptiert). Ergebnis in `dist-android/` (nicht versioniert).
+- [x] 3.6 Signieren: Keystore + `signing.properties` außerhalb des Repos in `C:\Users\Louis\openmacro-signing\` (**sichern!**). versionCode = Anzahl Commits. Workflow `.github/workflows/android.yml` baut bei Tag `v*` und hängt die APK an das Release (Secrets `OPENMACRO_KEYSTORE_BASE64`, `OPENMACRO_KEYSTORE_PASSWORD` nötig).
+- [x] 3.7 Datenübernahme: Erststart-Bildschirm „Restore a backup“ (auch in der PWA), alternativ derselbe Sync-Server.
+- [ ] 3.8 Auf dem Handy testen: Installation, Start offline, Loggen, Scanner, Zurück-Taste, Backup teilen, Sync. Danach Feinschliff.
+- [ ] 3.9 Optional später: Google Play (AAB, Play App Signing mit dem bestehenden Schlüssel, Datenschutzerklärung).
+- [ ] Nachtrag zu 2.2: automatisches Backup in der App (Documents) mit `@capacitor/filesystem`.
 
 ---
 
