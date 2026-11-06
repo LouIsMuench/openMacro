@@ -335,3 +335,12 @@ describe('food detail helpers', () => {
     expect(calorieShares({ calories: 0, protein: 0, fat: 0, carbs: 0 })).toEqual({ protein: 0, fat: 0, carbs: 0 })
   })
 })
+
+describe('quick amounts', () => {
+  it('round steps for g/ml, portions otherwise', async () => {
+    const { quickAmounts } = await import('./foodLog')
+    expect(quickAmounts('g')).toEqual([50, 100, 150, 200, 250])
+    expect(quickAmounts('ml')).toEqual([50, 100, 150, 200, 250])
+    expect(quickAmounts('slice')).toEqual([0.5, 1, 1.5, 2, 3])
+  })
+})

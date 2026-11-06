@@ -44,3 +44,18 @@ describe('targets for display', () => {
     expect(currentTargets(checkedIn, '2026-11-10')).toBe(checkedIn.targets)
   })
 })
+
+describe('manual targets mode', () => {
+  it('overrides the coached and check-in targets', async () => {
+    const { createEmptyData, initFromOnboarding } = await import('./appState')
+    const { currentTargets } = await import('./progress')
+    const d = initFromOnboarding(
+      createEmptyData(),
+      { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' },
+      1,
+    )
+    const m = { ...d, settings: { ...d.settings, manualTargets: { kcal: 2100, proteinG: 170, fatG: 65 } } }
+    expect(currentTargets(m, '2026-11-02')).toMatchObject({ kcal: 2100, proteinG: 170, fatG: 65, carbsG: 209 })
+    expect(currentTargets(d, '2026-11-02')!.kcal).not.toBe(2100)
+  })
+})

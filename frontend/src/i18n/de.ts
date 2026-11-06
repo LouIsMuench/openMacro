@@ -885,4 +885,19 @@ export const de = {
   'Write nutrition to Health Connect': 'Ernährung nach Health Connect schreiben',
   'Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.':
     'Tagessummen von Kalorien, Protein, Fett und Kohlenhydraten der letzten 30 Tage, aktualisiert beim Loggen. Andere Apps können sie dort lesen.',
+
+  // ---- quick amounts
+  'Day total with this: {total} / {target} kcal (+{n})': 'Tag gesamt damit: {total} / {target} kcal (+{n})',
+  'Quick amounts': 'Schnellmengen',
+
+  // ---- manual targets
+  Coached: 'Coaching',
+  Manual: 'Manuell',
+  'You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.':
+    'Du nutzt manuelle Ziele – der Check-in zeigt, was das Coaching vorschlagen würde, deine Ziele bleiben aber, bis du wieder auf Coaching umstellst.',
+  'Manual targets': 'Manuelle Ziele',
+  'Your own daily targets. Carbs fill the remaining calories. The check-in does not change them.':
+    'Deine eigenen Tagesziele. Kohlenhydrate füllen die restlichen Kalorien. Der Check-in ändert sie nicht.',
+  'Carbs: {n} g': 'Kohlenhydrate: {n} g',
+  '{n} kcal vs. expenditure': '{n} kcal ggü. Verbrauch',
 } as const satisfies Record<string, string>

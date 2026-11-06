@@ -4,7 +4,7 @@ import { IconCalendar, IconCheck, IconPencil, IconPlus, IconTarget } from '../co
 import { Sheet } from '../components/Sheet'
 import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
-import { computeCoachedTargets } from '../lib/coachedProgram'
+import { computeCoachedTargets, manualTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
 import { fmt0, fmt1, formatDate, parseNum, signed } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
@@ -245,48 +245,69 @@ export function GoalSheet() {
 export function ProgramSheet() {
   const open = useUI((s) => s.sheet === 'program')
   const settings = useStore((s) => s.settings)
+  const targets = useTargets()
   const { updateSettings } = useStore.getState()
   const { openSheet } = useUI.getState()
   return (
     <Sheet open={open} onClose={() => openSheet(null)} title={t('Program')} size="auto">
       <div className="space-y-6 p-5">
-        <p className="text-sm text-muted">
-          {settings.program
-            ? t('Custom program – more calories on some days, the same weekly total. Changes apply at the next check-in.')
-            : t('Coached program – same targets on all 7 days. Changes apply at the next check-in.')}
-        </p>
-        <WeekDistribution />
-        <Slider
-          label={t('Protein')}
-          value={settings.proteinGPerKg}
-          min={1.2}
-          max={3.3}
-          step={0.1}
-          onChange={(v) => updateSettings({ proteinGPerKg: Math.round(v * 10) / 10 })}
-          display={
-            <>
-              {settings.proteinGPerKg.toLocaleString(locale())} <span className="text-xs font-normal text-muted">{t('g/kg trend')}</span>
-            </>
+        <Segmented
+          label={t('Targets')}
+          className="mx-auto"
+          value={settings.manualTargets ? 'manual' : 'coached'}
+          onChange={(m) =>
+            updateSettings({
+              manualTargets: m === 'manual' ? { kcal: targets?.kcal ?? 2000, proteinG: targets?.proteinG ?? 150, fatG: targets?.fatG ?? 65 } : undefined,
+            })
           }
-          hint={t('Default 2.2 g/kg')}
+          options={[
+            ['coached', t('Coached')],
+            ['manual', t('Manual')],
+          ]}
         />
-        <Slider
-          label={t('Fat share')}
-          value={settings.fatCalorieShare}
-          min={0.15}
-          max={0.45}
-          step={0.01}
-          onChange={(v) => updateSettings({ fatCalorieShare: Math.round(v * 100) / 100 })}
-          display={
-            <>
-              {Math.round(settings.fatCalorieShare * 100)} <span className="text-xs font-normal text-muted">{t('% of kcal')}</span>
-            </>
-          }
-          hint={t('At least 0.7 g/kg. Remainder → carbs.')}
-        />
-        <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => openSheet('checkin')}>
-          {t('Continue to check-in')}
-        </button>
+        {settings.manualTargets ? (
+          <ManualTargetsForm />
+        ) : (
+          <>
+            <p className="text-sm text-muted">
+              {settings.program
+                ? t('Custom program – more calories on some days, the same weekly total. Changes apply at the next check-in.')
+                : t('Coached program – same targets on all 7 days. Changes apply at the next check-in.')}
+            </p>
+            <WeekDistribution />
+            <Slider
+              label={t('Protein')}
+              value={settings.proteinGPerKg}
+              min={1.2}
+              max={3.3}
+              step={0.1}
+              onChange={(v) => updateSettings({ proteinGPerKg: Math.round(v * 10) / 10 })}
+              display={
+                <>
+                  {settings.proteinGPerKg.toLocaleString(locale())} <span className="text-xs font-normal text-muted">{t('g/kg trend')}</span>
+                </>
+              }
+              hint={t('Default 2.2 g/kg')}
+            />
+            <Slider
+              label={t('Fat share')}
+              value={settings.fatCalorieShare}
+              min={0.15}
+              max={0.45}
+              step={0.01}
+              onChange={(v) => updateSettings({ fatCalorieShare: Math.round(v * 100) / 100 })}
+              display={
+                <>
+                  {Math.round(settings.fatCalorieShare * 100)} <span className="text-xs font-normal text-muted">{t('% of kcal')}</span>
+                </>
+              }
+              hint={t('At least 0.7 g/kg. Remainder → carbs.')}
+            />
+            <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => openSheet('checkin')}>
+              {t('Continue to check-in')}
+            </button>
+          </>
+        )}
       </div>
     </Sheet>
   )
@@ -327,6 +348,11 @@ export function CheckInSheet() {
   return (
     <Sheet open={open} onClose={() => openSheet(null)} title={t('Check-In')} size="auto">
       <div className="space-y-4 p-5">
+        {settings.manualTargets && (
+          <p className="rounded-xl bg-surface-2 p-3 text-sm" data-testid="manual-note">
+            {t('You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.')}
+          </p>
+        )}
         {basis && next ? (
           <>
             <p className="text-center text-sm text-muted">
@@ -646,5 +672,45 @@ function DietBreakRow() {
         {t('Start')}
       </button>
     </div>
+  )
+}
+
+/** Manual mode: calories, protein and fat as numbers; carbs fill the rest. Saved on each change. */
+function ManualTargetsForm() {
+  const m = useStore((s) => s.settings.manualTargets)!
+  const basis = useBasis()
+  const { updateSettings } = useStore.getState()
+  const result = manualTargets(m, basis?.tdee)
+  const field = (key: keyof typeof m, label: string, unit: string) => (
+    <label className="block rounded-2xl bg-surface-2 p-3">
+      <span className="text-xs text-muted">{label}</span>
+      <span className="flex items-baseline gap-1">
+        <input
+          className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
+          inputMode="numeric"
+          aria-label={label}
+          defaultValue={String(m[key])}
+          onBlur={(e) => {
+            const v = parseNum(e.target.value)
+            if (v != null && v >= 0) updateSettings({ manualTargets: { ...m, [key]: v } })
+          }}
+        />
+        <span className="text-sm text-muted">{unit}</span>
+      </span>
+    </label>
+  )
+  return (
+    <section className="space-y-3" aria-label={t('Manual targets')}>
+      <p className="text-sm text-muted">{t('Your own daily targets. Carbs fill the remaining calories. The check-in does not change them.')}</p>
+      {field('kcal', t('Calories'), 'kcal')}
+      <div className="grid grid-cols-2 gap-3">
+        {field('proteinG', t('Protein'), 'g')}
+        {field('fatG', t('Fat'), 'g')}
+      </div>
+      <p className="text-sm tabular-nums" data-testid="manual-carbs">
+        {t('Carbs: {n} g', { n: fmt0(result.carbsG) })}
+        {basis ? ` · ${t('{n} kcal vs. expenditure', { n: signed(result.deltaKcal) })}` : ''}
+      </p>
+    </section>
   )
 }

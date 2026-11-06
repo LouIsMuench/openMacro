@@ -1,9 +1,9 @@
 import { useState, type ComponentType, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, portionLabel, portionsFor } from '../../lib/foodLog'
+import { calorieShares, foodAtGrams, portionLabel, portionsFor, quickAmounts } from '../../lib/foodLog'
 import { fmt0, fmt1, parseNum } from '../../lib/format'
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
 import { useUI } from '../../store/useUI'
-import { useDayTargets } from '../../store/selectors'
+import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { IconBack, IconPencil, IconRuler } from '../icons'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
@@ -89,7 +89,9 @@ export function FoodDetail({
   onAdd(amount: number, portion: Portion): void
   onLog(amount: number, portion: Portion): void
 }) {
-  const targets = useDayTargets(useUI((s) => s.selectedDate))
+  const selectedDate = useUI((s) => s.selectedDate)
+  const targets = useDayTargets(selectedDate)
+  const eaten = useDayTotals(selectedDate)
   const [amount, setAmount] = useState(String(initial.amount))
   const [portion, setPortion] = useState(initial.portion)
   const qty = parseNum(amount) ?? 0
@@ -147,7 +149,14 @@ export function FoodDetail({
 
       {targets && (
         <section className="mt-4 border-t border-line px-5 pt-4">
-          <h4 className="mb-3 text-lg font-semibold">{t('Impact on Targets')}</h4>
+          <h4 className="text-lg font-semibold">{t('Impact on Targets')}</h4>
+          <p className="mb-3 text-sm text-muted tabular-nums" data-testid="day-total">
+            {t('Day total with this: {total} / {target} kcal (+{n})', {
+              total: fmt0(eaten.calories + (core.calories ?? 0)),
+              target: fmt0(targets.kcal),
+              n: fmt0(core.calories),
+            })}
+          </p>
           <div className="grid grid-cols-4">
             <ImpactRing label={t('Calories')} fraction={(core.calories ?? 0) / targets.kcal} color="var(--color-kcal)" />
             <ImpactRing label={t('Protein')} fraction={(core.protein ?? 0) / targets.proteinG} color="var(--color-protein)" />
@@ -175,6 +184,18 @@ export function FoodDetail({
           />
           <span className="text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
         </label>
+        <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Quick amounts')}>
+          {quickAmounts(portion.label).map((q) => (
+            <button
+              key={q}
+              onClick={() => setAmount(String(q))}
+              aria-pressed={qty === q}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm tabular-nums ${qty === q ? 'bg-text text-bg' : 'bg-surface-2'}`}
+            >
+              {fmt1(q)}
+            </button>
+          ))}
+        </div>
         {units.length > 1 && (
           <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t('Unit')}>
             {units.map((u) => (

@@ -1,5 +1,5 @@
 import { deriveSeries, type AppData, type DerivedSeries } from './appState'
-import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
+import { computeCoachedTargets, manualTargets, type MacroTargets } from './coachedProgram'
 import type { ISODate } from './types'
 import { effectiveGoalRate } from './program'
 
@@ -37,6 +37,8 @@ export function latestBasis(s: Pick<DerivedSeries, 'baseTdee' | 'trendWeight'>):
 }
 
 export function currentTargets(data: AppData, today: ISODate, series: DerivedSeries = deriveSeries(data, today)): MacroTargets | null {
+  // Manual mode wins over the coached targets (the check-in does not change them).
+  if (data.settings.manualTargets) return manualTargets(data.settings.manualTargets, latestBasis(series)?.tdee)
   if (data.targets) return data.targets
   const basis = latestBasis(series)
   if (!basis) return null

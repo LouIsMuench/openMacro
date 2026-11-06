@@ -438,3 +438,8 @@ export function calorieShares(n: Pick<Nutrients, 'calories' | 'protein' | 'fat' 
   if (total <= 0) return { protein: 0, fat: 0, carbs: 0 }
   return { protein: Math.round((p / total) * 100), fat: Math.round((f / total) * 100), carbs: Math.round((c / total) * 100) }
 }
+
+/** One-tap amounts under the amount field: grams/ml in round steps, other units in portions. */
+export function quickAmounts(unitLabel: string): number[] {
+  return unitLabel === 'g' || unitLabel === 'ml' ? [50, 100, 150, 200, 250] : [0.5, 1, 1.5, 2, 3]
+}

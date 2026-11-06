@@ -73,3 +73,12 @@ describe.skipIf(!hasSeed)('end-to-end on local_seed.json', () => {
     expect(4 * t.proteinG + 4 * t.carbsG + 9 * t.fatG).toBeGreaterThan(t.kcal - 10)
   })
 })
+
+describe('manual targets', () => {
+  it('carbs fill the rest, never negative; delta against expenditure', async () => {
+    const { manualTargets } = await import('./coachedProgram')
+    expect(manualTargets({ kcal: 2200, proteinG: 160, fatG: 70 }, 2500)).toEqual({ kcal: 2200, proteinG: 160, fatG: 70, carbsG: 233, deltaKcal: -300 })
+    expect(manualTargets({ kcal: 1000, proteinG: 200, fatG: 60 }).carbsG).toBe(0)
+    expect(manualTargets({ kcal: 2000.4, proteinG: 150.6, fatG: 60 }).proteinG).toBe(151)
+  })
+})

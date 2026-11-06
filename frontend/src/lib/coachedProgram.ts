@@ -63,3 +63,21 @@ export type ActivityLevel = keyof typeof ACTIVITY_FACTORS
 export function initialExpenditure(args: Parameters<typeof mifflinStJeor>[0] & { activity: ActivityLevel }): number {
   return Math.round(mifflinStJeor(args) * ACTIVITY_FACTORS[args.activity])
 }
+
+export interface ManualTargets {
+  kcal: number
+  proteinG: number
+  fatG: number
+}
+
+/**
+ * Manual mode (instead of the coached program): you set calories, protein and fat yourself; carbs fill the
+ * rest (never negative). `deltaKcal` is relative to the current expenditure when known.
+ */
+export function manualTargets(m: ManualTargets, currentBaseTdee?: number | null): MacroTargets {
+  const kcal = Math.max(0, Math.round(m.kcal))
+  const proteinG = Math.max(0, Math.round(m.proteinG))
+  const fatG = Math.max(0, Math.round(m.fatG))
+  const carbsG = Math.round(Math.max(0, (kcal - 4 * proteinG - 9 * fatG) / 4))
+  return { kcal, proteinG, fatG, carbsG, deltaKcal: currentBaseTdee != null ? kcal - currentBaseTdee : 0 }
+}

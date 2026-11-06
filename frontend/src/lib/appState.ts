@@ -6,6 +6,7 @@ import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, SavedMea
 import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
 import type { DietBreak, ProgramSettings } from './program'
+import type { ManualTargets } from './coachedProgram'
 
 /**
  * Pure, framework-free application state model. The Zustand store (src/store/useStore.ts) only wires
@@ -43,6 +44,8 @@ export interface Settings {
   autoBackupLastAt?: number
   /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
   introSeen?: boolean
+  /** Manual targets (instead of the coached program): kcal, protein and fat set by you; carbs fill the rest. */
+  manualTargets?: ManualTargets
   /** Custom program: extra kcal on some weekdays, same weekly total (Phase 5.4; absent = uniform). */
   program?: ProgramSettings
   /** Diet break in progress: maintenance until `until`, then `resumeRate`. */
