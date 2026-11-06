@@ -49,7 +49,8 @@ class KcalWidgetProvider : AppWidgetProvider() {
                 R.id.widget_label,
                 if (left >= 0) p.getString("labelLeft", "kcal left") else p.getString("labelOver", "kcal over"),
             )
-            views.setTextViewText(R.id.widget_sub, "%,d / %,d kcal · %d / %d g P".format(eaten, target, protein, proteinTarget))
+            val unit = p.getString("unit", "kcal")
+            views.setTextViewText(R.id.widget_sub, "%,d / %,d %s · %d / %d g P".format(eaten, target, unit, protein, proteinTarget))
             views.setProgressBar(R.id.widget_progress, 100, if (target > 0) (eaten * 100 / target).coerceIn(0, 100) else 0, false)
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("openmacro://log/search")).setPackage(context.packageName)
             views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -69,6 +70,7 @@ class WidgetBridgePlugin : Plugin() {
             .putInt("target", call.getInt("target") ?: 0)
             .putInt("protein", call.getInt("protein") ?: 0)
             .putInt("proteinTarget", call.getInt("proteinTarget") ?: 0)
+            .putString("unit", call.getString("unit") ?: "kcal")
             .putString("labelLeft", call.getString("labelLeft") ?: "kcal left")
             .putString("labelOver", call.getString("labelOver") ?: "kcal over")
             .apply()

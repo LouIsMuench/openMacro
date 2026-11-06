@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Segmented } from '../components/Segmented'
 import { todayISO } from '../lib/dates'
-import { fmt0, formatDayLabel } from '../lib/format'
+import { fmt0, fmtE, formatDayLabel } from '../lib/format'
 import { balanceSummary, energyBalance } from '../lib/insights'
 import { macroProgress } from '../lib/progress'
 import { useDayTotals, useSeries, useDayTargets, useTargetsFor } from '../store/selectors'
@@ -58,7 +58,7 @@ export function EnergyBalance() {
       <div className="mt-1 text-right text-xs text-muted">{t('Last 30 days')}</div>
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start text-center tabular-nums">
         <div>
-          <div className="text-2xl font-semibold">{sum ? fmt0(sum.intake) : '–'}</div>
+          <div className="text-2xl font-semibold">{sum ? fmtE(sum.intake) : '–'}</div>
           <div className="flex items-center justify-center gap-1 text-xs text-muted">
             <span className="h-2.5 w-2.5 rounded-sm bg-kcal" />
             {t('Nutrition')}
@@ -66,7 +66,7 @@ export function EnergyBalance() {
         </div>
         <div className="pt-1 text-xl text-muted">−</div>
         <div>
-          <div className="text-2xl font-semibold">{sum ? fmt0(sum.reference) : '–'}</div>
+          <div className="text-2xl font-semibold">{sum ? fmtE(sum.reference) : '–'}</div>
           <div className="flex items-center justify-center gap-1 text-xs text-muted">
             <span className="h-0.5 w-3 rounded bg-tdee" />
             {ref === 'expenditure' ? t('Expenditure') : t('Target')}
@@ -74,7 +74,7 @@ export function EnergyBalance() {
         </div>
         <div className="pt-1 text-xl text-muted">=</div>
         <div>
-          <div className="text-2xl font-semibold">{sum ? `${sum.difference > 0 ? '+' : ''}${fmt0(sum.difference)}` : '–'}</div>
+          <div className="text-2xl font-semibold">{sum ? `${sum.difference > 0 ? '+' : ''}${fmtE(sum.difference)}` : '–'}</div>
           <div className="text-xs text-muted">{t('Difference')}</div>
         </div>
       </div>
@@ -117,7 +117,7 @@ export function DailyNutrition() {
       <div className="text-right text-xs text-muted">{formatDayLabel(date, todayISO())}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <div className="text-center">
-          <div className="text-2xl font-semibold tabular-nums">{fmt0(side.v)}</div>
+          <div className="text-2xl font-semibold tabular-nums">{fmtE(side.v)}</div>
           <div className="text-xs text-muted">{side.l}</div>
         </div>
         <div className="relative h-[170px] w-[180px]">
@@ -148,12 +148,12 @@ export function DailyNutrition() {
             )}
           </svg>
           <div className="absolute inset-x-0 top-[58px] text-center">
-            <div className="text-[40px] font-bold leading-none tabular-nums">{fmt0(big.v)}</div>
+            <div className="text-[40px] font-bold leading-none tabular-nums">{fmtE(big.v)}</div>
             <div className="mt-1 text-sm text-muted">{big.l}</div>
           </div>
         </div>
         <div className="text-center">
-          <div className="text-2xl font-semibold tabular-nums">{fmt0(targets?.kcal)}</div>
+          <div className="text-2xl font-semibold tabular-nums">{fmtE(targets?.kcal)}</div>
           <div className="text-xs text-muted">{t('Target')}</div>
         </div>
       </div>

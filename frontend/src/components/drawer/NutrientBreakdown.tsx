@@ -5,6 +5,7 @@ import { useDayTargets, useNutrientContext } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
 import { fmtAmount, GROUP_COLOR } from '../../views/Nutrients'
 import { t } from '../../i18n'
+import { eu, toEnergy } from '../../lib/format'
 
 type Row = { key: string; label: string; unit: string; amount: number | null; target: ResolvedTarget | null; color: string; core?: boolean }
 
@@ -56,8 +57,9 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     key,
     label,
     unit,
-    amount: core[key] ?? null,
-    target: target ? { kind: 'min', value: target } : null,
+    // Energy in the chosen unit (kcal / kJ); grams unchanged.
+    amount: key === 'calories' ? toEnergy(core[key]) : (core[key] ?? null),
+    target: target ? { kind: 'min', value: key === 'calories' ? toEnergy(target)! : target } : null,
     color,
     core: true,
   })
@@ -102,7 +104,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     {
       title: t('Other'),
       rows: [
-        coreRow('calories', t('Calories'), 'kcal', targets?.kcal, 'var(--color-kcal)'),
+        coreRow('calories', t('Calories'), eu(), targets?.kcal, 'var(--color-kcal)'),
         micro('alcohol'),
         micro('Caffeine (mg)'),
         micro('Cholesterol (mg)'),

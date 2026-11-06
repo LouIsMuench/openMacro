@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { kcalFromMacros } from '../../lib/foodLog'
-import { parseNum } from '../../lib/format'
+import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import { IconPlus, IconTrash } from '../icons'
@@ -31,7 +31,8 @@ export function CustomFoodEditor({
   const [name, setName] = useState(initial?.name ?? '')
   const [brand, setBrand] = useState(initial?.brand ?? '')
   const [code, setCode] = useState(initial?.barcode ?? barcode)
-  const [kcal, setKcal] = useState(s(initial?.per100g?.calories))
+  // Energy is typed in the chosen unit (kcal / kJ) and stored in kcal.
+  const [kcal, setKcal] = useState(s(initial?.per100g?.calories == null ? null : roundE(initial.per100g.calories)))
   const [p, setP] = useState(s(initial?.per100g?.protein))
   const [c, setC] = useState(s(initial?.per100g?.carbs))
   const [f, setF] = useState(s(initial?.per100g?.fat))
@@ -44,7 +45,8 @@ export function CustomFoodEditor({
   const [density, setDensity] = useState(ml ? String(ml.grams) : '1')
 
   const macrosKcal = kcalFromMacros(parseNum(p) ?? 0, parseNum(c) ?? 0, parseNum(f) ?? 0)
-  const calories = parseNum(kcal) ?? macrosKcal
+  const typed = parseNum(kcal)
+  const calories = typed != null ? Math.round(fromEnergy(typed)) : macrosKcal
   const portions: Portion[] = units
     .map((u) => ({ label: u.label.trim(), grams: parseNum(u.grams) ?? 0 }))
     .filter((u) => u.label && u.label !== 'g' && u.grams > 0)
@@ -88,13 +90,13 @@ export function CustomFoodEditor({
         {numField(t('Carbs'), c, setC, '!text-carbs')}
         {numField(t('Fat'), f, setF, '!text-fat')}
         <label className="block">
-          <span className="mb-1 block text-xs text-muted">kcal</span>
+          <span className="mb-1 block text-xs text-muted">{eu()}</span>
           <input
             className="field text-right tabular-nums"
             inputMode="decimal"
             value={kcal}
             onChange={(e) => setKcal(e.target.value)}
-            placeholder={String(macrosKcal)}
+            placeholder={String(roundE(macrosKcal))}
           />
         </label>
       </div>

@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- kJ as energy unit (More → Energy unit); data stays in kcal.
 - Food page: common sizes in one tap and the day total including the food. Manual targets in kcal and grams. Optional water tracking. CSV export. Import from Cronometer, MyFitnessPal and Lose It. Android home-screen widget "kcal left".
 - Health Connect: optionally writes daily nutrition totals (kcal, protein, fat, carbs) so other apps can use them.
 - German / English: follows the browser language, switchable under More → Language; numbers and dates in the chosen language.

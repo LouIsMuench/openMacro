@@ -2,7 +2,7 @@ import { locale, t, tn } from '../../i18n'
 import { useEffect, useState } from 'react'
 import { addUserPortion, correctNutrition, removeUserPortion, resetNutrition, scaledYield, scaleIngredients } from '../../lib/foodEdits'
 import { kcalFromMacros } from '../../lib/foodLog'
-import { fmt0, fmt1, parseNum } from '../../lib/format'
+import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, roundE } from '../../lib/format'
 import type { FoodItem } from '../../lib/types'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
@@ -85,14 +85,14 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
 export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): void }) {
   const n = food.per100g ?? { calories: null, protein: null, carbs: null, fat: null }
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
-  const [v, setV] = useState({ calories: s(n.calories), protein: s(n.protein), carbs: s(n.carbs), fat: s(n.fat) })
+  const [v, setV] = useState({ calories: s(n.calories == null ? null : roundE(n.calories)), protein: s(n.protein), carbs: s(n.carbs), fat: s(n.fat) })
   const num = (k: keyof typeof v) => parseNum(v[k]) ?? 0
   const macroKcal = kcalFromMacros(num('protein'), num('carbs'), num('fat'))
   const fields = [
     ['protein', t('Protein'), '!text-protein'],
     ['carbs', t('Carbs'), '!text-carbs'],
     ['fat', t('Fat'), '!text-fat'],
-    ['calories', 'kcal', ''],
+    ['calories', eu(), ''],
   ] as const
   const orig = food.originalNutrition?.per100g
   return (
@@ -109,7 +109,7 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
               inputMode="decimal"
               value={v[k]}
               aria-label={t('{name} per 100 g', { name: label })}
-              placeholder={k === 'calories' ? String(macroKcal) : '0'}
+              placeholder={k === 'calories' ? String(roundE(macroKcal)) : '0'}
               onChange={(e) => setV({ ...v, [k]: e.target.value })}
             />
           </label>
@@ -117,7 +117,7 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
       </div>
       {orig && (
         <p className="text-xs text-muted">
-          {t('Original:')} {fmt0(orig.calories)} kcal · {fmt1(orig.protein)} {t('P')} · {fmt1(orig.carbs)} {t('C')} · {fmt1(orig.fat)} {t('F')}
+          {t('Original:')} {fmtE(orig.calories)} {eu()} · {fmt1(orig.protein)} {t('P')} · {fmt1(orig.carbs)} {t('C')} · {fmt1(orig.fat)} {t('F')}
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
@@ -128,7 +128,12 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
           className="btn btn-primary"
           onClick={() => {
             save(
-              correctNutrition(food, { calories: parseNum(v.calories) ?? macroKcal, protein: num('protein'), carbs: num('carbs'), fat: num('fat') }),
+              correctNutrition(food, {
+                calories: parseNum(v.calories) != null ? Math.round(fromEnergy(parseNum(v.calories)!)) : macroKcal,
+                protein: num('protein'),
+                carbs: num('carbs'),
+                fat: num('fat'),
+              }),
               t('Nutrition saved'),
             )
             onDone()

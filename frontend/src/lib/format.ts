@@ -1,4 +1,4 @@
-import { getLang, locale, t } from '../i18n'
+import { getLang, locale, setUnitLabel, t } from '../i18n'
 import type { ISODate } from './types'
 
 /**
@@ -21,6 +21,25 @@ export function parseNum(s: string, lang = getLang()): number | null {
 }
 
 export const fmt0 = (n: number | null | undefined) => (n == null ? '–' : Math.round(n).toLocaleString(locale()))
+
+// ---- Energy unit. Everything is stored and calculated in kcal; kJ is only a display and input choice.
+export type EnergyUnit = 'kcal' | 'kJ'
+export const KJ_PER_KCAL = 4.184
+let energy: EnergyUnit = 'kcal'
+export function setEnergyUnit(u: EnergyUnit) {
+  energy = u
+  setUnitLabel(u)
+}
+/** Unit label ("kcal" or "kJ"). */
+export const eu = (): EnergyUnit => energy
+/** kcal → the chosen unit (unrounded). */
+export const toEnergy = (kcal: number | null | undefined): number | null => (kcal == null ? null : energy === 'kJ' ? kcal * KJ_PER_KCAL : kcal)
+/** A value typed in the chosen unit → kcal. */
+export const fromEnergy = (v: number): number => (energy === 'kJ' ? v / KJ_PER_KCAL : v)
+/** kcal shown in the chosen unit, rounded, without the label. */
+export const fmtE = (kcal: number | null | undefined) => fmt0(toEnergy(kcal))
+/** kcal as a rounded number in the chosen unit (for inputs and compact displays). */
+export const roundE = (kcal: number) => Math.round(toEnergy(kcal)!)
 export const fmt1 = (n: number | null | undefined) => (n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }))
 /** Exactly one decimal ("86.0") — body weight and body fat, like the reference app. */
 export const kg1 = (n: number | null | undefined) => (n == null ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))

@@ -5,7 +5,7 @@ import { MonthList } from '../components/MonthList'
 import { IconArrowDown, IconArrowRight, IconArrowUp, IconAxis, IconBack, IconBurger, IconChevron, IconScale } from '../components/icons'
 import { aggregateAny, aggregateMean, bucketDates, interpolateGaps, RANGES, rangeStart, type Buckets, type Granularity, type RangeKey } from '../lib/analytics'
 import { DEFAULT_EXPENDITURE_PARAMS } from '../lib/expenditure'
-import { fmt0, fmt1, formatDate, kg1, signed } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, kg1, roundE, signed, toEnergy } from '../lib/format'
 import { CHANGE_WINDOWS, changeOver, expenditureBand, holdingStatus, rangeSummary, weightInsights } from '../lib/insights'
 import type { ISODate } from '../lib/types'
 import { projectionText, useGoalProjection, useSeries } from '../store/selectors'
@@ -264,8 +264,9 @@ export function ExpenditureDetail() {
   const c = useChartControls(s.grid.length)
   const { start, granularity: g } = c
   const [hover, setHover] = useState<number | null>(null)
-  const band = useMemo(() => expenditureBand(s.baseTdee, s.raw, s.updated), [s])
-  const dailyValues = s.baseTdee.slice(start)
+  const band = useMemo(() => expenditureBand(s.baseTdee, s.raw, s.updated).map((b) => ({ lo: toEnergy(b.lo) ?? b.lo, hi: toEnergy(b.hi) ?? b.hi })), [s])
+  // Chart, header and list in the chosen energy unit (data stays kcal).
+  const dailyValues = s.baseTdee.slice(start).map((v) => toEnergy(v) ?? v)
   const dailyDates = s.grid.slice(start).map((d) => d.date)
   const sum = rangeSummary(dailyValues)
   // Chart points: per day, or averaged per week / month ("updated" if any day in the bucket updated).
@@ -290,11 +291,11 @@ export function ExpenditureDetail() {
       s.baseTdee
         .map((v, i) => ({
           date: s.grid[i].date,
-          value: `${fmt0(v)} kcal`,
+          value: `${fmtE(v)} ${eu()}`,
           right: s.updated[i] ? (
             <span className="flex items-center gap-1.5 text-tdee">
               <span className="h-2.5 w-2.5 rounded-full border-2 border-tdee" />
-              {signed(v - (s.baseTdee[i - 1] ?? v), fmt0)} kcal
+              {signed(toEnergy(v - (s.baseTdee[i - 1] ?? v)) ?? 0, fmt0)} {eu()}
             </span>
           ) : (
             <span className="flex items-center gap-1.5">
@@ -313,7 +314,7 @@ export function ExpenditureDetail() {
         <Header
           label={[t('Expenditure'), t('Status')]}
           value={fmt0(values[hover])}
-          unit="kcal"
+          unit={eu()}
           diff={updated[hover] ? t('Update') : t('Holding')}
           sub={bucketLabel(dates[hover], g)}
           right={<AxisButton c={c} />}
@@ -322,7 +323,7 @@ export function ExpenditureDetail() {
         <Header
           label={[t('Average'), t('Difference')]}
           value={sum ? fmt0(sum.average) : '–'}
-          unit="kcal"
+          unit={eu()}
           diff={sum ? signed(Math.round(sum.difference), fmt0) : '–'}
           right={<AxisButton c={c} />}
           sub={dailyDates.length ? `${formatDate(dailyDates[0], 'medium')} – ${formatDate(dailyDates.at(-1)!, 'medium')}` : ''}
@@ -355,12 +356,19 @@ export function ExpenditureDetail() {
       </div>
       <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
       <div className="space-y-4">
-        <ChangesCard title={t('Expenditure Change')} values={s.baseTdee} color="var(--color-tdee)" unit="kcal" threshold={1} fmt={fmt0} />
+        <ChangesCard
+          title={t('Expenditure Change')}
+          values={s.baseTdee.map((v) => toEnergy(v))}
+          color="var(--color-tdee)"
+          unit={eu()}
+          threshold={1}
+          fmt={fmt0}
+        />
         <DataSources sources={['nutrition', 'weights']} />
         <Card>
           <Tile
-            value={fmt0(s.baseTdee.at(-1))}
-            unit="kcal"
+            value={fmtE(s.baseTdee.at(-1))}
+            unit={eu()}
             title={t('Current Expenditure')}
             text={t('Your latest estimate of daily energy expenditure, based on trend weight and nutrition data.')}
           />
@@ -500,8 +508,8 @@ export function WeightDetail() {
               text={t('Typical weekly weight change over the last three weeks.')}
             />
             <Tile
-              value={deficit != null ? signed(deficit, fmt0) : '–'}
-              unit={t('kcal per day')}
+              value={deficit != null ? signed(roundE(deficit), fmt0) : '–'}
+              unit={t('{unit} per day')}
               title={deficit != null && deficit > 0 ? t('Energy Surplus') : t('Energy Deficit')}
               text={t('Estimated average daily deficit or surplus, derived from your weight change over the last three weeks.')}
             />

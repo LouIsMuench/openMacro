@@ -1,6 +1,6 @@
 import { useState, type ComponentType, type SVGProps } from 'react'
 import { calorieShares, foodAtGrams, portionLabel, portionsFor, quickAmounts } from '../../lib/foodLog'
-import { fmt0, fmt1, parseNum } from '../../lib/format'
+import { eu, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
 import { useUI } from '../../store/useUI'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
@@ -42,8 +42,8 @@ export function MacroHeader({ core }: { core: Nutrients }) {
   return (
     <div className="grid grid-cols-4 items-end gap-2">
       <div>
-        <div className="text-[38px] font-bold leading-none tabular-nums">{fmt0(core.calories)}</div>
-        <div className="text-sm text-muted">{t('Calories')}</div>
+        <div className="text-[38px] font-bold leading-none tabular-nums">{fmtE(core.calories)}</div>
+        <div className="text-sm text-muted">{eu() === 'kJ' ? 'kJ' : t('Calories')}</div>
       </div>
       {(
         [
@@ -151,10 +151,10 @@ export function FoodDetail({
         <section className="mt-4 border-t border-line px-5 pt-4">
           <h4 className="text-lg font-semibold">{t('Impact on Targets')}</h4>
           <p className="mb-3 text-sm text-muted tabular-nums" data-testid="day-total">
-            {t('Day total with this: {total} / {target} kcal (+{n})', {
-              total: fmt0(eaten.calories + (core.calories ?? 0)),
-              target: fmt0(targets.kcal),
-              n: fmt0(core.calories),
+            {t('Day total with this: {total} / {target} {unit} (+{n})', {
+              total: fmtE(eaten.calories + (core.calories ?? 0)),
+              target: fmtE(targets.kcal),
+              n: fmtE(core.calories),
             })}
           </p>
           <div className="grid grid-cols-4">

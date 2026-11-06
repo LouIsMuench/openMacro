@@ -112,6 +112,7 @@ export function More() {
             </section>
             <ThemeRow />
             <WaterSettingsRow />
+            <EnergyUnitRow />
             {I18N_READY && <LanguageRow />}
           </>
         )}
@@ -195,6 +196,25 @@ function WaterSettingsRow() {
         className="h-5 w-5 accent-[var(--color-kcal)]"
         onChange={(e) => updateSettings({ waterEnabled: e.target.checked })}
       />
+    </section>
+  )
+}
+
+/** Energy unit for display and input (all data stays in kcal). */
+function EnergyUnitRow() {
+  const unit = useStore((s) => s.settings.energyUnit) ?? 'kcal'
+  return (
+    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+      <span className="text-base">{t('Energy unit')}</span>
+      <select
+        className="field !w-auto !py-1.5"
+        aria-label={t('Energy unit')}
+        value={unit}
+        onChange={(e) => useStore.getState().updateSettings({ energyUnit: e.target.value === 'kJ' ? 'kJ' : undefined })}
+      >
+        <option value="kcal">kcal</option>
+        <option value="kJ">kJ</option>
+      </select>
     </section>
   )
 }

@@ -305,7 +305,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 - [x] CSV-Export (Tageswerte inkl. Trendgewicht/Verbrauch, alle Einträge).
 - [x] Import aus Cronometer, MyFitnessPal und Lose It (`lib/trackerImport.ts`, nutzt Vorschau/Zusammenführen des TrackerApp-Imports).
 - [x] Android-Widget „kcal übrig“ (Startbildschirm, Tippen öffnet die Suche). **Gerätetest offen.**
-- [ ] kJ als Energieeinheit: zurückgestellt – braucht Umrechnung an allen kcal-Zahlen, Diagrammen und Eingaben (eigener Schritt).
+- [x] kJ als Energieeinheit (More → Energieeinheit): Daten bleiben kcal; Anzeige, Diagramme, Texte (`{unit}`), Eingaben (Schnell-Eintrag, Lebensmittel, Korrekturen, Tagessummen, manuelle Ziele) und Widget rechnen um. Browser-Test prüft alle Hauptansichten auf übrig gebliebenes „kcal“. CSV und Teilen-Text bleiben bewusst kcal.
 - [ ] Deutsche Grundlebensmittel (BLS 4.0, CC BY 4.0) offline: zurückgestellt (Entscheidung 6.11.2026).
 - [ ] F-Droid: nur mit freiem Scanner (ohne ML Kit) möglich.
 

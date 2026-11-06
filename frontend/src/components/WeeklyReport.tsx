@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { lastWeekStart, weeklyReport } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
-import { fmt0, formatDate } from '../lib/format'
+import { eu, fmt0, fmtE, formatDate } from '../lib/format'
 import { useSeries, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { locale, t } from '../i18n'
@@ -30,8 +30,8 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
     [t('Days logged'), t('{n} of 7', { n: report.loggedDays })],
     [
       t('Avg. intake'),
-      report.avgKcal != null ? `${fmt0(report.avgKcal)} kcal` : '–',
-      report.targetKcal != null ? t('target {n}', { n: fmt0(report.targetKcal) }) : undefined,
+      report.avgKcal != null ? `${fmtE(report.avgKcal)} ${eu()}` : '–',
+      report.targetKcal != null ? t('target {n}', { n: fmtE(report.targetKcal) }) : undefined,
     ],
     [t('Avg. protein'), report.avgProtein != null ? `${fmt0(report.avgProtein)} g` : '–'],
     [t('Weigh-ins'), String(report.weighIns)],

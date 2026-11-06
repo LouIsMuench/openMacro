@@ -44,6 +44,8 @@ export interface Settings {
   autoBackupLastAt?: number
   /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
   introSeen?: boolean
+  /** Energy unit for display and input (data stays in kcal). */
+  energyUnit?: 'kcal' | 'kJ'
   /** Optional water tracking and its daily goal (ml). */
   waterEnabled?: boolean
   waterGoalMl?: number

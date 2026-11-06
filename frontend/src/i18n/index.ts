@@ -58,7 +58,16 @@ export function onLangChange(fn: () => void) {
   }
 }
 
-const fill = (s: string, vars?: Record<string, string | number>) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s)
+/** Energy unit label for the {unit} placeholder ("kcal" or "kJ"), set by lib/format setEnergyUnit. */
+let unitLabel = 'kcal'
+export const setUnitLabel = (u: string) => {
+  unitLabel = u
+}
+
+const fill = (s: string, vars?: Record<string, string | number>) => {
+  const all: Record<string, string | number> = { unit: unitLabel, ...vars }
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in all ? String(all[k]) : m))
+}
 
 export function t(key: TKey, vars?: Record<string, string | number>): string {
   return fill(current === 'de' && dictDe ? (dictDe[key] ?? key) : key, vars)

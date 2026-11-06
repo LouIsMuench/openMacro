@@ -1,3 +1,4 @@
+import { roundE } from '../lib/format'
 import { locale, t } from '../i18n'
 import { hasValidCalories } from './cleaning'
 import { KCAL_PER_KG } from './coachedProgram'
@@ -58,7 +59,7 @@ export function explainCheckIn(prev: CheckInSide | null, next: Required<CheckInS
 /** One line for the check-in report, e.g. "Targets −45 kcal: expenditure −30 · goal rate −15". */
 export function describeCheckIn(e: CheckInExplanation): string {
   const s = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString(locale())}`
-  const head = e.total === 0 ? t('Calorie target unchanged') : t('Calorie target {n} kcal', { n: s(e.total) })
+  const head = e.total === 0 ? t('Calorie target unchanged') : t('Calorie target {n} {unit}', { n: s(roundE(e.total)) })
   if (e.expenditure == null) return head
   const parts = (
     [
@@ -68,7 +69,7 @@ export function describeCheckIn(e: CheckInExplanation): string {
     ] as const
   )
     .filter(([, v]) => v !== 0)
-    .map(([label, v]) => `${label} ${s(v!)}`)
+    .map(([label, v]) => `${label} ${s(roundE(v!))}`)
   return parts.length ? `${head}: ${parts.join(' · ')}` : head
 }
 

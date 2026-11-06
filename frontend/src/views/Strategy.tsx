@@ -6,7 +6,7 @@ import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { computeCoachedTargets, manualTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
-import { fmt0, fmt1, formatDate, parseNum, signed } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, signed } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
@@ -67,7 +67,7 @@ function ProgramBars({ days }: { days: MacroTargets[] }) {
         const { kcal, proteinG: p, fatG: f, carbsG: c } = days[i]
         return (
           <div key={i} className="flex flex-col items-stretch justify-end gap-1 text-center text-[11px] font-semibold text-ink">
-            <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums">{Math.round(kcal)}</span>
+            <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums">{roundE(kcal)}</span>
             <span className="grid place-items-center rounded-md bg-protein" style={{ height: h(4 * p) }}>
               {p} {t('P')}
             </span>
@@ -340,7 +340,7 @@ export function CheckInSheet() {
         )
       : null
   const rows = [
-    ['kcal', 'kcal', 'text-kcal'],
+    [eu(), 'kcal', 'text-kcal'],
     [t('Protein'), 'proteinG', 'text-protein'],
     [t('Fat'), 'fatG', 'text-fat'],
     [t('Carbs'), 'carbsG', 'text-carbs'],
@@ -356,8 +356,8 @@ export function CheckInSheet() {
         {basis && next ? (
           <>
             <p className="text-center text-sm text-muted">
-              {t('Based on: {tdee} kcal expenditure · {kg} kg trend · {rate}/week', {
-                tdee: fmt0(basis.tdee),
+              {t('Based on: {tdee} {unit} expenditure · {kg} kg trend · {rate}/week', {
+                tdee: fmtE(basis.tdee),
                 kg: fmt1(basis.trendWeight),
                 rate: pct(settings.goalRatePctPerWeek),
               })}
@@ -369,8 +369,8 @@ export function CheckInSheet() {
               {rows.map(([label, key, color]) => (
                 <div key={key} className="contents">
                   <span className={color}>{label}</span>
-                  <span className="text-right text-muted">{targets ? fmt0(targets[key]) : '–'}</span>
-                  <span className="text-right font-semibold">{fmt0(next[key])}</span>
+                  <span className="text-right text-muted">{targets ? (key === 'kcal' ? fmtE(targets[key]) : fmt0(targets[key])) : '–'}</span>
+                  <span className="text-right font-semibold">{key === 'kcal' ? fmtE(next[key]) : fmt0(next[key])}</span>
                 </div>
               ))}
             </div>
@@ -528,12 +528,12 @@ export function Strategy() {
                       <div className="flex items-baseline justify-between">
                         <span className="text-sm text-muted">{formatDate(c.date, 'medium')}</span>
                         <span className="text-lg font-semibold tabular-nums">
-                          {c.before ? `${fmt0(c.before.kcal)} → ` : ''}
-                          {fmt0(c.after.kcal)} kcal
+                          {c.before ? `${fmtE(c.before.kcal)} → ` : ''}
+                          {fmtE(c.after.kcal)} {eu()}
                         </span>
                       </div>
                       <div className="text-xs text-muted">
-                        {describeCheckIn(e)} · {t('{n} kcal expenditure', { n: fmt0(c.basis.tdee) })} · {fmt1(c.basis.trendWeight)} kg
+                        {describeCheckIn(e)} · {t('{n} {unit} expenditure', { n: fmtE(c.basis.tdee) })} · {fmt1(c.basis.trendWeight)} kg
                       </div>
                     </div>
                   )
@@ -609,10 +609,10 @@ function WeekDistribution() {
             onChange={(v) => set([...high], v)}
             display={
               <>
-                +{fmt0(extra)} <span className="text-xs font-normal text-muted">kcal</span>
+                +{fmtE(extra)} <span className="text-xs font-normal text-muted">{eu()}</span>
               </>
             }
-            hint={t('Other days: {n} kcal each. Protein and fat stay the same; carbs change.', { n: signed(offsets.find((o) => o < 0) ?? 0) })}
+            hint={t('Other days: {n} {unit} each. Protein and fat stay the same; carbs change.', { n: signed(roundE(offsets.find((o) => o < 0) ?? 0)) })}
           />
           <button className="text-xs text-muted underline underline-offset-4" onClick={() => updateSettings({ program: undefined })}>
             {t('Back to the same targets every day')}
@@ -689,10 +689,11 @@ function ManualTargetsForm() {
           className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
           inputMode="numeric"
           aria-label={label}
-          defaultValue={String(m[key])}
+          defaultValue={String(key === 'kcal' ? roundE(m.kcal) : m[key])}
           onBlur={(e) => {
             const v = parseNum(e.target.value)
-            if (v != null && v >= 0) updateSettings({ manualTargets: { ...m, [key]: v } })
+            // Calories are typed in the chosen unit (kcal / kJ) and stored in kcal.
+            if (v != null && v >= 0) updateSettings({ manualTargets: { ...m, [key]: key === 'kcal' ? Math.round(fromEnergy(v)) : v } })
           }}
         />
         <span className="text-sm text-muted">{unit}</span>
@@ -702,14 +703,14 @@ function ManualTargetsForm() {
   return (
     <section className="space-y-3" aria-label={t('Manual targets')}>
       <p className="text-sm text-muted">{t('Your own daily targets. Carbs fill the remaining calories. The check-in does not change them.')}</p>
-      {field('kcal', t('Calories'), 'kcal')}
+      {field('kcal', t('Calories'), eu())}
       <div className="grid grid-cols-2 gap-3">
         {field('proteinG', t('Protein'), 'g')}
         {field('fatG', t('Fat'), 'g')}
       </div>
       <p className="text-sm tabular-nums" data-testid="manual-carbs">
         {t('Carbs: {n} g', { n: fmt0(result.carbsG) })}
-        {basis ? ` · ${t('{n} kcal vs. expenditure', { n: signed(result.deltaKcal) })}` : ''}
+        {basis ? ` · ${t('{n} {unit} vs. expenditure', { n: signed(roundE(result.deltaKcal)) })}` : ''}
       </p>
     </section>
   )

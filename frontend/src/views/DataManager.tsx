@@ -4,7 +4,7 @@ import { MonthList } from '../components/MonthList'
 import { Sheet } from '../components/Sheet'
 import { completionChoice, listNutritionDays, listWeighIns, nutritionStatus, type CompletionChoice, type NutritionStatus } from '../lib/dataManager'
 import { todayISO } from '../lib/dates'
-import { fmt0, fmt1, formatDate, parseNum } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE } from '../lib/format'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
@@ -206,7 +206,7 @@ export function NutritionManager() {
             onClick={() => set({ editNutritionDay: r.date })}
             title={
               <>
-                {fmt0(r.calories)} kcal{' '}
+                {fmtE(r.calories)} {eu()}{' '}
                 <span className="text-sm font-normal text-muted">
                   · <span className="text-protein">{fmt0(r.protein)}P</span> <span className="text-fat">{fmt0(r.fat)}F</span>{' '}
                   <span className="text-carbs">{fmt0(r.carbs)}C</span>
@@ -239,7 +239,7 @@ export function NutritionDaySheet() {
   useEffect(() => {
     if (!day) return
     const s = (v: number | null) => (v == null ? '' : String(Math.round(v * 10) / 10))
-    setTotals({ calories: s(day.calories), protein: s(day.protein), fat: s(day.fat), carbs: s(day.carbs) })
+    setTotals({ calories: s(day.calories == null ? null : roundE(day.calories)), protein: s(day.protein), fat: s(day.fat), carbs: s(day.carbs) })
   }, [date])
 
   if (!date || !day) return null
@@ -262,7 +262,9 @@ export function NutritionDaySheet() {
       <div className="space-y-4 p-5">
         <div className="text-center">
           <div className="text-sm text-muted">{formatDate(date, 'long')}</div>
-          <div className="text-2xl font-semibold tabular-nums">{fmt0(day.calories)} kcal</div>
+          <div className="text-2xl font-semibold tabular-nums">
+            {fmtE(day.calories)} {eu()}
+          </div>
           <div className="text-xs text-muted">{t(STATUS[status].hint)}</div>
         </div>
 
@@ -299,7 +301,7 @@ export function NutritionDaySheet() {
             onSubmit={(e) => {
               e.preventDefault()
               setDayTotals(date, {
-                calories: parseNum(totals.calories),
+                calories: parseNum(totals.calories) == null ? null : Math.round(fromEnergy(parseNum(totals.calories)!)),
                 protein: parseNum(totals.protein),
                 fat: parseNum(totals.fat),
                 carbs: parseNum(totals.carbs),
@@ -310,7 +312,7 @@ export function NutritionDaySheet() {
           >
             <p className="text-xs text-muted">{t('This day only has a daily total (e.g. from an import) – you can correct it directly.')}</p>
             <div className="grid grid-cols-4 gap-2">
-              {field('calories', 'kcal')}
+              {field('calories', eu())}
               {field('protein', t('Protein'), '!text-protein')}
               {field('fat', t('Fat'), '!text-fat')}
               {field('carbs', t('Carbs'), '!text-carbs')}

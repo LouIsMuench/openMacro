@@ -18,7 +18,7 @@ import {
 } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, sumNutrients, type MacroTotals } from '../lib/foodLog'
-import { fmt0, formatDate, isoToLocalDate } from '../lib/format'
+import { fmt0, fmtE, formatDate, isoToLocalDate, toEnergy } from '../lib/format'
 import { addWater, DEFAULT_WATER_GOAL_ML, WATER_STEP_ML, waterFraction } from '../lib/water'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
@@ -34,6 +34,8 @@ import { t, tn } from '../i18n'
 const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
 /** Compact numbers without thousands separator, like the reference header ("1722 / 1514"). */
 const plain = (n: number | null | undefined) => (n == null ? '–' : String(Math.round(n)))
+/** Same, for energy in the chosen unit (kcal / kJ). */
+const plainE = (kcal: number | null | undefined) => plain(toEnergy(kcal))
 
 /** Pill outline that fills clockwise with the day's calorie progress (neutral colour, also when over). */
 function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate; selected: boolean; fraction: number; isToday: boolean; onClick(): void }) {
@@ -102,12 +104,12 @@ function MacroSummary({ totals, mode, date }: { totals: MacroTotals; mode: 'eate
               <span className="text-muted">{label}</span>
               {mode === 'eaten' ? (
                 <span className="truncate">
-                  {plain(totals[key])}
-                  <span className="font-normal text-muted"> / {plain(target)}</span>
+                  {key === 'calories' ? plainE(totals[key]) : plain(totals[key])}
+                  <span className="font-normal text-muted"> / {key === 'calories' ? plainE(target) : plain(target)}</span>
                 </span>
               ) : (
                 <span className="truncate">
-                  {plain(p.over > 0 ? -p.over : p.remaining)}
+                  {(key === 'calories' ? plainE : plain)(p.over > 0 ? -p.over : p.remaining)}
                   <span className="font-normal text-muted"> {t('left')}</span>
                 </span>
               )}
@@ -141,7 +143,7 @@ function EntryAvatar({ e }: { e: FoodLogEntry }) {
 function MacroLine({ n }: { n: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
   return (
     <span className="tabular-nums">
-      {fmt0(n.calories)}
+      {fmtE(n.calories)}
       <IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(n.protein)}
       {t('P')} {fmt0(n.fat)}
       {t('F')} {fmt0(n.carbs)}
@@ -474,7 +476,7 @@ export function FoodLog() {
                   )}
                   {sum && (
                     <span className="ml-auto flex gap-3 text-[13px] font-semibold">
-                      <Badge v={sum.calories} l={<IconFlame width={11} height={11} />} />
+                      <Badge v={toEnergy(sum.calories) ?? 0} l={<IconFlame width={11} height={11} />} />
                       <Badge v={sum.protein} l={t('P')} />
                       <Badge v={sum.fat} l={t('F')} />
                       <Badge v={sum.carbs} l={t('C')} />

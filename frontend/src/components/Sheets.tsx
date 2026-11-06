@@ -4,7 +4,7 @@ import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, porti
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
-import { fmt0, formatDayLabel, parseNum } from '../lib/format'
+import { eu, fmt0, fmtE, formatDayLabel, parseNum } from '../lib/format'
 import { useDayLogs } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { newId, useStore } from '../store/useStore'
@@ -210,7 +210,7 @@ export function HourSheet() {
     <Sheet open onClose={close} title={time} size="auto">
       <div className="px-5 py-3">
         <p className="pb-2 text-center text-sm text-muted">
-          {formatDayLabel(date, todayISO())} · {tn(entries.length, '{n} entry', '{n} entries')} · {fmt0(sum.calories)} kcal
+          {formatDayLabel(date, todayISO())} · {tn(entries.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
         {name == null ? (
           <ListRow Icon={IconBurger} label={t('Save as meal')} onClick={() => setName(defaultMealName(hour))} />
@@ -282,7 +282,7 @@ export function DaySheet() {
     <Sheet open={open} onClose={close} title={t('Edit Day')} size="auto">
       <div className="px-5 py-3">
         <p className="pb-2 text-center text-sm text-muted">
-          {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmt0(sum.calories)} kcal
+          {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
         <ListRow
           Icon={IconCopy}
@@ -381,7 +381,7 @@ export function EntrySheet() {
         <div>
           <div className="text-lg font-semibold">{entry.foodName}</div>
           <div className="text-sm text-muted tabular-nums">
-            {fmt0(entry.calories)} kcal ·{' '}
+            {fmtE(entry.calories)} {eu()} ·{' '}
             <span className="text-protein">
               {fmt0(entry.protein)}
               {t('P')}

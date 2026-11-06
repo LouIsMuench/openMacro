@@ -7,7 +7,7 @@ import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../
 import { hasValidCalories } from '../lib/cleaning'
 import { addDays, todayISO } from '../lib/dates'
 import { sumNutrients } from '../lib/foodLog'
-import { fmt0, fmt1, formatDate } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate } from '../lib/format'
 import { countThisWeek, energyBalance, goalProgress, habitDays, weekOf } from '../lib/insights'
 import { macroProgress } from '../lib/progress'
 import { daysBetween } from '../lib/dates'
@@ -133,10 +133,10 @@ function WeeklyNutrition() {
             return (
               <div key={r.key} className="h-9 text-right leading-tight tabular-nums">
                 <div className="text-[15px] font-semibold">
-                  {fmt0(mode === 'eaten' ? v : p.remaining)}
+                  {r.key === 'calories' ? fmtE(mode === 'eaten' ? v : p.remaining) : fmt0(mode === 'eaten' ? v : p.remaining)}
                   {r.unit && <span className="ml-0.5 text-xs">{r.unit}</span>}
                 </div>
-                <div className="text-[11px] text-muted">{t('of {n}', { n: fmt0(target) })}</div>
+                <div className="text-[11px] text-muted">{t('of {n}', { n: r.key === 'calories' ? fmtE(target) : fmt0(target) })}</div>
               </div>
             )
           })}
@@ -292,7 +292,12 @@ export function Dashboard() {
 
         <SectionTitle>{t('Insights & Analytics')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <InsightCard title={t('Expenditure')} subtitle={t('Last 7 days')} value={`${fmt0(s.baseTdee.at(-1))} kcal`} onClick={() => openDetail('expenditure')}>
+          <InsightCard
+            title={t('Expenditure')}
+            subtitle={t('Last 7 days')}
+            value={`${fmtE(s.baseTdee.at(-1))} ${eu()}`}
+            onClick={() => openDetail('expenditure')}
+          >
             <Sparkline values={last7(s.baseTdee)} color="var(--color-tdee)" dots />
           </InsightCard>
           <InsightCard
@@ -306,7 +311,7 @@ export function Dashboard() {
           <InsightCard
             title={t('Energy Balance')}
             subtitle={t('Last 7 days')}
-            value={avgBalance == null ? '–' : `${fmt0(Math.abs(avgBalance))} kcal ${avgBalance < 0 ? t('deficit') : t('surplus')}`}
+            value={avgBalance == null ? '–' : `${fmtE(Math.abs(avgBalance))} ${eu()} ${avgBalance < 0 ? t('deficit') : t('surplus')}`}
           >
             <MiniBars values={balance.map((b) => b.balance)} color="var(--color-kcal)" zeroLine />
           </InsightCard>
@@ -355,14 +360,14 @@ export function Dashboard() {
           </InsightCard>
           <NutrientCard nutrientKey="fiber" logs={logsToday} onClick={() => openDetail('nutrients')} />
           <NutrientCard nutrientKey="Sugars (g)" logs={logsToday} onClick={() => openDetail('nutrients')} />
-          <InsightCard title={t('Calories')} subtitle={t('Today')} value={`${fmt0(totals.calories)} kcal`}>
+          <InsightCard title={t('Calories')} subtitle={t('Today')} value={`${fmtE(totals.calories)} ${eu()}`}>
             <div className="flex h-11 items-center">
               <div className="w-full">
                 <Bar fraction={targets ? totals.calories / targets.kcal : 0} color="var(--color-kcal)" />
               </div>
             </div>
           </InsightCard>
-          <InsightCard title={t('Macros')} subtitle={t('Last 7 days')} value={`${fmt0(macros7.at(-1)?.calories ?? 0)} kcal`}>
+          <InsightCard title={t('Macros')} subtitle={t('Last 7 days')} value={`${fmtE(macros7.at(-1)?.calories ?? 0)} ${eu()}`}>
             <div className="flex h-11 items-end gap-1">
               {macros7.map((d) => {
                 const p = 4 * (d.protein ?? 0),

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { kcalFromMacros } from '../../lib/foodLog'
-import { parseNum } from '../../lib/format'
+import { fromEnergy, parseNum, roundE } from '../../lib/format'
 import { t } from '../../i18n'
 
 export interface QuickAddValues {
@@ -23,7 +23,8 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
   const carbs = parseNum(c) ?? 0
   const fat = parseNum(f) ?? 0
   const computed = kcalFromMacros(protein, carbs, fat)
-  const calories = kcalOverride != null ? (parseNum(kcalOverride) ?? 0) : computed
+  // The calorie field is shown and typed in the chosen unit (kcal / kJ); stored in kcal.
+  const calories = kcalOverride != null ? fromEnergy(parseNum(kcalOverride) ?? 0) : computed
   const valid = calories > 0 || protein + carbs + fat > 0
 
   const macro = (label: string, value: string, set: (v: string) => void, color: string) => (
@@ -48,10 +49,10 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
       </div>
       <label className="block">
         <span className="mb-1 flex items-center justify-between text-xs text-muted">
-          <span>{t('Calories (kcal)')}</span>
+          <span>{t('Calories ({unit})')}</span>
           {kcalOverride != null ? (
             <button type="button" className="text-accent" onClick={() => setKcalOverride(null)}>
-              {t('↺ from macros ({n})', { n: computed })}
+              {t('↺ from macros ({n})', { n: roundE(computed) })}
             </button>
           ) : (
             <span>{t('= 4·P + 4·C + 9·F')}</span>
@@ -60,14 +61,14 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
         <input
           className={`field text-right text-lg font-semibold tabular-nums ${kcalOverride != null ? 'border-accent' : ''}`}
           inputMode="numeric"
-          value={kcalOverride ?? String(computed)}
+          value={kcalOverride ?? String(roundE(computed))}
           onChange={(e) => setKcalOverride(e.target.value)}
           aria-label={t('Calories')}
         />
       </label>
       <input className="field" placeholder={t('Name (optional)')} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn btn-primary w-full" type="submit" disabled={!valid}>
-        {t('Log {n} kcal', { n: Math.round(calories) })}
+        {t('Log {n} {unit}', { n: roundE(calories) })}
       </button>
     </form>
   )

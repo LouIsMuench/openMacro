@@ -219,7 +219,7 @@ export const de = {
   'At least 0.7 g/kg. Remainder → carbs.': 'Mindestens 0,7 g/kg. Rest → Kohlenhydrate.',
   'Continue to check-in': 'Weiter zum Check-in',
   'Check-In': 'Check-in',
-  'Based on: {tdee} kcal expenditure · {kg} kg trend · {rate}/week': 'Grundlage: {tdee} kcal Verbrauch · {kg} kg Trend · {rate}/Woche',
+  'Based on: {tdee} {unit} expenditure · {kg} kg trend · {rate}/week': 'Grundlage: {tdee} {unit} Verbrauch · {kg} kg Trend · {rate}/Woche',
   Current: 'Aktuell',
   New: 'Neu',
   'Check-in complete': 'Check-in abgeschlossen',
@@ -241,11 +241,11 @@ export const de = {
     'Wähle, ob du abnehmen, halten oder zunehmen willst – danach richten sich deine Tagesziele.',
   'Set Goal': 'Ziel festlegen',
   'Check-In History': 'Check-in-Verlauf',
-  '{n} kcal expenditure': '{n} kcal Verbrauch',
+  '{n} {unit} expenditure': '{n} {unit} Verbrauch',
   'Goal History': 'Zielverlauf',
   active: 'aktiv',
   'Calorie target unchanged': 'Kalorienziel unverändert',
-  'Calorie target {n} kcal': 'Kalorienziel {n} kcal',
+  'Calorie target {n} {unit}': 'Kalorienziel {n} {unit}',
   expenditure: 'Verbrauch',
   'weight change': 'Gewichtsänderung',
   'goal rate': 'Zieltempo',
@@ -308,7 +308,7 @@ export const de = {
   'Lookup failed ({error}). Offline? Create the food manually.': 'Suche fehlgeschlagen ({error}). Offline? Lebensmittel von Hand anlegen.',
   'Scan next barcode': 'Nächsten Barcode scannen',
   'Your local catalog first, then Open Food Facts (directly from the browser).': 'Zuerst dein lokaler Katalog, dann Open Food Facts (direkt aus dem Browser).',
-  'Logged {n} kcal at {time}': '{n} kcal um {time} geloggt',
+  'Logged {n} {unit} at {time}': '{n} {unit} um {time} geloggt',
   'Suggested for {time}': 'Vorschläge für {time}',
   'Same as yesterday at {time}': 'Wie gestern um {time}',
   'Copied {items} from yesterday': '{items} von gestern kopiert',
@@ -336,11 +336,11 @@ export const de = {
   'Remove from plate': 'Vom Teller nehmen',
   'Clear plate': 'Teller leeren',
   'Meal name, e.g. Breakfast': 'Name der Mahlzeit, z. B. Frühstück',
-  'Calories (kcal)': 'Kalorien (kcal)',
+  'Calories ({unit})': 'Kalorien ({unit})',
   '↺ from macros ({n})': '↺ aus Makros ({n})',
   '= 4·P + 4·C + 9·F': '= 4·P + 4·K + 9·F',
   'Name (optional)': 'Name (optional)',
-  'Log {n} kcal': '{n} kcal loggen',
+  'Log {n} {unit}': '{n} {unit} loggen',
   serving: 'Portion',
 
   // ---- plate
@@ -365,8 +365,8 @@ export const de = {
   'Higher days': 'Tage mit mehr',
   'Same every day': 'Jeden Tag gleich',
   'Extra on higher days': 'Extra an diesen Tagen',
-  'Other days: {n} kcal each. Protein and fat stay the same; carbs change.':
-    'Übrige Tage: je {n} kcal. Protein und Fett bleiben gleich, Kohlenhydrate ändern sich.',
+  'Other days: {n} {unit} each. Protein and fat stay the same; carbs change.':
+    'Übrige Tage: je {n} {unit}. Protein und Fett bleiben gleich, Kohlenhydrate ändern sich.',
   'Back to the same targets every day': 'Zurück zu gleichen Zielen an jedem Tag',
   'Diet break until {date} – maintenance calories, then back to {rate}/week.': 'Diätpause bis {date} – Erhaltungskalorien, danach wieder {rate}/Woche.',
   'Diet break ended – applies at the next check-in': 'Diätpause beendet – gilt ab dem nächsten Check-in',
@@ -553,7 +553,8 @@ export const de = {
   'No backup from this device yet.': 'Noch kein Backup von diesem Gerät.',
   'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.':
     'Zusammenführen behält alles von diesem Gerät und aus dem Backup (bei gleichen geänderten Einträgen gewinnt der neuere). Ersetzen macht dieses Gerät genau wie das Backup.',
-  'Expenditure V3. Current expenditure: {n} kcal. Empty fields = default value.': 'Verbrauch V3. Aktueller Verbrauch: {n} kcal. Leere Felder = Standardwert.',
+  'Expenditure V3. Current expenditure: {n} {unit}. Empty fields = default value.':
+    'Verbrauch V3. Aktueller Verbrauch: {n} {unit}. Leere Felder = Standardwert.',
   'server already has data': 'Server hat schon Daten',
   'server is still empty': 'Server ist noch leer',
   'Status:': 'Status:',
@@ -807,7 +808,7 @@ export const de = {
   'kg per week': 'kg pro Woche',
   'Weekly Change': 'Wöchentliche Änderung',
   'Typical weekly weight change over the last three weeks.': 'Typische wöchentliche Gewichtsänderung der letzten drei Wochen.',
-  'kcal per day': 'kcal pro Tag',
+  '{unit} per day': '{unit} pro Tag',
   'Energy Surplus': 'Energieüberschuss',
   'Energy Deficit': 'Energiedefizit',
   'Estimated average daily deficit or surplus, derived from your weight change over the last three weeks.':
@@ -887,7 +888,7 @@ export const de = {
     'Tagessummen von Kalorien, Protein, Fett und Kohlenhydraten der letzten 30 Tage, aktualisiert beim Loggen. Andere Apps können sie dort lesen.',
 
   // ---- quick amounts
-  'Day total with this: {total} / {target} kcal (+{n})': 'Tag gesamt damit: {total} / {target} kcal (+{n})',
+  'Day total with this: {total} / {target} {unit} (+{n})': 'Tag gesamt damit: {total} / {target} {unit} (+{n})',
   'Common sizes': 'Übliche Mengen',
 
   // ---- manual targets
@@ -899,7 +900,7 @@ export const de = {
   'Your own daily targets. Carbs fill the remaining calories. The check-in does not change them.':
     'Deine eigenen Tagesziele. Kohlenhydrate füllen die restlichen Kalorien. Der Check-in ändert sie nicht.',
   'Carbs: {n} g': 'Kohlenhydrate: {n} g',
-  '{n} kcal vs. expenditure': '{n} kcal ggü. Verbrauch',
+  '{n} {unit} vs. expenditure': '{n} {unit} ggü. Verbrauch',
 
   // ---- water
   Water: 'Wasser',
@@ -924,6 +925,9 @@ export const de = {
   'No food or weight data found in the selected files.': 'In den gewählten Dateien wurden keine Ernährungs- oder Gewichtsdaten gefunden.',
 
   // ---- widget
-  'kcal left': 'kcal übrig',
-  'kcal over': 'kcal darüber',
+  '{unit} left': '{unit} übrig',
+  '{unit} over': '{unit} darüber',
+
+  // ---- energy unit
+  'Energy unit': 'Energieeinheit',
 } as const satisfies Record<string, string>

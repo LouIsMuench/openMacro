@@ -3,7 +3,7 @@ import { IconTrash } from '../components/icons'
 import { Segmented } from '../components/Segmented'
 import { findDuplicates, isEdited } from '../lib/foodEdits'
 import { searchFoods } from '../lib/foodLog'
-import { fmt0 } from '../lib/format'
+import { eu, fmtE } from '../lib/format'
 import { searchMeals } from '../lib/meals'
 import type { FoodItem } from '../lib/types'
 import { undoable } from '../store/undo'
@@ -127,7 +127,7 @@ export function FoodManager() {
                   {f.brand ? <span className="text-muted"> · {f.brand}</span> : ''}
                 </div>
                 <div className="truncate text-xs text-muted">
-                  {fmt0(f.per100g?.calories)} kcal/100 g · {t(f.source ? SOURCE[f.source] : 'Food')} · {t('used {n}×', { n: f.logCount })}
+                  {fmtE(f.per100g?.calories)} {eu()}/100 g · {t(f.source ? SOURCE[f.source] : 'Food')} · {t('used {n}×', { n: f.logCount })}
                   {isEdited(f) ? ` · ${t('edited')}` : ''}
                   {f.favorite ? ' · ★' : ''}
                 </div>

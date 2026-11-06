@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ACTIVITY_FACTORS, initialExpenditure, type ActivityLevel, type Sex } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
-import { fmt0, parseNum } from '../lib/format'
+import { eu, fmtE, parseNum } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconUpload } from '../components/icons'
@@ -160,7 +160,7 @@ export function Onboarding() {
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="text-sm text-muted">
             {t('Initial expenditure')}
-            <div className="text-lg font-semibold text-text tabular-nums">{tdee ? `${fmt0(tdee)} kcal` : '–'}</div>
+            <div className="text-lg font-semibold text-text tabular-nums">{tdee ? `${fmtE(tdee)} ${eu()}` : '–'}</div>
           </div>
           <button
             className="btn btn-primary"

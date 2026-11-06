@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { buildRecipe, defaultAmount, foodAtGrams, GRAMS, nutrientsForGrams, portionsFor, type RecipeIngredient } from '../../lib/foodLog'
-import { fmt0, fmt1, parseNum } from '../../lib/format'
+import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { useTargets } from '../../store/selectors'
 import { newId, useStore } from '../../store/useStore'
@@ -70,7 +70,7 @@ function MacroCard({
     <div className="rounded-xl border border-line p-3">
       <div className="text-[15px] font-medium">{label}</div>
       <div className="text-xs text-muted tabular-nums">
-        {unit === 'kcal' ? fmt0(v) : fmt1(v)} {unit} {per}
+        {unit === eu() ? fmtE(v) : fmt1(v)} {unit} {per}
       </div>
       <div className="relative mt-2 h-1.5 rounded-full bg-surface-3">
         <div className="h-full rounded-full" style={{ width: `${Math.min(1, v / scale) * 100}%`, background: color }} />
@@ -192,7 +192,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
                       {it.food.brand ? ` by ${it.food.brand}` : ''}
                     </div>
                     <div className="truncate text-xs text-muted tabular-nums">
-                      {fmt0(m.calories)}
+                      {fmtE(m.calories)}
                       <IconFlame width={10} height={10} className="mb-0.5 inline" /> {fmt0(m.protein)}P {fmt0(m.fat)}F {fmt0(m.carbs)}C • {fmt0(g)} g
                     </div>
                   </div>
@@ -241,7 +241,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <MacroCard label={t('Calories')} value={shown.core.calories} unit="kcal" per={per} target={perServing(targets?.kcal)} color="var(--color-kcal)" />
+              <MacroCard label={t('Calories')} value={shown.core.calories} unit={eu()} per={per} target={perServing(targets?.kcal)} color="var(--color-kcal)" />
               <MacroCard
                 label={t('Protein')}
                 value={shown.core.protein}

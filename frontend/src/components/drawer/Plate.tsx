@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { nutrientsForGrams, portionLabel, portionsFor, sumNutrients } from '../../lib/foodLog'
-import { fmt0, fmt1, parseNum } from '../../lib/format'
+import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import type { PlateItem } from '../../store/useUI'
 import { IconTrash } from '../icons'
@@ -140,7 +140,7 @@ export function Plate({
             {t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })} {expanded ? '▾' : '▴'}
           </div>
           <div className="text-xs tabular-nums text-muted">
-            {fmt0(sum.calories)} kcal ·{' '}
+            {fmtE(sum.calories)} {eu()} ·{' '}
             <span className="text-protein">
               {fmt0(sum.protein)}
               {t('P')}

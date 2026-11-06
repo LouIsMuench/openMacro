@@ -3,7 +3,7 @@ import { IconUpload } from '../components/icons'
 import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
 import { formatErrorLog } from '../lib/errorLog'
-import { fmt0, parseNum } from '../lib/format'
+import { fmtE, parseNum } from '../lib/format'
 import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBackup } from '../store/autoBackup'
 import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
@@ -572,7 +572,7 @@ export function Algorithm() {
   return (
     <Section
       title={t('Algorithm')}
-      subtitle={t('Expenditure V3. Current expenditure: {n} kcal. Empty fields = default value.', { n: fmt0(series.baseTdee.at(-1)) })}
+      subtitle={t('Expenditure V3. Current expenditure: {n} {unit}. Empty fields = default value.', { n: fmtE(series.baseTdee.at(-1)) })}
     >
       <div className="grid grid-cols-2 gap-2">
         {PARAMS.map((p) => (

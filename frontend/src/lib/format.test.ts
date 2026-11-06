@@ -87,3 +87,22 @@ describe('dates', () => {
     expect(formatDayLabel('2026-10-24', '2026-10-25')).toBe('Yesterday')
   })
 })
+
+describe('energy unit', () => {
+  afterEach(async () => {
+    const { setEnergyUnit } = await import('./format')
+    setEnergyUnit('kcal')
+  })
+  it('converts kcal for display and back for input; data stays kcal', async () => {
+    const { setEnergyUnit, fmtE, roundE, fromEnergy, toEnergy, eu } = await import('./format')
+    const { t } = await import('../i18n')
+    expect(fmtE(2000)).toBe('2,000')
+    setEnergyUnit('kJ')
+    expect(eu()).toBe('kJ')
+    expect(fmtE(2000)).toBe('8,368')
+    expect(roundE(100)).toBe(418)
+    expect(toEnergy(null)).toBeNull()
+    expect(Math.round(fromEnergy(8368))).toBe(2000)
+    expect(t('Log {n} {unit}', { n: 5 })).toBe('Log 5 kJ')
+  })
+})

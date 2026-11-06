@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { defaultAmount, formatEntryAmount, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
-import { fmt0 } from '../../lib/format'
+import { eu, fmt0, fmtE } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
 import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
@@ -46,7 +46,7 @@ function FoodRow({
           </div>
           <div className="truncate text-xs text-muted">
             {f.brand ? `${f.brand} · ` : ''}
-            {amountText} · {fmt0(n.calories)} kcal ·{' '}
+            {amountText} · {fmtE(n.calories)} {eu()} ·{' '}
             <span className="text-protein">
               {fmt0(n.protein)}
               {t('P')}
@@ -216,7 +216,7 @@ export function CatalogSearch({
           >
             <span>{yesterday.label}</span>
             <span className="text-xs tabular-nums text-muted">
-              {yesterday.count} {yesterday.count === 1 ? 'entry' : 'entries'} · {fmt0(yesterday.kcal)} kcal
+              {yesterday.count} {yesterday.count === 1 ? 'entry' : 'entries'} · {fmtE(yesterday.kcal)} {eu()}
             </span>
           </button>
         </div>
@@ -254,7 +254,7 @@ export function CatalogSearch({
                         {m.favorite && <span className="ml-1 text-[10px] text-muted">★</span>}
                       </div>
                       <div className="truncate text-xs text-muted">
-                        {tn(m.items.length, '{n} food', '{n} foods')} · {fmt0(mt.calories)} kcal ·{' '}
+                        {tn(m.items.length, '{n} food', '{n} foods')} · {fmtE(mt.calories)} {eu()} ·{' '}
                         <span className="text-protein">
                           {fmt0(mt.protein)}
                           {t('P')}
