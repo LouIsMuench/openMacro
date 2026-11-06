@@ -3,14 +3,16 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { isNative, installNativeBackButton } from './platform'
+import { installNativeBackButton, installUrlHandler, isNative } from './platform'
+import { parseShortcutUrl } from './lib/shortcuts'
+import { todayISO } from './lib/dates'
 import { countLayers, installBackButton } from './store/backButton'
 import { bootApp } from './store/boot'
 import { installErrorLog } from './store/errorLog'
 import { installHealthSync } from './store/health'
 import { installReminders } from './store/reminders'
 import { useStore, whenHydrated } from './store/useStore'
-import { useUI } from './store/useUI'
+import { defaultLogHour, useUI } from './store/useUI'
 
 installErrorLog() // first, so errors during boot are captured too
 void bootApp()
@@ -19,7 +21,21 @@ installBackButton(useUI)
 void installNativeBackButton(() => countLayers(useUI.getState()) > 0)
 if (isNative()) document.documentElement.classList.add('native')
 // Health Connect import at start and on every return to the app (no-op in the browser / when off).
-void whenHydrated(useStore).then(() => { installHealthSync(); installReminders() })
+void whenHydrated(useStore).then(() => {
+  installHealthSync()
+  installReminders()
+  // Long press on the app icon → "Log weight", "Scan barcode", "Search food", "Quick add" (today, food log).
+  void installUrlHandler((url) => {
+    const action = parseShortcutUrl(url)
+    if (!action || !useStore.getState().initialized) return
+    const ui = useUI.getState()
+    ui.set({ detail: null, prevDetail: null, morePage: null, sheet: null })
+    ui.selectDate(todayISO())
+    ui.setView('foodlog')
+    if (action === 'weight') ui.openSheet('weight')
+    else ui.openDrawer(defaultLogHour(), action)
+  })
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

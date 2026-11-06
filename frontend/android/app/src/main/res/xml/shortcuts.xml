@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on the app icon. Each opens openmacro://log/<action> (handled in src/main.tsx). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="weight" android:enabled="true" android:icon="@drawable/ic_shortcut_weight"
+        android:shortcutShortLabel="@string/shortcut_weight">
+        <intent android:action="android.intent.action.VIEW" android:data="openmacro://log/weight"
+            android:targetPackage="io.github.louismuench.openmacro" android:targetClass="io.github.louismuench.openmacro.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="scan" android:enabled="true" android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan">
+        <intent android:action="android.intent.action.VIEW" android:data="openmacro://log/scan"
+            android:targetPackage="io.github.louismuench.openmacro" android:targetClass="io.github.louismuench.openmacro.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent android:action="android.intent.action.VIEW" android:data="openmacro://log/search"
+            android:targetPackage="io.github.louismuench.openmacro" android:targetClass="io.github.louismuench.openmacro.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="quick" android:enabled="true" android:icon="@drawable/ic_shortcut_quick"
+        android:shortcutShortLabel="@string/shortcut_quick">
+        <intent android:action="android.intent.action.VIEW" android:data="openmacro://log/quick"
+            android:targetPackage="io.github.louismuench.openmacro" android:targetClass="io.github.louismuench.openmacro.MainActivity" />
+    </shortcut>
+</shortcuts>

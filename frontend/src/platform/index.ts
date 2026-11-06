@@ -7,6 +7,15 @@ import type { BackupFolder } from '../lib/autoBackup'
  */
 export const isNative = () => Capacitor.isNativePlatform()
 
+/** App-icon shortcuts: the URL the app was started with, then every URL while it runs (Android app). */
+export async function installUrlHandler(onUrl: (url: string) => void) {
+  if (!isNative()) return
+  const { App } = await import('@capacitor/app')
+  const launch = await App.getLaunchUrl().catch(() => undefined)
+  if (launch?.url) onUrl(launch.url)
+  await App.addListener('appUrlOpen', (e) => onUrl(e.url))
+}
+
 /** Status / navigation bar icons that fit the current theme (Android app). */
 export async function setSystemBarsTheme(theme: 'dark' | 'light') {
   if (!isNative()) return
