@@ -17,6 +17,7 @@ import {
 import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
+import { mergeFoods } from '../lib/foodEdits'
 import { mergeDataset } from '../lib/importMerge'
 import { mergeStates } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
@@ -50,9 +51,11 @@ export interface StoreActions {
   copyFoodLogs(ids: string[], date: ISODate, time?: string): void
   deleteFoodLogs(ids: string[]): void
   /** Insert/replace a catalog item (custom food, recipe, cached Open Food Facts product). */
-  saveFood(food: FoodItem): void
+  saveFood(food: FoodItem, opts?: { refresh?: boolean }): void
   /** Remove a catalog item (logged entries keep their values). */
   deleteFood(id: string): void
+  /** Merges a duplicate into another catalog item (entries, meals, recipes repointed). */
+  mergeFoods(keepId: string, dropId: string): void
   /** Insert/replace a saved meal. */
   saveMeal(meal: SavedMeal): void
   deleteMeal(id: string): void
@@ -141,8 +144,9 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
         copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
         deleteFoodLogs: (ids) => set((s) => deleteLogs(selectData(s), ids)),
-        saveFood: (food) => set((s) => upsertFood(selectData(s), food)),
+        saveFood: (food, opts) => set((s) => upsertFood(selectData(s), food, Date.now(), opts)),
         deleteFood: (id) => set((s) => removeFood(selectData(s), id)),
+        mergeFoods: (keepId, dropId) => set((s) => mergeFoods(selectData(s), keepId, dropId)),
         saveMeal: (meal) => set((s) => upsertMeal(selectData(s), meal)),
         deleteMeal: (id) => set((s) => removeMeal(selectData(s), id)),
         markMealLogged: (id, date, hour) => set((s) => markMealLogged(selectData(s), id, date, Date.now(), hour)),

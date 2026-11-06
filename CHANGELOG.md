@@ -8,6 +8,10 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 - Check-in report: the check-in explains why the calorie target changes (expenditure · weight change · goal rate); check-in history under Strategy.
 - Goal date: when you reach your goal weight at the planned rate – on the goal card, in Strategy and as a dashed goal line in the weight chart.
 - Weekly report: a neutral summary of last week on the dashboard.
+- Your own units for any food ("1 slice = 30 g") and nutrition corrections with Reset – both kept when a product is loaded again from Open Food Facts.
+- Recipes: preparation steps, batch size (×0.5 / ×2 / any) and a step-by-step Prepare mode that keeps the screen on.
+- Open Food Facts search: products sold in Germany first, "Load more".
+- More → Foods & Recipes: search your catalog, merge duplicates, delete (with Undo).
 - Data version 3 (older backups are upgraded automatically).
 
 ## 0.2.0 – 2026-11-06

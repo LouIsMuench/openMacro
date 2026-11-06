@@ -78,6 +78,12 @@ export interface FoodItem {
   recipeWeightG?: number
   /** Pinned to the top of the catalog search. */
   favorite?: boolean
+  /** Your own units ("1 slice = 30 g"), kept when the product is re-fetched from Open Food Facts. */
+  userPortions?: Portion[]
+  /** Set when you corrected the nutrition: the values before the first correction ("Reset"). */
+  originalNutrition?: { per100g: Nutrients }
+  /** Recipes only: preparation steps. */
+  recipeSteps?: string[]
 }
 
 /** One food of a saved meal, with the amount and unit it was saved with. */

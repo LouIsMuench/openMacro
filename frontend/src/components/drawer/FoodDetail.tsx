@@ -3,7 +3,8 @@ import { calorieShares, foodAtGrams, portionLabel, portionsFor } from '../../lib
 import { fmt0, fmt1, parseNum } from '../../lib/format'
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
 import { useTargets } from '../../store/selectors'
-import { IconBack } from '../icons'
+import { IconBack, IconPencil, IconRuler } from '../icons'
+import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 
 /** Small progress ring: share of a daily target this food uses (neutral colours, may exceed 100 %). */
@@ -71,6 +72,15 @@ export function FoodDetail({ food, initial, actions = [], onBack, onAdd, onLog }
   const { core, micros } = foodAtGrams(food, grams)
   const valid = grams > 0
   const units = portionsFor(food)
+  const [panel, setPanel] = useState<'unit' | 'nutrition' | null>(null)
+  // Own units for every food; nutrition corrections where there is no full editor (Open Food Facts, imports).
+  const all: FoodAction[] = [
+    ...actions,
+    { label: 'Add Unit', Icon: IconRuler, onClick: () => setPanel(panel === 'unit' ? null : 'unit'), pressed: panel === 'unit' },
+    ...(food.source !== 'custom' && food.source !== 'recipe'
+      ? [{ label: 'Edit Nutrition', Icon: IconPencil, onClick: () => setPanel(panel === 'nutrition' ? null : 'nutrition'), pressed: panel === 'nutrition' }]
+      : []),
+  ]
 
   return (
     <div className="flex min-h-full flex-col">
@@ -79,11 +89,12 @@ export function FoodDetail({ food, initial, actions = [], onBack, onAdd, onLog }
         <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">{food.name}{food.brand ? <span className="font-normal text-muted"> by {food.brand}</span> : ''}</h3>
       </div>
 
+      <EditedNote food={food} />
       <div className="px-5 pt-4"><MacroHeader core={core} /></div>
 
-      {actions.length > 0 && (
+      {all.length > 0 && (
         <div className="mt-4 flex gap-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
-          {actions.map(({ label, Icon, onClick, pressed }) => (
+          {all.map(({ label, Icon, onClick, pressed }) => (
             <button key={label} onClick={() => onClick(grams)} aria-pressed={pressed}
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-[13px]">
               <span className={`grid h-12 w-12 place-items-center rounded-xl ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}><Icon width={20} height={20} /></span>
@@ -92,6 +103,9 @@ export function FoodDetail({ food, initial, actions = [], onBack, onAdd, onLog }
           ))}
         </div>
       )}
+
+      {panel === 'unit' && <UnitPanel food={food} onDone={() => setPanel(null)} />}
+      {panel === 'nutrition' && <NutritionPanel key={JSON.stringify(food.per100g)} food={food} onDone={() => setPanel(null)} />}
 
       {targets && (
         <section className="mt-4 border-t border-line px-5 pt-4">
@@ -106,17 +120,7 @@ export function FoodDetail({ food, initial, actions = [], onBack, onAdd, onLog }
       )}
 
       <div className="mt-5 space-y-4 px-5 pb-6">
-        {food.source === 'recipe' && food.ingredients?.length ? (
-          <section>
-            <h4 className="mb-1 text-[17px] font-semibold">Ingredients</h4>
-            <ul className="divide-y divide-line text-[14px]">
-              {food.ingredients.map((i, k) => (
-                <li key={k} className="flex justify-between py-2"><span className="truncate">{i.name}</span><span className="tabular-nums text-muted">{fmt1(i.grams)} g</span></li>
-              ))}
-            </ul>
-            {food.recipeServings && food.recipeServings > 1 && <p className="mt-1 text-xs text-muted">Makes {food.recipeServings} servings</p>}
-          </section>
-        ) : null}
+        {food.source === 'recipe' && food.ingredients?.length ? <RecipeSection food={food} /> : null}
         <NutrientBreakdown core={core} micros={micros} />
         {food.source === 'openfoodfacts' && <p className="text-center text-xs text-muted">Data from Open Food Facts (community contributions)</p>}
       </div>

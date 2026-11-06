@@ -1,12 +1,14 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
-import { IconBack, IconBurger, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
+import { IconBack, IconBurger, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
 import { useUI, type MorePage } from '../store/useUI'
+import { FoodManager } from './FoodManager'
 import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, HealthSettings, TrackerAppImport, SyncSettings } from './Settings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
-const PAGES: { page: Exclude<MorePage, null>; title: string; subtitle: string; Icon: Icon; render(): ReactNode }[] = [
+const PAGES: { page: Exclude<MorePage, null>; title: string; subtitle: string; Icon: Icon; render(): ReactNode; data?: true }[] = [
+  { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager />, data: true },
   { page: 'import', title: 'Import Data', subtitle: 'TrackerApp .xlsx / .csv', Icon: IconUpload, render: () => <TrackerAppImport /> },
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
   { page: 'health', title: 'Health Connect', subtitle: 'Steps, weight, body fat', Icon: IconHeart, render: () => <HealthSettings /> },
@@ -47,10 +49,17 @@ export function More() {
                 <IconChevron width={18} height={18} className="text-muted" />
               </button>
             ))}
+            {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
+              <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
+                <span className="flex-1"><span className="block text-base">{title}</span><span className="block text-sm text-muted">{subtitle}</span></span>
+                <IconChevron width={18} height={18} className="text-muted" />
+              </button>
+            ))}
           </section>
           <h2 className="px-1 pt-3 text-sm font-semibold text-muted">Settings</h2>
           <section className="divide-y divide-line rounded-2xl bg-surface">
-            {PAGES.map(({ page: p, title, subtitle, Icon }) => (
+            {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
               <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
                 <span className="flex-1">

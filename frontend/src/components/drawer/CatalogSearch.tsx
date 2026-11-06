@@ -81,7 +81,7 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
     () => searchFoods(recipesOnly ? foods.filter((f) => f.source === 'recipe') : foods, q, 60),
     [foods, q, recipesOnly],
   )
-  const [online, setOnline] = useState<{ query: string; state: 'loading' } | { query: string; state: 'done'; result: OffSearch } | null>(null)
+  const [online, setOnline] = useState<{ query: string; state: 'loading' } | { query: string; state: 'done'; result: OffSearch; page: number; loadingMore?: boolean; moreError?: string } | null>(null)
   const localCount = foods.filter((f) => !f.isQuickAdd).length
   const canSearchOnline = !recipesOnly && query.trim().length >= 2
 
@@ -95,12 +95,27 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
     if (term.length < 2 || online?.state === 'loading') return
     setOnline({ query: term, state: 'loading' })
     const result = await searchOffProducts(term, todayISO())
-    setOnline({ query: term, state: 'done', result })
+    setOnline({ query: term, state: 'done', result, page: 1 })
+  }
+
+  /** Next page of online results, appended (OFF rate limit: only on tap). */
+  async function loadMore() {
+    if (online?.state !== 'done' || online.result.status !== 'ok' || online.loadingMore) return
+    const prev = online
+    const ok = prev.result as Extract<OffSearch, { status: 'ok' }>
+    setOnline({ ...prev, loadingMore: true, moreError: undefined })
+    const next = await searchOffProducts(prev.query, todayISO(), { page: prev.page + 1 })
+    setOnline((cur) => {
+      if (!cur || cur.query !== prev.query || cur.state !== 'done') return cur
+      if (next.status !== 'ok') return { ...prev, loadingMore: false, moreError: next.error }
+      const seen = new Set(ok.foods.map((f) => f.id))
+      return { ...prev, page: prev.page + 1, loadingMore: false, result: { status: 'ok', more: next.more, foods: [...ok.foods, ...next.foods.filter((f) => !seen.has(f.id))] } }
+    })
   }
 
   /** Online products are cached into the catalog first (saveFood merges by barcode, keeping id & usage). */
   function cacheOnline(food: FoodItem): FoodItem {
-    useStore.getState().saveFood(food)
+    useStore.getState().saveFood(food, { refresh: true })
     return (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
   }
 
@@ -206,6 +221,16 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
               </ul>
             ) : (
               <p className="px-2 py-3 text-sm text-muted">No products with nutrition data found for “{online.query}”.</p>
+            )
+          ) : null}
+          {online?.state === 'done' && online.result.status === 'ok' ? (
+            online.result.more && (
+              <>
+                {online.moreError && <p className="px-2 py-2 text-sm">⚠️ {online.moreError}</p>}
+                <button className="btn mt-1 w-full" onClick={() => void loadMore()} disabled={online.loadingMore}>
+                  {online.loadingMore ? 'Loading…' : 'Load more'}
+                </button>
+              </>
             )
           ) : (
             <>

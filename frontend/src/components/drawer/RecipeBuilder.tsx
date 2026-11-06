@@ -68,6 +68,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
   const rawInitial = initial?.ingredients?.reduce((a, i) => a + i.grams, 0) ?? 0
   const [weight, setWeight] = useState(initial?.recipeWeightG && Math.abs(initial.recipeWeightG - rawInitial) > 0.5 ? String(initial.recipeWeightG) : '')
   const [items, setItems] = useState<Item[]>(restored.items)
+  const [steps, setSteps] = useState((initial?.recipeSteps ?? []).join('\n'))
   // The ingredient picker is a back-button layer (UI store), so Android back returns to the recipe.
   const picking = useUI((s) => s.drawerPicking)
   const setPicking = (v: boolean) => useUI.getState().set({ drawerPicking: v })
@@ -157,6 +158,12 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
           </ul>
         </section>
 
+        <section>
+          <h4 className="mb-1.5 text-lg font-semibold">Steps <span className="text-sm font-normal text-muted">optional · one per line</span></h4>
+          <textarea className="field min-h-24 text-[15px]" value={steps} onChange={(e) => setSteps(e.target.value)} aria-label="Preparation steps"
+            placeholder={'Bring water to a boil\nAdd oats, stir 3 min'} />
+        </section>
+
         {shown && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
@@ -176,7 +183,10 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
 
       <div className="pb-safe sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
         <button className="btn btn-primary w-full !rounded-xl !py-3 text-base" disabled={!valid}
-          onClick={() => onSave(buildRecipe(initial?.id ?? newId(), name, ingredients, opts))}>
+          onClick={() => {
+            const lines = steps.split('\n').map((l) => l.trim()).filter(Boolean)
+            onSave({ ...buildRecipe(initial?.id ?? newId(), name, ingredients, opts), recipeSteps: lines.length ? lines : undefined })
+          }}>
           {initial ? 'Save Recipe' : 'Create Recipe'}
         </button>
       </div>

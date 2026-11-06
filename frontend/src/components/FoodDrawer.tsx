@@ -102,7 +102,7 @@ export function FoodDrawer() {
     setScan({ state: 'looking', code })
     const r = await fetchOffProduct(code, todayISO())
     if (r.status === 'found') {
-      saveFood(r.food) // cache in IndexedDB for offline re-scans
+      saveFood(r.food, { refresh: true }) // cache in IndexedDB for offline re-scans (keeps your units & corrections)
       const cached = findByBarcode(useStore.getState().foods, code) ?? r.food
       addToPlate(cached)
       setScan({ state: 'found', food: cached, from: 'off' })

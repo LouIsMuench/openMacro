@@ -210,8 +210,23 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(dlg.getByRole('heading', { name: 'Edit Recipe' })).toBeVisible()
   await expect(dlg.getByPlaceholder('Enter recipe name')).toHaveValue('Toast Bowl')
   await dlg.getByLabel('Serving Quantity').fill('1')
+  await dlg.getByLabel('Preparation steps').fill('Toast the bread\nTop with oats')
   await dlg.getByRole('button', { name: 'Save Recipe' }).click()
   await expect(dlg.getByText('Makes 2 servings')).toHaveCount(0)
+  await expect(dlg.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true') // edit keeps the favorite
+  // Scale the batch and cook step by step
+  await dlg.getByRole('radio', { name: '×2' }).click()
+  await expect(dlg.getByText('4 portion · 150 g')).toBeVisible()
+  await expect(dlg.getByText('160 g', { exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Prepare ×2' }).click()
+  const prep = page.getByRole('dialog', { name: 'Prepare Toast Bowl' })
+  await expect(prep.getByText(/Haferflocken – 160 g/)).toBeVisible()
+  await prep.getByRole('button', { name: 'Next' }).click()
+  await expect(prep.getByText('Toast the bread')).toBeVisible()
+  await prep.getByRole('button', { name: 'Next' }).click()
+  await prep.getByRole('button', { name: 'Done' }).click()
+  await expect(prep).toHaveCount(0)
+  await dlg.getByRole('radio', { name: '×1' }).click()
   await dlg.getByRole('button', { name: 'Explode' }).click()
   await expect(dlg.getByText(/Plate · 3 foods/)).toBeVisible() // recipe + its two ingredients
 
@@ -477,4 +492,43 @@ test('health data CSV import (browser fallback for Health Connect) keeps manual 
   await page.getByRole('button', { name: /^Scale Weight/ }).click()
   await page.getByRole('button', { name: /^Show more/ }).click() // the old weigh-in is beyond the first 60
   await expect(page.getByText(/· imported/)).toHaveCount(1)
+})
+
+test('own units, nutrition corrections with reset, and the food manager', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg.getByRole('button', { name: /^Toast/ }).first().click()
+
+  // 6.1 own unit
+  await dlg.getByRole('button', { name: 'Add Unit' }).click()
+  await dlg.getByLabel('Unit name').fill('slice')
+  await dlg.getByLabel('Grams per unit').fill('30')
+  await dlg.getByRole('button', { name: 'Add', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Done' }).click()
+  await dlg.getByRole('radio', { name: /^slice/ }).click()
+  await dlg.getByLabel('Amount').fill('2')
+  await expect(dlg.getByText('156', { exact: true })).toBeVisible() // 60 g × 2.6 kcal/g
+
+  // 6.2 correct nutrition, then reset
+  await dlg.getByRole('button', { name: 'Edit Nutrition' }).click()
+  await dlg.getByLabel('kcal per 100 g').fill('250')
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dlg.getByTestId('edited-note')).toBeVisible()
+  await expect(dlg.getByText('150', { exact: true })).toBeVisible()
+  await dlg.getByTestId('edited-note').getByRole('button', { name: 'Reset' }).click()
+  await expect(dlg.getByTestId('edited-note')).toHaveCount(0)
+  await expect(dlg.getByText('156', { exact: true })).toBeVisible()
+  await closeSheet(page)
+
+  // 6.5 food manager: delete with undo
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Foods & Recipes/ }).click()
+  await expect(page.locator('header h1')).toHaveText('Foods & Recipes')
+  await page.getByLabel('Search foods').fill('milch')
+  await page.getByRole('button', { name: 'Delete Milch 1,5 %' }).click()
+  await expect(page.getByText('Nothing found.')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('button', { name: 'Delete Milch 1,5 %' })).toBeVisible()
 })

@@ -76,6 +76,18 @@ describe('Open Food Facts', () => {
       .toMatchObject({ status: 'error', error: expect.stringContaining('try again') })
   })
 
+  it('ranks products sold in Germany / with a German name first and pages with "load more"', async () => {
+    const p = (code: string, extra: object) => ({ code, product_name: `P${code}`, nutriments: { 'energy-kcal_100g': 100 }, ...extra })
+    const body = { count: 30, products: [p('1', {}), p('2', { countries_tags: ['en:france'] }), p('3', { countries_tags: ['en:germany'] }), p('4', { product_name_de: 'Vier', countries_tags: ['en:germany'] }), p('5', { product_name_de: 'Fünf' })] }
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify(body)))
+    const r = await searchOffProducts('rank me', '2026-11-04', { pageSize: 24 }, f)
+    expect(r.status === 'ok' && r.foods.map((x) => x.id)).toEqual(['off-4', 'off-3', 'off-5', 'off-1', 'off-2'])
+    expect(r.status === 'ok' && r.more).toBe(true)
+    const r2 = await searchOffProducts('rank me', '2026-11-04', { pageSize: 24, page: 2 }, f)
+    expect(new URL(String(f.mock.calls[1][0])).searchParams.get('page')).toBe('2')
+    expect(r2.status === 'ok' && r2.more).toBe(false)
+  })
+
   it('search retries once after a blip and caches successful results per term', async () => {
     const f = vi.fn<typeof fetch>()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))

@@ -2,7 +2,7 @@ import type { FoodItem, ISODate, Portion } from './types'
 
 /** Public Open Food Facts API — called directly from the browser, no backend involved. */
 export const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/'
-const OFF_FIELDS = 'code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_size,product_quantity_unit'
+const OFF_FIELDS = 'code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_size,product_quantity_unit,countries_tags'
 
 /** GTIN-8/12/13/14 check digit validation (EAN-13, EAN-8, UPC-A; UPC-E is expanded by scanners). */
 export function isValidGtin(code: string): boolean {
@@ -40,6 +40,7 @@ interface OffResponse {
     serving_quantity?: number | string
     serving_size?: string
     product_quantity_unit?: string
+    countries_tags?: string[]
   }
 }
 
@@ -140,9 +141,18 @@ export type OffLookup = { status: 'found'; food: FoodItem } | { status: 'not_fou
 /** Full-text product search (CORS-enabled). OFF allows ~10 searches/min → only call on explicit user action. */
 export const OFF_SEARCH_URL = 'https://world.openfoodfacts.org/cgi/search.pl'
 
-export type OffSearch = { status: 'ok'; foods: FoodItem[] } | { status: 'error'; error: string }
+/** `more`: another page of results is available ("Load more"). */
+export type OffSearch = { status: 'ok'; foods: FoodItem[]; more: boolean } | { status: 'error'; error: string }
 
-const searchCache = new Map<string, FoodItem[]>()
+/**
+ * Relevance for German users, since search.pl can't be filtered by country (`cc`/`lc` → 503):
+ * sold in Germany and a German name (2) > one of the two (1) > neither (0). Stable within a rank.
+ */
+export function germanRank(p: { product_name_de?: string; countries_tags?: string[] } | undefined): number {
+  return Number(!!p?.product_name_de?.trim()) + Number(!!p?.countries_tags?.some((c) => c === 'en:germany' || c === 'en:deutschland'))
+}
+
+const searchCache = new Map<string, { foods: FoodItem[]; more: boolean }>()
 
 /**
  * search.pl is frequently overloaded (intermittent 503 without CORS headers → TypeError in browsers).
@@ -152,18 +162,18 @@ const searchCache = new Map<string, FoodItem[]>()
 export async function searchOffProducts(
   query: string,
   today: ISODate,
-  { pageSize = 24, retryDelayMs = 1500, attempts = 3 }: { pageSize?: number; retryDelayMs?: number; attempts?: number } = {},
+  { pageSize = 24, page = 1, retryDelayMs = 1500, attempts = 3 }: { pageSize?: number; page?: number; retryDelayMs?: number; attempts?: number } = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<OffSearch> {
-  const key = `${query.trim().toLowerCase()}|${pageSize}`
+  const key = `${query.trim().toLowerCase()}|${pageSize}|${page}`
   const cached = searchCache.get(key)
-  if (cached) return { status: 'ok', foods: cached }
-  let result = await searchOnce(query, today, pageSize, fetchImpl)
+  if (cached) return { status: 'ok', ...cached }
+  let result = await searchOnce(query, today, pageSize, page, fetchImpl)
   for (let i = 1; i < attempts && result.status === 'error' && result.retryable; i++) {
     await new Promise((r) => setTimeout(r, retryDelayMs * (i === 1 ? 1 : 2.3)))
-    result = await searchOnce(query, today, pageSize, fetchImpl)
+    result = await searchOnce(query, today, pageSize, page, fetchImpl)
   }
-  if (result.status === 'ok') searchCache.set(key, result.foods)
+  if (result.status === 'ok') searchCache.set(key, { foods: result.foods, more: result.more })
   return result.status === 'ok' ? result : { status: 'error', error: result.error }
 }
 
@@ -171,8 +181,9 @@ async function searchOnce(
   query: string,
   today: ISODate,
   pageSize: number,
+  page: number,
   fetchImpl: typeof fetch,
-): Promise<{ status: 'ok'; foods: FoodItem[] } | { status: 'error'; error: string; retryable: boolean }> {
+): Promise<{ status: 'ok'; foods: FoodItem[]; more: boolean } | { status: 'error'; error: string; retryable: boolean }> {
   // Note: adding `cc`/`lc` (country/language) makes search.pl answer 503 (verified Nov 2026) — keep it plain.
   const params = new URLSearchParams({
     search_terms: query.trim(),
@@ -180,13 +191,14 @@ async function searchOnce(
     action: 'process',
     json: '1',
     page_size: String(pageSize),
+    page: String(page),
     fields: OFF_FIELDS,
   })
   try {
     const res = await fetchImpl(`${OFF_SEARCH_URL}?${params}`, { headers: { Accept: 'application/json' } })
     if (res.status === 503 || res.status === 429) return { status: 'error', error: 'Open Food Facts is overloaded right now – please try again shortly.', retryable: true }
     if (!res.ok) return { status: 'error', error: `Open Food Facts: HTTP ${res.status}`, retryable: false }
-    const body = (await res.json()) as { products?: OffResponse['product'][] }
+    const body = (await res.json()) as { products?: OffResponse['product'][]; count?: number | string; page?: number | string }
     const seen = new Set<string>()
     const products = (body.products ?? []).filter((p) => {
       const code = p?.code ?? ''
@@ -194,13 +206,14 @@ async function searchOnce(
       seen.add(code)
       return true
     })
-    // Products with a German name first (stable), since the API can't be filtered by country.
-    products.sort((a, b) => Number(!!b!.product_name_de) - Number(!!a!.product_name_de))
+    // Sold in Germany / German name first (stable), since the API can't be filtered by country.
+    products.sort((a, b) => germanRank(b) - germanRank(a))
     const foods = products.flatMap((p) => {
       const f = parseOffProduct({ product: p }, p!.code!, today)
       return f ? [f] : []
     })
-    return { status: 'ok', foods }
+    const count = Number(body.count ?? 0)
+    return { status: 'ok', foods, more: page * pageSize < count }
   } catch (e) {
     // OFF's 503 / rate-limit pages carry no CORS headers, so browsers surface them as a bare TypeError.
     return {

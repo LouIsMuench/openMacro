@@ -244,27 +244,29 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 6 – Lebensmittel & Rezepte
+## Phase 6 – Lebensmittel & Rezepte ✅
 
 ### 6.1 Eigene Einheiten für jedes Lebensmittel · S
-- [ ] Auf der Lebensmittelseite „Add unit“ (z. B. „1 slice = 30 g“), auch für Open-Food-Facts-Produkte.
-- [ ] Tests: Einheiten bleiben beim erneuten Laden des Produkts aus Open Food Facts erhalten.
+- [x] Auf der Lebensmittelseite „Add unit“ (z. B. „1 slice = 30 g“), auch für Open-Food-Facts-Produkte.
+- [x] Tests: Einheiten bleiben beim erneuten Laden des Produkts aus Open Food Facts erhalten.
 
 ### 6.2 Nährwerte lokal korrigieren · M
-- [ ] Korrektur-Schicht über Open-Food-Facts-Daten („Edit nutrition“), Original bleibt für „Reset“ erhalten.
-- [ ] Anzeige „edited“ auf der Lebensmittelseite.
+- [x] Korrektur-Schicht über Open-Food-Facts-Daten („Edit nutrition“), Original bleibt für „Reset“ erhalten.
+- [x] Anzeige „edited“ auf der Lebensmittelseite.
 
 ### 6.3 Rezepte: Zubereitung und Skalieren · M
-- [ ] Zubereitungsschritte im Rezept-Builder.
-- [ ] „Prepare“-Modus: Schritt für Schritt, Bildschirm bleibt an (Wake Lock API).
-- [ ] Rezept skalieren (×0,5 / ×2 / beliebig) – Lib-Funktion mit Tests.
+- [x] Zubereitungsschritte im Rezept-Builder.
+- [x] „Prepare“-Modus: Schritt für Schritt, Bildschirm bleibt an (Wake Lock API).
+- [x] Rezept skalieren (×0,5 / ×2 / beliebig) – Lib-Funktion mit Tests.
 
 ### 6.4 Bessere Open-Food-Facts-Suche · S
-- [ ] Clientseitig sortieren: Produkte mit deutschem Namen bzw. `countries_tags` Deutschland zuerst (die Parameter `cc`/`lc` führten zu 503-Fehlern).
-- [ ] Mehr Ergebnisse nachladen („Load more“).
+- [x] Clientseitig sortieren: Produkte mit deutschem Namen bzw. `countries_tags` Deutschland zuerst (die Parameter `cc`/`lc` führten zu 503-Fehlern).
+- [x] Mehr Ergebnisse nachladen („Load more“).
 
 ### 6.5 Lebensmittelverwaltung · S
-- [ ] Liste aller eigenen Lebensmittel/Rezepte/Mahlzeiten unter More: suchen, Duplikate zusammenführen, löschen (Undo).
+- [x] Liste aller eigenen Lebensmittel/Rezepte/Mahlzeiten unter More: suchen, Duplikate zusammenführen, löschen (Undo).
+
+> Umsetzung: `src/lib/foodEdits.ts` (Tests). Eigene Einheiten (`userPortions`) und Korrekturen (`originalNutrition` = Original für „Reset“) bleiben erhalten, wenn ein Produkt neu aus Open Food Facts geladen wird (`saveFood(food, { refresh: true })` bei Scan/Online-Suche). Lebensmittelseite: „Add Unit“, „Edit Nutrition“ (außer bei eigenen Lebensmitteln/Rezepten, die einen vollen Editor haben), Hinweis „Nutrition edited by you · Reset“. Rezepte: Schritte im Builder, Menge ×0,5/×1/×2/×3/beliebig, „Prepare“ mit Wake Lock. Open Food Facts: Rang deutscher Name + `countries_tags` Deutschland, „Load more“ (Seiten). More → Foods & Recipes: Suche, Duplikate (gleicher Name + Marke) zusammenführen – Einträge, Mahlzeiten und Rezeptzutaten zeigen danach auf das behaltene Lebensmittel –, löschen; alles mit Undo.
 
 ---
 

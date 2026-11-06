@@ -1,3 +1,4 @@
+import { mergeRefreshedFood } from './foodEdits'
 import { isPartialDay } from './cleaning'
 import type { AppData } from './appState'
 import { emptyDay } from './appState'
@@ -83,12 +84,13 @@ export function portionLabel(label: string): string {
 }
 
 /** Units a food can be logged in: grams first, then its own portions (deduplicated by label). */
-export function portionsFor(food: Pick<FoodItem, 'portions' | 'defaultServing'>): Portion[] {
+export function portionsFor(food: Pick<FoodItem, 'portions' | 'defaultServing' | 'userPortions'>): Portion[] {
   const out: Portion[] = [GRAMS]
   const add = (p: Portion | undefined) => {
     if (p && p.grams > 0 && !out.some((o) => o.label === p.label)) out.push(p)
   }
   for (const p of food.portions ?? []) add(p)
+  for (const p of food.userPortions ?? []) add(p)
   // Older catalog items only know their default serving (total grams / qty = unit weight).
   const d = food.defaultServing
   if (d?.label && d.qty && d.qty > 0) add({ label: d.label, grams: Math.round((d.grams / d.qty) * 1000) / 1000 })
@@ -96,7 +98,7 @@ export function portionsFor(food: Pick<FoodItem, 'portions' | 'defaultServing'>)
 }
 
 /** Initial amount + unit when a food is put on the plate: its default serving, or grams. */
-export function defaultAmount(food: Pick<FoodItem, 'portions' | 'defaultServing'>): { amount: number; portion: Portion } {
+export function defaultAmount(food: Pick<FoodItem, 'portions' | 'defaultServing' | 'userPortions'>): { amount: number; portion: Portion } {
   const d = food.defaultServing
   const p = d?.label ? portionsFor(food).find((x) => x.label === d.label) : undefined
   if (d && p && p.label !== 'g' && d.qty && d.qty > 0) return { amount: d.qty, portion: p }
@@ -272,9 +274,13 @@ export function deleteLogs(data: AppData, ids: string[], now = Date.now()): AppD
 }
 
 /** Inserts or replaces a catalog item (matched by id, then by barcode). */
-export function upsertFood(data: AppData, food: FoodItem, now = Date.now()): AppData {
+/** `refresh`: `food` is a fresh copy from a product source (scan / online search), not your edit. */
+export function upsertFood(data: AppData, food: FoodItem, now = Date.now(), { refresh = false } = {}): AppData {
   const idx = data.foods.findIndex((f) => f.id === food.id || (!!food.barcode && f.barcode === food.barcode))
-  const foods = idx >= 0 ? data.foods.map((f, i) => (i === idx ? { ...f, ...food, id: f.id, logCount: f.logCount } : f)) : [...data.foods, food]
+  // Same item saved again (edit) → replace; a fresh copy of a product → refresh, keeping your units and corrections.
+  const foods = idx >= 0
+    ? data.foods.map((f, i) => (i !== idx ? f : f.id === food.id && !refresh ? { ...f, ...food, logCount: f.logCount } : mergeRefreshedFood(f, food)))
+    : [...data.foods, food]
   return { ...data, foods, updatedAt: now }
 }
 
