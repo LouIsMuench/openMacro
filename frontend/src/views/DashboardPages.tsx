@@ -6,6 +6,7 @@ import { balanceSummary, energyBalance } from '../lib/insights'
 import { macroProgress } from '../lib/progress'
 import { useDayTotals, useSeries, useTargets } from '../store/selectors'
 import { useUI } from '../store/useUI'
+import { t } from '../i18n'
 
 const DAYS = 30
 
@@ -27,23 +28,23 @@ export function EnergyBalance() {
 
   return (
     <div className="rounded-2xl bg-surface p-4">
-      <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" className="h-36 w-full" role="img" aria-label="Energy balance, last 30 days">
+      <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" className="h-36 w-full" role="img" aria-label={t('Energy balance, last 30 days')}>
         {days.map((d, i) => d.intake != null && (
           <rect key={d.date} x={(offset + i + 0.22) * slot} width={slot * 0.56} y={y(d.intake)} height={H - y(d.intake)} rx={1} fill="var(--color-kcal)" />
         ))}
         <line x1="0" x2={W} y1={H + 1} y2={H + 1} stroke="var(--color-line)" vectorEffect="non-scaling-stroke" />
         {points && <polyline points={points} fill="none" stroke="var(--color-tdee)" strokeWidth="2.5" strokeDasharray="0.1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
       </svg>
-      <div className="mt-1 text-right text-xs text-muted">Last 30 Days</div>
+      <div className="mt-1 text-right text-xs text-muted">{t('Last 30 days')}</div>
       <div className="mt-3 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start text-center tabular-nums">
-        <div><div className="text-2xl font-semibold">{sum ? fmt0(sum.intake) : '–'}</div><div className="flex items-center justify-center gap-1 text-xs text-muted"><span className="h-2.5 w-2.5 rounded-sm bg-kcal" />Nutrition</div></div>
+        <div><div className="text-2xl font-semibold">{sum ? fmt0(sum.intake) : '–'}</div><div className="flex items-center justify-center gap-1 text-xs text-muted"><span className="h-2.5 w-2.5 rounded-sm bg-kcal" />{t('Nutrition')}</div></div>
         <div className="pt-1 text-xl text-muted">−</div>
-        <div><div className="text-2xl font-semibold">{sum ? fmt0(sum.reference) : '–'}</div><div className="flex items-center justify-center gap-1 text-xs text-muted"><span className="h-0.5 w-3 rounded bg-tdee" />{ref === 'expenditure' ? 'Expenditure' : 'Target'}</div></div>
+        <div><div className="text-2xl font-semibold">{sum ? fmt0(sum.reference) : '–'}</div><div className="flex items-center justify-center gap-1 text-xs text-muted"><span className="h-0.5 w-3 rounded bg-tdee" />{ref === 'expenditure' ? t('Expenditure') : t('Target')}</div></div>
         <div className="pt-1 text-xl text-muted">=</div>
-        <div><div className="text-2xl font-semibold">{sum ? `${sum.difference > 0 ? '+' : ''}${fmt0(sum.difference)}` : '–'}</div><div className="text-xs text-muted">Difference</div></div>
+        <div><div className="text-2xl font-semibold">{sum ? `${sum.difference > 0 ? '+' : ''}${fmt0(sum.difference)}` : '–'}</div><div className="text-xs text-muted">{t('Difference')}</div></div>
       </div>
-      <p className="mt-1 text-center text-[11px] text-muted">{sum ? 'Daily averages over logged days' : 'No logged days in the last 30 days'}</p>
-      <Segmented label="Compare with" className="mx-auto mt-4" value={ref} onChange={setRef} options={[['expenditure', 'Expenditure'], ['targets', 'Targets']]} />
+      <p className="mt-1 text-center text-[11px] text-muted">{sum ? t('Daily averages over logged days') : t('No logged days in the last 30 days')}</p>
+      <Segmented label={t('Compare with')} className="mx-auto mt-4" value={ref} onChange={setRef} options={[['expenditure', t('Expenditure')], ['targets', t('Targets')]]} />
     </div>
   )
 }
@@ -57,12 +58,12 @@ export function DailyNutrition() {
   const kcal = macroProgress(totals.calories, targets?.kcal ?? 0)
 
   const r = 80, c = 2 * Math.PI * r, arc = c * 0.75
-  const big = mode === 'consumed' ? { v: kcal.eaten, l: 'Consumed' } : { v: kcal.remaining, l: 'Remaining' }
-  const side = mode === 'consumed' ? { v: kcal.remaining, l: 'Remaining' } : { v: kcal.eaten, l: 'Consumed' }
+  const big = mode === 'consumed' ? { v: kcal.eaten, l: t('Consumed') } : { v: kcal.remaining, l: t('Remaining') }
+  const side = mode === 'consumed' ? { v: kcal.remaining, l: t('Remaining') } : { v: kcal.eaten, l: t('Consumed') }
   const macros = [
-    { key: 'protein', label: 'Protein', target: targets?.proteinG, color: 'var(--color-protein)' },
-    { key: 'fat', label: 'Fat', target: targets?.fatG, color: 'var(--color-fat)' },
-    { key: 'carbs', label: 'Carbs', target: targets?.carbsG, color: 'var(--color-carbs)' },
+    { key: 'protein', label: t('Protein'), target: targets?.proteinG, color: 'var(--color-protein)' },
+    { key: 'fat', label: t('Fat'), target: targets?.fatG, color: 'var(--color-fat)' },
+    { key: 'carbs', label: t('Carbs'), target: targets?.carbsG, color: 'var(--color-carbs)' },
   ] as const
 
   return (
@@ -84,7 +85,7 @@ export function DailyNutrition() {
             <div className="mt-1 text-sm text-muted">{big.l}</div>
           </div>
         </div>
-        <div className="text-center"><div className="text-2xl font-semibold tabular-nums">{fmt0(targets?.kcal)}</div><div className="text-xs text-muted">Target</div></div>
+        <div className="text-center"><div className="text-2xl font-semibold tabular-nums">{fmt0(targets?.kcal)}</div><div className="text-xs text-muted">{t('Target')}</div></div>
       </div>
       <div className="mt-1 grid grid-cols-3 gap-3">
         {macros.map((m) => {
@@ -96,13 +97,13 @@ export function DailyNutrition() {
                 <div className="h-full rounded-full" style={{ width: `${p.fraction * 100}%`, background: m.color }} />
               </div>
               <div className="text-[13px] font-semibold tabular-nums">
-                {mode === 'consumed' ? `${fmt0(p.eaten)} / ${fmt0(m.target)}g` : `${fmt0(p.remaining)}g left`}
+                {mode === 'consumed' ? `${fmt0(p.eaten)} / ${fmt0(m.target)}g` : t('{n} g left', { n: fmt0(p.remaining) })}
               </div>
             </div>
           )
         })}
       </div>
-      <Segmented label="Show" className="mx-auto mt-4" value={mode} onChange={setMode} options={[['consumed', 'Consumed'], ['remaining', 'Remaining']]} />
+      <Segmented label={t('Show')} className="mx-auto mt-4" value={mode} onChange={setMode} options={[['consumed', t('Consumed')], ['remaining', t('Remaining')]]} />
     </div>
   )
 }

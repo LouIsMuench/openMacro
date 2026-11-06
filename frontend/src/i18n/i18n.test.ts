@@ -54,3 +54,11 @@ describe('i18n', () => {
     expect(detectLang([])).toBe('en')
   })
 })
+
+describe('nutrient names', () => {
+  it('every nutrient of the catalogue has a German name', async () => {
+    const { NUTRIENTS } = await import('../lib/nutrients')
+    const { NUTRIENT_LABELS_DE } = await import('./nutrients')
+    expect(NUTRIENTS.filter((n) => !(n.label in NUTRIENT_LABELS_DE)).map((n) => n.label)).toEqual([])
+  })
+})

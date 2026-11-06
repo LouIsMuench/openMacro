@@ -1,10 +1,10 @@
-import { locale } from '../i18n'
 import { useMemo } from 'react'
 import { lastWeekStart, weeklyReport } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
 import { fmt0, formatDate } from '../lib/format'
 import { useSeries, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
+import { locale, t } from '../i18n'
 
 /**
  * Weekly report (Phase 5.3): a neutral summary of the last complete week, shown on the dashboard until
@@ -27,17 +27,17 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
   if (!report || seen === week || report.loggedDays + report.weighIns === 0) return null
   const kg = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const stats: [string, string, string?][] = [
-    ['Days logged', `${report.loggedDays} of 7`],
-    ['Avg. intake', report.avgKcal != null ? `${fmt0(report.avgKcal)} kcal` : '–', report.targetKcal != null ? `target ${fmt0(report.targetKcal)}` : undefined],
-    ['Avg. protein', report.avgProtein != null ? `${fmt0(report.avgProtein)} g` : '–'],
-    ['Weigh-ins', String(report.weighIns)],
-    ['Trend weight', report.trendChange != null ? `${kg(report.trendChange)} kg` : '–'],
-    ['Avg. steps', report.avgSteps != null ? fmt0(report.avgSteps) : '–'],
+    [t('Days logged'), t('{n} of 7', { n: report.loggedDays })],
+    [t('Avg. intake'), report.avgKcal != null ? `${fmt0(report.avgKcal)} kcal` : '–', report.targetKcal != null ? t('target {n}', { n: fmt0(report.targetKcal) }) : undefined],
+    [t('Avg. protein'), report.avgProtein != null ? `${fmt0(report.avgProtein)} g` : '–'],
+    [t('Weigh-ins'), String(report.weighIns)],
+    [t('Trend weight'), report.trendChange != null ? `${kg(report.trendChange)} kg` : '–'],
+    [t('Avg. steps'), report.avgSteps != null ? fmt0(report.avgSteps) : '–'],
   ]
   return (
-    <section className={`rounded-2xl bg-surface p-4 ${className}`} aria-label="Weekly report">
+    <section className={`rounded-2xl bg-surface p-4 ${className}`} aria-label={t('Weekly report')}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Last week</h2>
+        <h2 className="text-lg font-semibold">{t('Last week')}</h2>
         <span className="text-sm text-muted">{formatDate(report.start, 'short')} – {formatDate(report.end, 'short')}</span>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-3 tabular-nums">
@@ -49,7 +49,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
           </div>
         ))}
       </dl>
-      <button className="btn mt-4 w-full" onClick={() => useStore.getState().updateSettings({ weeklyReportSeen: week })}>Done</button>
+      <button className="btn mt-4 w-full" onClick={() => useStore.getState().updateSettings({ weeklyReportSeen: week })}>{t('Done')}</button>
     </section>
   )
 }
