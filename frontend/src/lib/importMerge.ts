@@ -1,5 +1,5 @@
 import { emptyDay, estimateInitialTdee, type AppData } from './appState'
-import { recomputeDays } from './foodLog'
+import { fillMissingTotals, recomputeDays } from './foodLog'
 import type { DayLog, FoodItem, ImportedDataset, ISODate } from './types'
 
 /**
@@ -116,5 +116,5 @@ export function mergeDataset(data: AppData, ds: ImportedDataset, now = Date.now(
   const keptDates = new Set(kept.map((l) => l.date))
   const recompute = ds.days.map((d) => d.date).filter((date) => keptDates.has(date))
   if (recompute.length) out = { ...recomputeDays(out, recompute), updatedAt: now }
-  return out
+  return fillMissingTotals(out)
 }

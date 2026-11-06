@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// DM Sans, self-hosted (works offline), with its optical-size axis.
+import '@fontsource-variable/dm-sans/opsz.css'
 import './index.css'
 import { App } from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'

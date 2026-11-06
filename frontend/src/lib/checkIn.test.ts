@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
-import { checkInBasis, clampGoalRate, editCurrentGoal, endDietBreak, goalTypeOf, performCheckIn, startDietBreakOn, startGoal } from './checkIn'
+import { checkInBasis, clampGoalRate, declineCheckIn, editCurrentGoal, endDietBreak, goalTypeOf, performCheckIn, startDietBreakOn, startGoal } from './checkIn'
 
 const base = () =>
   initFromOnboarding(
@@ -111,5 +111,15 @@ describe('diet break', () => {
     expect(after.targets!.deltaKcal).toBeLessThan(0)
 
     expect(endDietBreak(d, 5).settings.dietBreak).toBeUndefined()
+  })
+})
+
+describe('declining a program update', () => {
+  it('keeps the targets, restarts the countdown and adds no history', () => {
+    const d = base()
+    const c = declineCheckIn(d, '2026-11-08', 5)
+    expect(c.targets).toEqual({ ...d.targets, setOn: '2026-11-08' })
+    expect(c.checkIns).toEqual(d.checkIns)
+    expect(declineCheckIn({ ...d, targets: null }, '2026-11-08')).toEqual({ ...d, targets: null })
   })
 })

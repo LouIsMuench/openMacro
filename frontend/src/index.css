@@ -16,17 +16,19 @@
   --color-carbs: #6dbd7d;
   --color-trend: #a68cf5;
   --color-tdee: #e4835c;
+  /* Text on the accent colour (primary buttons, the + button). */
+  --color-on-accent: #121212;
   /* Dark text on macro-coloured chips, in both themes. */
   --color-ink: #121212;
   /* Hairline at the top edge of materials. */
   --color-edge: rgb(255 255 255 / 0.07);
-  /* System font first: it ships optical sizing and tuned tracking on every platform. */
-  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  /* DM Sans (variable, with optical sizing); the system font until it has loaded. */
+  --font-sans: "DM Sans Variable", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
 /* Light theme: follows the system unless the user picked one (More → Appearance sets data-theme). */
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
+  :root:not([data-theme]) {
   --color-bg: #f2f2f7;
     --color-surface: #ffffff;
     --color-surface-2: #ebebf0;
@@ -35,6 +37,7 @@
     --color-muted: #64646c;
     --color-text: #111114;
     --color-accent: #111114;
+    --color-on-accent: #f2f2f7;
     --color-kcal: #3563cf;
     --color-protein: #bf4f2b;
     --color-fat: #8a6900;
@@ -55,6 +58,7 @@
   --color-muted: #64646c;
   --color-text: #111114;
   --color-accent: #111114;
+  --color-on-accent: #f2f2f7;
   --color-kcal: #3563cf;
   --color-protein: #bf4f2b;
   --color-fat: #8a6900;
@@ -63,6 +67,52 @@
   --color-tdee: #b5552f;
   --color-edge: rgb(0 0 0 / 0.08);
   --color-ink: #ffffff;
+  color-scheme: light;
+}
+
+/*
+ * Brand themes (Deep Slate Navy, Midnight, Soft Sand, Muted Taupe, Rust). Chosen in More → Appearance; "Brand"
+ * follows the system with these two. Macro colours are earthy variants of the brand's status colours
+ * (sage, amber, steel blue), toned for contrast on each background.
+ */
+:root[data-theme="navy"] {
+  --color-bg: #121e2c;
+  --color-surface: #1a2838;
+  --color-surface-2: #233445;
+  --color-surface-3: #2f4357;
+  --color-line: #2a3c4f;
+  --color-muted: #b3aaa2;
+  --color-text: #ffffff;
+  --color-accent: #b5552f;
+  --color-on-accent: #ffffff;
+  --color-kcal: #7fa3bf;
+  --color-protein: #d9825f;
+  --color-fat: #d49a3e;
+  --color-carbs: #6fa07d;
+  --color-trend: #a99bd6;
+  --color-tdee: #c98a5b;
+  --color-ink: #121e2c;
+  --color-edge: rgb(217 209 199 / 0.08);
+  color-scheme: dark;
+}
+:root[data-theme="sand"] {
+  --color-bg: #d9d1c7;
+  --color-surface: #f6f2ed;
+  --color-surface-2: #e8e1d8;
+  --color-surface-3: #d3cabf;
+  --color-line: #c4b9ad;
+  --color-muted: #5a524c;
+  --color-text: #233445;
+  --color-accent: #732f16;
+  --color-on-accent: #ffffff;
+  --color-kcal: #4a6b82;
+  --color-protein: #9c4424;
+  --color-fat: #8f6418;
+  --color-carbs: #4a7c59;
+  --color-trend: #5e5394;
+  --color-tdee: #8f5427;
+  --color-ink: #ffffff;
+  --color-edge: rgb(35 52 69 / 0.1);
   color-scheme: light;
 }
 
@@ -230,5 +280,13 @@
 @utility btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: var(--color-bg);
+  color: var(--color-on-accent);
+}
+
+/* Horizontal scrollers without a visible scrollbar (weight ruler). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

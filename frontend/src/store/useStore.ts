@@ -14,9 +14,9 @@ import {
   type OnboardingInput,
   type Settings,
 } from '../lib/appState'
-import { editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
+import { declineCheckIn, editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
-import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
+import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
 import { mergeFoods } from '../lib/foodEdits'
 import { mergeDataset } from '../lib/importMerge'
 import { mergeStates } from '../lib/syncMerge'
@@ -75,6 +75,7 @@ export interface StoreActions {
   clearNutrition(date: ISODate): void
   /** Weekly check-in: recompute daily targets from current expenditure & trend weight. */
   checkIn(today: ISODate): void
+  declineCheckIn(today: ISODate): void
   /** New goal phase (Strategy → Goal): closes the current phase, sets the weekly rate. */
   startGoal(goal: { rate: number; goalWeight: number | null }, today: ISODate): void
   /** Edit the open goal phase (rate / goal weight) in place. */
@@ -159,7 +160,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           return ds.meta
         },
 
-        importDataset: (ds, source) => set((s) => initFromDataset(selectData(s), ds, source)),
+        importDataset: (ds, source) => set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source))),
         parseTrackerApp: async (files) => {
           const { importTrackerAppFiles } = await import('../lib/importer')
           return importTrackerAppFiles(files)
@@ -191,6 +192,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         setDayTotals: (date, totals) => set((s) => setDayTotals(selectData(s), date, totals)),
         clearNutrition: (date) => set((s) => clearNutrition(selectData(s), date)),
         checkIn: (today) => set((s) => performCheckIn(selectData(s), today)),
+        declineCheckIn: (today) => set((s) => declineCheckIn(selectData(s), today)),
         startGoal: (goal, today) => set((s) => startGoal(selectData(s), goal, today)),
         editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch)),
         startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
@@ -222,6 +224,9 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         // The persist envelope version follows the data schema; older stored states are migrated on load.
         version: SCHEMA_VERSION,
         migrate: (persisted) => migrateAppData(persisted),
+        // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
+        merge: (persisted, current) =>
+          persisted ? { ...current, ...fillMissingTotals({ ...selectData(current), ...(persisted as object) } as AppData) } : current,
         storage: createJSONStorage(() => storage),
         partialize: selectData,
       },

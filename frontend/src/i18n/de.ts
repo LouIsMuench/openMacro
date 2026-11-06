@@ -938,4 +938,47 @@ export const de = {
   // ---- fat share
   'At least {n} % here: below that, the minimum of 0.7 g/kg ({g} g) applies anyway. Remainder → carbs.':
     'Hier mindestens {n} %: darunter gilt ohnehin das Minimum von 0,7 g/kg ({g} g). Rest → Kohlenhydrate.',
+
+  // ---- weight sheet date
+  'Date: {date}': 'Datum: {date}',
+
+  // ---- goal editor
+  Slower: 'Langsamer',
+  'Moderate (Recommended)': 'Moderat (empfohlen)',
+  Fast: 'Schnell',
+  'Faster (Use Caution)': 'Schneller (mit Vorsicht)',
+  '% BW': '% KG',
+  'Per Week': 'pro Woche',
+  'Per Month': 'pro Monat',
+  'Target weight': 'Zielgewicht',
+  'What is your target goal rate?': 'Wie schnell willst du dein Ziel erreichen?',
+  'What is your target weight?': 'Was ist dein Zielgewicht?',
+  'initial daily budget': 'anfängliches Tagesbudget',
+  'projected end date': 'voraussichtliches Enddatum',
+
+  // ---- program update
+  'Program Update': 'Programm-Update',
+  'Your program update is here!': 'Dein Programm-Update ist da!',
+  'What changed?': 'Was ändert sich?',
+  'Average {what} next week': 'Ø {what} nächste Woche',
+  'Increases by {n}': 'Steigt um {n}',
+  'Decreases by {n}': 'Sinkt um {n}',
+  'Remains the same': 'Bleibt gleich',
+  calories: 'Kalorien',
+  protein: 'Protein',
+  fat: 'Fett',
+  carbs: 'Kohlenhydrate',
+  'What’s next?': 'Wie geht es weiter?',
+  'Keep logging your food and weight. At the next weekly check-in the coach uses that data to review your program and keep your targets in line with your goal.':
+    'Trage weiter Essen und Gewicht ein. Beim nächsten wöchentlichen Check-in prüft der Coach damit dein Programm und hält deine Ziele auf Kurs.',
+  Decline: 'Ablehnen',
+  'Accept Program Changes': 'Änderungen übernehmen',
+  'Targets unchanged until the next check-in': 'Ziele bleiben bis zum nächsten Check-in gleich',
+
+  // ---- brand themes
+  Classic: 'Klassisch',
+  Brand: 'Marke',
+  'Brand · automatic': 'Marke · automatisch',
+  'Navy (dark)': 'Navy (dunkel)',
+  'Sand (light)': 'Sand (hell)',
 } as const satisfies Record<string, string>

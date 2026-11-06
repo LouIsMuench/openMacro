@@ -6,6 +6,7 @@ import { TabBar } from './components/TabBar'
 import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang } from './i18n'
 import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
+import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
 import { Dashboard } from './views/Dashboard'
 import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } from './views/DataManager'
@@ -66,13 +67,14 @@ const subscribeScheme = (fn: () => void) => {
 function useTheme() {
   const choice = useStore((s) => s.settings.theme) ?? 'system'
   const systemDark = useSyncExternalStore(subscribeScheme, () => darkQuery?.matches ?? true)
-  const theme = choice === 'system' ? (systemDark ? 'dark' : 'light') : choice
+  const theme = resolveTheme(choice, systemDark)
   useEffect(() => {
     const root = document.documentElement
+    // Without data-theme the stylesheet follows the system between the classic dark and light.
     if (choice === 'system') delete root.dataset.theme
-    else root.dataset.theme = choice
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f2f2f7' : '#121212')
-    void setSystemBarsTheme(theme)
+    else root.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BG[theme])
+    void setSystemBarsTheme(isLightTheme(theme) ? 'light' : 'dark')
   }, [choice, theme])
 }
 

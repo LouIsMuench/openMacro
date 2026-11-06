@@ -6,6 +6,7 @@ import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, SavedMea
 import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
 import type { DietBreak, ProgramSettings } from './program'
+import type { ThemeChoice } from './theme'
 import type { ManualTargets } from './coachedProgram'
 
 /**
@@ -63,7 +64,7 @@ export interface Settings {
   healthEnabled?: boolean
   healthLastSyncAt?: number
   /** Device-local: colour theme (default: follows the system). */
-  theme?: 'system' | 'dark' | 'light'
+  theme?: ThemeChoice
   /** Device-local: write daily nutrition totals to Health Connect, and what was last written (date → fingerprint). */
   healthWriteNutrition?: boolean
   healthWrittenMemo?: Record<string, string>

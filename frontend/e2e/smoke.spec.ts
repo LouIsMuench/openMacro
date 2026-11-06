@@ -117,7 +117,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await tab(page, 'Strategy')
   await page.getByRole('button', { name: 'Check-In', exact: true }).click()
   await expect(page.getByTestId('checkin-why')).toHaveText(/^Calorie target/)
-  await page.getByRole('dialog').getByRole('button', { name: 'Run check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
   await page.getByRole('button', { name: 'Edit Goal' }).click()
   await closeSheet(page)
@@ -599,7 +599,7 @@ test('custom program: more calories on the weekend, same weekly total; diet brea
   await expect(dist.getByText('Higher days', { exact: true })).toBeVisible()
   await expect(dist.getByText(/Other days: −120 kcal each/)).toBeVisible()
   await dlg.getByRole('button', { name: 'Continue to check-in' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Run check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
   // Strategy bars: weekend 300 kcal above the weekdays' 120 below
   const bars = page.locator('main .grid-cols-7').first()
   const kcal = await bars.locator('.bg-kcal').allInnerTexts()
@@ -809,4 +809,44 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard
   await page.reload()
   await tab(page, 'Dashboard')
   await expect(page.getByRole('tab', { name: 'Daily Nutrition' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('weight sheet starts today with a date picker; goal editor; program update', async ({ page }) => {
+  await seed(page)
+  // + → Weight: always today, another day can be picked
+  await page.locator('[data-date]').first().click() // look at another day in the food log first
+  await page.locator('nav button[aria-label="Log"]').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Weight' }).click()
+  const dlg = page.getByRole('dialog')
+  await expect(dlg.getByRole('button', { name: /^Date:/ })).toContainText('Today')
+  const y = await page.evaluate(() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  await dlg.getByTestId('weight-date').fill(y)
+  await expect(dlg.getByRole('button', { name: /^Date:/ })).toContainText('Yesterday')
+  await closeSheet(page)
+
+  // Goal editor: target weight → end date; rate in kg ↔ %
+  await tab(page, 'Strategy')
+  await page.getByRole('button', { name: 'Goal', exact: true }).click()
+  const goal = page.getByRole('dialog')
+  await goal.getByRole('button', { name: 'Lose', exact: true }).click()
+  await goal.getByLabel('Goal weight').fill('70')
+  await goal.getByLabel('Goal weight').press('Enter')
+  await expect(goal.getByTestId('goal-end')).not.toHaveText('–')
+  await expect(goal.getByTestId('goal-budget')).toContainText('kcal')
+  await goal.getByLabel('kg Per Week').fill('1.5')
+  await goal.getByLabel('kg Per Week').press('Enter')
+  await expect(goal.getByTestId('goal-pace')).toHaveText('Faster (Use Caution)')
+  await closeSheet(page)
+
+  // Program update: bars, what changed, accept
+  await page.getByRole('button', { name: 'Check-In', exact: true }).click()
+  const upd = page.getByRole('dialog')
+  await expect(upd.getByText('Your program update is here!')).toBeVisible()
+  await expect(upd.getByTestId('checkin-changes').locator('li')).toHaveCount(4)
+  await upd.getByRole('button', { name: 'Accept Program Changes' }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
 })

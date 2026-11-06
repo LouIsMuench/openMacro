@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
+import type { ThemeChoice } from '../lib/theme'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
 import { I18N_READY, LANGS, t, type TKey } from '../i18n'
@@ -144,7 +145,7 @@ function LanguageRow() {
   )
 }
 
-/** Appearance: follow the system, or always dark / light (device-local setting). */
+/** Appearance: classic or brand colours, following the system or fixed (device-local setting). */
 function ThemeRow() {
   const current = useStore((s) => s.settings.theme) ?? 'system'
   return (
@@ -154,11 +155,18 @@ function ThemeRow() {
         className="field !w-auto !py-1.5"
         aria-label={t('Appearance')}
         value={current}
-        onChange={(e) => useStore.getState().updateSettings({ theme: e.target.value as 'system' | 'dark' | 'light' })}
+        onChange={(e) => useStore.getState().updateSettings({ theme: e.target.value as ThemeChoice })}
       >
-        <option value="system">{t('Automatic')}</option>
-        <option value="dark">{t('Dark')}</option>
-        <option value="light">{t('Light')}</option>
+        <optgroup label={t('Classic')}>
+          <option value="system">{t('Automatic')}</option>
+          <option value="dark">{t('Dark')}</option>
+          <option value="light">{t('Light')}</option>
+        </optgroup>
+        <optgroup label={t('Brand')}>
+          <option value="brand">{t('Brand · automatic')}</option>
+          <option value="navy">{t('Navy (dark)')}</option>
+          <option value="sand">{t('Sand (light)')}</option>
+        </optgroup>
       </select>
     </section>
   )

@@ -119,3 +119,22 @@ describe('TrackerApp import: merge instead of replace', () => {
     expect(m.foodLogs).toHaveLength(1)
   })
 })
+
+describe('day totals from imported food entries', () => {
+  it('days with entries but no totals get their totals (charts and expenditure read the totals)', async () => {
+    const { fillMissingTotals } = await import('./foodLog')
+    const { initFromDataset } = await import('./appState')
+    const entry = { ...entryFromFood(oats, 200, '2026-11-05', '08:00', 'x1'), id: 'x1' }
+    const only: ImportedDataset = {
+      ...ds,
+      days: [emptyDay('2026-11-05')],
+      foodLogs: [entry],
+      meta: { ...ds.meta, startDate: '2026-11-05', endDate: '2026-11-05' },
+    }
+    const data = fillMissingTotals(initFromDataset(createEmptyData(), only, 'TrackerApp-import'))
+    expect(data.days['2026-11-05'].calories).toBe(744)
+    expect(fillMissingTotals(data)).toBe(data) // nothing left to fill
+    const merged = mergeDataset(local(), only)
+    expect(merged.days['2026-11-05'].calories).toBe(744)
+  })
+})

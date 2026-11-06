@@ -218,6 +218,16 @@ export function recomputeDays(data: AppData, dates: Iterable<ISODate>): AppData 
   return { ...data, days, startDate }
 }
 
+/**
+ * Days that have food entries but no day totals get their totals from the entries. Imports (a food-log CSV without
+ * matching daily totals in the workbook, or a merge) could leave such days, and charts and the expenditure model
+ * only read the day totals. Idempotent; returns the same object when nothing is missing.
+ */
+export function fillMissingTotals(data: AppData): AppData {
+  const dates = new Set(data.foodLogs.filter((l) => data.days[l.date]?.calories == null).map((l) => l.date))
+  return dates.size ? recomputeDays(data, dates) : data
+}
+
 function bumpUsage(foods: FoodItem[], entries: FoodLogEntry[]): FoodItem[] {
   const byId = new Map<string, number>()
   for (const e of entries) {

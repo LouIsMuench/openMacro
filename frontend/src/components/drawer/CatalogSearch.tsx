@@ -30,7 +30,7 @@ function FoodRow({
   const n = nutrientsForGrams(f.per100g!, amount * portion.grams)
   const amountText = formatEntryAmount({ servingSize: portion.label, servingQty: amount, servingWeightG: portion.grams })
   const plus = (
-    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${picked ? 'bg-accent text-bg' : 'bg-surface-2 text-muted'}`}>
+    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${picked ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
       {picked ? <IconCheck width={16} height={16} /> : <IconPlus width={16} height={16} />}
     </span>
   )

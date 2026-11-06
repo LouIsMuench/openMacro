@@ -49,8 +49,22 @@ CORE_COLUMNS = {
 LOG_META_COLUMNS = {"Date", "Time", "Food Name", "Serving Size", "Serving Qty", "Serving Weight (g)"}
 
 
+def is_classic(path: Path) -> bool:
+    """The full export pair: a workbook with separate sheets and a text CSV food log.
+
+    Newer quick exports (one "Quick Export" sheet, sometimes saved as .csv but really a zip/xlsx) are
+    skipped here; the in-browser importer reads those too.
+    """
+    head = path.read_bytes()[:2]
+    if path.suffix == ".csv":
+        return head != b"PK"
+    import openpyxl
+
+    return "Scale Weight" in openpyxl.load_workbook(path, read_only=True).sheetnames
+
+
 def newest(pattern: str) -> Path:
-    files = sorted(RAW_DIR.glob(pattern))
+    files = sorted(f for f in RAW_DIR.glob(pattern) if is_classic(f))
     if not files:
         sys.exit(f"No {pattern} found in {RAW_DIR}")
     return files[-1]

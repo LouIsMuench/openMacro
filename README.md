@@ -175,3 +175,9 @@ All parameters are adjustable under **Settings → Algorithmus**.
 *Not chosen yet — add a `LICENSE` file before publishing.*
 
 openMacro is an independent project and is not affiliated with or endorsed by TrackerApp / Stronger By Science.
+
+## Credits
+
+- [DM Sans](https://fonts.google.com/specimen/DM+Sans) (SIL Open Font License 1.1), bundled via `@fontsource-variable/dm-sans`.
+- Icons for tabs, settings, recipes and quick add: [Google Material Symbols](https://fonts.google.com/icons) (Apache License 2.0), embedded as SVG paths.
+- Food data: [Open Food Facts](https://world.openfoodfacts.org) (ODbL).

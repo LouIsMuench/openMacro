@@ -1,10 +1,10 @@
-import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
-import { eu, fmt0, fmtE, formatDayLabel, parseNum } from '../lib/format'
+import { eu, fmt0, fmtE, formatDate, formatDayLabel, parseNum } from '../lib/format'
 import { useDayLogs } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { newId, useStore } from '../store/useStore'
@@ -12,6 +12,7 @@ import { defaultLogHour, useUI } from '../store/useUI'
 import {
   IconBarcode,
   IconBurger,
+  IconCalendar,
   IconChef,
   IconChevron,
   IconCopy,
@@ -87,10 +88,15 @@ export function ShortcutsSheet() {
   )
 }
 
-/** Scale weight + steps for the selected day. */
+/** Scale weight + steps. Always opens on today; the date can be changed (not into the future). */
 export function WeightSheet() {
   const open = useUI((s) => s.sheet === 'weight')
-  const date = useUI((s) => s.selectedDate)
+  const today = todayISO()
+  const [date, setDate] = useState(today)
+  const picker = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (open) setDate(todayISO())
+  }, [open])
   const day = useStore((s) => s.days[date])
   const { logDay } = useStore.getState()
   const { openSheet, showToast } = useUI.getState()
@@ -129,7 +135,29 @@ export function WeightSheet() {
           save()
         }}
       >
-        <p className="text-center text-sm text-muted">{formatDayLabel(date, todayISO())}</p>
+        <div className="relative flex justify-center">
+          <button
+            type="button"
+            className="flex items-center gap-1.5 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium"
+            aria-label={t('Date: {date}', { date: formatDate(date, 'weekdayYear') })}
+            onClick={() => picker.current?.showPicker?.()}
+          >
+            <IconCalendar width={16} height={16} />
+            {formatDayLabel(date, today)}
+            <IconChevron width={14} height={14} className="rotate-90" />
+          </button>
+          <input
+            ref={picker}
+            type="date"
+            value={date}
+            max={today}
+            onChange={(e) => e.target.value && e.target.value <= today && setDate(e.target.value)}
+            className="pointer-events-none absolute inset-0 opacity-0"
+            tabIndex={-1}
+            aria-hidden
+            data-testid="weight-date"
+          />
+        </div>
         <label className="block rounded-2xl bg-surface-2 p-4">
           <span className="text-sm text-muted">{t('Scale weight')}</span>
           <div className="flex items-baseline gap-2">

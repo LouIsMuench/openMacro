@@ -5,6 +5,12 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Import: newer TrackerApp exports ("Quick Export" + "Food Log" sheets, also when saved as .csv) are read; several exports can be imported together (the newer one wins per day). Days with food entries but no daily totals get their totals from the entries, so charts and expenditure count them (also repaired on start for earlier imports).
+- Goal editor: target weight on a ruler, goal rate with pace label, rate in kg and % body weight per week and month, initial daily budget and projected end date.
+- Program update (check-in): the new week as bars, what changes on average, accept or decline (keeps the targets until the next check-in).
+- Weight entry from + always starts on today; the date can be changed.
+- Day swipe in the food log follows the finger (springs, momentum, interruptible); the week strip too.
+- DM Sans font (self-hosted), Google Material Symbols for tabs, settings, recipes and quick add, and brand themes Navy / Sand next to the classic dark and light.
 - kJ as energy unit (More → Energy unit); data stays in kcal.
 - Food page: common sizes in one tap and the day total including the food. Manual targets in kcal and grams. Optional water tracking. CSV export. Import from Cronometer, MyFitnessPal and Lose It. Android home-screen widget "kcal left".
 - Health Connect: optionally writes daily nutrition totals (kcal, protein, fat, carbs) so other apps can use them.

@@ -1,12 +1,14 @@
 import { locale, t, tn, type TKey } from '../i18n'
 import { useEffect, useState, type ReactNode } from 'react'
-import { IconCalendar, IconCheck, IconPencil, IconPlus, IconTarget } from '../components/icons'
+import { IconCalendar, IconCheck, IconFlame, IconPencil, IconPlus, IconTarget } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { computeCoachedTargets, manualTargets, minFatShare } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
-import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, signed } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, kg1, parseNum, roundE, signed } from '../lib/format'
+import { change, kgPerWeek, type Pace, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH } from '../lib/goalPlan'
+import { WeightRuler } from '../components/WeightRuler'
 import { daysUntilCheckIn } from '../lib/insights'
 import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
@@ -132,7 +134,42 @@ function Slider({
   )
 }
 
-/** Goal sheet: new goal phase or edit the current one. */
+const PACE_LABEL: Record<Pace, TKey> = {
+  slower: 'Slower',
+  moderate: 'Moderate (Recommended)',
+  fast: 'Fast',
+  caution: 'Faster (Use Caution)',
+}
+
+/** A number field that shows the formatted value and only commits on Enter / leaving the field. */
+function RateField({ value, unit, onCommit, label }: { value: number; unit: string; onCommit(v: number): void; label: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    const n = draft == null ? null : parseNum(draft)
+    if (n != null && Number.isFinite(n)) onCommit(Math.abs(n))
+    setDraft(null)
+  }
+  return (
+    <label className="flex min-w-0 items-baseline gap-1 rounded-xl border border-line px-3 py-2.5">
+      <input
+        className="w-full min-w-0 bg-transparent text-[15px] tabular-nums outline-none"
+        inputMode="decimal"
+        aria-label={label}
+        value={draft ?? value.toLocaleString(locale(), { maximumFractionDigits: 2 })}
+        onFocus={(e) => {
+          setDraft(e.target.value)
+          e.target.select()
+        }}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+      <span className="shrink-0 text-sm text-muted">{unit}</span>
+    </label>
+  )
+}
+
+/** Goal sheet: new goal phase or edit the current one — target weight on a ruler, rate in % and kg, budget and end date. */
 export function GoalSheet() {
   const sheet = useUI((s) => s.sheet)
   const open = sheet === 'goal'
@@ -145,7 +182,10 @@ export function GoalSheet() {
   const [mode, setMode] = useState<'new' | 'edit'>('edit')
   const [type, setType] = useState<GoalType>('maintain')
   const [rate, setRate] = useState(0)
-  const [goalWeight, setGoalWeight] = useState('')
+  const [goalWeight, setGoalWeight] = useState<number | null>(null)
+  const [weightText, setWeightText] = useState<string | null>(null)
+  const trend = basis?.trendWeight ?? null
+  const today = todayISO()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form once when the sheet opens
   useEffect(() => {
@@ -153,25 +193,63 @@ export function GoalSheet() {
     const r = current?.rate ?? settings.goalRatePctPerWeek
     setType(goalTypeOf(r))
     setRate(r)
-    setGoalWeight(current?.goalWeight != null ? String(current.goalWeight) : '')
+    setGoalWeight(current?.goalWeight ?? null)
+    setWeightText(null)
     setMode(current ? 'edit' : 'new')
   }, [open])
 
-  const kgWeek = basis ? (rate / 100) * basis.trendWeight : null
-  const gw = parseNum(goalWeight)
-  const weeksToGoal = gw != null && basis && kgWeek ? (gw - basis.trendWeight) / kgWeek : null
+  const sign = type === 'cut' ? -1 : 1
+  const kgWeek = trend != null ? kgPerWeek(rate, trend) : null
+  const budget =
+    basis &&
+    computeCoachedTargets({
+      currentBaseTdee: basis.tdee,
+      currentTrendWeight: basis.trendWeight,
+      goalRatePctPerWeek: type === 'maintain' ? 0 : rate,
+      proteinGPerKg: settings.proteinGPerKg,
+      fatCalorieShare: settings.fatCalorieShare,
+    }).kcal
+  const end = type !== 'maintain' && trend != null ? projectedEndDate(trend, goalWeight, rate, today) : null
+  const rulerValue = goalWeight ?? Math.round((trend ?? 75) + sign * 5)
+
+  const pickType = (g: GoalType) => {
+    setType(g)
+    setRate(GOALS[g].default)
+    if (g === 'maintain') setGoalWeight(null)
+  }
+  /** Moving the target past the current weight switches between losing and gaining. */
+  const pickWeight = (v: number) => {
+    setGoalWeight(v)
+    if (trend == null) return
+    if (v < trend && type === 'bulk') {
+      setType('cut')
+      setRate(GOALS.cut.default)
+    } else if (v > trend && type === 'cut') {
+      setType('bulk')
+      setRate(GOALS.bulk.default)
+    }
+  }
+  const setRateAbs = (pctAbs: number) => setRate(clampGoalRate(type, sign * pctAbs))
+  const setKgAbs = (kgAbs: number) => {
+    if (trend != null) setRateAbs(Math.abs(rateFromKgPerWeek(kgAbs, trend)))
+  }
 
   const save = () => {
-    const patch = { rate, goalWeight: type === 'maintain' ? null : gw }
-    if (mode === 'new') startGoal(patch, todayISO())
+    const patch = { rate: type === 'maintain' ? 0 : rate, goalWeight: type === 'maintain' ? null : goalWeight }
+    if (mode === 'new') startGoal(patch, today)
     else editGoal(patch)
     showToast(mode === 'new' ? t('New goal started') : t('Goal saved'))
     openSheet(null)
   }
 
+  const periods = [
+    [1, t('Per Week')],
+    [WEEKS_PER_MONTH, t('Per Month')],
+  ] as const
+
   return (
-    <Sheet open={open} onClose={() => openSheet(null)} title={mode === 'new' ? t('New Goal') : t('Edit Goal')} size="auto">
-      <div className="space-y-5 p-5">
+    <Sheet open={open} onClose={() => openSheet(null)} title={mode === 'new' ? t('New Goal') : t('Edit Goal')}>
+      <div className="space-y-6 p-5 pb-8">
         {current && (
           <Segmented
             label={t('Goal')}
@@ -188,51 +266,102 @@ export function GoalSheet() {
           {(Object.keys(GOALS) as GoalType[]).map((g) => (
             <button
               key={g}
-              onClick={() => {
-                setType(g)
-                setRate(GOALS[g].default)
-              }}
+              onClick={() => pickType(g)}
               className={`rounded-2xl py-3 text-[15px] font-medium ${type === g ? 'bg-text text-bg' : 'bg-surface-2'}`}
             >
               {t(TYPE_LABEL[g])}
             </button>
           ))}
         </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-carbs/15 p-3.5">
+            <div className="text-lg font-bold tabular-nums" data-testid="goal-budget">
+              {budget != null ? `${fmtE(budget)} ${eu()}` : '–'}
+            </div>
+            <div className="text-xs text-muted">{t('initial daily budget')}</div>
+          </div>
+          <div className="rounded-2xl bg-surface-2 p-3.5">
+            <div className="text-lg font-bold" data-testid="goal-end">
+              {end ? formatDate(end, 'medium') : '–'}
+            </div>
+            <div className="text-xs text-muted">{t('projected end date')}</div>
+          </div>
+        </div>
+
         {type !== 'maintain' && (
           <>
-            <Slider
-              label={t('Rate')}
-              value={rate}
-              min={GOALS[type].min}
-              max={GOALS[type].max}
-              step={GOALS[type].step}
-              onChange={(v) => setRate(clampGoalRate(type, v))}
-              display={
-                <>
-                  {pct(rate)}
-                  <span className="text-xs font-normal text-muted"> {t('/week')}</span>
-                </>
-              }
-              hint={kgWeek != null ? t('≈ {kg} kg per week', { kg: `${kgWeek > 0 ? '+' : ''}${fmt1(kgWeek)}` }) : undefined}
-            />
-            <label className="block rounded-2xl bg-surface-2 p-4">
-              <span className="text-sm text-muted">{t('Goal weight')}</span>
-              <div className="flex items-baseline gap-2">
+            <section>
+              <h3 className="text-lg font-bold">{t('What is your target weight?')}</h3>
+              <label className="mx-auto mt-2 flex w-36 items-baseline justify-center gap-1">
                 <input
-                  className="w-full bg-transparent text-3xl font-semibold tabular-nums outline-none"
+                  className="w-20 bg-transparent text-center text-2xl font-bold tabular-nums outline-none"
                   inputMode="decimal"
+                  aria-label={t('Goal weight')}
                   placeholder="–"
-                  value={goalWeight}
-                  onChange={(e) => setGoalWeight(e.target.value)}
+                  value={weightText ?? (goalWeight != null ? kg1(goalWeight) : '')}
+                  onFocus={(e) => {
+                    setWeightText(e.target.value)
+                    e.target.select()
+                  }}
+                  onChange={(e) => setWeightText(e.target.value)}
+                  onBlur={() => {
+                    const n = weightText == null ? null : parseNum(weightText)
+                    if (n != null && n >= 30 && n <= 250) pickWeight(Math.round(n * 10) / 10)
+                    setWeightText(null)
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 />
                 <span className="text-muted">kg</span>
+              </label>
+              <WeightRuler value={rulerValue} current={trend} onChange={pickWeight} label={t('Target weight')} />
+            </section>
+
+            <section className="space-y-3">
+              <h3 className="text-lg font-bold">{t('What is your target goal rate?')}</h3>
+              <div className="flex justify-center">
+                <span
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${paceOf(rate) === 'caution' ? 'bg-fat/20 text-fat' : 'bg-surface-2'}`}
+                  data-testid="goal-pace"
+                >
+                  {t(PACE_LABEL[paceOf(rate)])}
+                </span>
               </div>
-              {weeksToGoal != null && weeksToGoal > 0 && (
-                <span className="text-xs text-muted">{t('≈ {n} weeks at this rate', { n: Math.ceil(weeksToGoal) })}</span>
+              <Slider
+                label={t('Rate')}
+                value={rate}
+                min={GOALS[type].min}
+                max={GOALS[type].max}
+                step={GOALS[type].step}
+                onChange={(v) => setRate(clampGoalRate(type, v))}
+                display={
+                  <>
+                    {pct(rate)}
+                    <span className="text-xs font-normal text-muted"> {t('/week')}</span>
+                  </>
+                }
+              />
+              {kgWeek != null && (
+                <div className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 text-sm">
+                  {periods.map(([f, label]) => (
+                    <div key={f} className="contents">
+                      <span className="text-muted">{sign < 0 ? '−' : '+'}</span>
+                      <RateField value={Math.round(Math.abs(kgWeek) * f * 100) / 100} unit="kg" label={`kg ${label}`} onCommit={(v) => setKgAbs(v / f)} />
+                      <RateField
+                        value={Math.round(Math.abs(rate) * f * 100) / 100}
+                        unit={t('% BW')}
+                        label={`${t('% BW')} ${label}`}
+                        onCommit={(v) => setRateAbs(v / f)}
+                      />
+                      <span className="whitespace-nowrap">{label}</span>
+                    </div>
+                  ))}
+                </div>
               )}
-            </label>
+            </section>
           </>
         )}
+
         <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={save}>
           {mode === 'new' ? t('Start goal') : t('Save')}
         </button>
@@ -326,13 +455,32 @@ export function ProgramSheet() {
   )
 }
 
-/** Weekly check-in: current vs. new targets from the latest expenditure & trend weight. */
+/** One "What changed?" row: the weekly average of a target, compared with the current program. */
+function ChangeRow({ icon, what, before, after, unit }: { icon: ReactNode; what: string; before: number | null; after: number; unit: string }) {
+  const c = change(before, after)
+  const amount = `${c.by} ${unit}`
+  return (
+    <li className="flex items-center gap-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-bold">{icon}</span>
+      <span>
+        <span className="block text-xs text-muted">{t('Average {what} next week', { what })}</span>
+        <span className="font-semibold">
+          {c.dir === 'up' ? t('Increases by {n}', { n: amount }) : c.dir === 'down' ? t('Decreases by {n}', { n: amount }) : t('Remains the same')}
+        </span>
+      </span>
+    </li>
+  )
+}
+
+const average = (days: MacroTargets[], key: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') => days.reduce((a, d) => a + d[key], 0) / days.length
+
+/** Program update (weekly check-in): the new week, what changes and why; accept or keep the current targets. */
 export function CheckInSheet() {
   const open = useUI((s) => s.sheet === 'checkin')
   const settings = useStore((s) => s.settings)
   const targets = useStore((s) => s.targets)
   const basis = useBasis()
-  const { checkIn } = useStore.getState()
+  const { checkIn, declineCheckIn } = useStore.getState()
   const { openSheet, showToast } = useUI.getState()
   const next =
     basis &&
@@ -352,56 +500,83 @@ export function CheckInSheet() {
           ),
         )
       : null
-  const rows = [
-    [eu(), 'kcal', 'text-kcal'],
-    [t('Protein'), 'proteinG', 'text-protein'],
-    [t('Fat'), 'fatG', 'text-fat'],
-    [t('Carbs'), 'carbsG', 'text-carbs'],
-  ] as const
+  const offsets = settings.program ? highDayOffsets(settings.program.highDays, settings.program.extraKcal) : UNIFORM
+  const week = next ? distributeWeekly(next, offsets) : null
+  const before = targets ? distributeWeekly(targets, offsets) : null
+  const avg = (days: MacroTargets[] | null, key: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') => (days ? average(days, key) : null)
+  const close = () => openSheet(null)
+
   return (
-    <Sheet open={open} onClose={() => openSheet(null)} title={t('Check-In')} size="auto">
-      <div className="space-y-4 p-5">
+    <Sheet open={open} onClose={close} title={t('Program Update')}>
+      <div className="space-y-6 p-5 pb-8">
         {settings.manualTargets && (
           <p className="rounded-xl bg-surface-2 p-3 text-sm" data-testid="manual-note">
             {t('You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.')}
           </p>
         )}
-        {basis && next ? (
+        {basis && next && week ? (
           <>
-            <p className="text-center text-sm text-muted">
-              {t('Based on: {tdee} {unit} expenditure · {kg} kg trend · {rate}/week', {
-                tdee: fmtE(basis.tdee),
-                kg: fmt1(basis.trendWeight),
-                rate: pct(settings.goalRatePctPerWeek),
-              })}
-            </p>
-            <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-2 rounded-2xl bg-surface-2 p-4 text-[15px] tabular-nums">
-              <span />
-              <span className="text-xs text-muted">{t('Current')}</span>
-              <span className="text-xs text-muted">{t('New')}</span>
-              {rows.map(([label, key, color]) => (
-                <div key={key} className="contents">
-                  <span className={color}>{label}</span>
-                  <span className="text-right text-muted">{targets ? (key === 'kcal' ? fmtE(targets[key]) : fmt0(targets[key])) : '–'}</span>
-                  <span className="text-right font-semibold">{key === 'kcal' ? fmtE(next[key]) : fmt0(next[key])}</span>
-                </div>
-              ))}
-            </div>
-            {why && (
-              <p className="text-center text-sm" data-testid="checkin-why">
-                {why}
+            <h3 className="text-center text-2xl font-black">{t('Your program update is here!')}</h3>
+            <ProgramBars days={week} />
+            <section>
+              <h3 className="mb-3 text-lg font-bold">{t('What changed?')}</h3>
+              <ul className="space-y-3" data-testid="checkin-changes">
+                <ChangeRow
+                  icon={<IconFlame width={18} height={18} />}
+                  what={t('calories')}
+                  before={avg(before, 'kcal') == null ? null : roundE(avg(before, 'kcal')!)}
+                  after={roundE(average(week, 'kcal'))}
+                  unit={eu()}
+                />
+                <ChangeRow icon={t('P')} what={t('protein')} before={avg(before, 'proteinG')} after={average(week, 'proteinG')} unit="g" />
+                <ChangeRow icon={t('F')} what={t('fat')} before={avg(before, 'fatG')} after={average(week, 'fatG')} unit="g" />
+                <ChangeRow icon={t('C')} what={t('carbs')} before={avg(before, 'carbsG')} after={average(week, 'carbsG')} unit="g" />
+              </ul>
+              {why && (
+                <p className="mt-4 rounded-xl bg-surface-2 p-3 text-sm" data-testid="checkin-why">
+                  {why}
+                </p>
+              )}
+              <p className="mt-2 text-xs text-muted">
+                {t('Based on: {tdee} {unit} expenditure · {kg} kg trend · {rate}/week', {
+                  tdee: fmtE(basis.tdee),
+                  kg: fmt1(basis.trendWeight),
+                  rate: pct(settings.goalRatePctPerWeek),
+                })}
               </p>
-            )}
-            <button
-              className="btn btn-primary w-full !rounded-full !py-3 text-base"
-              onClick={() => {
-                checkIn(todayISO())
-                showToast(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`)
-                openSheet(null)
-              }}
-            >
-              {t('Run check-in')}
-            </button>
+            </section>
+            <section>
+              <h3 className="mb-1 text-lg font-bold">{t('What’s next?')}</h3>
+              <p className="text-[15px]">
+                {t(
+                  'Keep logging your food and weight. At the next weekly check-in the coach uses that data to review your program and keep your targets in line with your goal.',
+                )}
+              </p>
+            </section>
+            <div className="space-y-2">
+              {targets && (
+                <button
+                  className="btn w-full !rounded-full !py-3 text-base"
+                  onClick={() => {
+                    declineCheckIn(todayISO())
+                    showToast(t('Targets unchanged until the next check-in'))
+                    close()
+                  }}
+                >
+                  {t('Decline')}
+                </button>
+              )}
+              <button
+                className="btn btn-primary w-full !rounded-full !py-3 text-base"
+                onClick={() => {
+                  checkIn(todayISO())
+                  showToast(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`)
+                  close()
+                }}
+              >
+                {t('Accept Program Changes')}
+              </button>
+            </div>
           </>
         ) : (
           <p className="text-sm text-muted">{t('Log a weight first so trend and expenditure can be calculated.')}</p>

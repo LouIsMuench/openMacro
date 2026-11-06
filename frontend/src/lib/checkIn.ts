@@ -99,3 +99,12 @@ export function performCheckIn(input: AppData, today: ISODate, now = Date.now())
     updatedAt: now,
   }
 }
+
+/**
+ * Declines a program update: the targets stay as they are and the countdown starts over, so the next check-in
+ * comes in a week. Nothing is added to the check-in history.
+ */
+export function declineCheckIn(data: AppData, today: ISODate, now = Date.now()): AppData {
+  if (!data.targets) return data
+  return { ...data, targets: { ...data.targets, setOn: today }, updatedAt: now }
+}
