@@ -10,7 +10,7 @@ import { computeTrendWeight } from './weightTrend'
  * these functions to persistence; everything here is unit-testable without a browser.
  */
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export type SyncMode = 'local' | 'server'
 
@@ -39,6 +39,8 @@ export interface Settings {
   /** Device-local: name of the folder for automatic backups (desktop browsers) and the last run. */
   autoBackupFolder?: string
   autoBackupLastAt?: number
+  /** Monday of the last weekly report the user dismissed (synced). */
+  weeklyReportSeen?: string
   /** Device-local: Health Connect import on (Android app) and the last import. */
   healthEnabled?: boolean
   healthLastSyncAt?: number
@@ -53,6 +55,17 @@ export interface GoalEntry {
   /** % body weight per week (negative = loss). */
   rate: number
   goalWeight: number | null
+}
+
+/** One weekly check-in (Strategy → Check-in history), oldest first. One record per day. */
+export interface CheckInRecord {
+  date: ISODate
+  /** Targets before / after the check-in (`before` null for the first one). */
+  before: Pick<MacroTargets, 'kcal' | 'proteinG' | 'fatG' | 'carbsG'> | null
+  after: Pick<MacroTargets, 'kcal' | 'proteinG' | 'fatG' | 'carbsG'>
+  /** Basis of the previous targets (when known) and of the new ones. */
+  prevBasis: { tdee?: number; trendWeight?: number; goalRate?: number } | null
+  basis: { tdee: number; trendWeight: number; goalRate: number }
 }
 
 export type DataSource = 'onboarding' | 'TrackerApp-import' | 'dev-seed' | 'backup' | 'server'
@@ -76,7 +89,9 @@ export interface AppData {
   /** Saved meals (since schema v2). */
   meals: SavedMeal[]
   /** Targets confirmed by the last weekly check-in. */
-  targets: (MacroTargets & { setOn: ISODate; basisTdee?: number; basisTrendWeight?: number }) | null
+  targets: (MacroTargets & { setOn: ISODate; basisTdee?: number; basisTrendWeight?: number; basisGoalRate?: number }) | null
+  /** Check-in history (since schema v3). */
+  checkIns: CheckInRecord[]
   /** Goal phases, oldest first. */
   goals: GoalEntry[]
   settings: Settings
@@ -112,6 +127,7 @@ export function createEmptyData(): AppData {
     meals: [],
     targets: null,
     goals: [],
+    checkIns: [],
     settings: { ...DEFAULT_SETTINGS },
     updatedAt: 0,
   }
@@ -154,6 +170,9 @@ export function initFromOnboarding(base: AppData, input: OnboardingInput, now = 
         fatCalorieShare: settings.fatCalorieShare,
       }),
       setOn: date,
+      basisTdee: initialTdee,
+      basisTrendWeight: weightKg,
+      basisGoalRate: goalRatePctPerWeek,
     },
     goals: [{ start: date, end: null, startWeight: weightKg, rate: goalRatePctPerWeek, goalWeight: null }],
     settings,

@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { emptyDay } from './appState'
+import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, projectionLine, weeklyReport } from './coaching'
+import { computeCoachedTargets } from './coachedProgram'
+import { addDays } from './dates'
+import type { DayLog } from './types'
+
+const kcal = (tdee: number, trendWeight: number, goalRate: number) =>
+  computeCoachedTargets({ currentBaseTdee: tdee, currentTrendWeight: trendWeight, goalRatePctPerWeek: goalRate }).kcal
+
+describe('check-in explanation', () => {
+  it('splits the change into expenditure, weight and goal rate – parts add up', () => {
+    const prev = { tdee: 2600, trendWeight: 82, goalRate: -0.5 }
+    const next = { tdee: 2570, trendWeight: 81.4, goalRate: -0.75 }
+    const e = explainCheckIn({ ...prev, kcal: kcal(prev.tdee, prev.trendWeight, prev.goalRate) }, { ...next, kcal: kcal(next.tdee, next.trendWeight, next.goalRate) })
+    expect(e.expenditure).toBe(-30)
+    expect(e.weight).toBe(3) // smaller body → smaller deficit
+    expect(e.goalRate).toBe(-218)
+    expect(e.expenditure! + e.weight! + e.goalRate!).toBe(e.total)
+    expect(describeCheckIn(e)).toBe('Calorie target −245 kcal: expenditure −30 · weight change +3 · goal rate −218')
+  })
+
+  it('only shows the total when the previous basis is unknown', () => {
+    const e = explainCheckIn({ kcal: 2400 }, { kcal: 2450, tdee: 2450, trendWeight: 80, goalRate: 0 })
+    expect(e).toEqual({ total: 50, expenditure: null, weight: null, goalRate: null })
+    expect(describeCheckIn(e)).toBe('Calorie target +50 kcal')
+    expect(describeCheckIn(explainCheckIn(null, { kcal: 2450, tdee: 2450, trendWeight: 80, goalRate: 0 }))).toBe('Calorie target unchanged')
+  })
+})
+
+describe('goal projection', () => {
+  it('projects the date at the planned rate', () => {
+    const p = projectGoalDate(80, -0.5, 76, '2026-11-06') // 0.4 kg/week → 10 weeks
+    expect(p).toMatchObject({ status: 'on-track', date: '2027-01-15', kgPerWeek: -0.4 })
+    expect(projectionLine(p, 80, '2026-11-06', 76)).toEqual([{ date: '2026-11-06', value: 80 }, { date: '2027-01-15', value: 76 }])
+  })
+
+  it('handles reached, no rate, wrong direction and no goal', () => {
+    expect(projectGoalDate(76.02, -0.5, 76, '2026-11-06').status).toBe('reached')
+    expect(projectGoalDate(80, 0, 76, '2026-11-06').status).toBe('no-rate')
+    expect(projectGoalDate(80, 0.25, 76, '2026-11-06').status).toBe('wrong-direction')
+    expect(projectGoalDate(80, -0.5, null, '2026-11-06').status).toBe('no-goal')
+    expect(projectGoalDate(80, -0.1, 40, '2026-11-06').status).toBe('no-rate') // > 5 years
+    expect(projectionLine({ status: 'reached' }, 80, '2026-11-06', 76)).toEqual([])
+  })
+})
+
+describe('weekly report', () => {
+  const grid: DayLog[] = Array.from({ length: 21 }, (_, i) => ({ ...emptyDay(addDays('2026-10-19', i)) }))
+  const trend = grid.map((_, i) => 80 - i * 0.05)
+  // week of 2026-10-26 (index 7..13): 4 logged days, 1 partial, 2 weigh-ins
+  grid[7] = { ...grid[7], calories: 2000, protein: 150, steps: 8000, scaleWeight: 79.8 }
+  grid[8] = { ...grid[8], calories: 2200, protein: 170, steps: 600 }
+  grid[9] = { ...grid[9], calories: 500, isPartial: true }
+  grid[10] = { ...grid[10], calories: 2100, protein: 160, steps: 10000 }
+  grid[12] = { ...grid[12], calories: 2300, protein: 140, scaleWeight: 79.5 }
+
+  it('summarizes logged days, weigh-ins, averages and the trend change', () => {
+    expect(lastWeekStart('2026-11-04')).toBe('2026-10-26')
+    expect(weeklyReport(grid, trend, '2026-10-26', 2100)).toEqual({
+      start: '2026-10-26', end: '2026-11-01', loggedDays: 4, avgKcal: 2150, avgProtein: 155, targetKcal: 2100,
+      weighIns: 2, trendStart: 79.7, trendEnd: 79.35, trendChange: -0.35, avgSteps: 9000,
+    })
+  })
+
+  it('works for the first week and returns null outside the data', () => {
+    expect(weeklyReport(grid, trend, '2026-10-19')!.trendStart).toBeNull()
+    expect(weeklyReport(grid, trend, '2027-01-04')).toBeNull()
+    expect(weeklyReport([], [], '2026-10-19')).toBeNull()
+  })
+})

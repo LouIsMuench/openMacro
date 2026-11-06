@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createEmptyData } from './appState'
+import { createEmptyData, SCHEMA_VERSION } from './appState'
 import { entryFromFood, GRAMS, quickAddEntry } from './foodLog'
 import { defaultMealName, withItemQty, markMealLogged, mealFromEntries, mealFromParts, mealToParts, mealTotals, removeMeal, searchMeals, upsertMeal } from './meals'
 import { migrateAppData } from './migrations'
@@ -84,6 +84,6 @@ describe('saved meals', () => {
   it('older data gets an empty meal list (schema v1 → v2)', () => {
     const { meals: _m, ...v1 } = { ...createEmptyData(), schemaVersion: 1 }
     expect(migrateAppData(v1).meals).toEqual([])
-    expect(migrateAppData(v1).schemaVersion).toBe(2)
+    expect(migrateAppData(v1).schemaVersion).toBe(SCHEMA_VERSION)
   })
 })

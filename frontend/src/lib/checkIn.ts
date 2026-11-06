@@ -1,5 +1,5 @@
-import { deriveSeries, type AppData } from './appState'
-import { computeCoachedTargets } from './coachedProgram'
+import { deriveSeries, type AppData, type CheckInRecord } from './appState'
+import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
 import { latestBasis } from './progress'
 import type { ISODate } from './types'
 
@@ -60,5 +60,22 @@ export function performCheckIn(data: AppData, today: ISODate, now = Date.now()):
     proteinGPerKg: data.settings.proteinGPerKg,
     fatCalorieShare: data.settings.fatCalorieShare,
   })
-  return { ...data, targets: { ...t, setOn: today, basisTdee: basis.tdee, basisTrendWeight: basis.trendWeight }, updatedAt: now }
+  const goalRate = data.settings.goalRatePctPerWeek
+  const macros = (x: MacroTargets) => ({ kcal: x.kcal, proteinG: x.proteinG, fatG: x.fatG, carbsG: x.carbsG })
+  // Running the check-in twice on one day keeps that day's original "before".
+  const sameDay = data.checkIns.at(-1)?.date === today ? data.checkIns.at(-1)! : null
+  const prev = data.targets
+  const record: CheckInRecord = {
+    date: today,
+    before: sameDay ? sameDay.before : prev ? macros(prev) : null,
+    after: macros(t),
+    prevBasis: sameDay ? sameDay.prevBasis : prev ? { tdee: prev.basisTdee, trendWeight: prev.basisTrendWeight, goalRate: prev.basisGoalRate } : null,
+    basis: { tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate },
+  }
+  return {
+    ...data,
+    targets: { ...t, setOn: today, basisTdee: basis.tdee, basisTrendWeight: basis.trendWeight, basisGoalRate: goalRate },
+    checkIns: [...data.checkIns.filter((c) => c.date !== today), record].sort((a, b) => a.date.localeCompare(b.date)),
+    updatedAt: now,
+  }
 }

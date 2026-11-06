@@ -2,11 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { IconCalendar, IconCheck, IconPencil, IconPlus, IconTarget } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../lib/checkIn'
+import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { computeCoachedTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
 import { fmt0, fmt1, formatDate, parseNum } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
-import { useBasis, useTargets } from '../store/selectors'
+import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { Segmented } from '../components/Segmented'
@@ -186,6 +187,10 @@ export function CheckInSheet() {
     currentBaseTdee: basis.tdee, currentTrendWeight: basis.trendWeight, goalRatePctPerWeek: settings.goalRatePctPerWeek,
     proteinGPerKg: settings.proteinGPerKg, fatCalorieShare: settings.fatCalorieShare,
   })
+  const why = next && basis ? describeCheckIn(explainCheckIn(
+    targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
+    { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: settings.goalRatePctPerWeek },
+  )) : null
   const rows = [['kcal', 'kcal', 'text-kcal'], ['Protein', 'proteinG', 'text-protein'], ['Fat', 'fatG', 'text-fat'], ['Carbs', 'carbsG', 'text-carbs']] as const
   return (
     <Sheet open={open} onClose={() => openSheet(null)} title="Check-In" size="auto">
@@ -203,7 +208,8 @@ export function CheckInSheet() {
                 </div>
               ))}
             </div>
-            <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => { checkIn(todayISO()); showToast('Check-in complete – new daily targets active'); openSheet(null) }}>
+            {why && <p className="text-center text-sm" data-testid="checkin-why">{why}</p>}
+            <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => { checkIn(todayISO()); showToast(`Check-in complete · ${why ?? 'new daily targets active'}`); openSheet(null) }}>
               Run check-in
             </button>
           </>
@@ -218,6 +224,9 @@ export function CheckInSheet() {
 export function Strategy() {
   const stored = useStore((s) => s.targets)
   const goals = useStore((s) => s.goals)
+  const checkIns = useStore((s) => s.checkIns)
+  const projection = useGoalProjection()
+  const goalDate = projection ? projectionText(projection.projection) : null
   const targets = useTargets()
   const basis = useBasis()
   const { openSheet } = useUI.getState()
@@ -261,6 +270,7 @@ export function Strategy() {
               <div><div className="text-2xl font-semibold">{kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${kgWeek.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '–'}<span className="text-sm font-normal"> kg</span></div><div className="text-xs text-muted">Rate / week</div></div>
               <div><div className="text-2xl font-semibold">{pct(current.rate)}</div><div className="text-xs text-muted">Rate / week</div></div>
             </div>
+            {goalDate && <p className="mt-3 text-sm" data-testid="goal-date">{goalDate}{projection?.projection.status === 'on-track' ? ` · ${Math.ceil(projection.projection.weeks)} weeks at this rate` : ''}</p>}
             <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
               <PillButton onClick={() => openSheet('goal')}><IconPlus width={16} height={16} />New Goal</PillButton>
               <PillButton onClick={() => openSheet('goal')}><IconPencil width={15} height={15} />Edit Goal</PillButton>
@@ -274,6 +284,26 @@ export function Strategy() {
             <p className="mb-3 text-sm text-muted">Choose whether you want to lose, maintain or gain – this drives your daily targets.</p>
             <PillButton onClick={() => openSheet('goal')}><IconPlus width={16} height={16} />Set Goal</PillButton>
           </section>
+        )}
+
+        {checkIns.length > 0 && (
+          <>
+            <h2 className="mb-3 mt-8 text-[22px] font-semibold">Check-In History</h2>
+            <section className="divide-y divide-line rounded-2xl bg-surface">
+              {[...checkIns].reverse().slice(0, 12).map((c) => {
+                const e = explainCheckIn(c.before && c.prevBasis ? { kcal: c.before.kcal, ...c.prevBasis } : c.before, { kcal: c.after.kcal, ...c.basis })
+                return (
+                  <div key={c.date} className="px-4 py-3.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-sm text-muted">{formatDate(c.date, 'medium')}</span>
+                      <span className="text-lg font-semibold tabular-nums">{c.before ? `${fmt0(c.before.kcal)} → ` : ''}{fmt0(c.after.kcal)} kcal</span>
+                    </div>
+                    <div className="text-xs text-muted">{describeCheckIn(e)} · {fmt0(c.basis.tdee)} kcal expenditure · {fmt1(c.basis.trendWeight)} kg</div>
+                  </div>
+                )
+              })}
+            </section>
+          </>
         )}
 
         {goals.length > 0 && (

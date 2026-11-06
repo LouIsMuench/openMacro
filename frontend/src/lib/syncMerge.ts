@@ -58,6 +58,9 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
   const logs = mergeKeyed(byId(b?.foodLogs), byId(local.foodLogs)!, byId(remote.foodLogs)!, localWins)
   const foods = mergeKeyed(byId(b?.foods), byId(local.foods)!, byId(remote.foods)!, localWins)
   const meals = mergeKeyed(byId(b?.meals), byId(local.meals)!, byId(remote.meals)!, localWins)
+  const byDate = <T extends { date: string }>(xs: T[] | undefined) => (xs ? Object.fromEntries(xs.map((x) => [x.date, x])) : undefined)
+  const checkIns = Object.values(mergeKeyed(byDate(b?.checkIns), byDate(local.checkIns ?? [])!, byDate(remote.checkIns ?? [])!, localWins))
+    .sort((x, y) => x.date.localeCompare(y.date))
   for (const k of new Set([...local.foodLogs, ...remote.foodLogs].map((x) => x.id))) {
     count(byId(b?.foodLogs)?.[k], byId(local.foodLogs)![k], byId(remote.foodLogs)![k])
   }
@@ -88,6 +91,7 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
     initialTrendWeight: scalar('initialTrendWeight'),
     targets: scalar('targets'),
     goals: scalar('goals') ?? [],
+    checkIns,
     days,
     foodLogs,
     foods: ordered(foods, local.foods, remote.foods),

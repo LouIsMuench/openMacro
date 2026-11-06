@@ -34,6 +34,28 @@ describe('weekly check-in', () => {
   })
 })
 
+describe('check-in history', () => {
+  it('records before/after and both bases; a second run the same day keeps the original before', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    d = performCheckIn(d, '2026-11-08', 2)
+    expect(d.checkIns).toHaveLength(1)
+    expect(d.checkIns[0]).toMatchObject({ date: '2026-11-08', prevBasis: { trendWeight: 80, goalRate: -0.5 }, basis: { goalRate: -0.5 } })
+    expect(d.checkIns[0].before).not.toBeNull() // onboarding targets
+    expect(d.targets!.basisGoalRate).toBe(-0.5)
+
+    const first = d.targets!
+    d = performCheckIn({ ...d, settings: { ...d.settings, goalRatePctPerWeek: -0.75 } }, '2026-11-15', 3)
+    expect(d.checkIns).toHaveLength(2)
+    expect(d.checkIns[1].before!.kcal).toBe(first.kcal)
+    expect(d.checkIns[1].prevBasis).toEqual({ tdee: first.basisTdee, trendWeight: first.basisTrendWeight, goalRate: -0.5 })
+
+    const again = performCheckIn({ ...d, settings: { ...d.settings, goalRatePctPerWeek: -1 } }, '2026-11-15', 4)
+    expect(again.checkIns).toHaveLength(2)
+    expect(again.checkIns[1].before!.kcal).toBe(first.kcal)
+    expect(again.checkIns[1].basis.goalRate).toBe(-1)
+  })
+})
+
 describe('goal phases', () => {
   it('starting a goal closes the open phase at the current trend weight', () => {
     const d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })

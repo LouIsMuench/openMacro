@@ -3,6 +3,13 @@
 Versions follow `frontend/package.json` (`versionName` of the Android app; the build number is the commit count).
 Release: bump the version here and in `package.json`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
+## Unreleased
+
+- Check-in report: the check-in explains why the calorie target changes (expenditure · weight change · goal rate); check-in history under Strategy.
+- Goal date: when you reach your goal weight at the planned rate – on the goal card, in Strategy and as a dashed goal line in the weight chart.
+- Weekly report: a neutral summary of last week on the dashboard.
+- Data version 3 (older backups are upgraded automatically).
+
 ## 0.2.0 – 2026-11-06
 
 - Health Connect (Android app): reads steps, weigh-ins and body fat; never overwrites your own values; CSV import as browser fallback. Android 8.0 or newer.

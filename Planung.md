@@ -219,20 +219,22 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 5 – Coaching & Insights
+## Phase 5 – Coaching & Insights (5.1–5.3 umgesetzt; 5.4 wartet auf Entscheidung)
 
 ### 5.1 Check-in-Bericht und Verlauf · M
-- [ ] Datenmodell (Migration): `checkIns: { date, before, after, basis: { tdee, trendWeight }, goalRate }[]`.
-- [ ] Lib: `explainCheckIn(prev, next)` → Anteile: Verbrauchsänderung, Gewichtsentwicklung, Zieländerung. Tests.
-- [ ] UI: Nach dem Check-in ein Bericht („Targets −45 kcal: expenditure −30, goal rate −15“); Verlauf in Strategy.
+- [x] Datenmodell (Migration v2 → v3): `checkIns: { date, before, after, basis: { tdee, trendWeight }, goalRate }[]`.
+- [x] Lib: `explainCheckIn(prev, next)` → Anteile: Verbrauchsänderung, Gewichtsentwicklung, Zieländerung. Tests.
+- [x] UI: Nach dem Check-in ein Bericht („Targets −45 kcal: expenditure −30, goal rate −15“); Verlauf in Strategy.
 
 ### 5.2 Prognose zum Zielgewicht · S
-- [ ] Lib: `projectGoalDate(trendWeight, ratePctPerWeek, goalWeight)`. Tests (Ziel bereits erreicht, Rate 0, falsche Richtung).
-- [ ] Gestrichelte Linie im Gewichtsdiagramm, Datum auf der Ziel-Karte („Goal ≈ Feb 14, 2027“).
+- [x] Lib: `projectGoalDate(trendWeight, ratePctPerWeek, goalWeight)`. Tests (Ziel bereits erreicht, Rate 0, falsche Richtung).
+- [x] Gestrichelte Linie im Gewichtsdiagramm, Datum auf der Ziel-Karte („Goal ≈ Feb 14, 2027“).
 
 ### 5.3 Wochenbericht · S
-- [ ] Lib: `weeklyReport(grid, targets, week)` → Ø kcal/Protein, geloggte Tage, Wiegungen, Trendänderung.
-- [ ] Karte bzw. Sheet jeden Montag; neutral formuliert.
+- [x] Lib: `weeklyReport(grid, targets, week)` → Ø kcal/Protein, geloggte Tage, Wiegungen, Trendänderung.
+- [x] Karte bzw. Sheet jeden Montag; neutral formuliert.
+
+> Umsetzung 5.1–5.3: `src/lib/coaching.ts` (Tests). Check-in-Sheet zeigt vorab, warum sich das Ziel ändert (Verbrauch · Gewichtsänderung · Zielrate, die Teile ergeben die Summe); Verlauf unter Strategy → Check-In History (je Tag ein Eintrag, Sync führt nach Datum zusammen). Zieldatum auf der Ziel-Karte, in Strategy und im Gewichtsdiagramm (gestrichelte Ziellinie; mit „Expand axis“ immer sichtbar, „Goal Date“-Kachel). Wochenbericht „Last week“ oben im Dashboard bis „Done“.
 
 ### 5.4 Eigene Programme (Erweiterung der Spezifikation) · M
 > Abweichung von „Pure Coached Mode: gleiche Ziele an allen 7 Tagen“. Erst nach Entscheidung umsetzen und `CLAUDE.md` anpassen.

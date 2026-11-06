@@ -7,7 +7,7 @@ import { DEFAULT_EXPENDITURE_PARAMS } from '../lib/expenditure'
 import { fmt0, fmt1, formatDate, kg1, signed } from '../lib/format'
 import { CHANGE_WINDOWS, changeOver, expenditureBand, holdingStatus, rangeSummary, weightInsights } from '../lib/insights'
 import type { ISODate } from '../lib/types'
-import { useSeries } from '../store/selectors'
+import { projectionText, useGoalProjection, useSeries } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 
@@ -273,6 +273,11 @@ export function WeightDetail() {
   // Mean of the actual weigh-ins per bucket; drawn as a continuous line between them (like the reference UI).
   const scale = aggregateMean(s.grid.slice(start).map((d) => d.scaleWeight), b)
   const scaleLine = interpolateGaps(scale)
+  const goal = useGoalProjection()
+  const goalText = goal ? projectionText(goal.projection) : null
+  const target = useMemo(() => (goal?.goalWeight != null
+    ? { value: goal.goalWeight, color: 'var(--color-carbs)', label: `Goal ${fmt1(goal.goalWeight)} kg${goal.projection.status === 'on-track' && goalText ? ` · ${goalText.replace('Goal ', '')}` : ''}` }
+    : undefined), [goal, goalText])
 
   const rows = useMemo(() => s.trendWeight.map((v, i) => {
     const prev = s.trendWeight[i - 1]
@@ -294,7 +299,7 @@ export function WeightDetail() {
           diff={sum ? signed(Math.round(sum.difference * 10) / 10, kg1) : '–'} right={<AxisButton c={c} />}
           sub={dailyDates.length ? `${formatDate(dailyDates[0], 'medium')} – ${formatDate(dailyDates.at(-1)!, 'medium')}` : ''} />
       )}
-      <DetailChart dates={dates} format={(v) => fmt1(v)} minSpan={1} onHover={setHover} axis={c.axis} granularity={g}
+      <DetailChart dates={dates} format={(v) => fmt1(v)} minSpan={1} onHover={setHover} axis={c.axis} granularity={g} target={target}
         secondary={{ values: scaleLine, color: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)', width: 2 }}
         main={{ values: trend, color: 'var(--color-trend)', marker: () => 'hollow', width: 2 }} />
       <ChartControls c={c} />
@@ -314,6 +319,10 @@ export function WeightDetail() {
             <Tile value={deficit != null ? signed(deficit, fmt0) : '–'} unit="kcal per day" title={deficit != null && deficit > 0 ? 'Energy Surplus' : 'Energy Deficit'}
               text="Estimated average daily deficit or surplus, derived from your weight change over the last three weeks." />
             <Tile value={fmt1(ins.projection30)} unit="kg" title="30-Day Projection" text="Your projected weight in 30 days at the current rate." />
+            {goal?.projection.status === 'on-track' && (
+              <Tile value={formatDate(goal.projection.date, 'medium')} unit="" title="Goal Date"
+                text={`When your trend weight reaches ${fmt1(goal.goalWeight!)} kg at your planned rate of ${goal.projection.kgPerWeek.toLocaleString('en-US', { maximumFractionDigits: 2 })} kg per week.`} />
+            )}
           </Card>
         )}
         <DailyList rows={rows} />

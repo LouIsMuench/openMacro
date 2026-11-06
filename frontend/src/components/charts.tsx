@@ -81,8 +81,10 @@ export interface DetailLine {
  * Large interactive chart used by the Expenditure / Weight Trend detail screens:
  * optional band, a thin secondary line, the main line with markers, dashed grid with labels on the right.
  */
-export function DetailChart({ dates, main, secondary, band, format, height = 300, minSpan = 1, onHover, axis = 'fit', granularity = 'D' }: {
+export function DetailChart({ dates, main, secondary, band, target, format, height = 300, minSpan = 1, onHover, axis = 'fit', granularity = 'D' }: {
   dates: ISODate[]
+  /** Dashed horizontal reference line (e.g. goal weight). Pulled into view with the expanded axis. */
+  target?: { value: number; label: string; color: string }
   main: DetailLine
   secondary?: DetailLine
   band?: Band[]
@@ -101,8 +103,8 @@ export function DetailChart({ dates, main, secondary, band, format, height = 300
   const innerW = width - PAD.left - PAD.right
   const innerH = height - PAD.top - PAD.bottom
   const dom = useMemo(
-    () => axisDomain([main.values, secondary?.values ?? [], band?.map((b) => b.lo) ?? [], band?.map((b) => b.hi) ?? []], axis, minSpan),
-    [main.values, secondary?.values, band, minSpan, axis],
+    () => axisDomain([main.values, secondary?.values ?? [], band?.map((b) => b.lo) ?? [], band?.map((b) => b.hi) ?? [], axis === 'expanded' && target ? [target.value] : []], axis, minSpan),
+    [main.values, secondary?.values, band, minSpan, axis, target],
   )
   if (!dom || !n) return <div ref={ref} className="grid place-items-center text-sm text-muted" style={{ height }}>No data yet</div>
 
@@ -150,6 +152,12 @@ export function DetailChart({ dates, main, secondary, band, format, height = 300
             </text>
           </g>
         ))}
+        {target && target.value >= dom[0] && target.value <= dom[1] && (
+          <g data-testid="chart-target">
+            <line x1={0} x2={width - PAD.right + 6} y1={y(target.value)} y2={y(target.value)} stroke={target.color} strokeWidth={1.5} strokeDasharray="6 5" />
+            <text x={4} y={y(target.value) - 5} className="text-[12px]" fill={target.color}>{target.label}</text>
+          </g>
+        )}
         {bandPath && <path d={bandPath} fill={main.color} opacity={0.35} />}
         {secondary && <path d={linePath(secondary.values, x, y)} fill="none" stroke={secondary.color} strokeWidth={secondary.width ?? 2} strokeLinejoin="round" />}
         <path d={linePath(main.values, x, y)} fill="none" stroke={main.color} strokeWidth={main.width ?? 2.2} strokeLinejoin="round" />

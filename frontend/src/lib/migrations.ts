@@ -12,6 +12,8 @@ export type Migration = (state: Record<string, unknown>) => Record<string, unkno
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   /** v2: saved meals. */
   1: (o) => ({ ...o, meals: Array.isArray(o.meals) ? o.meals : [] }),
+  /** v3: check-in history. */
+  2: (o) => ({ ...o, checkIns: Array.isArray(o.checkIns) ? o.checkIns : [] }),
 }
 
 export class SchemaError extends Error {

@@ -33,6 +33,11 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
 
   await tab(page, 'Dashboard')
   await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+  // Weekly report for last week until dismissed
+  const report = page.getByRole('region', { name: 'Weekly report' })
+  await expect(report.getByText('Days logged')).toBeVisible()
+  await report.getByRole('button', { name: 'Done' }).click()
+  await expect(report).toHaveCount(0)
   await page.getByRole('button', { name: 'Previous week' }).click()
   await page.getByRole('button', { name: 'Next week' }).click() // back to today for the food log below
 
@@ -85,7 +90,9 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   // Strategy: check-in and goal
   await tab(page, 'Strategy')
   await page.getByRole('button', { name: 'Check-In', exact: true }).click()
+  await expect(page.getByTestId('checkin-why')).toHaveText(/^Calorie target/)
   await page.getByRole('dialog').getByRole('button', { name: 'Run check-in' }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
   await page.getByRole('button', { name: 'Edit Goal' }).click()
   await closeSheet(page)
 

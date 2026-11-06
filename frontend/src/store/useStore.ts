@@ -94,11 +94,11 @@ export type StoreState = AppData & StoreActions
 export function selectData(s: StoreState): AppData {
   const {
     schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
-    days, foodLogs, foods, meals, targets, goals, settings, updatedAt,
+    days, foodLogs, foods, meals, targets, goals, checkIns, settings, updatedAt,
   } = s
   return {
     schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
-    days, foodLogs, foods, meals, targets, goals, settings, updatedAt,
+    days, foodLogs, foods, meals, targets, goals, checkIns, settings, updatedAt,
   }
 }
 

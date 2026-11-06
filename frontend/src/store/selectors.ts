@@ -3,6 +3,7 @@ import { deriveSeries, type DerivedSeries } from '../lib/appState'
 import type { MacroTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
 import { sumNutrients } from '../lib/foodLog'
+import { projectGoalDate, type GoalProjection } from '../lib/coaching'
 import { currentTargets, latestBasis } from '../lib/progress'
 import type { ISODate } from '../lib/types'
 import { selectData, useStore, type StoreState } from './useStore'
@@ -59,4 +60,24 @@ export function useNutrientContext() {
     () => ({ ctx: { kcal: targets?.kcal ?? 2000, sex: sex ?? ('male' as const), weightKg: basis?.trendWeight ?? null }, sexKnown: sex != null }),
     [targets, basis, sex],
   )
+}
+
+/** When the open goal's goal weight is reached at the planned rate (null without a goal or trend weight). */
+export function useGoalProjection(): { projection: GoalProjection; goalWeight: number | null; trendWeight: number } | null {
+  const basis = useBasis()
+  const goal = useStore((s) => s.goals.at(-1))
+  return useMemo(() => {
+    if (!basis || !goal) return null
+    return { projection: projectGoalDate(basis.trendWeight, goal.rate, goal.goalWeight, todayISO()), goalWeight: goal.goalWeight, trendWeight: basis.trendWeight }
+  }, [basis, goal])
+}
+
+/** Short text for a goal projection, e.g. "Goal ≈ Feb 14, 2027". */
+export function projectionText(p: GoalProjection): string | null {
+  switch (p.status) {
+    case 'on-track': return `Goal ≈ ${new Date(`${p.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+    case 'reached': return 'Goal weight reached'
+    case 'wrong-direction': return 'Rate points away from the goal weight'
+    default: return null
+  }
 }

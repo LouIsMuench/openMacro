@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { BackupReminder } from '../components/BackupReminder'
+import { WeeklyReportCard } from '../components/WeeklyReport'
 import { MiniBars, Sparkline } from '../components/charts'
 import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../components/icons'
 import { hasValidCalories } from '../lib/cleaning'
@@ -10,7 +11,7 @@ import { fmt0, fmt1, formatDate } from '../lib/format'
 import { countThisWeek, energyBalance, goalProgress, habitDays, weekOf } from '../lib/insights'
 import { macroProgress } from '../lib/progress'
 import { daysBetween } from '../lib/dates'
-import { useBasis, useDayLogs, useNutrientContext, useSeries, useTargets } from '../store/selectors'
+import { projectionText, useBasis, useDayLogs, useGoalProjection, useNutrientContext, useSeries, useTargets } from '../store/selectors'
 import { nutrientByKey, nutrientTarget, sumNutrient } from '../lib/nutrients'
 import type { FoodLogEntry } from '../lib/types'
 import { fmtAmount, GROUP_COLOR, TargetBar } from './Nutrients'
@@ -195,6 +196,8 @@ export function Dashboard() {
   const goal = goals.at(-1)
   const progress = goal && trendNow != null ? goalProgress(goal.startWeight, goal.goalWeight, trendNow) : null
   const needsGoalWeight = !goal || (goal.goalWeight == null && goal.rate !== 0)
+  const projection = useGoalProjection()
+  const goalDate = projection ? projectionText(projection.projection) : null
   const weighIns = habitDays(s.grid, (d) => d.scaleWeight != null)
   const loggedDays = habitDays(s.grid, hasValidCalories)
   const lastScale = s.grid.filter((d) => d.scaleWeight != null).slice(-7).map((d) => d.scaleWeight)
@@ -213,6 +216,7 @@ export function Dashboard() {
       </header>
       <main className="mx-auto max-w-xl px-4">
         <BackupReminder className="mt-2" />
+        <WeeklyReportCard className="mt-3" />
         <TopCarousel />
 
         <SectionTitle>Insights & Analytics</SectionTitle>
@@ -236,6 +240,7 @@ export function Dashboard() {
               {goal?.goalWeight != null && trendNow != null && (
                 <span className="text-[11px] tabular-nums text-muted">
                   {fmt1(Math.abs(goal.startWeight - trendNow))} of {fmt1(Math.abs(goal.startWeight - goal.goalWeight))} kg · goal {fmt1(goal.goalWeight)} kg
+                  {goalDate && <><br />{goalDate}</>}
                 </span>
               )}
             </div>
