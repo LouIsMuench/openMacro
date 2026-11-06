@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import { DetailChart, Sparkline } from '../components/charts'
 import { MonthList } from '../components/MonthList'
@@ -314,14 +315,14 @@ export function WeightDetail() {
         {ins && (
           <Card>
             <Tile value={fmt1(ins.current)} unit="kg" title="Current Weight" text="Estimate of your true weight, smoothed for daily fluctuations." />
-            <Tile value={signed(Math.round(ins.weeklyChange * 100) / 100, (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} unit="kg per week"
+            <Tile value={signed(Math.round(ins.weeklyChange * 100) / 100, (n) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} unit="kg per week"
               title="Weekly Change" text="Typical weekly weight change over the last three weeks." />
             <Tile value={deficit != null ? signed(deficit, fmt0) : '–'} unit="kcal per day" title={deficit != null && deficit > 0 ? 'Energy Surplus' : 'Energy Deficit'}
               text="Estimated average daily deficit or surplus, derived from your weight change over the last three weeks." />
             <Tile value={fmt1(ins.projection30)} unit="kg" title="30-Day Projection" text="Your projected weight in 30 days at the current rate." />
             {goal?.projection.status === 'on-track' && (
               <Tile value={formatDate(goal.projection.date, 'medium')} unit="" title="Goal Date"
-                text={`When your trend weight reaches ${fmt1(goal.goalWeight!)} kg at your planned rate of ${goal.projection.kgPerWeek.toLocaleString('en-US', { maximumFractionDigits: 2 })} kg per week.`} />
+                text={`When your trend weight reaches ${fmt1(goal.goalWeight!)} kg at your planned rate of ${goal.projection.kgPerWeek.toLocaleString(locale(), { maximumFractionDigits: 2 })} kg per week.`} />
             )}
           </Card>
         )}

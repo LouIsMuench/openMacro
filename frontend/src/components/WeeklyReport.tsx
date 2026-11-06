@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import { useMemo } from 'react'
 import { lastWeekStart, weeklyReport } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
@@ -24,7 +25,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
   }, [s, week, checkIns, targets])
 
   if (!report || seen === week || report.loggedDays + report.weighIns === 0) return null
-  const kg = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const kg = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const stats: [string, string, string?][] = [
     ['Days logged', `${report.loggedDays} of 7`],
     ['Avg. intake', report.avgKcal != null ? `${fmt0(report.avgKcal)} kcal` : '–', report.targetKcal != null ? `target ${fmt0(report.targetKcal)}` : undefined],

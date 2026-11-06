@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import { mergeRefreshedFood } from './foodEdits'
 import { isPartialDay } from './cleaning'
 import type { AppData } from './appState'
@@ -110,7 +111,7 @@ export function formatEntryAmount(e: Pick<FoodLogEntry, 'servingSize' | 'serving
   const grams = entryGrams(e)
   if (grams == null) return null
   const qty = e.servingQty ?? 1
-  const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('en-US')
+  const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale())
   const label = e.servingSize ? portionLabel(e.servingSize) : 'g'
   if (label === 'g') return `${fmt(grams)} g`
   if (label === 'ml') return `${fmt(qty)} ml`

@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import { useMemo, useState } from 'react'
 import { MiniBars } from '../components/charts'
 import { IconChevronLeft, IconChevronRight } from '../components/icons'
@@ -24,7 +25,7 @@ export const GROUP_COLOR: Record<NutrientGroup, string> = {
 /** Amount with sensible precision for its size (3.2 mg · 45 mg · 1,250 mg). */
 export function fmtAmount(v: number, unit: string): string {
   const digits = v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 1 : 2
-  return `${v.toLocaleString('en-US', { maximumFractionDigits: digits })} ${unit === 'mcg' ? 'µg' : unit}`
+  return `${v.toLocaleString(locale(), { maximumFractionDigits: digits })} ${unit === 'mcg' ? 'µg' : unit}`
 }
 
 /** Bar with a marker at the reference value; going over a target is shown neutrally (no red). */

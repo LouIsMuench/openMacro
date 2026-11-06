@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { IconUpload } from '../components/icons'
 import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
@@ -146,7 +147,7 @@ function AutoBackupSettings() {
       {folder ? (
         <>
           <p className="text-xs text-muted">
-            Weekly into “{folder}” (newest 8 are kept){lastAt ? ` · last ${new Date(lastAt).toLocaleDateString('en-US')}` : ''}
+            Weekly into “{folder}” (newest 8 are kept){lastAt ? ` · last ${new Date(lastAt).toLocaleDateString(locale())}` : ''}
           </p>
           {status === 'needs-permission' && <p className="mt-1 text-xs">The browser needs your permission again to write into the folder.</p>}
           {status === 'error' && <p className="mt-1 text-xs">The last automatic backup failed. Choose the folder again.</p>}
@@ -203,7 +204,7 @@ export function HealthSettings() {
           </>
         ) : enabled ? (
           <>
-            <p className="text-sm">Connected · {lastAt ? `last import ${new Date(lastAt).toLocaleString('en-US')}` : 'not imported yet'}</p>
+            <p className="text-sm">Connected · {lastAt ? `last import ${new Date(lastAt).toLocaleString(locale())}` : 'not imported yet'}</p>
             <p className="mt-1 text-xs text-muted">Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button className="btn" disabled={busy} onClick={() => void run(async () => { const c = await syncHealth({ days: 30 }); return c ? describeChanges(c) : 'Not connected' })}>Import now</button>
@@ -312,7 +313,7 @@ export function Backup() {
         </label>
       </div>
       <AutoBackupSettings />
-      <p className="mt-2 text-xs text-muted">{lastBackupAt ? `Last backup from this device: ${new Date(lastBackupAt).toLocaleString('en-US')}` : 'No backup from this device yet.'}</p>
+      <p className="mt-2 text-xs text-muted">{lastBackupAt ? `Last backup from this device: ${new Date(lastBackupAt).toLocaleString(locale())}` : 'No backup from this device yet.'}</p>
       {pending != null && (
         <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label="Restore backup">
           <p className="text-xs text-muted">Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.</p>
@@ -420,7 +421,7 @@ export function SyncSettings() {
         )}
         <p className="text-xs text-muted">
           Status: {sync.state === 'local' ? 'local' : sync.state}
-          {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · last ${new Date(sync.lastSyncedAt).toLocaleTimeString('en-US')}` : ''}
+          {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · last ${new Date(sync.lastSyncedAt).toLocaleTimeString(locale())}` : ''}
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
         {isInsecureSyncUrl(url) && (
@@ -471,7 +472,7 @@ export function ErrorLogSettings() {
           <ul className="max-h-60 space-y-2 overflow-y-auto">
             {[...entries].reverse().map((e) => (
               <li key={`${e.at}-${e.message}`} className="rounded-lg bg-surface-2 p-2 text-xs">
-                <div className="text-muted">{new Date(e.at).toLocaleString('en-US')} · {e.kind}{e.count > 1 ? ` ×${e.count}` : ''}</div>
+                <div className="text-muted">{new Date(e.at).toLocaleString(locale())} · {e.kind}{e.count > 1 ? ` ×${e.count}` : ''}</div>
                 <div className="break-words font-mono">{e.message}</div>
               </li>
             ))}

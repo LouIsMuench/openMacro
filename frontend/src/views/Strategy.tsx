@@ -1,3 +1,4 @@
+import { locale } from '../i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import { IconCalendar, IconCheck, IconPencil, IconPlus, IconTarget } from '../components/icons'
 import { Sheet } from '../components/Sheet'
@@ -15,7 +16,7 @@ import { Segmented } from '../components/Segmented'
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const GOAL_LABEL: Record<GoalType, string> = { cut: 'Weight Loss Goal', maintain: 'Maintenance Goal', bulk: 'Weight Gain Goal' }
 const TYPE_LABEL: Record<GoalType, string> = { cut: 'Lose', maintain: 'Maintain', bulk: 'Gain' }
-const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} %`
+const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`
 
 function CheckInRing({ daysLeft }: { daysLeft: number }) {
   const r = 92, c = 2 * Math.PI * r
@@ -164,7 +165,7 @@ export function ProgramSheet() {
         <p className="text-sm text-muted">Coached program – same targets on all 7 days. Changes apply at the next check-in.</p>
         <Slider label="Protein" value={settings.proteinGPerKg} min={1.2} max={3.3} step={0.1}
           onChange={(v) => updateSettings({ proteinGPerKg: Math.round(v * 10) / 10 })}
-          display={<>{settings.proteinGPerKg.toLocaleString('en-US')} <span className="text-xs font-normal text-muted">g/kg Trend</span></>} hint="Default 2.2 g/kg" />
+          display={<>{settings.proteinGPerKg.toLocaleString(locale())} <span className="text-xs font-normal text-muted">g/kg Trend</span></>} hint="Default 2.2 g/kg" />
         <Slider label="Fat share" value={settings.fatCalorieShare} min={0.15} max={0.45} step={0.01}
           onChange={(v) => updateSettings({ fatCalorieShare: Math.round(v * 100) / 100 })}
           display={<>{Math.round(settings.fatCalorieShare * 100)} <span className="text-xs font-normal text-muted">% of kcal</span></>}
@@ -267,7 +268,7 @@ export function Strategy() {
             <div className="mb-3 text-sm text-muted">{formatDate(current.start, 'short')} – Now</div>
             <div className="grid grid-cols-3 gap-2 tabular-nums">
               <div><div className="text-2xl font-semibold">{current.goalWeight != null ? fmt1(current.goalWeight) : '–'}<span className="text-sm font-normal"> kg</span></div><div className="text-xs text-muted">Goal weight</div></div>
-              <div><div className="text-2xl font-semibold">{kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${kgWeek.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '–'}<span className="text-sm font-normal"> kg</span></div><div className="text-xs text-muted">Rate / week</div></div>
+              <div><div className="text-2xl font-semibold">{kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${kgWeek.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}<span className="text-sm font-normal"> kg</span></div><div className="text-xs text-muted">Rate / week</div></div>
               <div><div className="text-2xl font-semibold">{pct(current.rate)}</div><div className="text-xs text-muted">Rate / week</div></div>
             </div>
             {goalDate && <p className="mt-3 text-sm" data-testid="goal-date">{goalDate}{projection?.projection.status === 'on-track' ? ` · ${Math.ceil(projection.projection.weeks)} weeks at this rate` : ''}</p>}

@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { t, type TKey } from '../i18n'
 import { useStore } from '../store/useStore'
 import { IconCalendar, IconFlame, IconScale } from './icons'
 
-const CARDS = [
+const CARDS: { Icon: typeof IconScale; title: TKey; text: TKey }[] = [
   {
     Icon: IconScale,
     title: 'Trend weight',
@@ -28,22 +29,22 @@ export function Intro() {
   const done = () => useStore.getState().updateSettings({ introSeen: true })
   const { Icon, title, text } = CARDS[i]
   return (
-    <div className="pt-safe pb-safe fixed inset-0 z-[60] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label="Welcome to openMacro">
+    <div className="pt-safe pb-safe fixed inset-0 z-[60] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={t('Welcome to openMacro')}>
       <div className="flex justify-end px-4 pt-3">
-        <button className="px-2 py-2 text-sm text-muted" onClick={done}>Skip</button>
+        <button className="px-2 py-2 text-sm text-muted" onClick={done}>{t('Skip')}</button>
       </div>
       <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center px-8 text-center">
         <span className="mb-6 grid h-20 w-20 place-items-center rounded-full bg-surface-2"><Icon width={36} height={36} /></span>
-        <h2 className="text-[28px] font-bold tracking-tight">{title}</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-muted">{text}</p>
+        <h2 className="text-[28px] font-bold tracking-tight">{t(title)}</h2>
+        <p className="mt-3 text-[17px] leading-relaxed text-muted">{t(text)}</p>
       </div>
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-5 px-6 pb-6">
         <div className="flex gap-2" aria-hidden>
           {CARDS.map((c, k) => <span key={c.title} className={`h-2 w-2 rounded-full ${k === i ? 'bg-text' : 'bg-surface-3'}`} />)}
         </div>
-        <span className="sr-only">Card {i + 1} of {CARDS.length}</span>
+        <span className="sr-only">{t('Card {n} of {total}', { n: i + 1, total: CARDS.length })}</span>
         <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => (i < CARDS.length - 1 ? setI(i + 1) : done())}>
-          {i < CARDS.length - 1 ? 'Next' : 'Get started'}
+          {i < CARDS.length - 1 ? t('Next') : t('Get started')}
         </button>
       </div>
     </div>

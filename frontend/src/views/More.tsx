@@ -1,13 +1,15 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
+import { LANGS, t, type TKey } from '../i18n'
+import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
 import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, HealthSettings, TrackerAppImport, ReminderSettingsPage, SyncSettings } from './Settings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
-const PAGES: { page: Exclude<MorePage, null>; title: string; subtitle: string; Icon: Icon; render(): ReactNode; data?: true }[] = [
+const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon: Icon; render(): ReactNode; data?: true }[] = [
   { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager />, data: true },
   { page: 'import', title: 'Import Data', subtitle: 'TrackerApp .xlsx / .csv', Icon: IconUpload, render: () => <TrackerAppImport /> },
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
@@ -29,11 +31,11 @@ export function More() {
         <div className="mx-auto flex max-w-xl items-center px-2 pb-2 pt-3">
           {current ? (
             <>
-              <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label="Back"><IconBack width={26} height={26} /></button>
-              <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{current.title}</h1>
+              <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label={t('Back')}><IconBack width={26} height={26} /></button>
+              <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{t(current.title)}</h1>
             </>
           ) : (
-            <h1 className="px-2 pt-1 text-[28px] font-black tracking-tight">MORE</h1>
+            <h1 className="px-2 pt-1 text-[28px] font-black tracking-tight">{t('MORE')}</h1>
           )}
         </div>
       </header>
@@ -41,9 +43,9 @@ export function More() {
         {current ? current.render() : (
           <>
           <BackupReminder />
-          <h2 className="px-1 pt-1 text-sm font-semibold text-muted">Your Data</h2>
+          <h2 className="px-1 pt-1 text-sm font-semibold text-muted">{t('Your Data')}</h2>
           <section className="divide-y divide-line rounded-2xl bg-surface">
-            {([['nutrition', 'Nutrition Data', 'Review days, mark (in)complete', IconBurger], ['weights', 'Scale Weight', 'Add, correct, delete weigh-ins', IconScale]] as const).map(([d, title, subtitle, Icon]) => (
+            {([['nutrition', t('Nutrition Data'), t('Review days, mark (in)complete'), IconBurger], ['weights', t('Scale Weight'), t('Add, correct, delete weigh-ins'), IconScale]] as const).map(([d, title, subtitle, Icon]) => (
               <button key={d} onClick={() => useUI.getState().openDetail(d)} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
                 <span className="flex-1"><span className="block text-base">{title}</span><span className="block text-sm text-muted">{subtitle}</span></span>
@@ -53,27 +55,43 @@ export function More() {
             {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
               <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
-                <span className="flex-1"><span className="block text-base">{title}</span><span className="block text-sm text-muted">{subtitle}</span></span>
+                <span className="flex-1"><span className="block text-base">{t(title)}</span><span className="block text-sm text-muted">{t(subtitle)}</span></span>
                 <IconChevron width={18} height={18} className="text-muted" />
               </button>
             ))}
           </section>
-          <h2 className="px-1 pt-3 text-sm font-semibold text-muted">Settings</h2>
+          <h2 className="px-1 pt-3 text-sm font-semibold text-muted">{t('Settings')}</h2>
           <section className="divide-y divide-line rounded-2xl bg-surface">
             {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
               <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
                 <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
                 <span className="flex-1">
-                  <span className="block text-base">{title}</span>
-                  <span className="block text-sm text-muted">{subtitle}</span>
+                  <span className="block text-base">{t(title)}</span>
+                  <span className="block text-sm text-muted">{t(subtitle)}</span>
                 </span>
                 <IconChevron width={18} height={18} className="text-muted" />
               </button>
             ))}
           </section>
+          <LanguageRow />
           </>
         )}
       </main>
     </div>
+  )
+}
+
+/** Language switch (device-local setting; the whole UI re-renders in the new language). */
+function LanguageRow() {
+  const current = useStore((s) => s.settings.language)
+  return (
+    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+      <span className="text-base">{t('Language')}</span>
+      <select className="field !w-auto !py-1.5" aria-label={t('Language')} value={current ?? ''}
+        onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}>
+        <option value="">{t('Automatic')}</option>
+        {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+      </select>
+    </section>
   )
 }

@@ -1,8 +1,9 @@
 import type { ComponentType, SVGProps } from 'react'
+import { t, type TKey } from '../i18n'
 import { useUI, type View } from '../store/useUI'
 import { IconDashboard, IconFoodLog, IconMore, IconPlus, IconStrategy } from './icons'
 
-type Tab = { view: View; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }
+type Tab = { view: View; label: TKey; Icon: ComponentType<SVGProps<SVGSVGElement>> }
 const LEFT: Tab[] = [
   { view: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
   { view: 'foodlog', label: 'Food Log', Icon: IconFoodLog },
@@ -25,7 +26,7 @@ export function TabBar() {
       className={`pressable flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] ${view === v ? 'font-semibold text-text' : 'text-muted'}`}
     >
       <Icon width={24} height={24} />
-      {label}
+      {t(label)}
     </button>
   )
 
@@ -37,7 +38,7 @@ export function TabBar() {
           <button
             onClick={() => openSheet('shortcuts')}
             className="pressable grid h-[52px] w-[52px] place-items-center rounded-full bg-accent text-bg shadow-[0_6px_20px_rgb(0_0_0/0.45)]"
-            aria-label="Log"
+            aria-label={t('Log')}
           >
             <IconPlus width={28} height={28} strokeWidth={2.2} />
           </button>

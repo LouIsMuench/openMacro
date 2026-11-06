@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLang } from '../i18n'
 import { fmt0, fmt1, formatDate, formatDayLabel, kg1, parseNum, signed } from './format'
 
 describe('parseNum', () => {
@@ -24,6 +25,27 @@ describe('parseNum', () => {
     expect(parseNum('   ')).toBeNull()
     expect(parseNum('abc')).toBeNull()
     expect(parseNum('1.2.3')).toBeNull()
+  })
+})
+
+describe('German notation', () => {
+  afterEach(() => setLang('en'))
+
+  it('parses German thousands and decimals', () => {
+    expect(parseNum('1.500', 'de')).toBe(1500)
+    expect(parseNum('1.500,5', 'de')).toBe(1500.5)
+    expect(parseNum('85,5', 'de')).toBe(85.5)
+    expect(parseNum('85.5', 'de')).toBe(85.5) // a decimal point still works
+    expect(parseNum('1,500', 'de')).toBe(1.5)
+  })
+
+  it('formats numbers, dates and relative days in German', () => {
+    setLang('de')
+    expect(fmt0(2618.4)).toBe('2.618')
+    expect(fmt1(88.25)).toBe('88,3')
+    expect(kg1(86)).toBe('86,0')
+    expect(formatDate('2026-09-18', 'medium')).toBe('18. Sept. 2026')
+    expect(formatDayLabel('2026-11-05', '2026-11-05')).toBe('Heute')
   })
 })
 

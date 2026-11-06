@@ -1,3 +1,4 @@
+import { locale } from '../../i18n'
 import { useEffect, useState } from 'react'
 import { addUserPortion, correctNutrition, removeUserPortion, resetNutrition, scaledYield, scaleIngredients } from '../../lib/foodEdits'
 import { kcalFromMacros } from '../../lib/foodLog'
@@ -114,7 +115,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
         <div className="flex items-center gap-1" role="radiogroup" aria-label="Batch size">
           {FACTORS.map((f) => (
             <button key={f} role="radio" aria-checked={factor === f && !custom} onClick={() => { setFactor(f); setCustom('') }}
-              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'bg-text text-bg' : 'bg-surface-2'}`}>×{f.toLocaleString('en-US')}</button>
+              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'bg-text text-bg' : 'bg-surface-2'}`}>×{f.toLocaleString(locale())}</button>
           ))}
           <input className="field !w-14 !rounded-full !px-2 !py-1 text-center text-xs" inputMode="decimal" placeholder="×" aria-label="Custom batch size" value={custom}
             onChange={(e) => { setCustom(e.target.value); const n = parseNum(e.target.value); if (n && n > 0) setFactor(n) }} />
@@ -134,7 +135,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
           <ol className="list-decimal space-y-1 pl-5 text-[14px]">{steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
         </>
       )}
-      <button className="btn mt-3 w-full" onClick={() => setPreparing(true)}>Prepare{factor !== 1 ? ` ×${factor.toLocaleString('en-US')}` : ''}</button>
+      <button className="btn mt-3 w-full" onClick={() => setPreparing(true)}>Prepare{factor !== 1 ? ` ×${factor.toLocaleString(locale())}` : ''}</button>
       {preparing && <PrepareMode name={food.name} ingredients={ingredients.map(amount).map((a, k) => `${ingredients[k].name} – ${a}`)} steps={steps} onClose={() => setPreparing(false)} />}
     </section>
   )

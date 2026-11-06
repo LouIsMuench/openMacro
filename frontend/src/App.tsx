@@ -3,6 +3,7 @@ import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
+import { detectLang, setLang } from './i18n'
 import { useStore } from './store/useStore'
 import { useUI } from './store/useUI'
 import { Dashboard } from './views/Dashboard'
@@ -50,6 +51,9 @@ export function App() {
   const view = useUI((s) => s.view)
   const detail = useUI((s) => s.detail)
   const initialized = useStore((s) => s.initialized)
+  // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
+  const lang = useStore((s) => s.settings.language) ?? detectLang()
+  setLang(lang)
 
   // New screen → start at the top.
   // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
@@ -59,10 +63,10 @@ export function App() {
   }, [view, detail])
 
   if (!hydrated) return <Loading />
-  if (!initialized) return <Suspense fallback={<Loading />}><Onboarding /></Suspense>
+  if (!initialized) return <Suspense key={lang} fallback={<Loading />}><Onboarding /></Suspense>
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh" key={lang} lang={lang}>
       <Suspense fallback={<Loading />}>
       {detail === 'expenditure' ? <ExpenditureDetail /> : detail === 'weight' ? <WeightDetail />
         : detail === 'weights' ? <WeighInsManager /> : detail === 'nutrition' ? <NutritionManager />
