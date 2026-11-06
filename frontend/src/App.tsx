@@ -3,7 +3,9 @@ import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
-import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang } from './i18n'
+import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
+import { DetailStack } from './components/DetailStack'
+import type { Detail } from './store/useUI'
 import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
@@ -15,21 +17,40 @@ import { FoodLog } from './views/FoodLog'
 import { CheckInSheet, GoalSheet, ProgramSheet, Strategy } from './views/Strategy'
 import { setEnergyUnit } from './lib/format'
 
-// Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs).
-const ExpenditureDetail = lazy(() => import('./views/Details').then((m) => ({ default: m.ExpenditureDetail })))
-const WeightDetail = lazy(() => import('./views/Details').then((m) => ({ default: m.WeightDetail })))
-const NutrientDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.NutrientDetail })))
-const MacrosDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.MacrosDetail })))
-const StepsDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.StepsDetail })))
-const ScaleDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.ScaleDetail })))
-const GoalDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.GoalDetail })))
-const WeighInHabit = lazy(() => import('./views/Metrics').then((m) => ({ default: m.WeighInHabit })))
-const LoggingHabit = lazy(() => import('./views/Metrics').then((m) => ({ default: m.LoggingHabit })))
-const BodyPage = lazy(() => import('./views/Body').then((m) => ({ default: m.BodyPage })))
-const More = lazy(() => import('./views/More').then((m) => ({ default: m.More })))
+// Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs) and are
+// preloaded once the app is idle, so opening one does not wait for the network or disk.
+const loadDetails = () => import('./views/Details')
+const loadMetrics = () => import('./views/Metrics')
+const loadBody = () => import('./views/Body')
+const loadMore = () => import('./views/More')
+const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
+const WeightDetail = lazy(() => loadDetails().then((m) => ({ default: m.WeightDetail })))
+const NutrientDetail = lazy(() => loadMetrics().then((m) => ({ default: m.NutrientDetail })))
+const MacrosDetail = lazy(() => loadMetrics().then((m) => ({ default: m.MacrosDetail })))
+const StepsDetail = lazy(() => loadMetrics().then((m) => ({ default: m.StepsDetail })))
+const ScaleDetail = lazy(() => loadMetrics().then((m) => ({ default: m.ScaleDetail })))
+const GoalDetail = lazy(() => loadMetrics().then((m) => ({ default: m.GoalDetail })))
+const WeighInHabit = lazy(() => loadMetrics().then((m) => ({ default: m.WeighInHabit })))
+const LoggingHabit = lazy(() => loadMetrics().then((m) => ({ default: m.LoggingHabit })))
+const BodyPage = lazy(() => loadBody().then((m) => ({ default: m.BodyPage })))
+const More = lazy(() => loadMore().then((m) => ({ default: m.More })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
-const Loading = () => <div className="grid min-h-dvh place-items-center text-muted">Loading…</div>
+function preloadScreens() {
+  const run = () => void Promise.all([loadDetails(), loadMetrics(), loadBody(), loadMore()]).catch(() => {})
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
+  else setTimeout(run, 1500)
+}
+
+/** Shown only if loading takes noticeably long (a quick load never flashes a "Loading" screen). */
+function Loading() {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const id = setTimeout(() => setVisible(true), 400)
+    return () => clearTimeout(id)
+  }, [])
+  return <div className="grid min-h-dvh place-items-center text-muted">{visible ? (I18N_READY && isLangLoaded(detectLang()) ? t('Loading…') : '…') : null}</div>
+}
 
 /** Short status message; with an action (e.g. "Undo") it stays longer and the button is tappable. */
 function Toast() {
@@ -103,12 +124,15 @@ export function App() {
   const unit = useStore((s) => s.settings.energyUnit) ?? 'kcal'
   setEnergyUnit(unit)
 
-  // New screen → start at the top.
+  // New tab → start at the top (detail pages scroll in their own layer).
   // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on screen changes on purpose; the deps are the trigger, not inputs
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on tab changes on purpose; the dep is the trigger, not an input
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [view, detail])
+  }, [view])
+  useEffect(() => {
+    if (hydrated && initialized) preloadScreens()
+  }, [hydrated, initialized])
 
   if (!hydrated || !langReady) return <Loading />
   if (!initialized)
@@ -120,42 +144,18 @@ export function App() {
 
   return (
     <div className="min-h-dvh" key={`${lang}-${unit}`} lang={lang}>
-      <Suspense fallback={<Loading />}>
-        {detail === 'expenditure' ? (
-          <ExpenditureDetail />
-        ) : detail === 'weight' ? (
-          <WeightDetail />
-        ) : detail === 'weights' ? (
-          <WeighInsManager />
-        ) : detail === 'nutrition' ? (
-          <NutritionManager />
-        ) : detail === 'nutrients' ? (
-          <NutrientsPage />
-        ) : detail === 'body' ? (
-          <BodyPage />
-        ) : detail === 'nutrient' ? (
-          <NutrientDetail />
-        ) : detail === 'macros' ? (
-          <MacrosDetail />
-        ) : detail === 'steps' ? (
-          <StepsDetail />
-        ) : detail === 'scale' ? (
-          <ScaleDetail />
-        ) : detail === 'goal' ? (
-          <GoalDetail />
-        ) : detail === 'weighins' ? (
-          <WeighInHabit />
-        ) : detail === 'logging' ? (
-          <LoggingHabit />
-        ) : (
-          <>
+      <DetailStack
+        detail={detail}
+        renderDetail={(d) => <Suspense fallback={<Loading />}>{detailPage(d)}</Suspense>}
+        main={
+          <Suspense fallback={<Loading />}>
             {view === 'foodlog' && <FoodLog />}
             {view === 'dashboard' && <Dashboard />}
             {view === 'strategy' && <Strategy />}
             {view === 'more' && <More />}
-          </>
-        )}
-      </Suspense>
+          </Suspense>
+        }
+      />
       <TabBar />
       <FoodDrawer />
       <ShortcutsSheet />
@@ -172,4 +172,35 @@ export function App() {
       <Intro />
     </div>
   )
+}
+
+function detailPage(d: Exclude<Detail, null>) {
+  switch (d) {
+    case 'expenditure':
+      return <ExpenditureDetail />
+    case 'weight':
+      return <WeightDetail />
+    case 'weights':
+      return <WeighInsManager />
+    case 'nutrition':
+      return <NutritionManager />
+    case 'nutrients':
+      return <NutrientsPage />
+    case 'body':
+      return <BodyPage />
+    case 'nutrient':
+      return <NutrientDetail />
+    case 'macros':
+      return <MacrosDetail />
+    case 'steps':
+      return <StepsDetail />
+    case 'scale':
+      return <ScaleDetail />
+    case 'goal':
+      return <GoalDetail />
+    case 'weighins':
+      return <WeighInHabit />
+    case 'logging':
+      return <LoggingHabit />
+  }
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { RollingNumber } from '../components/RollingNumber'
 import { Segmented } from '../components/Segmented'
 import { todayISO } from '../lib/dates'
 import { fmt0, fmtE, formatDayLabel } from '../lib/format'
@@ -117,7 +118,9 @@ export function DailyNutrition() {
       <div className="text-right text-xs text-muted">{formatDayLabel(date, todayISO())}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <div className="text-center">
-          <div className="text-2xl font-semibold tabular-nums">{fmtE(side.v)}</div>
+          <div className="text-2xl font-semibold tabular-nums">
+            <RollingNumber value={side.v} format={fmtE} />
+          </div>
           <div className="text-xs text-muted">{side.l}</div>
         </div>
         <div className="relative h-[170px] w-[180px]">
@@ -148,7 +151,9 @@ export function DailyNutrition() {
             )}
           </svg>
           <div className="absolute inset-x-0 top-[58px] text-center">
-            <div className="text-[40px] font-bold leading-none tabular-nums">{fmtE(big.v)}</div>
+            <div className="text-[40px] font-bold leading-none tabular-nums">
+              <RollingNumber value={big.v} format={fmtE} />
+            </div>
             <div className="mt-1 text-sm text-muted">{big.l}</div>
           </div>
         </div>

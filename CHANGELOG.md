@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Design (fluid interfaces): detail pages slide in from the right and can be swiped back from anywhere outside charts, sliders and scrollers (1:1, flick decides, interruptible); screens are preloaded when the app is idle and a loading screen only appears after 400 ms (and is translated); compact buttons get a 44 px tap area; small text has slightly open tracking; calories eaten / remaining glide to new values instead of jumping.
 - No shadows or glows for now: removed the calorie-ring glow, card and tab-bar shadows (Navy), the shadows of the + button, sheets, toast, chart tooltip and dragged entry, and the focus glow (focus keeps its highlight border).
 - New macro colours in both dark themes (classic dark and Navy): protein #A7B4BA, fat #AA8BAF, kcal #72A783, carbs #6A331C; small text in the carbs brown is lifted for contrast.
 - Metric pages from the dashboard: one nutrient (protein, calories, fiber, …) with intake bars, target, reference range, today's top 3 contributors and a daily list; macros as stacked calories; steps; scale weight with every weigh-in to edit or delete; goal progress as a weekly waterfall (scale or trend weight) with target weight, duration and optimistic ETA; weigh-in and food-logging habits with streak, month calendar and a heatmap per year.

@@ -351,3 +351,30 @@
     color: color-mix(in srgb, var(--color-carbs) 45%, #ffffff);
   }
 }
+
+/*
+ * Tap targets of at least 44 × 44 px, also for compact controls: an invisible hit area around the visible shape.
+ * The control looks the same; a finger that lands just beside it still hits.
+ */
+@utility hit-44 {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Small text reads cramped in DM Sans at 10–12 px: open the tracking a little (large text stays tight, see h1). */
+@layer base {
+  .text-xs,
+  .text-\[10px\],
+  .text-\[11px\],
+  .text-\[12px\] {
+    letter-spacing: 0.012em;
+  }
+}

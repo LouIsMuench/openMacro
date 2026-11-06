@@ -906,3 +906,25 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
   await page.locator('svg[aria-label="Goal progress by week"]').click({ position: { x: 120, y: 200 } })
   await expect(page.getByTestId('waterfall-tip')).toContainText(/Week \d+/)
 })
+
+test.describe('motion', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('detail pages slide in and can be swiped back (touch, from anywhere outside charts)', async ({ page }) => {
+    await seed(page)
+    await tab(page, 'Dashboard')
+    await page.getByRole('button', { name: /^Expenditure Last 7 days/ }).click()
+    await expect(page.getByTestId('detail-layer').locator('header h1')).toHaveText('Expenditure')
+    // Settled: only the page is mounted (the screen below is not kept as a hidden second page)
+    await expect(page.locator('header h1')).toHaveCount(1)
+    const box = (await page.getByTestId('detail-layer').locator('main').boundingBox())!
+    const y = box.y + 40 // the average / difference header, not the chart
+    const cdp = await page.context().newCDPSession(page)
+    const pt = (x: number) => [{ x, y, id: 1 }]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(40) })
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(40 + i * 30) })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.getByTestId('detail-layer')).toHaveCount(0)
+    await expect(page.locator('header h1')).toHaveText('DASHBOARD')
+  })
+})

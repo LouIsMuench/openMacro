@@ -226,7 +226,11 @@ export function Sheet({
         <div className="touch-none select-none" {...grab}>
           <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-text/25" aria-hidden />
           <div className="flex items-center gap-2 px-3 py-2.5">
-            <button onClick={() => dismiss()} className="pressable grid h-9 w-9 place-items-center rounded-full bg-text/8 text-text" aria-label={t('Close')}>
+            <button
+              onClick={() => dismiss()}
+              className="pressable hit-44 grid h-9 w-9 place-items-center rounded-full bg-text/8 text-text"
+              aria-label={t('Close')}
+            >
               <IconClose width={20} height={20} />
             </button>
             <div className="min-w-0 flex-1 text-center text-[17px] font-semibold tracking-[-0.01em]">{title}</div>

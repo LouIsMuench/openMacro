@@ -22,10 +22,20 @@ export function OperatorKeys({ value, onChange, input }: { value: string; onChan
   }
   return (
     <span className="flex shrink-0 gap-1">
-      <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-base" aria-label={t('Multiply')} onClick={() => add('×')}>
+      <button
+        type="button"
+        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-base"
+        aria-label={t('Multiply')}
+        onClick={() => add('×')}
+      >
         ×
       </button>
-      <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-base" aria-label={t('Divide')} onClick={() => add('÷')}>
+      <button
+        type="button"
+        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-base"
+        aria-label={t('Divide')}
+        onClick={() => add('÷')}
+      >
         ÷
       </button>
     </span>

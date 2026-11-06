@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { RollingNumber } from '../components/RollingNumber'
 import {
   IconBarcode,
   IconCalendar,
@@ -105,12 +106,12 @@ function MacroSummary({ totals, mode, date }: { totals: MacroTotals; mode: 'eate
               <span className="text-muted">{label}</span>
               {mode === 'eaten' ? (
                 <span className="truncate">
-                  {key === 'calories' ? plainE(totals[key]) : plain(totals[key])}
+                  <RollingNumber value={totals[key]} format={key === 'calories' ? plainE : plain} />
                   <span className="font-normal text-muted"> / {key === 'calories' ? plainE(target) : plain(target)}</span>
                 </span>
               ) : (
                 <span className="truncate">
-                  {(key === 'calories' ? plainE : plain)(p.over > 0 ? -p.over : p.remaining)}
+                  <RollingNumber value={p.over > 0 ? -p.over : p.remaining} format={key === 'calories' ? plainE : plain} />
                   <span className="font-normal text-muted"> {t('left')}</span>
                 </span>
               )}
@@ -246,7 +247,7 @@ function EntryCard({
         </div>
         {!selecting && (
           <button
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"
+            className="hit-44 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"
             aria-label={t('Edit {name}', { name: e.foodName })}
             onClick={(ev) => {
               ev.stopPropagation()
@@ -458,7 +459,7 @@ export function FoodLog() {
                       {hourToTime(h)}
                     </button>
                     <button
-                      className="grid h-8 w-8 place-items-center rounded-full bg-surface-2"
+                      className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2"
                       onClick={() => openDrawer(h)}
                       aria-label={t('Log food at {time}', { time: hourToTime(h) })}
                     >

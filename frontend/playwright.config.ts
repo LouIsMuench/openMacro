@@ -19,6 +19,8 @@ export default defineConfig({
     locale: 'en-US',
     // The app follows the system theme; tests (and screenshot baselines) use dark unless a test sets light.
     colorScheme: 'dark',
+    // Content checks don't wait for page slides; tests that are about motion opt back in (test.use).
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
