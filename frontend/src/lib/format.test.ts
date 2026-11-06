@@ -106,3 +106,23 @@ describe('energy unit', () => {
     expect(t('Log {n} {unit}', { n: 5 })).toBe('Log 5 kJ')
   })
 })
+
+describe('amounts with × and ÷', () => {
+  it('evaluates simple products and quotients left to right', () => {
+    expect(parseNum('150/2')).toBe(75)
+    expect(parseNum('2*80')).toBe(160)
+    expect(parseNum('3 × 1.5')).toBe(4.5)
+    expect(parseNum('500 ÷ 4')).toBe(125)
+    expect(parseNum('400/3')).toBe(133.333)
+    expect(parseNum('2x37.5')).toBe(75)
+    expect(parseNum('3 × 1,5', 'de')).toBe(4.5)
+    expect(parseNum('1.000 / 4', 'de')).toBe(250)
+    expect(parseNum('2*80/4')).toBe(40)
+  })
+  it('rejects malformed input and division by zero', () => {
+    expect(parseNum('5/')).toBeNull()
+    expect(parseNum('*3')).toBeNull()
+    expect(parseNum('5/0')).toBeNull()
+    expect(parseNum('abc*2')).toBeNull()
+  })
+})

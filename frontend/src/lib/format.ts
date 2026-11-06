@@ -7,6 +7,28 @@ import type { ISODate } from './types'
  * Empty / invalid → null.
  */
 export function parseNum(s: string, lang = getLang()): number | null {
+  // Simple arithmetic for amounts: "150/2", "2*80", "3 × 1,5", "500 ÷ 4" (left to right).
+  if (/[*×x/÷:]/i.test(s) && /\d/.test(s)) return evalProduct(s, lang)
+  return parseSingle(s, lang)
+}
+
+/** `a × b ÷ c …` evaluated left to right; null for anything malformed or a division by zero. */
+function evalProduct(s: string, lang: string): number | null {
+  const tokens = s.replace(/\s/g, '').split(/([*×xX/÷:])/)
+  let acc = parseSingle(tokens[0] ?? '', lang)
+  for (let i = 1; i < tokens.length; i += 2) {
+    const n = parseSingle(tokens[i + 1] ?? '', lang)
+    if (acc == null || n == null) return null
+    const op = tokens[i]
+    if (op === '/' || op === '÷' || op === ':') {
+      if (n === 0) return null
+      acc /= n
+    } else acc *= n
+  }
+  return acc != null && Number.isFinite(acc) ? Math.round(acc * 1000) / 1000 : null
+}
+
+function parseSingle(s: string, lang: string): number | null {
   let v = s.trim().replace(/\s/g, '')
   if (!v) return null
   const [group, decimal] = lang === 'de' ? ['.', ','] : [',', '.']

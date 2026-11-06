@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { nutrientsForGrams, portionLabel, portionsFor, sumNutrients } from '../../lib/foodLog'
 import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import type { PlateItem } from '../../store/useUI'
 import { IconTrash } from '../icons'
 import { t, tn } from '../../i18n'
+import { OperatorKeys, resolveExpression } from './OperatorKeys'
 
 export const plateGrams = (i: PlateItem) => (parseNum(i.amount) ?? 0) * i.portion.grams
 
@@ -17,23 +18,30 @@ export function AmountInput({
   portion,
   onChange,
   label,
+  ops = false,
 }: {
   food: Pick<FoodItem, 'portions' | 'defaultServing'>
   amount: string
   portion: Portion
   onChange(amount: string, portion: Portion): void
   label: string
+  /** Show × / ÷ keys (where there is room). Typed calculations work everywhere. */
+  ops?: boolean
 }) {
   const options = portionsFor(food)
+  const input = useRef<HTMLInputElement>(null)
   return (
-    <div className="flex min-w-0 items-center gap-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
       <input
-        className="field !w-16 shrink-0 !px-2 !py-1.5 text-right tabular-nums"
+        ref={input}
+        className={`field shrink-0 !px-2 !py-1.5 text-right tabular-nums ${ops ? '!w-24' : '!w-16'}`}
         inputMode="decimal"
         value={amount}
         aria-label={t('Amount {name}', { name: label })}
         onChange={(e) => onChange(e.target.value, portion)}
+        onBlur={() => onChange(resolveExpression(amount), portion)}
       />
+      {ops && <OperatorKeys value={amount} onChange={(v) => onChange(v, portion)} input={input} />}
       {options.length > 1 ? (
         <select
           className="min-w-0 max-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-1.5 py-1.5 text-xs"

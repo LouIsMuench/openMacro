@@ -10,7 +10,9 @@ const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.ts'], { que
 describe('Capacitor plugin objects', () => {
   it('are never returned from an async function or a .then() callback', () => {
     const bad = Object.entries(sources).flatMap(([file, src]) =>
-      [...src.matchAll(/async\s*\([^)]*\)\s*=>\s*\(await import\('@[^']+'\)\)\.[A-Z]\w*\s*(?:$|\n|;)|\.then\(\(\w+\)\s*=>\s*\w+\.[A-Z]\w*\)/gm)].map((m) => `${file}: ${m[0].trim()}`),
+      [...src.matchAll(/async\s*\([^)]*\)\s*=>\s*\(await import\('@[^']+'\)\)\.[A-Z]\w*\s*(?:$|\n|;)|\.then\(\(\w+\)\s*=>\s*\w+\.[A-Z]\w*\)/gm)].map(
+        (m) => `${file}: ${m[0].trim()}`,
+      ),
     )
     expect(bad).toEqual([])
   })

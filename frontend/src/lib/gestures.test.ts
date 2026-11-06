@@ -33,3 +33,13 @@ describe('swipe gestures', () => {
     expect(swipeRelease(110, 0, 300)).toBe('copy')
   })
 })
+
+describe('day swipe', () => {
+  it('clear horizontal swipes change the day, vertical scrolling and short moves do not', async () => {
+    const { daySwipe } = await import('./gestures')
+    expect(daySwipe(-120, 10)).toBe(1)
+    expect(daySwipe(120, -20)).toBe(-1)
+    expect(daySwipe(-50, 0)).toBe(0)
+    expect(daySwipe(-100, 90)).toBe(0)
+  })
+})

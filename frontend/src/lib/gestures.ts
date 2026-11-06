@@ -39,3 +39,12 @@ export function swipeOffset(dx: number, width: number): number {
   if (Math.abs(dx) <= limit) return dx
   return Math.sign(dx) * (limit + rubberband(Math.abs(dx) - limit, width))
 }
+
+/**
+ * Horizontal swipe across the food log (not on an entry): next / previous day. A clearly horizontal move of at
+ * least `threshold` px; left = next day (+1), right = previous day (−1), otherwise 0.
+ */
+export function daySwipe(dx: number, dy: number, threshold = 70): -1 | 0 | 1 {
+  if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.5) return 0
+  return dx < 0 ? 1 : -1
+}

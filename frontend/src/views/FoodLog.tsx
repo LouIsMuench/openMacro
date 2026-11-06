@@ -30,6 +30,7 @@ import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import { t, tn } from '../i18n'
+import { daySwipe } from '../lib/gestures'
 
 const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
 /** Compact numbers without thousands separator, like the reference header ("1722 / 1514"). */
@@ -187,7 +188,7 @@ function EntryCard({
   }
   const g = entryGrams(e)
   return (
-    <li className="relative overflow-hidden rounded-2xl">
+    <li className="relative overflow-hidden rounded-2xl" data-entry>
       {swipe.direction && (
         <div
           aria-hidden
@@ -314,6 +315,29 @@ function Badge({ v, l }: { v: number; l: ReactNode }) {
   )
 }
 
+/**
+ * Swipe across the log (outside entry cards, which have their own swipe actions): previous / next day.
+ * Off while selecting entries or dragging one.
+ */
+function useDaySwipe(disabled: boolean) {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  return {
+    onTouchStart: (e: TouchEvent) => {
+      const onEntry = (e.target as HTMLElement).closest?.('[data-entry]')
+      start.current = disabled || onEntry || e.touches.length !== 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    },
+    onTouchEnd: (e: TouchEvent) => {
+      const s = start.current
+      start.current = null
+      if (!s) return
+      const step = daySwipe(e.changedTouches[0].clientX - s.x, e.changedTouches[0].clientY - s.y)
+      if (!step) return
+      const { selectedDate, selectDate } = useUI.getState()
+      selectDate(addDays(selectedDate, step))
+    },
+  }
+}
+
 function useWeekSwipe() {
   const start = useRef<{ x: number; y: number } | null>(null)
   return {
@@ -352,6 +376,7 @@ export function FoodLog() {
     undoable(t('Moved to {time}', { time: hourToTime(hour) }), () => moveFoodLogs([id], date, hourToTime(hour)))
   })
   const dragged = drag ? logs.find((l) => l.id === drag.id) : undefined
+  const daySwipeHandlers = useDaySwipe(selection != null || !!drag)
 
   const byHour = useMemo(() => groupByHour(logs), [logs])
   const hours = useMemo(() => [...[...byHour.keys()].filter((h) => h < 6).sort((a, b) => a - b), ...DAY_HOURS], [byHour])
@@ -424,7 +449,7 @@ export function FoodLog() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl pb-44">
+      <main className="mx-auto max-w-xl pb-44" {...daySwipeHandlers}>
         {clipboard && (
           <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
             <span className="truncate">

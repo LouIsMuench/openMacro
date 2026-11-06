@@ -407,6 +407,7 @@ export function EntrySheet() {
                   amount={qty}
                   portion={portion}
                   label={entry.foodName}
+                  ops
                   onChange={(a, p) => {
                     setQty(a)
                     setPortion(p)

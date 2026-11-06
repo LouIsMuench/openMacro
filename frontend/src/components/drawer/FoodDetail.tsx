@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type SVGProps } from 'react'
+import { useRef, useState, type ComponentType, type SVGProps } from 'react'
 import { calorieShares, foodAtGrams, portionLabel, portionsFor, quickAmounts } from '../../lib/foodLog'
 import { eu, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
@@ -8,6 +8,7 @@ import { IconBack, IconPencil, IconRuler } from '../icons'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
+import { ExpressionResult, OperatorKeys, resolveExpression } from './OperatorKeys'
 
 /** Small progress ring: share of a daily target this food uses (neutral colours, may exceed 100 %). */
 function ImpactRing({ label, fraction, color }: { label: string; fraction: number; color: string }) {
@@ -93,6 +94,7 @@ export function FoodDetail({
   const targets = useDayTargets(selectedDate)
   const eaten = useDayTotals(selectedDate)
   const [amount, setAmount] = useState(String(initial.amount))
+  const amountInput = useRef<HTMLInputElement>(null)
   const [portion, setPortion] = useState(initial.portion)
   const qty = parseNum(amount) ?? 0
   const grams = qty * portion.grams
@@ -175,14 +177,20 @@ export function FoodDetail({
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
         <label className="flex items-center rounded-xl border border-text/80 bg-surface-2 px-3">
           <input
+            ref={amountInput}
             className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
             inputMode="decimal"
             value={amount}
             aria-label={t('Amount')}
             onChange={(e) => setAmount(e.target.value)}
             onFocus={(e) => e.target.select()}
+            onBlur={() => setAmount(resolveExpression(amount))}
           />
-          <span className="text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
+          <ExpressionResult value={amount} />
+          <span className="ml-2 text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
+          <span className="ml-2">
+            <OperatorKeys value={amount} onChange={setAmount} input={amountInput} />
+          </span>
         </label>
         <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Common sizes')}>
           {quickAmounts(portion.label).map((q) => (

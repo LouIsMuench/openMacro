@@ -930,4 +930,8 @@ export const de = {
 
   // ---- energy unit
   'Energy unit': 'Energieeinheit',
+
+  // ---- operators
+  Multiply: 'Multiplizieren',
+  Divide: 'Teilen',
 } as const satisfies Record<string, string>
