@@ -587,3 +587,30 @@ test('own units, nutrition corrections with reset, and the food manager', async 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('button', { name: 'Delete Milch 1,5 %' })).toBeVisible()
 })
+
+test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Strategy')
+  await page.getByRole('button', { name: 'Edit Program' }).click()
+  const dlg = page.getByRole('dialog')
+  const dist = dlg.getByRole('region', { name: 'Calorie distribution' })
+  await dist.getByRole('button', { name: 'Sat' }).click()
+  await dist.getByRole('button', { name: 'Sun' }).click()
+  await expect(dist.getByText('Higher days', { exact: true })).toBeVisible()
+  await expect(dist.getByText(/Other days: −120 kcal each/)).toBeVisible()
+  await dlg.getByRole('button', { name: 'Continue to check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Run check-in' }).click()
+  // Strategy bars: weekend 300 kcal above the weekdays' 120 below
+  const bars = page.locator('main .grid-cols-7').first()
+  const kcal = await bars.locator('.bg-kcal').allInnerTexts()
+  const n = kcal.map((v) => Number(v.replace(/\D/g, '')))
+  expect(n[5] - n[0]).toBe(420)
+  expect(n.reduce((a, b) => a + b, 0)).toBe(7 * (n[0] + 120)) // weekly total = 7 × the uniform target
+
+  // Diet break
+  await page.getByLabel('Diet break length').selectOption('2')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')
+  await page.getByTestId('diet-break').getByRole('button', { name: 'End' }).click()
+  await expect(page.getByTestId('diet-break')).toHaveCount(0)
+})

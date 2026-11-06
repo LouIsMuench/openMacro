@@ -6,12 +6,14 @@ import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { computeCoachedTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
-import { fmt0, fmt1, formatDate, parseNum } from '../lib/format'
+import { fmt0, fmt1, formatDate, parseNum, signed } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { Segmented } from '../components/Segmented'
+import { distributeWeekly, highDayOffsets, UNIFORM } from '../lib/program'
+import type { MacroTargets } from '../lib/coachedProgram'
 
 // Monday-based week letters in the app language (2026-11-02 is a Monday).
 const weekdays = () => Array.from({ length: 7 }, (_, i) => formatDate(`2026-11-0${2 + i}`, 'dayLetter'))
@@ -20,14 +22,23 @@ const TYPE_LABEL: Record<GoalType, TKey> = { cut: 'Lose', maintain: 'Maintain', 
 const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`
 
 function CheckInRing({ daysLeft }: { daysLeft: number }) {
-  const r = 92, c = 2 * Math.PI * r
+  const r = 92,
+    c = 2 * Math.PI * r
   const frac = (7 - daysLeft) / 7
   return (
     <div className="relative mx-auto h-[220px] w-[220px]">
       <svg width="220" height="220" viewBox="0 0 220 220" className="-rotate-90">
         <circle cx="110" cy="110" r={r} fill="none" stroke="var(--color-surface-3)" strokeWidth="8" />
-        <circle cx="110" cy="110" r={r} fill="none" stroke="var(--color-carbs)" strokeWidth="8" strokeLinecap="round"
-          strokeDasharray={`${c * Math.max(0.02, frac)} ${c}`} />
+        <circle
+          cx="110"
+          cy="110"
+          r={r}
+          fill="none"
+          stroke="var(--color-carbs)"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={`${c * Math.max(0.02, frac)} ${c}`}
+        />
         <circle cx="110" cy="110" r={r - 14} fill="none" stroke="var(--color-text)" strokeWidth="5" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -37,42 +48,85 @@ function CheckInRing({ daysLeft }: { daysLeft: number }) {
             <div className="mt-1 text-sm">{t('until check-in')}</div>
           </>
         ) : (
-          <><div className="text-[26px] font-black leading-none">{t('CHECK-IN')}</div><div className="mt-1 text-sm">{t('is due')}</div></>
+          <>
+            <div className="text-[26px] font-black leading-none">{t('CHECK-IN')}</div>
+            <div className="mt-1 text-sm">{t('is due')}</div>
+          </>
         )}
       </div>
     </div>
   )
 }
 
-function ProgramBars({ kcal, p, f, c }: { kcal: number; p: number; f: number; c: number }) {
-  const total = Math.max(1, 4 * p + 9 * f + 4 * c)
+function ProgramBars({ days }: { days: MacroTargets[] }) {
+  const total = Math.max(1, ...days.map((d) => 4 * d.proteinG + 9 * d.fatG + 4 * d.carbsG))
   const h = (k: number) => `${Math.max(16, (k / total) * 190)}px`
   return (
     <div className="grid grid-cols-7 gap-1.5">
-      {weekdays().map((d, i) => (
-        <div key={i} className="flex flex-col items-stretch gap-1 text-center text-[11px] font-semibold text-ink">
-          <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums">{Math.round(kcal)}</span>
-          <span className="grid place-items-center rounded-md bg-protein" style={{ height: h(4 * p) }}>{p} {t('P')}</span>
-          <span className="grid place-items-center rounded-md bg-fat" style={{ height: h(9 * f) }}>{f} {t('F')}</span>
-          <span className="grid place-items-center rounded-md bg-carbs" style={{ height: h(4 * c) }}>{c} {t('C')}</span>
-          <span className="mt-1 text-sm font-medium text-text">{d}</span>
-        </div>
-      ))}
+      {weekdays().map((d, i) => {
+        const { kcal, proteinG: p, fatG: f, carbsG: c } = days[i]
+        return (
+          <div key={i} className="flex flex-col items-stretch justify-end gap-1 text-center text-[11px] font-semibold text-ink">
+            <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums">{Math.round(kcal)}</span>
+            <span className="grid place-items-center rounded-md bg-protein" style={{ height: h(4 * p) }}>
+              {p} {t('P')}
+            </span>
+            <span className="grid place-items-center rounded-md bg-fat" style={{ height: h(9 * f) }}>
+              {f} {t('F')}
+            </span>
+            <span className="grid place-items-center rounded-md bg-carbs" style={{ height: h(4 * c) }}>
+              {c} {t('C')}
+            </span>
+            <span className="mt-1 text-sm font-medium text-text">{d}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
 function PillButton({ children, onClick }: { children: ReactNode; onClick(): void }) {
-  return <button onClick={onClick} className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-3.5 py-2 text-sm active:bg-surface-3">{children}</button>
+  return (
+    <button onClick={onClick} className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-3.5 py-2 text-sm active:bg-surface-3">
+      {children}
+    </button>
+  )
 }
 
-function Slider({ label, value, display, min, max, step, onChange, hint }: {
-  label: string; value: number; display: ReactNode; min: number; max: number; step: number; onChange(v: number): void; hint?: string
+function Slider({
+  label,
+  value,
+  display,
+  min,
+  max,
+  step,
+  onChange,
+  hint,
+}: {
+  label: string
+  value: number
+  display: ReactNode
+  min: number
+  max: number
+  step: number
+  onChange(v: number): void
+  hint?: string
 }) {
   return (
     <label className="block">
-      <div className="mb-1 flex items-baseline justify-between text-[15px]"><span>{label}</span><span className="font-semibold tabular-nums">{display}</span></div>
-      <input type="range" className="w-full accent-[var(--color-carbs)]" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <div className="mb-1 flex items-baseline justify-between text-[15px]">
+        <span>{label}</span>
+        <span className="font-semibold tabular-nums">{display}</span>
+      </div>
+      <input
+        type="range"
+        className="w-full accent-[var(--color-carbs)]"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
       {hint && <p className="text-xs text-muted">{hint}</p>}
     </label>
   )
@@ -119,25 +173,58 @@ export function GoalSheet() {
     <Sheet open={open} onClose={() => openSheet(null)} title={mode === 'new' ? t('New Goal') : t('Edit Goal')} size="auto">
       <div className="space-y-5 p-5">
         {current && (
-          <Segmented label={t('Goal')} className="mx-auto" value={mode} onChange={setMode} options={[['edit', t('Edit current')], ['new', t('New goal')]]} />
+          <Segmented
+            label={t('Goal')}
+            className="mx-auto"
+            value={mode}
+            onChange={setMode}
+            options={[
+              ['edit', t('Edit current')],
+              ['new', t('New goal')],
+            ]}
+          />
         )}
         <div className="grid grid-cols-3 gap-2">
           {(Object.keys(GOALS) as GoalType[]).map((g) => (
-            <button key={g} onClick={() => { setType(g); setRate(GOALS[g].default) }}
-              className={`rounded-2xl py-3 text-[15px] font-medium ${type === g ? 'bg-text text-bg' : 'bg-surface-2'}`}>{t(TYPE_LABEL[g])}</button>
+            <button
+              key={g}
+              onClick={() => {
+                setType(g)
+                setRate(GOALS[g].default)
+              }}
+              className={`rounded-2xl py-3 text-[15px] font-medium ${type === g ? 'bg-text text-bg' : 'bg-surface-2'}`}
+            >
+              {t(TYPE_LABEL[g])}
+            </button>
           ))}
         </div>
         {type !== 'maintain' && (
           <>
-            <Slider label={t('Rate')} value={rate} min={GOALS[type].min} max={GOALS[type].max} step={GOALS[type].step}
+            <Slider
+              label={t('Rate')}
+              value={rate}
+              min={GOALS[type].min}
+              max={GOALS[type].max}
+              step={GOALS[type].step}
               onChange={(v) => setRate(clampGoalRate(type, v))}
-              display={<>{pct(rate)}<span className="text-xs font-normal text-muted"> {t('/week')}</span></>}
-              hint={kgWeek != null ? t('≈ {kg} kg per week', { kg: `${kgWeek > 0 ? '+' : ''}${fmt1(kgWeek)}` }) : undefined} />
+              display={
+                <>
+                  {pct(rate)}
+                  <span className="text-xs font-normal text-muted"> {t('/week')}</span>
+                </>
+              }
+              hint={kgWeek != null ? t('≈ {kg} kg per week', { kg: `${kgWeek > 0 ? '+' : ''}${fmt1(kgWeek)}` }) : undefined}
+            />
             <label className="block rounded-2xl bg-surface-2 p-4">
               <span className="text-sm text-muted">{t('Goal weight')}</span>
               <div className="flex items-baseline gap-2">
-                <input className="w-full bg-transparent text-3xl font-semibold tabular-nums outline-none" inputMode="decimal" placeholder="–"
-                  value={goalWeight} onChange={(e) => setGoalWeight(e.target.value)} />
+                <input
+                  className="w-full bg-transparent text-3xl font-semibold tabular-nums outline-none"
+                  inputMode="decimal"
+                  placeholder="–"
+                  value={goalWeight}
+                  onChange={(e) => setGoalWeight(e.target.value)}
+                />
                 <span className="text-muted">kg</span>
               </div>
               {weeksToGoal != null && weeksToGoal > 0 && (
@@ -163,15 +250,43 @@ export function ProgramSheet() {
   return (
     <Sheet open={open} onClose={() => openSheet(null)} title={t('Program')} size="auto">
       <div className="space-y-6 p-5">
-        <p className="text-sm text-muted">{t('Coached program – same targets on all 7 days. Changes apply at the next check-in.')}</p>
-        <Slider label={t('Protein')} value={settings.proteinGPerKg} min={1.2} max={3.3} step={0.1}
+        <p className="text-sm text-muted">
+          {settings.program
+            ? t('Custom program – more calories on some days, the same weekly total. Changes apply at the next check-in.')
+            : t('Coached program – same targets on all 7 days. Changes apply at the next check-in.')}
+        </p>
+        <WeekDistribution />
+        <Slider
+          label={t('Protein')}
+          value={settings.proteinGPerKg}
+          min={1.2}
+          max={3.3}
+          step={0.1}
           onChange={(v) => updateSettings({ proteinGPerKg: Math.round(v * 10) / 10 })}
-          display={<>{settings.proteinGPerKg.toLocaleString(locale())} <span className="text-xs font-normal text-muted">{t('g/kg trend')}</span></>} hint={t('Default 2.2 g/kg')} />
-        <Slider label={t('Fat share')} value={settings.fatCalorieShare} min={0.15} max={0.45} step={0.01}
+          display={
+            <>
+              {settings.proteinGPerKg.toLocaleString(locale())} <span className="text-xs font-normal text-muted">{t('g/kg trend')}</span>
+            </>
+          }
+          hint={t('Default 2.2 g/kg')}
+        />
+        <Slider
+          label={t('Fat share')}
+          value={settings.fatCalorieShare}
+          min={0.15}
+          max={0.45}
+          step={0.01}
           onChange={(v) => updateSettings({ fatCalorieShare: Math.round(v * 100) / 100 })}
-          display={<>{Math.round(settings.fatCalorieShare * 100)} <span className="text-xs font-normal text-muted">{t('% of kcal')}</span></>}
-          hint={t('At least 0.7 g/kg. Remainder → carbs.')} />
-        <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => openSheet('checkin')}>{t('Continue to check-in')}</button>
+          display={
+            <>
+              {Math.round(settings.fatCalorieShare * 100)} <span className="text-xs font-normal text-muted">{t('% of kcal')}</span>
+            </>
+          }
+          hint={t('At least 0.7 g/kg. Remainder → carbs.')}
+        />
+        <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => openSheet('checkin')}>
+          {t('Continue to check-in')}
+        </button>
       </div>
     </Sheet>
   )
@@ -185,23 +300,46 @@ export function CheckInSheet() {
   const basis = useBasis()
   const { checkIn } = useStore.getState()
   const { openSheet, showToast } = useUI.getState()
-  const next = basis && computeCoachedTargets({
-    currentBaseTdee: basis.tdee, currentTrendWeight: basis.trendWeight, goalRatePctPerWeek: settings.goalRatePctPerWeek,
-    proteinGPerKg: settings.proteinGPerKg, fatCalorieShare: settings.fatCalorieShare,
-  })
-  const why = next && basis ? describeCheckIn(explainCheckIn(
-    targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
-    { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: settings.goalRatePctPerWeek },
-  )) : null
-  const rows = [['kcal', 'kcal', 'text-kcal'], [t('Protein'), 'proteinG', 'text-protein'], [t('Fat'), 'fatG', 'text-fat'], [t('Carbs'), 'carbsG', 'text-carbs']] as const
+  const next =
+    basis &&
+    computeCoachedTargets({
+      currentBaseTdee: basis.tdee,
+      currentTrendWeight: basis.trendWeight,
+      goalRatePctPerWeek: settings.goalRatePctPerWeek,
+      proteinGPerKg: settings.proteinGPerKg,
+      fatCalorieShare: settings.fatCalorieShare,
+    })
+  const why =
+    next && basis
+      ? describeCheckIn(
+          explainCheckIn(
+            targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
+            { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: settings.goalRatePctPerWeek },
+          ),
+        )
+      : null
+  const rows = [
+    ['kcal', 'kcal', 'text-kcal'],
+    [t('Protein'), 'proteinG', 'text-protein'],
+    [t('Fat'), 'fatG', 'text-fat'],
+    [t('Carbs'), 'carbsG', 'text-carbs'],
+  ] as const
   return (
     <Sheet open={open} onClose={() => openSheet(null)} title={t('Check-In')} size="auto">
       <div className="space-y-4 p-5">
         {basis && next ? (
           <>
-            <p className="text-center text-sm text-muted">{t('Based on: {tdee} kcal expenditure · {kg} kg trend · {rate}/week', { tdee: fmt0(basis.tdee), kg: fmt1(basis.trendWeight), rate: pct(settings.goalRatePctPerWeek) })}</p>
+            <p className="text-center text-sm text-muted">
+              {t('Based on: {tdee} kcal expenditure · {kg} kg trend · {rate}/week', {
+                tdee: fmt0(basis.tdee),
+                kg: fmt1(basis.trendWeight),
+                rate: pct(settings.goalRatePctPerWeek),
+              })}
+            </p>
             <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-2 rounded-2xl bg-surface-2 p-4 text-[15px] tabular-nums">
-              <span /><span className="text-xs text-muted">{t('Current')}</span><span className="text-xs text-muted">{t('New')}</span>
+              <span />
+              <span className="text-xs text-muted">{t('Current')}</span>
+              <span className="text-xs text-muted">{t('New')}</span>
               {rows.map(([label, key, color]) => (
                 <div key={key} className="contents">
                   <span className={color}>{label}</span>
@@ -210,8 +348,19 @@ export function CheckInSheet() {
                 </div>
               ))}
             </div>
-            {why && <p className="text-center text-sm" data-testid="checkin-why">{why}</p>}
-            <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => { checkIn(todayISO()); showToast(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`); openSheet(null) }}>
+            {why && (
+              <p className="text-center text-sm" data-testid="checkin-why">
+                {why}
+              </p>
+            )}
+            <button
+              className="btn btn-primary w-full !rounded-full !py-3 text-base"
+              onClick={() => {
+                checkIn(todayISO())
+                showToast(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`)
+                openSheet(null)
+              }}
+            >
               {t('Run check-in')}
             </button>
           </>
@@ -224,6 +373,7 @@ export function CheckInSheet() {
 }
 
 export function Strategy() {
+  const settings = useStore((s) => s.settings)
   const stored = useStore((s) => s.targets)
   const goals = useStore((s) => s.goals)
   const checkIns = useStore((s) => s.checkIns)
@@ -248,34 +398,81 @@ export function Strategy() {
       <main className="mx-auto max-w-xl px-4">
         <CheckInRing daysLeft={daysLeft} />
         <div className="mt-2 flex justify-center gap-6">
-          <button className="flex items-center gap-1.5 text-[15px]" onClick={() => openSheet('goal')}><IconTarget width={20} height={20} className="text-carbs" />{t('Goal')}</button>
-          <button className="flex items-center gap-1.5 text-[15px]" onClick={() => openSheet('checkin')}><IconCalendar width={20} height={20} />{t('Check-In')}</button>
+          <button className="flex items-center gap-1.5 text-[15px]" onClick={() => openSheet('goal')}>
+            <IconTarget width={20} height={20} className="text-carbs" />
+            {t('Goal')}
+          </button>
+          <button className="flex items-center gap-1.5 text-[15px]" onClick={() => openSheet('checkin')}>
+            <IconCalendar width={20} height={20} />
+            {t('Check-In')}
+          </button>
         </div>
 
         <h2 className="mb-3 mt-8 text-[22px] font-semibold">{t('Active')}</h2>
         <section className="rounded-2xl bg-surface p-4">
           <div className="text-lg font-semibold">{t('Coached Program')}</div>
-          <div className="mb-3 text-sm text-muted">{stored ? `${formatDate(stored.setOn, 'short')} – ${t('Now')}` : t('No check-in yet – provisional targets')}</div>
-          {targets ? <ProgramBars kcal={targets.kcal} p={targets.proteinG} f={targets.fatG} c={targets.carbsG} /> : <p className="text-sm text-muted">{t('No data yet.')}</p>}
+          <div className="mb-3 text-sm text-muted">
+            {stored ? `${formatDate(stored.setOn, 'short')} – ${t('Now')}` : t('No check-in yet – provisional targets')}
+          </div>
+          {targets ? (
+            <ProgramBars days={distributeWeekly(targets, settings.program ? highDayOffsets(settings.program.highDays, settings.program.extraKcal) : UNIFORM)} />
+          ) : (
+            <p className="text-sm text-muted">{t('No data yet.')}</p>
+          )}
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
-            <PillButton onClick={() => openSheet('checkin')}><IconPlus width={16} height={16} />{t('New Program')}</PillButton>
-            <PillButton onClick={() => openSheet('program')}><IconPencil width={15} height={15} />{t('Edit Program')}</PillButton>
+            <PillButton onClick={() => openSheet('checkin')}>
+              <IconPlus width={16} height={16} />
+              {t('New Program')}
+            </PillButton>
+            <PillButton onClick={() => openSheet('program')}>
+              <IconPencil width={15} height={15} />
+              {t('Edit Program')}
+            </PillButton>
           </div>
         </section>
 
         {current && (
           <section className="mt-3 rounded-2xl bg-surface p-4">
             <div className="text-lg font-semibold">{t(GOAL_LABEL[type])}</div>
-            <div className="mb-3 text-sm text-muted">{formatDate(current.start, 'short')} – {t('Now')}</div>
-            <div className="grid grid-cols-3 gap-2 tabular-nums">
-              <div><div className="text-2xl font-semibold">{current.goalWeight != null ? fmt1(current.goalWeight) : '–'}<span className="text-sm font-normal"> kg</span></div><div className="text-xs text-muted">{t('Goal weight')}</div></div>
-              <div><div className="text-2xl font-semibold">{kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${kgWeek.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}<span className="text-sm font-normal"> kg</span></div><div className="text-xs text-muted">{t('Rate / week')}</div></div>
-              <div><div className="text-2xl font-semibold">{pct(current.rate)}</div><div className="text-xs text-muted">{t('Rate / week')}</div></div>
+            <div className="mb-3 text-sm text-muted">
+              {formatDate(current.start, 'short')} – {t('Now')}
             </div>
-            {goalDate && <p className="mt-3 text-sm" data-testid="goal-date">{goalDate}{projection?.projection.status === 'on-track' ? ` · ${t('{n} weeks at this rate', { n: Math.ceil(projection.projection.weeks) })}` : ''}</p>}
+            <div className="grid grid-cols-3 gap-2 tabular-nums">
+              <div>
+                <div className="text-2xl font-semibold">
+                  {current.goalWeight != null ? fmt1(current.goalWeight) : '–'}
+                  <span className="text-sm font-normal"> kg</span>
+                </div>
+                <div className="text-xs text-muted">{t('Goal weight')}</div>
+              </div>
+              <div>
+                <div className="text-2xl font-semibold">
+                  {kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${kgWeek.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}
+                  <span className="text-sm font-normal"> kg</span>
+                </div>
+                <div className="text-xs text-muted">{t('Rate / week')}</div>
+              </div>
+              <div>
+                <div className="text-2xl font-semibold">{pct(current.rate)}</div>
+                <div className="text-xs text-muted">{t('Rate / week')}</div>
+              </div>
+            </div>
+            {goalDate && (
+              <p className="mt-3 text-sm" data-testid="goal-date">
+                {goalDate}
+                {projection?.projection.status === 'on-track' ? ` · ${t('{n} weeks at this rate', { n: Math.ceil(projection.projection.weeks) })}` : ''}
+              </p>
+            )}
+            <DietBreakRow />
             <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
-              <PillButton onClick={() => openSheet('goal')}><IconPlus width={16} height={16} />{t('New Goal')}</PillButton>
-              <PillButton onClick={() => openSheet('goal')}><IconPencil width={15} height={15} />{t('Edit Goal')}</PillButton>
+              <PillButton onClick={() => openSheet('goal')}>
+                <IconPlus width={16} height={16} />
+                {t('New Goal')}
+              </PillButton>
+              <PillButton onClick={() => openSheet('goal')}>
+                <IconPencil width={15} height={15} />
+                {t('Edit Goal')}
+              </PillButton>
             </div>
           </section>
         )}
@@ -284,7 +481,10 @@ export function Strategy() {
           <section className="mt-3 rounded-2xl bg-surface p-4">
             <div className="text-lg font-semibold">{t('No active goal')}</div>
             <p className="mb-3 text-sm text-muted">{t('Choose whether you want to lose, maintain or gain – this drives your daily targets.')}</p>
-            <PillButton onClick={() => openSheet('goal')}><IconPlus width={16} height={16} />{t('Set Goal')}</PillButton>
+            <PillButton onClick={() => openSheet('goal')}>
+              <IconPlus width={16} height={16} />
+              {t('Set Goal')}
+            </PillButton>
           </section>
         )}
 
@@ -292,18 +492,26 @@ export function Strategy() {
           <>
             <h2 className="mb-3 mt-8 text-[22px] font-semibold">{t('Check-In History')}</h2>
             <section className="divide-y divide-line rounded-2xl bg-surface">
-              {[...checkIns].reverse().slice(0, 12).map((c) => {
-                const e = explainCheckIn(c.before && c.prevBasis ? { kcal: c.before.kcal, ...c.prevBasis } : c.before, { kcal: c.after.kcal, ...c.basis })
-                return (
-                  <div key={c.date} className="px-4 py-3.5">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-sm text-muted">{formatDate(c.date, 'medium')}</span>
-                      <span className="text-lg font-semibold tabular-nums">{c.before ? `${fmt0(c.before.kcal)} → ` : ''}{fmt0(c.after.kcal)} kcal</span>
+              {[...checkIns]
+                .reverse()
+                .slice(0, 12)
+                .map((c) => {
+                  const e = explainCheckIn(c.before && c.prevBasis ? { kcal: c.before.kcal, ...c.prevBasis } : c.before, { kcal: c.after.kcal, ...c.basis })
+                  return (
+                    <div key={c.date} className="px-4 py-3.5">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-sm text-muted">{formatDate(c.date, 'medium')}</span>
+                        <span className="text-lg font-semibold tabular-nums">
+                          {c.before ? `${fmt0(c.before.kcal)} → ` : ''}
+                          {fmt0(c.after.kcal)} kcal
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted">
+                        {describeCheckIn(e)} · {t('{n} kcal expenditure', { n: fmt0(c.basis.tdee) })} · {fmt1(c.basis.trendWeight)} kg
+                      </div>
                     </div>
-                    <div className="text-xs text-muted">{describeCheckIn(e)} · {t('{n} kcal expenditure', { n: fmt0(c.basis.tdee) })} · {fmt1(c.basis.trendWeight)} kg</div>
-                  </div>
-                )
-              })}
+                  )
+                })}
             </section>
           </>
         )}
@@ -315,7 +523,9 @@ export function Strategy() {
               {[...goals].reverse().map((g, i) => (
                 <div key={`${g.start}-${i}`} className="flex items-center justify-between px-4 py-3.5">
                   <div>
-                    <div className="text-sm text-muted">{formatDate(g.start, 'medium')} – {g.end ? formatDate(g.end, 'medium') : t('Now')}</div>
+                    <div className="text-sm text-muted">
+                      {formatDate(g.start, 'medium')} – {g.end ? formatDate(g.end, 'medium') : t('Now')}
+                    </div>
                     <div className="text-lg font-semibold tabular-nums">
                       {fmt1(g.startWeight)} kg{g.endWeight != null ? ` → ${fmt1(g.endWeight)} kg` : ''}
                     </div>
@@ -330,6 +540,111 @@ export function Strategy() {
           </>
         )}
       </main>
+    </div>
+  )
+}
+
+/** Custom program (5.4): weekdays with extra calories; the other days give the same amount back. */
+function WeekDistribution() {
+  const program = useStore((s) => s.settings.program)
+  const { updateSettings } = useStore.getState()
+  const high = new Set(program?.highDays ?? [])
+  const extra = program?.extraKcal ?? 300
+  const set = (highDays: number[], extraKcal: number) =>
+    updateSettings({ program: highDays.length && highDays.length < 7 && extraKcal > 0 ? { highDays: [...highDays].sort(), extraKcal } : undefined })
+  const offsets = highDayOffsets([...high], extra)
+  return (
+    <section className="space-y-3" aria-label={t('Calorie distribution')}>
+      <div className="flex items-baseline justify-between text-[15px]">
+        <span>{t('Calorie distribution')}</span>
+        <span className="text-xs text-muted">{program ? t('Higher days') : t('Same every day')}</span>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5">
+        {weekdays().map((d, i) => (
+          <button
+            key={i}
+            aria-pressed={high.has(i)}
+            aria-label={formatDate(`2026-11-0${2 + i}`, 'dayName')}
+            onClick={() => set(high.has(i) ? [...high].filter((x) => x !== i) : [...high, i], extra)}
+            className={`rounded-xl py-2 text-sm font-medium ${high.has(i) ? 'bg-text text-bg' : 'bg-surface-2'}`}
+          >
+            {d}
+          </button>
+        ))}
+      </div>
+      {program && (
+        <>
+          <Slider
+            label={t('Extra on higher days')}
+            value={extra}
+            min={50}
+            max={800}
+            step={50}
+            onChange={(v) => set([...high], v)}
+            display={
+              <>
+                +{fmt0(extra)} <span className="text-xs font-normal text-muted">kcal</span>
+              </>
+            }
+            hint={t('Other days: {n} kcal each. Protein and fat stay the same; carbs change.', { n: signed(offsets.find((o) => o < 0) ?? 0) })}
+          />
+          <button className="text-xs text-muted underline underline-offset-4" onClick={() => updateSettings({ program: undefined })}>
+            {t('Back to the same targets every day')}
+          </button>
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Diet break: a few weeks at maintenance, then the previous rate again (applied at the check-ins). */
+function DietBreakRow() {
+  const dietBreak = useStore((s) => s.settings.dietBreak)
+  const rate = useStore((s) => s.settings.goalRatePctPerWeek)
+  const [weeks, setWeeks] = useState(2)
+  const { startDietBreak, endDietBreak } = useStore.getState()
+  const { showToast } = useUI.getState()
+  if (dietBreak) {
+    return (
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-sm" data-testid="diet-break">
+        <span>
+          {t('Diet break until {date} – maintenance calories, then back to {rate}/week.', {
+            date: formatDate(dietBreak.until, 'medium'),
+            rate: pct(dietBreak.resumeRate),
+          })}
+        </span>
+        <button
+          className="shrink-0 underline underline-offset-4"
+          onClick={() => {
+            endDietBreak()
+            showToast(t('Diet break ended – applies at the next check-in'))
+          }}
+        >
+          {t('End')}
+        </button>
+      </div>
+    )
+  }
+  if (rate === 0) return null
+  return (
+    <div className="mt-3 flex items-center gap-2 text-sm">
+      <span className="flex-1 text-muted">{t('Diet break')}</span>
+      <select className="field !w-auto !py-1" aria-label={t('Diet break length')} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
+        {[1, 2, 3, 4].map((w) => (
+          <option key={w} value={w}>
+            {tn(w, '{n} week', '{n} weeks')}
+          </option>
+        ))}
+      </select>
+      <button
+        className="btn !px-3 !py-1.5 text-sm"
+        onClick={() => {
+          startDietBreak(weeks, todayISO())
+          showToast(t('Diet break planned – run the check-in to switch to maintenance'))
+        }}
+      >
+        {t('Start')}
+      </button>
     </div>
   )
 }

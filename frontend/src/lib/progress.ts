@@ -1,6 +1,7 @@
 import { deriveSeries, type AppData, type DerivedSeries } from './appState'
 import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
 import type { ISODate } from './types'
+import { effectiveGoalRate } from './program'
 
 export interface MacroProgress {
   eaten: number
@@ -42,7 +43,7 @@ export function currentTargets(data: AppData, today: ISODate, series: DerivedSer
   return computeCoachedTargets({
     currentBaseTdee: basis.tdee,
     currentTrendWeight: basis.trendWeight,
-    goalRatePctPerWeek: data.settings.goalRatePctPerWeek,
+    goalRatePctPerWeek: effectiveGoalRate(data.settings.goalRatePctPerWeek, data.settings.dietBreak, today),
     proteinGPerKg: data.settings.proteinGPerKg,
     fatCalorieShare: data.settings.fatCalorieShare,
   })

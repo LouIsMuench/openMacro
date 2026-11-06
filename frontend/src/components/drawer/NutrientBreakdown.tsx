@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { nutrientByKey, NUTRIENTS, nutrientTarget, type ResolvedTarget } from '../../lib/nutrients'
 import type { Nutrients } from '../../lib/types'
-import { useNutrientContext, useTargets } from '../../store/selectors'
+import { useDayTargets, useNutrientContext } from '../../store/selectors'
+import { useUI } from '../../store/useUI'
 import { fmtAmount, GROUP_COLOR } from '../../views/Nutrients'
 
 type Row = { key: string; label: string; unit: string; amount: number | null; target: ResolvedTarget | null; color: string; core?: boolean }
@@ -16,7 +17,13 @@ function NutrientLine({ row }: { row: Row }) {
         <span className={`flex-1 ${row.core ? 'font-semibold' : ''} ${none ? 'text-muted' : ''}`}>{row.label}</span>
         <span className="tabular-nums">
           {none ? <span className="text-muted">–</span> : fmtAmount(row.amount!, row.unit)}
-          {row.target && <span className="text-muted"> / {row.target.kind === 'max' ? '≤ ' : ''}{fmtAmount(row.target.value, row.unit)}</span>}
+          {row.target && (
+            <span className="text-muted">
+              {' '}
+              / {row.target.kind === 'max' ? '≤ ' : ''}
+              {fmtAmount(row.target.value, row.unit)}
+            </span>
+          )}
         </span>
         <span className="w-16 text-right text-xs tabular-nums text-muted">{pct != null ? `${pct} %` : 'no target'}</span>
       </div>
@@ -35,7 +42,7 @@ function NutrientLine({ row }: { row: Row }) {
  * each against today's target. Nutrients without data are collapsed behind a toggle.
  */
 export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: Record<string, number> }) {
-  const targets = useTargets()
+  const targets = useDayTargets(useUI((s) => s.selectedDate))
   const { ctx } = useNutrientContext()
   const [allRows, setAllRows] = useState(false)
 
@@ -44,32 +51,65 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     const raw = key === 'fiber' || key === 'alcohol' ? core[key] : micros[key]
     return { key, label: def.label, unit: def.unit, amount: raw ?? null, target: nutrientTarget(def, ctx), color: GROUP_COLOR[def.group] }
   }
-  const coreRow = (key: 'calories' | 'protein' | 'fat' | 'carbs', label: string, unit: string, target: number | undefined, color: string): Row =>
-    ({ key, label, unit, amount: core[key] ?? null, target: target ? { kind: 'min', value: target } : null, color, core: true })
+  const coreRow = (key: 'calories' | 'protein' | 'fat' | 'carbs', label: string, unit: string, target: number | undefined, color: string): Row => ({
+    key,
+    label,
+    unit,
+    amount: core[key] ?? null,
+    target: target ? { kind: 'min', value: target } : null,
+    color,
+    core: true,
+  })
   const netCarbs = core.carbs != null ? Math.round((core.carbs - (core.fiber ?? 0)) * 10) / 10 : null
   const groupKeys = (g: string) => NUTRIENTS.filter((n) => n.group === g).map((n) => n.key)
 
   const sections: { title: string; rows: Row[] }[] = [
-    { title: 'Carb Breakdown', rows: [
-      coreRow('carbs', 'Carbs', 'g', targets?.carbsG, 'var(--color-carbs)'), micro('fiber'),
-      { key: 'net', label: 'Net (non-fiber)', unit: 'g', amount: netCarbs, target: null, color: 'var(--color-carbs)' },
-      micro('Starch (g)'), micro('Sugars (g)'), micro('Sugars Added (g)'),
-    ] },
-    { title: 'Fat Breakdown', rows: [
-      coreRow('fat', 'Fat', 'g', targets?.fatG, 'var(--color-fat)'),
-      ...['Monounsaturated Fat (g)', 'Polyunsaturated Fat (g)', 'Omega-3 (g)', 'Omega-3 ALA (g)', 'Omega-3 DHA (g)', 'Omega-3 EPA (g)', 'Omega-6 (g)', 'Saturated Fat (g)', 'Trans Fat (g)'].map(micro),
-    ] },
-    { title: 'Protein Breakdown', rows: [coreRow('protein', 'Protein', 'g', targets?.proteinG, 'var(--color-protein)'), ...groupKeys('Amino Acids').map(micro)] },
+    {
+      title: 'Carb Breakdown',
+      rows: [
+        coreRow('carbs', 'Carbs', 'g', targets?.carbsG, 'var(--color-carbs)'),
+        micro('fiber'),
+        { key: 'net', label: 'Net (non-fiber)', unit: 'g', amount: netCarbs, target: null, color: 'var(--color-carbs)' },
+        micro('Starch (g)'),
+        micro('Sugars (g)'),
+        micro('Sugars Added (g)'),
+      ],
+    },
+    {
+      title: 'Fat Breakdown',
+      rows: [
+        coreRow('fat', 'Fat', 'g', targets?.fatG, 'var(--color-fat)'),
+        ...[
+          'Monounsaturated Fat (g)',
+          'Polyunsaturated Fat (g)',
+          'Omega-3 (g)',
+          'Omega-3 ALA (g)',
+          'Omega-3 DHA (g)',
+          'Omega-3 EPA (g)',
+          'Omega-6 (g)',
+          'Saturated Fat (g)',
+          'Trans Fat (g)',
+        ].map(micro),
+      ],
+    },
+    {
+      title: 'Protein Breakdown',
+      rows: [coreRow('protein', 'Protein', 'g', targets?.proteinG, 'var(--color-protein)'), ...groupKeys('Amino Acids').map(micro)],
+    },
     { title: 'Vitamins', rows: groupKeys('Vitamins').map(micro) },
     { title: 'Minerals', rows: groupKeys('Minerals').map(micro) },
-    { title: 'Other', rows: [
-      coreRow('calories', 'Calories', 'kcal', targets?.kcal, 'var(--color-kcal)'),
-      micro('alcohol'), micro('Caffeine (mg)'), micro('Cholesterol (mg)'), micro('Water (g)'),
-    ] },
+    {
+      title: 'Other',
+      rows: [
+        coreRow('calories', 'Calories', 'kcal', targets?.kcal, 'var(--color-kcal)'),
+        micro('alcohol'),
+        micro('Caffeine (mg)'),
+        micro('Cholesterol (mg)'),
+        micro('Water (g)'),
+      ],
+    },
   ]
-  const visible = sections
-    .map((s) => ({ ...s, rows: s.rows.filter((r) => allRows || r.core || r.amount != null) }))
-    .filter((s) => s.rows.length)
+  const visible = sections.map((s) => ({ ...s, rows: s.rows.filter((r) => allRows || r.core || r.amount != null) })).filter((s) => s.rows.length)
   const hidden = sections.reduce((a, s) => a + s.rows.filter((r) => !r.core && r.amount == null).length, 0)
 
   return (
@@ -77,7 +117,11 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
       {visible.map((s) => (
         <section key={s.title}>
           <h4 className="mb-1 text-[17px] font-semibold">{s.title}</h4>
-          <div className="divide-y divide-line">{s.rows.map((r) => <NutrientLine key={r.key} row={r} />)}</div>
+          <div className="divide-y divide-line">
+            {s.rows.map((r) => (
+              <NutrientLine key={r.key} row={r} />
+            ))}
+          </div>
         </section>
       ))}
       {hidden > 0 && (

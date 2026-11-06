@@ -11,7 +11,7 @@ import { fmt0, fmt1, formatDate } from '../lib/format'
 import { countThisWeek, energyBalance, goalProgress, habitDays, weekOf } from '../lib/insights'
 import { macroProgress } from '../lib/progress'
 import { daysBetween } from '../lib/dates'
-import { projectionText, useBasis, useDayLogs, useGoalProjection, useNutrientContext, useSeries, useTargets } from '../store/selectors'
+import { projectionText, useBasis, useDayLogs, useDayTargets, useGoalProjection, useNutrientContext, useSeries, useTargetsFor } from '../store/selectors'
 import { nutrientByKey, nutrientTarget, sumNutrient } from '../lib/nutrients'
 import { nutrientLabel } from '../i18n/nutrients'
 import type { FoodLogEntry } from '../lib/types'
@@ -20,7 +20,6 @@ import { useStore } from '../store/useStore'
 import { useUI, type Detail } from '../store/useUI'
 import { Segmented } from '../components/Segmented'
 import { t } from '../i18n'
-
 
 function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
@@ -31,8 +30,18 @@ function SectionTitle({ children, right }: { children: ReactNode; right?: ReactN
   )
 }
 
-function InsightCard({ title, subtitle, value, children, onClick }: {
-  title: string; subtitle: string; value: ReactNode; children: ReactNode; onClick?(): void
+function InsightCard({
+  title,
+  subtitle,
+  value,
+  children,
+  onClick,
+}: {
+  title: string
+  subtitle: string
+  value: ReactNode
+  children: ReactNode
+  onClick?(): void
 }) {
   return (
     <button onClick={onClick} className="flex min-w-0 flex-col rounded-2xl bg-surface p-3.5 text-left active:bg-surface-2">
@@ -61,14 +70,14 @@ function WeeklyNutrition() {
   const selected = useUI((s) => s.selectedDate)
   const selectDate = useUI((s) => s.selectDate)
   const days = useStore((s) => s.days)
-  const targets = useTargets()
+  const targetsFor = useTargetsFor()
   const [mode, setMode] = useState<'eaten' | 'remaining'>('remaining')
   const week = weekOf(selected)
   const rows = [
-    { key: 'calories', target: targets?.kcal, color: 'var(--color-kcal)', unit: '' },
-    { key: 'protein', target: targets?.proteinG, color: 'var(--color-protein)', unit: t('P') },
-    { key: 'fat', target: targets?.fatG, color: 'var(--color-fat)', unit: t('F') },
-    { key: 'carbs', target: targets?.carbsG, color: 'var(--color-carbs)', unit: t('C') },
+    { key: 'calories', tk: 'kcal', color: 'var(--color-kcal)', unit: '' },
+    { key: 'protein', tk: 'proteinG', color: 'var(--color-protein)', unit: t('P') },
+    { key: 'fat', tk: 'fatG', color: 'var(--color-fat)', unit: t('F') },
+    { key: 'carbs', tk: 'carbsG', color: 'var(--color-carbs)', unit: t('C') },
   ] as const
 
   // Horizontal swipes page the dashboard carousel; the week changes with the arrows.
@@ -78,9 +87,16 @@ function WeeklyNutrition() {
   return (
     <section className="rounded-2xl bg-surface p-4">
       <div className="mb-3 flex items-center justify-between">
-        <button className="rounded-full p-1.5 active:bg-surface-2" onClick={() => shiftWeek(-1)} aria-label={t('Previous week')}><IconChevronLeft width={18} height={18} /></button>
+        <button className="rounded-full p-1.5 active:bg-surface-2" onClick={() => shiftWeek(-1)} aria-label={t('Previous week')}>
+          <IconChevronLeft width={18} height={18} />
+        </button>
         <span className="text-sm text-muted">{weekOf(today)[0] === week[0] ? t('This week') : range}</span>
-        <button className="rounded-full p-1.5 active:bg-surface-2 disabled:opacity-30" onClick={() => shiftWeek(1)} aria-label={t('Next week')} disabled={week[0] >= weekOf(today)[0]}>
+        <button
+          className="rounded-full p-1.5 active:bg-surface-2 disabled:opacity-30"
+          onClick={() => shiftWeek(1)}
+          aria-label={t('Next week')}
+          disabled={week[0] >= weekOf(today)[0]}
+        >
           <IconChevronRight width={18} height={18} />
         </button>
       </div>
@@ -89,11 +105,15 @@ function WeeklyNutrition() {
           {rows.map((r) =>
             week.map((d) => {
               const v = days[d]?.[r.key] ?? 0
-              const p = macroProgress(v, r.target ?? 0)
+              const p = macroProgress(v, targetsFor(d)?.[r.tk] ?? 0)
               const fill = mode === 'eaten' ? p.fraction : d > today ? 1 : 1 - p.fraction
               return (
-                <button key={`${r.key}-${d}`} onClick={() => selectDate(d)} aria-label={d}
-                  className={`relative h-9 overflow-hidden rounded-md bg-surface-3 ${d === selected ? 'ring-2 ring-text' : ''}`}>
+                <button
+                  key={`${r.key}-${d}`}
+                  onClick={() => selectDate(d)}
+                  aria-label={d}
+                  className={`relative h-9 overflow-hidden rounded-md bg-surface-3 ${d === selected ? 'ring-2 ring-text' : ''}`}
+                >
                   <span className="absolute inset-x-0 bottom-0" style={{ height: `${fill * 100}%`, background: r.color, opacity: d > today ? 0.35 : 0.9 }} />
                 </button>
               )
@@ -108,17 +128,30 @@ function WeeklyNutrition() {
         <div className="flex flex-col justify-between pb-5">
           {rows.map((r) => {
             const v = days[selected]?.[r.key] ?? 0
-            const p = macroProgress(v, r.target ?? 0)
+            const target = targetsFor(selected)?.[r.tk]
+            const p = macroProgress(v, target ?? 0)
             return (
               <div key={r.key} className="h-9 text-right leading-tight tabular-nums">
-                <div className="text-[15px] font-semibold">{fmt0(mode === 'eaten' ? v : p.remaining)}{r.unit && <span className="ml-0.5 text-xs">{r.unit}</span>}</div>
-                <div className="text-[11px] text-muted">{t('of {n}', { n: fmt0(r.target) })}</div>
+                <div className="text-[15px] font-semibold">
+                  {fmt0(mode === 'eaten' ? v : p.remaining)}
+                  {r.unit && <span className="ml-0.5 text-xs">{r.unit}</span>}
+                </div>
+                <div className="text-[11px] text-muted">{t('of {n}', { n: fmt0(target) })}</div>
               </div>
             )
           })}
         </div>
       </div>
-      <Segmented label={t('Show')} value={mode} onChange={setMode} className="mx-auto mt-3" options={[['eaten', t('Eaten')], ['remaining', t('Remaining')]]} />
+      <Segmented
+        label={t('Show')}
+        value={mode}
+        onChange={setMode}
+        className="mx-auto mt-3"
+        options={[
+          ['eaten', t('Eaten')],
+          ['remaining', t('Remaining')],
+        ]}
+      />
     </section>
   )
 }
@@ -129,15 +162,23 @@ function HabitCard({ title, days, color, thisWeek }: { title: string; days: bool
       <div className="text-[15px] font-semibold">{title}</div>
       <div className="text-xs text-muted">{t('Last 30 days')}</div>
       <div className="my-3 grid grid-cols-10 gap-1">
-        {days.map((ok, i) => <span key={i} className="aspect-square rounded-[3px]" style={{ background: ok ? color : 'var(--color-surface-3)' }} />)}
+        {days.map((ok, i) => (
+          <span key={i} className="aspect-square rounded-[3px]" style={{ background: ok ? color : 'var(--color-surface-3)' }} />
+        ))}
       </div>
-      <div className="text-[15px] font-semibold">{thisWeek}/7 <span className="font-normal text-muted">{t('this week')}</span></div>
+      <div className="text-[15px] font-semibold">
+        {thisWeek}/7 <span className="font-normal text-muted">{t('this week')}</span>
+      </div>
     </div>
   )
 }
 
 function SeeAll({ onClick }: { onClick(): void }) {
-  return <button onClick={onClick} className="text-[15px] font-medium underline underline-offset-4">{t('See all')}</button>
+  return (
+    <button onClick={onClick} className="text-[15px] font-medium underline underline-offset-4">
+      {t('See all')}
+    </button>
+  )
 }
 
 /** Today's amount of one nutrient vs. its reference value (marker), like the reference dashboard cards. */
@@ -147,7 +188,11 @@ function NutrientCard({ nutrientKey, logs, onClick }: { nutrientKey: string; log
   const total = sumNutrient(logs, def.key)
   return (
     <InsightCard title={nutrientLabel(def)} subtitle={t('Today')} value={total.coverage > 0 ? fmtAmount(total.amount, def.unit) : '–'} onClick={onClick}>
-      <div className="flex h-11 items-center"><div className="w-full"><TargetBar amount={total.amount} target={nutrientTarget(def, ctx)} color={GROUP_COLOR[def.group]} /></div></div>
+      <div className="flex h-11 items-center">
+        <div className="w-full">
+          <TargetBar amount={total.amount} target={nutrientTarget(def, ctx)} color={GROUP_COLOR[def.group]} />
+        </div>
+      </div>
     </InsightCard>
   )
 }
@@ -156,12 +201,19 @@ function NutrientCard({ nutrientKey, logs, onClick }: { nutrientKey: string; log
 function TopCarousel() {
   const ref = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(0)
-  const pages: [string, ComponentType][] = [[t('Weekly Nutrition'), WeeklyNutrition], [t('Energy Balance'), EnergyBalance], [t('Daily Nutrition'), DailyNutrition]]
+  const pages: [string, ComponentType][] = [
+    [t('Weekly Nutrition'), WeeklyNutrition],
+    [t('Energy Balance'), EnergyBalance],
+    [t('Daily Nutrition'), DailyNutrition],
+  ]
   const go = (i: number) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: 'smooth' })
   return (
     <div>
-      <div ref={ref} className="-mx-4 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+      <div
+        ref={ref}
+        className="-mx-4 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+      >
         {pages.map(([title, Page]) => (
           <section key={title} className="w-full shrink-0 snap-center px-4" aria-label={title}>
             <SectionTitle>{title}</SectionTitle>
@@ -171,8 +223,14 @@ function TopCarousel() {
       </div>
       <div className="mt-3 flex justify-center gap-2" role="tablist" aria-label={t('Dashboard pages')}>
         {pages.map(([title], i) => (
-          <button key={title} role="tab" aria-selected={page === i} aria-label={title} onClick={() => go(i)}
-            className={`h-2 w-2 rounded-full ${page === i ? 'bg-text' : 'bg-surface-3'}`} />
+          <button
+            key={title}
+            role="tab"
+            aria-selected={page === i}
+            aria-label={title}
+            onClick={() => go(i)}
+            className={`h-2 w-2 rounded-full ${page === i ? 'bg-text' : 'bg-surface-3'}`}
+          />
         ))}
       </div>
     </div>
@@ -181,14 +239,18 @@ function TopCarousel() {
 
 export function Dashboard() {
   const s = useSeries()
-  const targets = useTargets()
+  const targets = useDayTargets(todayISO())
   const goals = useStore((st) => st.goals)
   const daysMap = useStore((st) => st.days)
   const openDetail = (detail: Exclude<Detail, null>) => useUI.getState().openDetail(detail)
   const today = todayISO()
   const logsToday = useDayLogs(today)
   const totals = sumNutrients(logsToday)
-  const lastFat = Object.values(daysMap).filter((d) => d.fatPercent != null).sort((a, b) => a.date.localeCompare(b.date)).slice(-7).map((d) => d.fatPercent!)
+  const lastFat = Object.values(daysMap)
+    .filter((d) => d.fatPercent != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-7)
+    .map((d) => d.fatPercent!)
 
   const last7 = <T,>(a: T[]) => a.slice(-7)
   const balance = useMemo(() => energyBalance(s.grid, s.baseTdee, 7), [s])
@@ -202,7 +264,10 @@ export function Dashboard() {
   const goalDate = projection ? projectionText(projection.projection) : null
   const weighIns = habitDays(s.grid, (d) => d.scaleWeight != null)
   const loggedDays = habitDays(s.grid, hasValidCalories)
-  const lastScale = s.grid.filter((d) => d.scaleWeight != null).slice(-7).map((d) => d.scaleWeight)
+  const lastScale = s.grid
+    .filter((d) => d.scaleWeight != null)
+    .slice(-7)
+    .map((d) => d.scaleWeight)
   const steps = last7(s.grid).map((d) => d.steps)
   const macros7 = last7(s.grid)
 
@@ -211,7 +276,11 @@ export function Dashboard() {
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
           <h1 className="flex-1 text-[28px] font-black tracking-tight">{t('DASHBOARD')}</h1>
-          <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label={t('Settings')} onClick={() => useUI.getState().setView('more')}>
+          <button
+            className="grid h-11 w-11 place-items-center rounded-full bg-surface-2"
+            aria-label={t('Settings')}
+            onClick={() => useUI.getState().setView('more')}
+          >
             <IconSliders />
           </button>
         </div>
@@ -226,23 +295,43 @@ export function Dashboard() {
           <InsightCard title={t('Expenditure')} subtitle={t('Last 7 days')} value={`${fmt0(s.baseTdee.at(-1))} kcal`} onClick={() => openDetail('expenditure')}>
             <Sparkline values={last7(s.baseTdee)} color="var(--color-tdee)" dots />
           </InsightCard>
-          <InsightCard title={t('Weight Trend')} subtitle={t('Last 7 days')} value={trendNow != null ? `${fmt1(trendNow)} kg` : '–'} onClick={() => openDetail('weight')}>
+          <InsightCard
+            title={t('Weight Trend')}
+            subtitle={t('Last 7 days')}
+            value={trendNow != null ? `${fmt1(trendNow)} kg` : '–'}
+            onClick={() => openDetail('weight')}
+          >
             <Sparkline values={last7(s.trendWeight)} color="var(--color-trend)" dots />
           </InsightCard>
-          <InsightCard title={t('Energy Balance')} subtitle={t('Last 7 days')}
-            value={avgBalance == null ? '–' : `${fmt0(Math.abs(avgBalance))} kcal ${avgBalance < 0 ? t('deficit') : t('surplus')}`}>
+          <InsightCard
+            title={t('Energy Balance')}
+            subtitle={t('Last 7 days')}
+            value={avgBalance == null ? '–' : `${fmt0(Math.abs(avgBalance))} kcal ${avgBalance < 0 ? t('deficit') : t('surplus')}`}
+          >
             <MiniBars values={balance.map((b) => b.balance)} color="var(--color-kcal)" zeroLine />
           </InsightCard>
-          <InsightCard title={t('Goal Progress')} subtitle={goal ? t('Since {n} days', { n: daysBetween(goal.start, today) }) : t('No goal')}
+          <InsightCard
+            title={t('Goal Progress')}
+            subtitle={goal ? t('Since {n} days', { n: daysBetween(goal.start, today) }) : t('No goal')}
             value={progress != null ? `${Math.round(progress * 100)} %` : needsGoalWeight ? t('Set goal weight') : '–'}
             // Without a goal weight the card leads straight to setting one; otherwise to the strategy page.
-            onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : useUI.getState().setView('strategy'))}>
+            onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : useUI.getState().setView('strategy'))}
+          >
             <div className="flex h-11 flex-col justify-center gap-1.5">
               <Bar fraction={progress ?? 0} color="var(--color-carbs)" />
               {goal?.goalWeight != null && trendNow != null && (
                 <span className="text-[11px] tabular-nums text-muted">
-                  {t('{done} of {total} kg · goal {goal} kg', { done: fmt1(Math.abs(goal.startWeight - trendNow)), total: fmt1(Math.abs(goal.startWeight - goal.goalWeight)), goal: fmt1(goal.goalWeight) })}
-                  {goalDate && <><br />{goalDate}</>}
+                  {t('{done} of {total} kg · goal {goal} kg', {
+                    done: fmt1(Math.abs(goal.startWeight - trendNow)),
+                    total: fmt1(Math.abs(goal.startWeight - goal.goalWeight)),
+                    goal: fmt1(goal.goalWeight),
+                  })}
+                  {goalDate && (
+                    <>
+                      <br />
+                      {goalDate}
+                    </>
+                  )}
                 </span>
               )}
             </div>
@@ -258,17 +347,27 @@ export function Dashboard() {
         <SectionTitle right={<SeeAll onClick={() => openDetail('nutrients')} />}>{t('Nutrition')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <InsightCard title={t('Protein')} subtitle={t('Today')} value={`${fmt1(totals.protein)} g`}>
-            <div className="flex h-11 items-center"><div className="w-full"><Bar fraction={targets ? totals.protein / targets.proteinG : 0} color="var(--color-protein)" /></div></div>
+            <div className="flex h-11 items-center">
+              <div className="w-full">
+                <Bar fraction={targets ? totals.protein / targets.proteinG : 0} color="var(--color-protein)" />
+              </div>
+            </div>
           </InsightCard>
           <NutrientCard nutrientKey="fiber" logs={logsToday} onClick={() => openDetail('nutrients')} />
           <NutrientCard nutrientKey="Sugars (g)" logs={logsToday} onClick={() => openDetail('nutrients')} />
           <InsightCard title={t('Calories')} subtitle={t('Today')} value={`${fmt0(totals.calories)} kcal`}>
-            <div className="flex h-11 items-center"><div className="w-full"><Bar fraction={targets ? totals.calories / targets.kcal : 0} color="var(--color-kcal)" /></div></div>
+            <div className="flex h-11 items-center">
+              <div className="w-full">
+                <Bar fraction={targets ? totals.calories / targets.kcal : 0} color="var(--color-kcal)" />
+              </div>
+            </div>
           </InsightCard>
           <InsightCard title={t('Macros')} subtitle={t('Last 7 days')} value={`${fmt0(macros7.at(-1)?.calories ?? 0)} kcal`}>
             <div className="flex h-11 items-end gap-1">
               {macros7.map((d) => {
-                const p = 4 * (d.protein ?? 0), f = 9 * (d.fat ?? 0), c = 4 * (d.carbs ?? 0)
+                const p = 4 * (d.protein ?? 0),
+                  f = 9 * (d.fat ?? 0),
+                  c = 4 * (d.carbs ?? 0)
                 const max = Math.max(1, ...macros7.map((x) => 4 * (x.protein ?? 0) + 9 * (x.fat ?? 0) + 4 * (x.carbs ?? 0)))
                 return (
                   <div key={d.date} className="flex flex-1 flex-col-reverse overflow-hidden rounded-sm bg-surface-3" style={{ height: '100%' }}>
@@ -287,11 +386,25 @@ export function Dashboard() {
 
         <SectionTitle right={<SeeAll onClick={() => openDetail('body')} />}>{t('Body Metrics')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <InsightCard title={t('Scale Weight')} subtitle={t('Last 7 entries')} value={lastScale.length ? `${fmt1(lastScale.at(-1))} kg` : '–'} onClick={() => openDetail('weight')}>
+          <InsightCard
+            title={t('Scale Weight')}
+            subtitle={t('Last 7 entries')}
+            value={lastScale.length ? `${fmt1(lastScale.at(-1))} kg` : '–'}
+            onClick={() => openDetail('weight')}
+          >
             <Sparkline values={lastScale} color="var(--color-carbs)" dots />
           </InsightCard>
-          <InsightCard title={t('Body Fat')} subtitle={t('Last 7 entries')} value={lastFat.length ? `${fmt1(lastFat.at(-1))} %` : '–'} onClick={() => openDetail('body')}>
-            {lastFat.length ? <Sparkline values={lastFat} color="var(--color-fat)" dots /> : <div className="flex h-11 items-center text-xs text-muted">{t('Add it when you weigh in')}</div>}
+          <InsightCard
+            title={t('Body Fat')}
+            subtitle={t('Last 7 entries')}
+            value={lastFat.length ? `${fmt1(lastFat.at(-1))} %` : '–'}
+            onClick={() => openDetail('body')}
+          >
+            {lastFat.length ? (
+              <Sparkline values={lastFat} color="var(--color-fat)" dots />
+            ) : (
+              <div className="flex h-11 items-center text-xs text-muted">{t('Add it when you weigh in')}</div>
+            )}
           </InsightCard>
         </div>
 
@@ -304,9 +417,19 @@ export function Dashboard() {
 
         <SectionTitle>{t('More')}</SectionTitle>
         <section className="divide-y divide-line rounded-2xl bg-surface">
-          {([['nutrition', t('Nutrition Data')], ['weights', t('Scale Weight')]] as const).map(([d, label]) => (
-            <button key={d} onClick={() => openDetail(d)} className="flex w-full items-center justify-between px-4 py-4 text-left text-[15px] active:bg-surface-2">
-              {label}<IconChevron width={16} height={16} className="text-muted" />
+          {(
+            [
+              ['nutrition', t('Nutrition Data')],
+              ['weights', t('Scale Weight')],
+            ] as const
+          ).map(([d, label]) => (
+            <button
+              key={d}
+              onClick={() => openDetail(d)}
+              className="flex w-full items-center justify-between px-4 py-4 text-left text-[15px] active:bg-surface-2"
+            >
+              {label}
+              <IconChevron width={16} height={16} className="text-muted" />
             </button>
           ))}
         </section>

@@ -5,6 +5,7 @@ import { computeExpenditure, type ExpenditureParams } from './expenditure'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, SavedMeal } from './types'
 import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
+import type { DietBreak, ProgramSettings } from './program'
 
 /**
  * Pure, framework-free application state model. The Zustand store (src/store/useStore.ts) only wires
@@ -42,6 +43,10 @@ export interface Settings {
   autoBackupLastAt?: number
   /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
   introSeen?: boolean
+  /** Custom program: extra kcal on some weekdays, same weekly total (Phase 5.4; absent = uniform). */
+  program?: ProgramSettings
+  /** Diet break in progress: maintenance until `until`, then `resumeRate`. */
+  dietBreak?: DietBreak
   /** Monday of the last weekly report the user dismissed (synced). */
   weeklyReportSeen?: string
   /** Device-local: Health Connect import on (Android app) and the last import. */
@@ -109,7 +114,20 @@ export interface AppData {
 }
 
 /** Device-local settings that must never travel to the sync server. */
-export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt', 'healthEnabled', 'healthLastSyncAt', 'reminders', 'language', 'theme'] as const satisfies readonly (keyof Settings)[]
+export const DEVICE_LOCAL_SETTINGS = [
+  'syncMode',
+  'serverUrl',
+  'syncToken',
+  'lastBackupAt',
+  'backupReminderSnoozedUntil',
+  'autoBackupFolder',
+  'autoBackupLastAt',
+  'healthEnabled',
+  'healthLastSyncAt',
+  'reminders',
+  'language',
+  'theme',
+] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
   syncMode: 'local',
@@ -191,7 +209,10 @@ export function initFromOnboarding(base: AppData, input: OnboardingInput, now = 
 
 /** Fallback start expenditure when an import has no Expenditure sheet: mean of the first 14 logged days. */
 export function estimateInitialTdee(days: DayLog[]): number {
-  const cals = days.filter(hasValidCalories).slice(0, 14).map((d) => d.calories!)
+  const cals = days
+    .filter(hasValidCalories)
+    .slice(0, 14)
+    .map((d) => d.calories!)
   return cals.length ? Math.round(cals.reduce((a, b) => a + b, 0) / cals.length) : 2500
 }
 
@@ -252,7 +273,10 @@ export interface DerivedSeries {
 /** Runs the weight-trend and expenditure engines over the stored data. */
 export function deriveSeries(data: AppData, end: ISODate): DerivedSeries {
   const grid = buildDayGrid(data, end)
-  const trendWeight = computeTrendWeight(grid.map((d) => d.scaleWeight), { initialTrend: data.initialTrendWeight })
+  const trendWeight = computeTrendWeight(
+    grid.map((d) => d.scaleWeight),
+    { initialTrend: data.initialTrendWeight },
+  )
   if (!grid.length || data.initialTdee == null) return { grid, trendWeight, baseTdee: [], stepInformedTdee: [], updated: [], raw: [] }
   const { baseTdee, stepInformedTdee, updated, raw } = computeExpenditure(
     {

@@ -2,6 +2,7 @@ import { deriveSeries, type AppData, type CheckInRecord } from './appState'
 import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
 import { latestBasis } from './progress'
 import type { ISODate } from './types'
+import { effectiveGoalRate, endDietBreakIfOver, startDietBreak } from './program'
 
 /** Pure Coached Mode goal presets (rate = % body weight per week). */
 export type GoalType = 'cut' | 'maintain' | 'bulk'
@@ -23,6 +24,18 @@ export function checkInBasis(data: AppData, today: ISODate): { tdee: number; tre
   return latestBasis(deriveSeries(data, today))
 }
 
+/** Diet break: maintenance for `weeks` weeks, then back to the current rate (applied at the check-ins). */
+export function startDietBreakOn(data: AppData, weeks: number, today: ISODate, now = Date.now()): AppData {
+  if (data.settings.dietBreak) return data
+  return { ...data, settings: { ...data.settings, dietBreak: startDietBreak(data.settings.goalRatePctPerWeek, weeks, today) }, updatedAt: now }
+}
+
+/** Ends a diet break early (the previous rate applies again from the next check-in). */
+export function endDietBreak(data: AppData, now = Date.now()): AppData {
+  if (!data.settings.dietBreak) return data
+  return { ...data, settings: { ...data.settings, dietBreak: undefined }, updatedAt: now }
+}
+
 /** Starts a new goal phase: closes the open one at the current trend weight and sets the new rate. */
 export function startGoal(data: AppData, { rate, goalWeight }: { rate: number; goalWeight: number | null }, today: ISODate, now = Date.now()): AppData {
   const current = checkInBasis(data, today)?.trendWeight
@@ -39,7 +52,9 @@ export function startGoal(data: AppData, { rate, goalWeight }: { rate: number; g
 /** Edits the open goal phase in place (rate / goal weight) without starting a new phase. */
 export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeight?: number | null }, now = Date.now()): AppData {
   let idx = -1
-  data.goals.forEach((g, i) => { if (g.end == null) idx = i })
+  data.goals.forEach((g, i) => {
+    if (g.end == null) idx = i
+  })
   const goals = idx < 0 ? data.goals : data.goals.map((g, i) => (i === idx ? { ...g, ...patch } : g))
   return {
     ...data,
@@ -49,18 +64,23 @@ export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeigh
   }
 }
 
-/** Weekly check-in: recompute uniform daily targets from the current expenditure and trend weight. */
-export function performCheckIn(data: AppData, today: ISODate, now = Date.now()): AppData {
-  const basis = checkInBasis(data, today)
-  if (!basis) return data
+/**
+ * Weekly check-in: recompute the daily targets from the current expenditure and trend weight. During a diet
+ * break the rate is 0 (maintenance); the first check-in after it returns to the previous rate.
+ */
+export function performCheckIn(input: AppData, today: ISODate, now = Date.now()): AppData {
+  const basis = checkInBasis(input, today)
+  if (!basis) return input
+  const over = endDietBreakIfOver(input.settings.dietBreak, today)
+  const data = over ? { ...input, settings: { ...input.settings, goalRatePctPerWeek: over.rate, dietBreak: undefined } } : input
+  const goalRate = effectiveGoalRate(data.settings.goalRatePctPerWeek, data.settings.dietBreak, today)
   const t = computeCoachedTargets({
     currentBaseTdee: basis.tdee,
     currentTrendWeight: basis.trendWeight,
-    goalRatePctPerWeek: data.settings.goalRatePctPerWeek,
+    goalRatePctPerWeek: goalRate,
     proteinGPerKg: data.settings.proteinGPerKg,
     fatCalorieShare: data.settings.fatCalorieShare,
   })
-  const goalRate = data.settings.goalRatePctPerWeek
   const macros = (x: MacroTargets) => ({ kcal: x.kcal, proteinG: x.proteinG, fatG: x.fatG, carbsG: x.carbsG })
   // Running the check-in twice on one day keeps that day's original "before".
   const sameDay = data.checkIns.at(-1)?.date === today ? data.checkIns.at(-1)! : null

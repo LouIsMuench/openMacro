@@ -176,7 +176,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 - [x] A3 Erster Sync ohne gemerkten Stand: Hinweis in den Sync-Einstellungen (einmalige Vereinigung, gelöschte Einträge können zurückkommen).
 - [x] A4 Sync-Konflikte anzeigen („2 changes from another device replaced yours“).
 - [x] A5 Warnung bei `http://`-Sync-URL (außer localhost): Token und Daten nur über HTTPS.
-- [ ] B1 Gemerkter Sync-Stand ist eine volle Kopie der Daten (doppelter Speicher) – bei Bedarf komprimieren.
+- [x] B1 Gemerkter Sync-Stand ist eine volle Kopie der Daten (doppelter Speicher) – bei Bedarf komprimieren.
 
 ### Android-App
 - [x] A6 APK verkleinern: R8-Shrinking + Ressourcen-Kürzung (Gerätetest offen).
@@ -184,8 +184,8 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 - [x] A8 Versionsnummer aus `package.json` + Release-Ablauf (Version hochzählen, Tag, Changelog); GitHub-Secrets für den Android-Workflow hinterlegen (Nutzer).
 - [ ] B2 Build-Skript ohne laufenden Dev-Container (eigenes Build-Image).
 - [ ] B3 Automatische App-Tests (Android-Emulator in CI oder Maestro).
-- [ ] B4 Gradle-Deprecations vor Gradle 9 aufräumen.
-- [ ] B5 App-Shortcuts am Icon („Gewicht eintragen“, „Barcode scannen“), später Widget „kcal übrig“.
+- [x] B4 Gradle-Deprecations vor Gradle 9 aufräumen (eigene Datei; Rest stammt aus von Capacitor erzeugten Dateien).
+- [x] B5 App-Shortcuts am Icon („Log weight“, „Scan barcode“, „Search food“, „Quick add“). Widget „kcal übrig“ offen.
 
 ### Bedienung
 - [x] A9 Zwischenablage endet nach dem ersten Einfügen (statt „Paste“ an allen Stunden bis „Cancel“).
@@ -193,15 +193,15 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 - [x] A11 Mahlzeiten nach Tageszeit vorschlagen (Uhrzeit der letzten Verwendung merken).
 - [x] A12 „Ganze Stunde / ganzen Tag auswählen“ für die Mehrfachauswahl.
 - [x] A13 Vorgeschlagene Lebensmittel in der Liste darunter nicht doppelt zeigen.
-- [ ] B6 Gesten erklären (langes Drücken, Wischen, rundes Symbol) – gehört zu 7.5.
-- [ ] B7 Sheets: Ausfahr-Animation auch bei der Zurück-Taste; Ziehen aus dem Inhalt, wenn er oben steht.
+- [x] B6 Gesten erklären (langes Drücken, Wischen, rundes Symbol) – gehört zu 7.5.
+- [x] B7 Sheets: Ausfahr-Animation auch bei der Zurück-Taste; Ziehen aus dem Inhalt, wenn er oben steht.
 - [ ] B8 Toast verdeckt oben kurz die Tagesleiste – Position prüfen (Gerätetest).
-- [ ] B9 Helles Design nach Systemeinstellung (Farb-Tokens sind vorbereitet).
+- [x] B9 Helles Design nach Systemeinstellung (Farb-Tokens sind vorbereitet).
 
 ### Pipeline & Code
-- [ ] B10 GitHub Actions auf Node-24-Versionen (Dependabot schlägt vor); Ubuntu-26-Umstellung beobachten.
+- [x] B10 GitHub Actions auf Node-24-Versionen (Dependabot schlägt vor); Ubuntu-26-Umstellung beobachten.
 - [ ] B11 Lighthouse auch für Food Log/Dashboard mit Testdaten.
-- [ ] B12 Biome-Formatter einschalten (einmaliger Umformatier-Commit).
+- [x] B12 Biome-Formatter einschalten (einmaliger Umformatier-Commit).
 
 ---
 
@@ -219,7 +219,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 5 – Coaching & Insights (5.1–5.3 umgesetzt; 5.4 wartet auf Entscheidung)
+## Phase 5 – Coaching & Insights ✅
 
 ### 5.1 Check-in-Bericht und Verlauf · M
 - [x] Datenmodell (Migration v2 → v3): `checkIns: { date, before, after, basis: { tdee, trendWeight }, goalRate }[]`.
@@ -238,9 +238,9 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ### 5.4 Eigene Programme (Erweiterung der Spezifikation) · M
 > Abweichung von „Pure Coached Mode: gleiche Ziele an allen 7 Tagen“. Erst nach Entscheidung umsetzen und `CLAUDE.md` anpassen.
-- [ ] Lib: `distributeWeekly(targets, weights[7])` – Wochensumme bleibt gleich (Test).
-- [ ] UI: Verteilung pro Wochentag (z. B. Wochenende +300 kcal), Makros pro Tag.
-- [ ] Zieltyp „Diet break“ (befristete Erhaltungsphase).
+- [x] Lib: `distributeWeekly(targets, offsets[7])` + `highDayOffsets` – Wochensumme bleibt gleich (Test). (Freigegeben 6.11.2026, `CLAUDE.md` angepasst.)
+- [x] UI: Verteilung pro Wochentag (z. B. Wochenende +300 kcal), Makros pro Tag – Strategy → Edit Program; Tagebuch, Dashboard und Lebensmittelseite nutzen das Ziel des jeweiligen Tages.
+- [x] Zieltyp „Diet break“ (befristete Erhaltungsphase, 1–4 Wochen; danach automatisch wieder das alte Tempo).
 
 ---
 

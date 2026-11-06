@@ -6,7 +6,7 @@ import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { formatDayLabel, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
 import type { FoodItem, SavedMeal } from '../lib/types'
-import { useDayTotals, useTargets } from '../store/selectors'
+import { useDayTotals, useDayTargets } from '../store/selectors'
 import { newId, useStore } from '../store/useStore'
 import { undoable } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
@@ -37,7 +37,6 @@ const TABS: { id: Tab; label: TKey; Icon: typeof IconBarcode }[] = [
   { id: 'quick', label: 'Quick Add', Icon: IconBolt },
   { id: 'search', label: 'Search', Icon: IconSearch },
 ]
-
 
 /**
  * Food logger. Its pages (food detail, editors, ingredient picker) and the plate live in the UI store,
@@ -71,7 +70,7 @@ export function FoodDrawer() {
     [foodLogs, foods, hour, date, onPlate],
   )
   const yesterdayEntries = useMemo(() => (hour == null ? [] : sameHourYesterday(foodLogs, date, hour)), [foodLogs, date, hour])
-  const targets = useTargets()
+  const targets = useDayTargets(date)
 
   const open = hour != null
   const wasOpen = useRef(open)
@@ -93,22 +92,25 @@ export function FoodDrawer() {
   const openFood = (f: FoodItem) => setUI({ drawerDetailId: f.id })
   const backToSearch = () => setUI({ drawerDetailId: null })
 
-  const onBarcode = useCallback(async (code: string) => {
-    const local = findByBarcode(useStore.getState().foods, code)
-    if (local) {
-      addToPlate(local)
-      return setScan({ state: 'found', food: local, from: 'catalog' })
-    }
-    setScan({ state: 'looking', code })
-    const r = await fetchOffProduct(code, todayISO())
-    if (r.status === 'found') {
-      saveFood(r.food, { refresh: true }) // cache in IndexedDB for offline re-scans (keeps your units & corrections)
-      const cached = findByBarcode(useStore.getState().foods, code) ?? r.food
-      addToPlate(cached)
-      setScan({ state: 'found', food: cached, from: 'off' })
-    } else if (r.status === 'not_found') setScan({ state: 'not_found', code })
-    else setScan({ state: 'error', code, error: r.error })
-  }, [saveFood])
+  const onBarcode = useCallback(
+    async (code: string) => {
+      const local = findByBarcode(useStore.getState().foods, code)
+      if (local) {
+        addToPlate(local)
+        return setScan({ state: 'found', food: local, from: 'catalog' })
+      }
+      setScan({ state: 'looking', code })
+      const r = await fetchOffProduct(code, todayISO())
+      if (r.status === 'found') {
+        saveFood(r.food, { refresh: true }) // cache in IndexedDB for offline re-scans (keeps your units & corrections)
+        const cached = findByBarcode(useStore.getState().foods, code) ?? r.food
+        addToPlate(cached)
+        setScan({ state: 'found', food: cached, from: 'off' })
+      } else if (r.status === 'not_found') setScan({ state: 'not_found', code })
+      else setScan({ state: 'error', code, error: r.error })
+    },
+    [saveFood],
+  )
 
   if (!open) return null
   const time = hourToTime(hour)
@@ -181,7 +183,11 @@ export function FoodDrawer() {
             onChange={(e) => setUI({ drawerHour: Number(e.target.value) })}
             aria-label={t('Time')}
           >
-            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourToTime(h)}</option>)}
+            {Array.from({ length: 24 }, (_, h) => (
+              <option key={h} value={h}>
+                {hourToTime(h)}
+              </option>
+            ))}
           </select>
           {targets && (
             <span className="ml-auto rounded-full border-2 border-kcal px-2.5 py-0.5 text-xs font-semibold tabular-nums" title={t('Eaten today / target')}>
@@ -212,9 +218,7 @@ export function FoodDrawer() {
         <MealDetail key={meal.id} meal={meal} onBack={() => setUI({ drawerMealId: null })} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} />
       )}
 
-      {page === 'recipe' && (
-        <RecipeBuilder key={editing?.id ?? 'new'} initial={editing} onSave={editing ? saveEdited : saveNew} onCancel={closeEditor} />
-      )}
+      {page === 'recipe' && <RecipeBuilder key={editing?.id ?? 'new'} initial={editing} onSave={editing ? saveEdited : saveNew} onCancel={closeEditor} />}
 
       {page === 'tabs' && (
         <>
@@ -224,17 +228,27 @@ export function FoodDrawer() {
                 key={id}
                 role="tab"
                 aria-selected={tab === id && !editor}
-                onClick={() => { setTab(id); setUI({ drawerEditor: null }); setRecipesOnly(false) }}
+                onClick={() => {
+                  setTab(id)
+                  setUI({ drawerEditor: null })
+                  setRecipesOnly(false)
+                }}
                 className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm ${tab === id && !editor ? 'bg-surface-2 text-text' : 'text-muted'}`}
               >
-                <Icon width={18} height={18} />{t(label)}
+                <Icon width={18} height={18} />
+                {t(label)}
               </button>
             ))}
           </div>
 
           {editor?.kind === 'food' && (
-            <CustomFoodEditor key={editing?.id ?? 'new'} barcode={editor.barcode} initial={editing}
-              onSave={editing ? saveEdited : saveNew} onCancel={closeEditor} />
+            <CustomFoodEditor
+              key={editing?.id ?? 'new'}
+              barcode={editor.barcode}
+              initial={editing}
+              onSave={editing ? saveEdited : saveNew}
+              onCancel={closeEditor}
+            />
           )}
 
           {!editor && tab === 'scan' && (
@@ -246,25 +260,41 @@ export function FoodDrawer() {
                   {scan.state === 'looking' && <p className="text-sm text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
                   {scan.state === 'found' && (
                     <p className="text-sm">
-                      <span className="font-medium">{scan.food.name}</span>{scan.food.brand ? ` · ${scan.food.brand}` : ''} {t('is on your plate')}
-                      <span className="block text-xs text-muted">{scan.from === 'catalog' ? t('From your catalog') : t('From Open Food Facts – saved locally')}</span>
-                      <button className="mt-2 text-sm underline underline-offset-4" onClick={() => {
-                        // Show the scanned product's page; it is already on the plate, so take it off again.
-                        const items = useUI.getState().plate
-                        const last = items.map((x) => x.food.id).lastIndexOf(scan.food.id)
-                        setPlate(items.filter((_, i) => i !== last))
-                        openFood(scan.food)
-                      }}>{t('Details & adjust amount')}</button>
+                      <span className="font-medium">{scan.food.name}</span>
+                      {scan.food.brand ? ` · ${scan.food.brand}` : ''} {t('is on your plate')}
+                      <span className="block text-xs text-muted">
+                        {scan.from === 'catalog' ? t('From your catalog') : t('From Open Food Facts – saved locally')}
+                      </span>
+                      <button
+                        className="mt-2 text-sm underline underline-offset-4"
+                        onClick={() => {
+                          // Show the scanned product's page; it is already on the plate, so take it off again.
+                          const items = useUI.getState().plate
+                          const last = items.map((x) => x.food.id).lastIndexOf(scan.food.id)
+                          setPlate(items.filter((_, i) => i !== last))
+                          openFood(scan.food)
+                        }}
+                      >
+                        {t('Details & adjust amount')}
+                      </button>
                     </p>
                   )}
                   {scan.state === 'not_found' && (
                     <>
                       <p className="text-sm">{t('Barcode {code} is unknown.', { code: scan.code })}</p>
-                      <button className="btn w-full" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>{t('Create as custom food')}</button>
+                      <button className="btn w-full" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
+                        {t('Create as custom food')}
+                      </button>
                     </>
                   )}
-                  {scan.state === 'error' && <p className="text-sm">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>}
-                  {scan.state !== 'looking' && <button className="btn btn-primary w-full" onClick={rescan}>{t('Scan next barcode')}</button>}
+                  {scan.state === 'error' && (
+                    <p className="text-sm">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>
+                  )}
+                  {scan.state !== 'looking' && (
+                    <button className="btn btn-primary w-full" onClick={rescan}>
+                      {t('Scan next barcode')}
+                    </button>
+                  )}
                 </div>
               )}
               <p className="text-xs text-muted">{t('Your local catalog first, then Open Food Facts (directly from the browser).')}</p>
@@ -296,8 +326,13 @@ export function FoodDrawer() {
                 count: yesterdayEntries.length,
                 kcal: yesterdayEntries.reduce((a, e) => a + (e.calories ?? 0), 0),
                 onCopy: () => {
-                  undoable(t('Copied {items} from yesterday', { items: tn(yesterdayEntries.length, '{n} entry', '{n} entries') }),
-                    () => useStore.getState().copyFoodLogs(yesterdayEntries.map((e) => e.id), date, time))
+                  undoable(t('Copied {items} from yesterday', { items: tn(yesterdayEntries.length, '{n} entry', '{n} entries') }), () =>
+                    useStore.getState().copyFoodLogs(
+                      yesterdayEntries.map((e) => e.id),
+                      date,
+                      time,
+                    ),
+                  )
                   closeDrawer()
                 },
               }}

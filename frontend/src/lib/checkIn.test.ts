@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
-import { checkInBasis, clampGoalRate, editCurrentGoal, goalTypeOf, performCheckIn, startGoal } from './checkIn'
+import { checkInBasis, clampGoalRate, editCurrentGoal, endDietBreak, goalTypeOf, performCheckIn, startDietBreakOn, startGoal } from './checkIn'
 
 const base = () =>
   initFromOnboarding(
@@ -91,5 +91,25 @@ describe('goal phases', () => {
     expect(e.goals.slice(0, -1)).toEqual(d.goals.slice(0, -1))
     expect(e.settings.goalRatePctPerWeek).toBe(-0.75)
     expect(editCurrentGoal(d, { goalWeight: 70 }, 4).settings.goalRatePctPerWeek).toBe(-0.5)
+  })
+})
+
+describe('diet break', () => {
+  it('check-ins during the break target maintenance; the first one after it returns to the old rate', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 }) // rate -0.5
+    d = startDietBreakOn(d, 1, '2026-11-08', 2)
+    expect(d.settings.dietBreak).toEqual({ until: '2026-11-15', resumeRate: -0.5 })
+    expect(startDietBreakOn(d, 3, '2026-11-08')).toBe(d) // one at a time
+
+    const during = performCheckIn(d, '2026-11-08', 3)
+    expect(during.targets!.deltaKcal).toBe(0)
+    expect(during.targets!.basisGoalRate).toBe(0)
+
+    const after = performCheckIn(during, '2026-11-15', 4)
+    expect(after.settings.dietBreak).toBeUndefined()
+    expect(after.settings.goalRatePctPerWeek).toBe(-0.5)
+    expect(after.targets!.deltaKcal).toBeLessThan(0)
+
+    expect(endDietBreak(d, 5).settings.dietBreak).toBeUndefined()
   })
 })

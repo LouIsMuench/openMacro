@@ -1,6 +1,19 @@
 import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import {
-  IconBarcode, IconCalendar, IconCheck, IconChef, IconCopy, IconDots, IconFlame, IconMove, IconPaste, IconPencil, IconPlus, IconScale, IconSearch, IconSliders,
+  IconBarcode,
+  IconCalendar,
+  IconCheck,
+  IconChef,
+  IconCopy,
+  IconDots,
+  IconFlame,
+  IconMove,
+  IconPaste,
+  IconPencil,
+  IconPlus,
+  IconScale,
+  IconSearch,
+  IconSliders,
   IconTrash,
 } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
@@ -11,7 +24,7 @@ import { useEntryDrag } from '../components/useEntryDrag'
 import { useSwipe } from '../components/useSwipe'
 import { macroProgress } from '../lib/progress'
 import type { FoodLogEntry, ISODate } from '../lib/types'
-import { useDayLogs, useDayTotals, useTargets } from '../store/selectors'
+import { useDayLogs, useDayTargets, useDayTotals, useTargetsFor } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
@@ -25,25 +38,53 @@ const plain = (n: number | null | undefined) => (n == null ? '–' : String(Math
 function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate; selected: boolean; fraction: number; isToday: boolean; onClick(): void }) {
   const d = isoToLocalDate(date)
   return (
-    <button onClick={onClick} className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center" aria-pressed={selected} data-date={date}>
+    <button
+      onClick={onClick}
+      className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center"
+      aria-pressed={selected}
+      data-date={date}
+    >
       <svg className="absolute inset-0" width="42" height="66" viewBox="0 0 42 66" aria-hidden>
-        <rect x="2" y="2" width="38" height="62" rx="19" fill={selected ? 'var(--color-surface-3)' : 'none'} stroke="var(--color-surface-3)" strokeWidth="2.5" />
+        <rect
+          x="2"
+          y="2"
+          width="38"
+          height="62"
+          rx="19"
+          fill={selected ? 'var(--color-surface-3)' : 'none'}
+          stroke="var(--color-surface-3)"
+          strokeWidth="2.5"
+        />
         {fraction > 0 && (
-          <rect x="2" y="2" width="38" height="62" rx="19" fill="none" stroke="var(--color-kcal)" strokeWidth="2.5" pathLength={100}
-            strokeDasharray={`${Math.min(1, fraction) * 100} 100`} strokeLinecap="round" />
+          <rect
+            x="2"
+            y="2"
+            width="38"
+            height="62"
+            rx="19"
+            fill="none"
+            stroke="var(--color-kcal)"
+            strokeWidth="2.5"
+            pathLength={100}
+            strokeDasharray={`${Math.min(1, fraction) * 100} 100`}
+            strokeLinecap="round"
+          />
         )}
       </svg>
       <span className="relative text-lg font-semibold leading-none">{d.getDate()}</span>
       <span className="relative mt-1 text-[11px] text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
       {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
       {/* Full date for screen readers; the visible day number stays part of the name. */}
-      <span className="sr-only">{formatDate(date, 'weekdayYear')}{isToday ? `, ${t('Today')}` : ''}</span>
+      <span className="sr-only">
+        {formatDate(date, 'weekdayYear')}
+        {isToday ? `, ${t('Today')}` : ''}
+      </span>
     </button>
   )
 }
 
-function MacroSummary({ totals, mode }: { totals: MacroTotals; mode: 'eaten' | 'remaining' }) {
-  const targets = useTargets()
+function MacroSummary({ totals, mode, date }: { totals: MacroTotals; mode: 'eaten' | 'remaining'; date: ISODate }) {
+  const targets = useDayTargets(date)
   const items = [
     { key: 'calories', label: <IconFlame width={14} height={14} />, target: targets?.kcal, color: 'bg-kcal' },
     { key: 'protein', label: t('P'), target: targets?.proteinG, color: 'bg-protein' },
@@ -59,9 +100,15 @@ function MacroSummary({ totals, mode }: { totals: MacroTotals; mode: 'eaten' | '
             <div className="flex items-center gap-1 text-[13px] font-semibold tabular-nums">
               <span className="text-muted">{label}</span>
               {mode === 'eaten' ? (
-                <span className="truncate">{plain(totals[key])}<span className="font-normal text-muted"> / {plain(target)}</span></span>
+                <span className="truncate">
+                  {plain(totals[key])}
+                  <span className="font-normal text-muted"> / {plain(target)}</span>
+                </span>
               ) : (
-                <span className="truncate">{plain(p.over > 0 ? -p.over : p.remaining)}<span className="font-normal text-muted"> {t('left')}</span></span>
+                <span className="truncate">
+                  {plain(p.over > 0 ? -p.over : p.remaining)}
+                  <span className="font-normal text-muted"> {t('left')}</span>
+                </span>
               )}
             </div>
             <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-surface-3">
@@ -76,11 +123,15 @@ function MacroSummary({ totals, mode }: { totals: MacroTotals; mode: 'eaten' | '
 
 /** Avatar tinted by the entry's dominant macro (by calories). */
 function EntryAvatar({ e }: { e: FoodLogEntry }) {
-  const p = 4 * (e.protein ?? 0), c = 4 * (e.carbs ?? 0), f = 9 * (e.fat ?? 0)
+  const p = 4 * (e.protein ?? 0),
+    c = 4 * (e.carbs ?? 0),
+    f = 9 * (e.fat ?? 0)
   const color = p >= c && p >= f ? 'var(--color-protein)' : c >= f ? 'var(--color-carbs)' : 'var(--color-fat)'
   return (
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
-      style={{ background: `color-mix(in srgb, ${color} 22%, transparent)`, color }}>
+    <span
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
+      style={{ background: `color-mix(in srgb, ${color} 22%, transparent)`, color }}
+    >
       {e.foodName.trim().charAt(0).toUpperCase() || '?'}
     </span>
   )
@@ -89,12 +140,24 @@ function EntryAvatar({ e }: { e: FoodLogEntry }) {
 function MacroLine({ n }: { n: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
   return (
     <span className="tabular-nums">
-      {fmt0(n.calories)}<IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(n.protein)}{t('P')} {fmt0(n.fat)}{t('F')} {fmt0(n.carbs)}{t('C')}
+      {fmt0(n.calories)}
+      <IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(n.protein)}
+      {t('P')} {fmt0(n.fat)}
+      {t('F')} {fmt0(n.carbs)}
+      {t('C')}
     </span>
   )
 }
 
-function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, swipeEnabled }: {
+function EntryCard({
+  e,
+  dragging,
+  dragProps,
+  consumeClick,
+  selecting,
+  selected,
+  swipeEnabled,
+}: {
   e: FoodLogEntry
   dragging: boolean
   dragProps: ReturnType<ReturnType<typeof useEntryDrag>['handlers']> | Record<string, never>
@@ -123,33 +186,69 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
   return (
     <li className="relative overflow-hidden rounded-2xl">
       {swipe.direction && (
-        <div aria-hidden className={`absolute inset-0 flex items-center rounded-2xl bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}>
-          {swipe.direction === 'left' ? <span className="flex items-center gap-2"><IconTrash width={18} height={18} />{t('Delete')}</span> : <span className="flex items-center gap-2"><IconCopy width={18} height={18} />{t('Copy')}</span>}
+        <div
+          aria-hidden
+          className={`absolute inset-0 flex items-center rounded-2xl bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
+        >
+          {swipe.direction === 'left' ? (
+            <span className="flex items-center gap-2">
+              <IconTrash width={18} height={18} />
+              {t('Delete')}
+            </span>
+          ) : (
+            <span className="flex items-center gap-2">
+              <IconCopy width={18} height={18} />
+              {t('Copy')}
+            </span>
+          )}
         </div>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
-      <div {...dragProps} {...swipe.handlers} onClick={open}
-        onPointerDown={(ev) => { dragProps.onPointerDown?.(ev); swipe.handlers.onPointerDown(ev) }}
+      <div
+        {...dragProps}
+        {...swipe.handlers}
+        onClick={open}
+        onPointerDown={(ev) => {
+          dragProps.onPointerDown?.(ev)
+          swipe.handlers.onPointerDown(ev)
+        }}
         ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}>
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
+      >
         {/* The avatar starts multi-select (and toggles while selecting). */}
-        <button className="shrink-0 rounded-full" aria-label={t('Select {name}', { name: e.foodName })} aria-pressed={selected}
-          onClick={(ev) => { ev.stopPropagation(); toggleSelected(e.id) }}>
+        <button
+          className="shrink-0 rounded-full"
+          aria-label={t('Select {name}', { name: e.foodName })}
+          aria-pressed={selected}
+          onClick={(ev) => {
+            ev.stopPropagation()
+            toggleSelected(e.id)
+          }}
+        >
           {selecting ? (
             <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-text bg-text text-bg' : 'border-line'}`}>
               {selected && <IconCheck width={18} height={18} />}
             </span>
-          ) : <EntryAvatar e={e} />}
+          ) : (
+            <EntryAvatar e={e} />
+          )}
         </button>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">{e.foodName}</div>
           <div className="truncate text-[13px] text-muted">
-            <MacroLine n={e} />{isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
+            <MacroLine n={e} />
+            {isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
           </div>
         </div>
         {!selecting && (
-          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3" aria-label={t('Edit {name}', { name: e.foodName })}
-            onClick={(ev) => { ev.stopPropagation(); open() }}>
+          <button
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"
+            aria-label={t('Edit {name}', { name: e.foodName })}
+            onClick={(ev) => {
+              ev.stopPropagation()
+              open()
+            }}
+          >
             <IconPencil width={16} height={16} />
           </button>
         )}
@@ -169,16 +268,35 @@ function SelectionBar({ ids }: { ids: string[] }) {
     showToast(mode === 'copy' ? t('Copied – tap Paste at an hour (Edit Day → Paste for another day)') : t('Tap Move here at an hour (or another day)'))
   }
   return (
-    <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 material-thick material-edge-top" role="toolbar" aria-label={t('Selected entries')}>
+    <div
+      className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 material-thick material-edge-top"
+      role="toolbar"
+      aria-label={t('Selected entries')}
+    >
       <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
         <span className="flex-1 text-sm font-medium tabular-nums">{n ? t('{label} selected', { label }) : t('Tap entries to select')}</span>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}><IconCopy width={16} height={16} />{t('Copy')}</button>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('move')}><IconMove width={16} height={16} />{t('Move')}</button>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} aria-label={t('Delete selected')} onClick={() => {
-          undoable(t('{name} deleted', { name: label }), () => useStore.getState().deleteFoodLogs(ids))
-          set({ selection: null })
-        }}><IconTrash width={16} height={16} /></button>
-        <button className="btn !px-3 !py-2 text-sm" onClick={() => set({ selection: null })}>{t('Done')}</button>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}>
+          <IconCopy width={16} height={16} />
+          {t('Copy')}
+        </button>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('move')}>
+          <IconMove width={16} height={16} />
+          {t('Move')}
+        </button>
+        <button
+          className="btn !px-3 !py-2 text-sm"
+          disabled={!n}
+          aria-label={t('Delete selected')}
+          onClick={() => {
+            undoable(t('{name} deleted', { name: label }), () => useStore.getState().deleteFoodLogs(ids))
+            set({ selection: null })
+          }}
+        >
+          <IconTrash width={16} height={16} />
+        </button>
+        <button className="btn !px-3 !py-2 text-sm" onClick={() => set({ selection: null })}>
+          {t('Done')}
+        </button>
       </div>
     </div>
   )
@@ -187,7 +305,8 @@ function SelectionBar({ ids }: { ids: string[] }) {
 function Badge({ v, l }: { v: number; l: ReactNode }) {
   return (
     <span className="flex items-center gap-1 tabular-nums">
-      {fmt0(v)}<span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-[10px] font-bold">{l}</span>
+      {fmt0(v)}
+      <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-[10px] font-bold">{l}</span>
     </span>
   )
 }
@@ -195,7 +314,9 @@ function Badge({ v, l }: { v: number; l: ReactNode }) {
 function useWeekSwipe() {
   const start = useRef<{ x: number; y: number } | null>(null)
   return {
-    onTouchStart: (e: TouchEvent) => { start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } },
+    onTouchStart: (e: TouchEvent) => {
+      start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    },
     onTouchEnd: (e: TouchEvent) => {
       const s = start.current
       start.current = null
@@ -216,7 +337,7 @@ export function FoodLog() {
   const days = useStore((s) => s.days)
   const logs = useDayLogs(date)
   const totals = useDayTotals(date)
-  const targets = useTargets()
+  const targetsFor = useTargetsFor()
   const [mode, setMode] = useState<'eaten' | 'remaining'>('eaten')
   const picker = useRef<HTMLInputElement>(null)
   const today = todayISO()
@@ -237,7 +358,8 @@ export function FoodLog() {
     const { ids, mode } = clipboard
     // One paste ends the clipboard (no lingering "Paste" buttons); undo is offered instead.
     undoable(mode === 'move' ? t('Moved to {time}', { time: hourToTime(hour) }) : t('Pasted at {time}', { time: hourToTime(hour) }), () =>
-      mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour)))
+      mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour)),
+    )
     setClipboard(null)
   }
 
@@ -251,14 +373,28 @@ export function FoodLog() {
             <h1 className="flex-1 text-[28px] font-black tracking-tight">{title}</h1>
             {/* The hidden date input sits next to the button (not inside it: no nested controls). */}
             <span className="relative">
-              <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label={t('Pick date')} onClick={() => picker.current?.showPicker?.()}>
+              <button
+                className="grid h-11 w-11 place-items-center rounded-full bg-surface-2"
+                aria-label={t('Pick date')}
+                onClick={() => picker.current?.showPicker?.()}
+              >
                 <IconCalendar />
               </button>
-              <input ref={picker} type="date" value={date} onChange={(e) => e.target.value && selectDate(e.target.value)}
-                className="pointer-events-none absolute inset-0 opacity-0" tabIndex={-1} aria-hidden />
+              <input
+                ref={picker}
+                type="date"
+                value={date}
+                onChange={(e) => e.target.value && selectDate(e.target.value)}
+                className="pointer-events-none absolute inset-0 opacity-0"
+                tabIndex={-1}
+                aria-hidden
+              />
             </span>
-            <button className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-text text-bg' : 'bg-surface-2'}`}
-              aria-label={mode === 'eaten' ? t('Show remaining') : t('Show eaten')} onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}>
+            <button
+              className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-text text-bg' : 'bg-surface-2'}`}
+              aria-label={mode === 'eaten' ? t('Show remaining') : t('Show eaten')}
+              onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}
+            >
               <IconSliders />
             </button>
             <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label={t('Edit day')} onClick={() => openSheet('day')}>
@@ -268,18 +404,31 @@ export function FoodLog() {
           <div className="flex justify-between px-3 pb-3" {...swipe}>
             {week.map((d) => {
               const kcal = days[d]?.calories ?? 0
-              return <DayPill key={d} date={d} selected={d === date} isToday={d === today} fraction={targets ? kcal / targets.kcal : 0} onClick={() => selectDate(d)} />
+              return (
+                <DayPill
+                  key={d}
+                  date={d}
+                  selected={d === date}
+                  isToday={d === today}
+                  fraction={kcal / (targetsFor(d)?.kcal ?? Number.POSITIVE_INFINITY)}
+                  onClick={() => selectDate(d)}
+                />
+              )
             })}
           </div>
-          <MacroSummary totals={totals} mode={mode} />
+          <MacroSummary totals={totals} mode={mode} date={date} />
         </div>
       </header>
 
       <main className="mx-auto max-w-xl pb-44">
         {clipboard && (
           <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
-            <span className="truncate">{clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}</span>
-            <button className="text-text" onClick={() => setClipboard(null)}>{t('Cancel')}</button>
+            <span className="truncate">
+              {clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}
+            </span>
+            <button className="text-text" onClick={() => setClipboard(null)}>
+              {t('Cancel')}
+            </button>
           </div>
         )}
         {logs.length === 0 && !clipboard && (
@@ -295,19 +444,30 @@ export function FoodLog() {
             const sum = entries.length ? sumNutrients(entries) : null
             const isTarget = drag?.hour === h && drag.fromHour !== h
             return (
-              <li key={h} data-hour={h} className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}>
+              <li
+                key={h}
+                data-hour={h}
+                className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
+              >
                 <div className="flex items-center gap-2">
-                  <button className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
+                  <button
+                    className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
                     aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
-                    onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}>
+                    onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
+                  >
                     {hourToTime(h)}
                   </button>
-                  <button className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" onClick={() => openDrawer(h)} aria-label={t('Log food at {time}', { time: hourToTime(h) })}>
+                  <button
+                    className="grid h-8 w-8 place-items-center rounded-full bg-surface-2"
+                    onClick={() => openDrawer(h)}
+                    aria-label={t('Log food at {time}', { time: hourToTime(h) })}
+                  >
                     <IconPlus width={16} height={16} />
                   </button>
                   {clipboard && (
                     <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(h)}>
-                      <IconPaste width={14} height={14} />{clipboard.mode === 'move' ? t('Move here') : t('Paste')}
+                      <IconPaste width={14} height={14} />
+                      {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                     </button>
                   )}
                   {sum && (
@@ -322,9 +482,16 @@ export function FoodLog() {
                 {entries.length > 0 && (
                   <ul className="mt-2 space-y-2 pl-[52px]">
                     {entries.map((e) => (
-                      <EntryCard key={e.id} e={e} dragging={drag?.id === e.id} consumeClick={consumeClick}
-                        selecting={selection != null} selected={!!selection?.includes(e.id)} swipeEnabled={selection == null && !drag}
-                        dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })} />
+                      <EntryCard
+                        key={e.id}
+                        e={e}
+                        dragging={drag?.id === e.id}
+                        consumeClick={consumeClick}
+                        selecting={selection != null}
+                        selected={!!selection?.includes(e.id)}
+                        swipeEnabled={selection == null && !drag}
+                        dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })}
+                      />
                     ))}
                   </ul>
                 )}
@@ -332,7 +499,11 @@ export function FoodLog() {
             )
           })}
         </ol>
-        {!drag && logs.length > 0 && <p className="px-6 pt-4 text-center text-xs text-muted">{t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}</p>}
+        {!drag && logs.length > 0 && (
+          <p className="px-6 pt-4 text-center text-xs text-muted">
+            {t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}
+          </p>
+        )}
       </main>
 
       {/* Floating copy of the dragged entry, following the finger. */}
@@ -342,21 +513,27 @@ export function FoodLog() {
             <EntryAvatar e={dragged} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-semibold">{dragged.foodName}</div>
-              <div className="text-[13px] text-muted">{drag.hour != null && drag.hour !== drag.fromHour ? `→ ${hourToTime(drag.hour)}` : t('Drag to an hour')}</div>
+              <div className="text-[13px] text-muted">
+                {drag.hour != null && drag.hour !== drag.fromHour ? `→ ${hourToTime(drag.hour)}` : t('Drag to an hour')}
+              </div>
             </div>
           </div>
         </div>
       )}
 
       {selection != null && <SelectionBar ids={selection} />}
-      <div className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}>
+      <div
+        className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}
+      >
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
-          {([
-            [IconChef, t('Recipes'), () => openDrawer(defaultLogHour(), 'recipes')],
-            [IconBarcode, t('Barcode'), () => openDrawer(defaultLogHour(), 'scan')],
-            [IconScale, t('Weight'), () => openSheet('weight')],
-            [IconSearch, t('Search'), () => openDrawer(defaultLogHour(), 'search')],
-          ] as const).map(([Icon, label, onClick]) => (
+          {(
+            [
+              [IconChef, t('Recipes'), () => openDrawer(defaultLogHour(), 'recipes')],
+              [IconBarcode, t('Barcode'), () => openDrawer(defaultLogHour(), 'scan')],
+              [IconScale, t('Weight'), () => openSheet('weight')],
+              [IconSearch, t('Search'), () => openDrawer(defaultLogHour(), 'search')],
+            ] as const
+          ).map(([Icon, label, onClick]) => (
             <button key={label} onClick={onClick} aria-label={label} className="pressable grid h-12 place-items-center rounded-full bg-surface-2">
               <Icon />
             </button>

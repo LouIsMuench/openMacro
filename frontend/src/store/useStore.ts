@@ -14,7 +14,7 @@ import {
   type OnboardingInput,
   type Settings,
 } from '../lib/appState'
-import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
+import { editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
 import { mergeFoods } from '../lib/foodEdits'
@@ -27,8 +27,7 @@ import { idbStorage, STORAGE_KEY } from './storage'
 
 export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
 
-export const newId = (): string =>
-  globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+export const newId = (): string => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 
 export interface StoreActions {
   /** New user path 1: Mifflin-St Jeor onboarding. */
@@ -80,6 +79,9 @@ export interface StoreActions {
   startGoal(goal: { rate: number; goalWeight: number | null }, today: ISODate): void
   /** Edit the open goal phase (rate / goal weight) in place. */
   editGoal(patch: { rate?: number; goalWeight?: number | null }): void
+  /** Diet break: maintenance for some weeks, then the previous rate (5.4). */
+  startDietBreak(weeks: number, today: ISODate): void
+  endDietBreak(): void
   updateSettings(patch: Partial<Settings>): void
   /** Backup JSON for download (device-local sync settings stripped). */
   exportBackup(): AppData
@@ -96,12 +98,40 @@ export type StoreState = AppData & StoreActions
 /** Extracts the persisted data part of the store (drops action functions). */
 export function selectData(s: StoreState): AppData {
   const {
-    schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
-    days, foodLogs, foods, meals, targets, goals, checkIns, settings, updatedAt,
+    schemaVersion,
+    initialized,
+    source,
+    profile,
+    startDate,
+    initialTdee,
+    initialTrendWeight,
+    days,
+    foodLogs,
+    foods,
+    meals,
+    targets,
+    goals,
+    checkIns,
+    settings,
+    updatedAt,
   } = s
   return {
-    schemaVersion, initialized, source, profile, startDate, initialTdee, initialTrendWeight,
-    days, foodLogs, foods, meals, targets, goals, checkIns, settings, updatedAt,
+    schemaVersion,
+    initialized,
+    source,
+    profile,
+    startDate,
+    initialTdee,
+    initialTrendWeight,
+    days,
+    foodLogs,
+    foods,
+    meals,
+    targets,
+    goals,
+    checkIns,
+    settings,
+    updatedAt,
   }
 }
 
@@ -163,6 +193,8 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         checkIn: (today) => set((s) => performCheckIn(selectData(s), today)),
         startGoal: (goal, today) => set((s) => startGoal(selectData(s), goal, today)),
         editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch)),
+        startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
+        endDietBreak: () => set((s) => endDietBreak(selectData(s))),
 
         // Device-local keys (sync mode/URL/token) are never synced, so they must not bump `updatedAt`:
         // otherwise switching a second device to server mode would make it "newer" and overwrite the server.
@@ -174,8 +206,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
 
         exportBackup: () => toPortable(selectData(get())),
 
-        restoreBackup: (payload) =>
-          set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })),
+        restoreBackup: (payload) => set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })),
         mergeBackup: (payload) =>
           set((s) => {
             const incoming = fromPortable(selectData(s), migrateAppData(payload))
