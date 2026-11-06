@@ -907,4 +907,11 @@ export const de = {
   'Add {n} ml water': '{n} ml Wasser hinzufügen',
   'Water tracking': 'Wasser erfassen',
   'Daily water goal (ml)': 'Tagesziel Wasser (ml)',
+
+  // ---- csv export
+  '{name} exported': '{name} exportiert',
+  'CSV export': 'CSV-Export',
+  'For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.': 'Für Tabellen und andere Apps. Datum als JJJJ-MM-TT, Dezimalpunkt.',
+  'Daily values': 'Tageswerte',
+  'Food entries': 'Lebensmitteleinträge',
 } as const satisfies Record<string, string>

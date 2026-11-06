@@ -7,7 +7,8 @@ import { fmt0, parseNum } from '../lib/format'
 import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBackup } from '../store/autoBackup'
 import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
-import { isNative } from '../platform'
+import { isNative, shareFile } from '../platform'
+import { todayISO } from '../lib/dates'
 import { exportBackupFile } from '../store/backup'
 import { remindersOf, setReminders } from '../store/reminders'
 import { SUGGESTED_TIMES, type ReminderSettings } from '../lib/reminders'
@@ -20,6 +21,7 @@ import { clearErrorLog, useErrorLog } from '../store/errorLog'
 import { useUI } from '../store/useUI'
 import { locale, t, type TKey } from '../i18n'
 import { disableNutritionWrite, enableNutritionWrite } from '../store/healthWrite'
+import { daysCsv, foodLogCsv } from '../lib/csvExport'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -481,59 +483,62 @@ export function Backup() {
   }
   const [error, setError] = useState<string | null>(null)
   return (
-    <Section title={t('JSON Backup')} subtitle={t('Full backup of all data. Sync URL and token are not exported.')}>
-      <div className="grid grid-cols-2 gap-2">
-        <button className="btn" onClick={() => void exportBackupFile()}>
-          {t('Export')}
-        </button>
-        <label className="btn cursor-pointer">
-          {t('Restore')}
-          <input
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            onChange={async (e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (!file) return
-              try {
-                setPending(JSON.parse(await file.text()))
-                setError(null)
-              } catch (err) {
-                setError(err instanceof Error ? err.message : String(err))
-              }
-            }}
-          />
-        </label>
-      </div>
-      <AutoBackupSettings />
-      <p className="mt-2 text-xs text-muted">
-        {lastBackupAt
-          ? t('Last backup from this device: {date}', { date: new Date(lastBackupAt).toLocaleString(locale()) })
-          : t('No backup from this device yet.')}
-      </p>
-      {pending != null && (
-        <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Restore backup')}>
-          <p className="text-xs text-muted">
-            {t(
-              'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.',
-            )}
-          </p>
-          <button className="btn btn-primary w-full" onClick={() => restore('merge')}>
-            {t('Merge with this device')}
+    <>
+      <Section title={t('JSON Backup')} subtitle={t('Full backup of all data. Sync URL and token are not exported.')}>
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn" onClick={() => void exportBackupFile()}>
+            {t('Export')}
           </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button className="btn" onClick={() => setPending(null)}>
-              {t('Cancel')}
-            </button>
-            <button className="btn" onClick={() => restore('replace')}>
-              {t('Replace')}
-            </button>
-          </div>
+          <label className="btn cursor-pointer">
+            {t('Restore')}
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                try {
+                  setPending(JSON.parse(await file.text()))
+                  setError(null)
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : String(err))
+                }
+              }}
+            />
+          </label>
         </div>
-      )}
-      {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
-    </Section>
+        <AutoBackupSettings />
+        <p className="mt-2 text-xs text-muted">
+          {lastBackupAt
+            ? t('Last backup from this device: {date}', { date: new Date(lastBackupAt).toLocaleString(locale()) })
+            : t('No backup from this device yet.')}
+        </p>
+        {pending != null && (
+          <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Restore backup')}>
+            <p className="text-xs text-muted">
+              {t(
+                'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.',
+              )}
+            </p>
+            <button className="btn btn-primary w-full" onClick={() => restore('merge')}>
+              {t('Merge with this device')}
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="btn" onClick={() => setPending(null)}>
+                {t('Cancel')}
+              </button>
+              <button className="btn" onClick={() => restore('replace')}>
+                {t('Replace')}
+              </button>
+            </div>
+          </div>
+        )}
+        {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
+      </Section>
+      <CsvExportSection />
+    </>
   )
 }
 
@@ -769,6 +774,29 @@ export function ErrorLogSettings() {
           </div>
         </>
       )}
+    </Section>
+  )
+}
+
+/** CSV for spreadsheets and other apps: daily values (incl. trend and expenditure) and all food entries. */
+function CsvExportSection() {
+  const series = useSeries()
+  const foodLogs = useStore((s) => s.foodLogs)
+  const { showToast } = useUI.getState()
+  const save = async (name: string, contents: string) => {
+    const r = await shareFile(name, contents, 'text/csv')
+    if (r !== 'cancelled') showToast(t('{name} exported', { name }))
+  }
+  return (
+    <Section title={t('CSV export')} subtitle={t('For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.')}>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn" onClick={() => void save(`openmacro-days-${todayISO()}.csv`, daysCsv(series))}>
+          {t('Daily values')}
+        </button>
+        <button className="btn" onClick={() => void save(`openmacro-food-log-${todayISO()}.csv`, foodLogCsv(foodLogs))}>
+          {t('Food entries')}
+        </button>
+      </div>
     </Section>
   )
 }
