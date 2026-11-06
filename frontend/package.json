@@ -12,8 +12,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "lint": "biome lint .",
+    "format": "biome format --write .",
     "size": "node scripts/check-bundle.mjs",
-    "check": "tsc -b && biome lint . && vitest run",
+    "check": "tsc -b && biome lint . && biome format . && vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {

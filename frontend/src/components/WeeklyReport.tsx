@@ -28,7 +28,11 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
   const kg = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const stats: [string, string, string?][] = [
     [t('Days logged'), t('{n} of 7', { n: report.loggedDays })],
-    [t('Avg. intake'), report.avgKcal != null ? `${fmt0(report.avgKcal)} kcal` : '–', report.targetKcal != null ? t('target {n}', { n: fmt0(report.targetKcal) }) : undefined],
+    [
+      t('Avg. intake'),
+      report.avgKcal != null ? `${fmt0(report.avgKcal)} kcal` : '–',
+      report.targetKcal != null ? t('target {n}', { n: fmt0(report.targetKcal) }) : undefined,
+    ],
     [t('Avg. protein'), report.avgProtein != null ? `${fmt0(report.avgProtein)} g` : '–'],
     [t('Weigh-ins'), String(report.weighIns)],
     [t('Trend weight'), report.trendChange != null ? `${kg(report.trendChange)} kg` : '–'],
@@ -38,7 +42,9 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
     <section className={`rounded-2xl bg-surface p-4 ${className}`} aria-label={t('Weekly report')}>
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">{t('Last week')}</h2>
-        <span className="text-sm text-muted">{formatDate(report.start, 'short')} – {formatDate(report.end, 'short')}</span>
+        <span className="text-sm text-muted">
+          {formatDate(report.start, 'short')} – {formatDate(report.end, 'short')}
+        </span>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-3 tabular-nums">
         {stats.map(([label, value, sub]) => (
@@ -49,7 +55,9 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
           </div>
         ))}
       </dl>
-      <button className="btn mt-4 w-full" onClick={() => useStore.getState().updateSettings({ weeklyReportSeen: week })}>{t('Done')}</button>
+      <button className="btn mt-4 w-full" onClick={() => useStore.getState().updateSettings({ weeklyReportSeen: week })}>
+        {t('Done')}
+      </button>
     </section>
   )
 }

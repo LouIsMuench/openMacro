@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData } from './appState'
 import {
-  addUserPortion, correctNutrition, findDuplicates, isEdited, mergeFoods, removeFoods, removeUserPortion, resetNutrition, scaledYield, scaleIngredients,
+  addUserPortion,
+  correctNutrition,
+  findDuplicates,
+  isEdited,
+  mergeFoods,
+  removeFoods,
+  removeUserPortion,
+  resetNutrition,
+  scaledYield,
+  scaleIngredients,
 } from './foodEdits'
 import { addLogs, entryFromFood, portionsFor, upsertFood } from './foodLog'
 import { parseOffProduct } from './openFoodFacts'
@@ -9,7 +18,12 @@ import type { FoodItem } from './types'
 
 const offJson = (kcal: number) => ({
   status: 1,
-  product: { code: '4000000000017', product_name: 'Bread', nutriments: { 'energy-kcal_100g': kcal, proteins_100g: 8, carbohydrates_100g: 45, fat_100g: 3 }, serving_quantity: 50 },
+  product: {
+    code: '4000000000017',
+    product_name: 'Bread',
+    nutriments: { 'energy-kcal_100g': kcal, proteins_100g: 8, carbohydrates_100g: 45, fat_100g: 3 },
+    serving_quantity: 50,
+  },
 })
 const bread = parseOffProduct(offJson(250), '4000000000017', '2026-11-01')!
 
@@ -53,13 +67,23 @@ describe('nutrition corrections', () => {
     // Saving the reset over the stored food removes the correction
     const d = upsertFood(upsertFood(createEmptyData(), b, 1), resetNutrition(b), 2)
     expect(isEdited(d.foods[0])).toBe(false)
-    expect(upsertFood(upsertFood(createEmptyData(), addUserPortion(bread, { label: 'slice', grams: 30 }), 1), bread.userPortions ? bread : removeUserPortion(addUserPortion(bread, { label: 'slice', grams: 30 }), 'slice'), 2).foods[0].userPortions).toBeUndefined()
+    expect(
+      upsertFood(
+        upsertFood(createEmptyData(), addUserPortion(bread, { label: 'slice', grams: 30 }), 1),
+        bread.userPortions ? bread : removeUserPortion(addUserPortion(bread, { label: 'slice', grams: 30 }), 'slice'),
+        2,
+      ).foods[0].userPortions,
+    ).toBeUndefined()
     expect(resetNutrition(bread)).toBe(bread)
   })
 })
 
 describe('recipe scaling', () => {
-  const ingredients = [{ foodId: 'a', name: 'Oats', grams: 80, qty: 80, unit: 'g' }, { foodId: 'b', name: 'Egg', grams: 120, qty: 2, unit: 'piece' }, { foodId: 'c', name: 'Salt', grams: 1.5 }]
+  const ingredients = [
+    { foodId: 'a', name: 'Oats', grams: 80, qty: 80, unit: 'g' },
+    { foodId: 'b', name: 'Egg', grams: 120, qty: 2, unit: 'piece' },
+    { foodId: 'c', name: 'Salt', grams: 1.5 },
+  ]
   it('scales amounts with sensible rounding', () => {
     expect(scaleIngredients(ingredients, 0.5)).toEqual([
       { foodId: 'a', name: 'Oats', grams: 40, qty: 40, unit: 'g' },
@@ -76,11 +100,23 @@ describe('recipe scaling', () => {
 
 describe('catalog management', () => {
   const food = (id: string, name: string, logCount: number, extra: Partial<FoodItem> = {}): FoodItem => ({
-    id, name, logCount, lastLogged: '2026-11-01', source: 'custom', per100g: { calories: 100, protein: 1, carbs: 1, fat: 1 }, ...extra,
+    id,
+    name,
+    logCount,
+    lastLogged: '2026-11-01',
+    source: 'custom',
+    per100g: { calories: 100, protein: 1, carbs: 1, fat: 1 },
+    ...extra,
   })
 
   it('finds duplicates by name and brand, most used first', () => {
-    const foods = [food('1', 'Skyr', 2), food('2', ' skyr ', 9), food('3', 'Skyr', 1, { brand: 'Arla' }), food('4', 'Skyr', 1, { source: 'recipe' }), food('5', 'Oats', 3)]
+    const foods = [
+      food('1', 'Skyr', 2),
+      food('2', ' skyr ', 9),
+      food('3', 'Skyr', 1, { brand: 'Arla' }),
+      food('4', 'Skyr', 1, { source: 'recipe' }),
+      food('5', 'Oats', 3),
+    ]
     expect(findDuplicates(foods).map((g) => g.map((f) => f.id))).toEqual([['2', '1']])
   })
 
@@ -90,7 +126,11 @@ describe('catalog management', () => {
     const keep = food('k', 'Skyr', 5, { lastLogged: '2026-10-01' })
     const drop = food('d', 'Skyr', 3, { lastLogged: '2026-11-02', favorite: true, barcode: '123', userPortions: [{ label: 'cup', grams: 150 }] })
     const recipe = food('r', 'Bowl', 0, { source: 'recipe', ingredients: [{ foodId: 'd', name: 'Skyr', grams: 200 }] })
-    d = { ...d, foods: [keep, drop, recipe], meals: [{ id: 'm', name: 'Breakfast', items: [{ foodId: 'd', name: 'Skyr', qty: 1, unit: 'cup', unitGrams: 150 }], logCount: 0, lastLogged: null }] }
+    d = {
+      ...d,
+      foods: [keep, drop, recipe],
+      meals: [{ id: 'm', name: 'Breakfast', items: [{ foodId: 'd', name: 'Skyr', qty: 1, unit: 'cup', unitGrams: 150 }], logCount: 0, lastLogged: null }],
+    }
     d = addLogs(d, [entryFromFood(drop, 150, '2026-11-02', '08:00', 'l1')], 1)
     const m = mergeFoods(d, 'k', 'd', 9)
     expect(m.foods.map((f) => f.id)).toEqual(['k', 'r'])

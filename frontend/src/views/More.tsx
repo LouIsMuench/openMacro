@@ -17,7 +17,18 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon:
   { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconCalendar, render: () => <ReminderSettingsPage /> },
   { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSettings, render: () => <SyncSettings /> },
   { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSettings, render: () => <Algorithm /> },
-  { page: 'device', title: 'Device & Data', subtitle: 'Storage, reset, error log', Icon: IconSettings, render: () => <><DeviceSettings /><ErrorLogSettings /></> },
+  {
+    page: 'device',
+    title: 'Device & Data',
+    subtitle: 'Storage, reset, error log',
+    Icon: IconSettings,
+    render: () => (
+      <>
+        <DeviceSettings />
+        <ErrorLogSettings />
+      </>
+    ),
+  },
 ]
 
 export function More() {
@@ -31,7 +42,9 @@ export function More() {
         <div className="mx-auto flex max-w-xl items-center px-2 pb-2 pt-3">
           {current ? (
             <>
-              <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label={t('Back')}><IconBack width={26} height={26} /></button>
+              <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label={t('Back')}>
+                <IconBack width={26} height={26} />
+              </button>
               <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{t(current.title)}</h1>
             </>
           ) : (
@@ -40,41 +53,64 @@ export function More() {
         </div>
       </header>
       <main className="mx-auto max-w-xl space-y-3 px-4">
-        {current ? current.render() : (
+        {current ? (
+          current.render()
+        ) : (
           <>
-          <BackupReminder />
-          <h2 className="px-1 pt-1 text-sm font-semibold text-muted">{t('Your Data')}</h2>
-          <section className="divide-y divide-line rounded-2xl bg-surface">
-            {([['nutrition', t('Nutrition Data'), t('Review days, mark (in)complete'), IconBurger], ['weights', t('Scale Weight'), t('Add, correct, delete weigh-ins'), IconScale]] as const).map(([d, title, subtitle, Icon]) => (
-              <button key={d} onClick={() => useUI.getState().openDetail(d)} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
-                <span className="flex-1"><span className="block text-base">{title}</span><span className="block text-sm text-muted">{subtitle}</span></span>
-                <IconChevron width={18} height={18} className="text-muted" />
-              </button>
-            ))}
-            {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
-              <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
-                <span className="flex-1"><span className="block text-base">{t(title)}</span><span className="block text-sm text-muted">{t(subtitle)}</span></span>
-                <IconChevron width={18} height={18} className="text-muted" />
-              </button>
-            ))}
-          </section>
-          <h2 className="px-1 pt-3 text-sm font-semibold text-muted">{t('Settings')}</h2>
-          <section className="divide-y divide-line rounded-2xl bg-surface">
-            {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
-              <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2"><Icon width={20} height={20} /></span>
-                <span className="flex-1">
-                  <span className="block text-base">{t(title)}</span>
-                  <span className="block text-sm text-muted">{t(subtitle)}</span>
-                </span>
-                <IconChevron width={18} height={18} className="text-muted" />
-              </button>
-            ))}
-          </section>
-          <ThemeRow />
-          {I18N_READY && <LanguageRow />}
+            <BackupReminder />
+            <h2 className="px-1 pt-1 text-sm font-semibold text-muted">{t('Your Data')}</h2>
+            <section className="divide-y divide-line rounded-2xl bg-surface">
+              {(
+                [
+                  ['nutrition', t('Nutrition Data'), t('Review days, mark (in)complete'), IconBurger],
+                  ['weights', t('Scale Weight'), t('Add, correct, delete weigh-ins'), IconScale],
+                ] as const
+              ).map(([d, title, subtitle, Icon]) => (
+                <button
+                  key={d}
+                  onClick={() => useUI.getState().openDetail(d)}
+                  className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2"
+                >
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
+                    <Icon width={20} height={20} />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-base">{title}</span>
+                    <span className="block text-sm text-muted">{subtitle}</span>
+                  </span>
+                  <IconChevron width={18} height={18} className="text-muted" />
+                </button>
+              ))}
+              {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
+                <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
+                    <Icon width={20} height={20} />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-base">{t(title)}</span>
+                    <span className="block text-sm text-muted">{t(subtitle)}</span>
+                  </span>
+                  <IconChevron width={18} height={18} className="text-muted" />
+                </button>
+              ))}
+            </section>
+            <h2 className="px-1 pt-3 text-sm font-semibold text-muted">{t('Settings')}</h2>
+            <section className="divide-y divide-line rounded-2xl bg-surface">
+              {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
+                <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
+                    <Icon width={20} height={20} />
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-base">{t(title)}</span>
+                    <span className="block text-sm text-muted">{t(subtitle)}</span>
+                  </span>
+                  <IconChevron width={18} height={18} className="text-muted" />
+                </button>
+              ))}
+            </section>
+            <ThemeRow />
+            {I18N_READY && <LanguageRow />}
           </>
         )}
       </main>
@@ -88,10 +124,18 @@ function LanguageRow() {
   return (
     <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
       <span className="text-base">{t('Language')}</span>
-      <select className="field !w-auto !py-1.5" aria-label={t('Language')} value={current ?? ''}
-        onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}>
+      <select
+        className="field !w-auto !py-1.5"
+        aria-label={t('Language')}
+        value={current ?? ''}
+        onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
+      >
         <option value="">{t('Automatic')}</option>
-        {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+        {LANGS.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label}
+          </option>
+        ))}
       </select>
     </section>
   )
@@ -103,8 +147,12 @@ function ThemeRow() {
   return (
     <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
       <span className="text-base">{t('Appearance')}</span>
-      <select className="field !w-auto !py-1.5" aria-label={t('Appearance')} value={current}
-        onChange={(e) => useStore.getState().updateSettings({ theme: e.target.value as 'system' | 'dark' | 'light' })}>
+      <select
+        className="field !w-auto !py-1.5"
+        aria-label={t('Appearance')}
+        value={current}
+        onChange={(e) => useStore.getState().updateSettings({ theme: e.target.value as 'system' | 'dark' | 'light' })}
+      >
         <option value="system">{t('Automatic')}</option>
         <option value="dark">{t('Dark')}</option>
         <option value="light">{t('Light')}</option>

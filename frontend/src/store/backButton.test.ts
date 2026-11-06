@@ -16,25 +16,75 @@ function fakeWindow() {
         }
       },
     },
-    addEventListener: (_: 'popstate', fn: () => void) => { listener = fn },
-    removeEventListener: () => { listener = null },
+    addEventListener: (_: 'popstate', fn: () => void) => {
+      listener = fn
+    },
+    removeEventListener: () => {
+      listener = null
+    },
     /** Simulates the user pressing the Android back button. */
-    back: () => { if (stack.length > 1) { stack.pop(); listener?.() } },
+    back: () => {
+      if (stack.length > 1) {
+        stack.pop()
+        listener?.()
+      }
+    },
     stack,
   }
   return win
 }
 
-const reset = () => useUI.getState().set({
-  selection: null,
-  drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, detail: null, prevDetail: null, morePage: null,
-})
+const reset = () =>
+  useUI.getState().set({
+    selection: null,
+    drawerHour: null,
+    drawerDetailId: null,
+    drawerMealId: null,
+    drawerEditor: null,
+    drawerPicking: false,
+    sheet: null,
+    editEntryId: null,
+    editWeighIn: null,
+    editNutritionDay: null,
+    detail: null,
+    prevDetail: null,
+    morePage: null,
+  })
 
 describe('back button', () => {
   it('counts layers', () => {
     const closedDrawer = { drawerDetailId: 'stale', drawerMealId: null, drawerEditor: null, drawerPicking: false }
-    expect(countLayers({ ...closedDrawer, drawerHour: null, sheet: null, editEntryId: null, editWeighIn: null, editNutritionDay: null, selection: null, detail: null, prevDetail: null, morePage: null })).toBe(0)
-    expect(countLayers({ drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false, drawerHour: 8, sheet: 'weight', editEntryId: null, editWeighIn: null, editNutritionDay: null, selection: [], detail: 'nutrition', prevDetail: 'expenditure', morePage: null })).toBe(5)
+    expect(
+      countLayers({
+        ...closedDrawer,
+        drawerHour: null,
+        sheet: null,
+        editEntryId: null,
+        editWeighIn: null,
+        editNutritionDay: null,
+        selection: null,
+        detail: null,
+        prevDetail: null,
+        morePage: null,
+      }),
+    ).toBe(0)
+    expect(
+      countLayers({
+        drawerDetailId: null,
+        drawerMealId: null,
+        drawerEditor: null,
+        drawerPicking: false,
+        drawerHour: 8,
+        sheet: 'weight',
+        editEntryId: null,
+        editWeighIn: null,
+        editNutritionDay: null,
+        selection: [],
+        detail: 'nutrition',
+        prevDetail: 'expenditure',
+        morePage: null,
+      }),
+    ).toBe(5)
   })
 
   it('back closes the topmost layer, step by step', () => {
@@ -109,7 +159,10 @@ describe('back button', () => {
     ui().set({ plate: [] })
     ui().openDrawer(12, 'newRecipe')
     expect(ui().drawerEditor).toEqual({ kind: 'recipe' })
-    ui().set({ drawerPicking: true, plate: [{ key: 'k', food: { id: 'f', name: 'F', logCount: 0, lastLogged: '2026-11-05' }, amount: '1', portion: { label: 'g', grams: 1 } }] })
+    ui().set({
+      drawerPicking: true,
+      plate: [{ key: 'k', food: { id: 'f', name: 'F', logCount: 0, lastLogged: '2026-11-05' }, amount: '1', portion: { label: 'g', grams: 1 } }],
+    })
     ui().closeDrawer()
     expect(ui()).toMatchObject({ drawerHour: null, drawerEditor: null, drawerPicking: false, drawerDetailId: null })
     expect(ui().plate).toHaveLength(1)

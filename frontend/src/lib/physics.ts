@@ -5,7 +5,10 @@
  */
 
 /** Spring in Apple's designer terms: `damping` 1 = no overshoot, < 1 = bounce; `response` ≈ seconds to reach the target. */
-export interface SpringParams { damping: number; response: number }
+export interface SpringParams {
+  damping: number
+  response: number
+}
 
 export const SPRINGS = {
   /** Default for anything that moves without momentum: critically damped, no overshoot. */
@@ -16,14 +19,17 @@ export const SPRINGS = {
   flick: { damping: 0.8, response: 0.3 },
 } as const satisfies Record<string, SpringParams>
 
-export interface SpringState { x: number; v: number }
+export interface SpringState {
+  x: number
+  v: number
+}
 
 /**
  * Advances a unit-mass spring towards `target` by `dt` seconds (semi-implicit Euler in small sub-steps,
  * stable for any frame time). Velocity is carried, so re-targeting mid-flight stays continuous.
  */
 export function stepSpring({ x, v }: SpringState, target: number, { damping, response }: SpringParams, dt: number): SpringState {
-  const k = (2 * Math.PI / response) ** 2 // stiffness
+  const k = ((2 * Math.PI) / response) ** 2 // stiffness
   const c = (4 * Math.PI * damping) / response // damping coefficient
   const steps = Math.max(1, Math.ceil(dt / (1 / 240)))
   const h = dt / steps
@@ -65,7 +71,8 @@ export class VelocityTracker {
   velocity(): number {
     const s = this.samples
     if (s.length < 2) return 0
-    const first = s[0], last = s[s.length - 1]
+    const first = s[0],
+      last = s[s.length - 1]
     const dt = last.t - first.t
     return dt > 0 ? ((last.x - first.x) / dt) * 1000 : 0
   }

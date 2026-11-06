@@ -89,7 +89,9 @@ export async function installHealthSync() {
     try {
       const c = await syncHealth()
       if (c && c.weights + c.steps + c.bodyFat > 0) useUI.getState().showToast(`Health Connect: ${describeChanges(c).toLowerCase()}`)
-    } catch { /* permission revoked or Health Connect unavailable — the settings page shows the state */ }
+    } catch {
+      /* permission revoked or Health Connect unavailable — the settings page shows the state */
+    }
   }
   void run()
   const { App } = await import('@capacitor/app')

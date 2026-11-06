@@ -5,7 +5,10 @@ import { detectLang, setLang, t, tn } from './index'
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
 // Every source file as text (Vite raw import), to find all t('…') / tn(n, '…', '…') calls.
-const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!../i18n/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.ts', '!../i18n/**'], { query: '?raw', import: 'default', eager: true }) as Record<
+  string,
+  string
+>
 
 function usedKeys(): { key: string; file: string }[] {
   const out: { key: string; file: string }[] = []
@@ -32,7 +35,9 @@ describe('i18n', () => {
   })
 
   it('translations keep the placeholders', () => {
-    const wrong = Object.entries(de).filter(([k, v]) => placeholders(k).join() !== placeholders(v).join()).map(([k]) => k)
+    const wrong = Object.entries(de)
+      .filter(([k, v]) => placeholders(k).join() !== placeholders(v).join())
+      .map(([k]) => k)
     expect(wrong).toEqual([])
   })
 

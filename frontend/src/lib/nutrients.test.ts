@@ -4,15 +4,14 @@ import { NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient } from './nutrien
 import { hasSeed, loadSeed } from './testing/seed'
 import type { FoodLogEntry } from './types'
 
-const e = (kcal: number, extra: Partial<FoodLogEntry> = {}): FoodLogEntry => ({ ...quickAddEntry({ calories: kcal }, '2026-11-04', '12:00', String(Math.random())), ...extra })
+const e = (kcal: number, extra: Partial<FoodLogEntry> = {}): FoodLogEntry => ({
+  ...quickAddEntry({ calories: kcal }, '2026-11-04', '12:00', String(Math.random())),
+  ...extra,
+})
 
 describe('nutrient sums', () => {
   it('sums core and micro nutrients with calorie coverage', () => {
-    const entries = [
-      e(600, { fiber: 8, micros: { 'Sodium (mg)': 900 } }),
-      e(300, { fiber: 4 }),
-      e(100, { micros: { 'Sodium (mg)': 150.5 } }),
-    ]
+    const entries = [e(600, { fiber: 8, micros: { 'Sodium (mg)': 900 } }), e(300, { fiber: 4 }), e(100, { micros: { 'Sodium (mg)': 150.5 } })]
     expect(sumNutrient(entries, 'fiber')).toEqual({ amount: 12, coverage: 0.9 })
     expect(sumNutrient(entries, 'Sodium (mg)')).toEqual({ amount: 1050.5, coverage: 0.7 })
     expect(sumNutrient([], 'fiber')).toEqual({ amount: 0, coverage: 0 })

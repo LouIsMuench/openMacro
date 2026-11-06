@@ -42,26 +42,109 @@ export function syntheticState(today: Date = new Date(), { backedUp = true }: { 
     }
     if (i >= N - 3) {
       foodLogs.push(
-        { id: `l${i}a`, foodId: 'oats', date, time: '08:00', foodName: 'Haferflocken', servingSize: 'g', servingQty: 80, servingWeightG: 1, calories: 298, protein: 11, carbs: 47, fat: 5, fiber: 8, micros: { 'Sodium (mg)': 4, 'Iron (mg)': 3.4 } },
-        { id: `l${i}b`, foodId: 'milk', date, time: '08:00', foodName: 'Milch 1,5 %', servingSize: 'ml', servingQty: 250, servingWeightG: 1.03, calories: 121, protein: 9, carbs: 12, fat: 4, micros: { 'Calcium (mg)': 310 } },
-        { id: `l${i}c`, foodId: 'toast', date, time: '12:00', foodName: 'Toast', servingSize: 'portion', servingQty: 2, servingWeightG: 37.5, calories: 195, protein: 6, carbs: 35, fat: 2, micros: {} },
+        {
+          id: `l${i}a`,
+          foodId: 'oats',
+          date,
+          time: '08:00',
+          foodName: 'Haferflocken',
+          servingSize: 'g',
+          servingQty: 80,
+          servingWeightG: 1,
+          calories: 298,
+          protein: 11,
+          carbs: 47,
+          fat: 5,
+          fiber: 8,
+          micros: { 'Sodium (mg)': 4, 'Iron (mg)': 3.4 },
+        },
+        {
+          id: `l${i}b`,
+          foodId: 'milk',
+          date,
+          time: '08:00',
+          foodName: 'Milch 1,5 %',
+          servingSize: 'ml',
+          servingQty: 250,
+          servingWeightG: 1.03,
+          calories: 121,
+          protein: 9,
+          carbs: 12,
+          fat: 4,
+          micros: { 'Calcium (mg)': 310 },
+        },
+        {
+          id: `l${i}c`,
+          foodId: 'toast',
+          date,
+          time: '12:00',
+          foodName: 'Toast',
+          servingSize: 'portion',
+          servingQty: 2,
+          servingWeightG: 37.5,
+          calories: 195,
+          protein: 6,
+          carbs: 35,
+          fat: 2,
+          micros: {},
+        },
       )
     }
   }
   const foods = [
-    { id: 'oats', name: 'Haferflocken', logCount: 40, lastLogged: iso(today), per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7, fiber: 10 }, micros100g: { 'Sodium (mg)': 5, 'Iron (mg)': 4.2 }, defaultServing: { label: 'g', qty: 80, grams: 80 } },
-    { id: 'milk', name: 'Milch 1,5 %', logCount: 30, lastLogged: iso(today), per100g: { calories: 47, protein: 3.4, carbs: 4.8, fat: 1.5 }, portions: [{ label: 'ml', grams: 1.03 }], defaultServing: { label: 'ml', qty: 250, grams: 257.5 } },
-    { id: 'toast', name: 'Toast', logCount: 20, lastLogged: iso(today), per100g: { calories: 260, protein: 8, carbs: 47, fat: 3 }, portions: [{ label: 'portion', grams: 37.5 }], defaultServing: { label: 'portion', qty: 2, grams: 75 } },
+    {
+      id: 'oats',
+      name: 'Haferflocken',
+      logCount: 40,
+      lastLogged: iso(today),
+      per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7, fiber: 10 },
+      micros100g: { 'Sodium (mg)': 5, 'Iron (mg)': 4.2 },
+      defaultServing: { label: 'g', qty: 80, grams: 80 },
+    },
+    {
+      id: 'milk',
+      name: 'Milch 1,5 %',
+      logCount: 30,
+      lastLogged: iso(today),
+      per100g: { calories: 47, protein: 3.4, carbs: 4.8, fat: 1.5 },
+      portions: [{ label: 'ml', grams: 1.03 }],
+      defaultServing: { label: 'ml', qty: 250, grams: 257.5 },
+    },
+    {
+      id: 'toast',
+      name: 'Toast',
+      logCount: 20,
+      lastLogged: iso(today),
+      per100g: { calories: 260, protein: 8, carbs: 47, fat: 3 },
+      portions: [{ label: 'portion', grams: 37.5 }],
+      defaultServing: { label: 'portion', qty: 2, grams: 75 },
+    },
   ]
   const start = iso(new Date(today.getTime() - (N - 1) * 86_400_000))
   return {
     state: {
-      schemaVersion: 1, initialized: true, source: 'backup',
+      schemaVersion: 1,
+      initialized: true,
+      source: 'backup',
       profile: { sex: 'male', ageYears: 32, heightCm: 182, activity: 'moderate' },
-      startDate: start, initialTdee: 2650, initialTrendWeight: null,
-      days, foodLogs, foods, targets: null,
+      startDate: start,
+      initialTdee: 2650,
+      initialTrendWeight: null,
+      days,
+      foodLogs,
+      foods,
+      targets: null,
       goals: [{ start, end: null, startWeight: 90, rate: -0.5, goalWeight: 84 }],
-      settings: { syncMode: 'local', serverUrl: '/api', syncToken: '', goalRatePctPerWeek: -0.5, proteinGPerKg: 2.2, fatCalorieShare: 0.25, algorithm: {}, ...(backedUp ? { lastBackupAt: today.getTime() } : {}) },
+      settings: {
+        syncMode: 'local',
+        serverUrl: '/api',
+        syncToken: '',
+        goalRatePctPerWeek: -0.5,
+        proteinGPerKg: 2.2,
+        fatCalorieShare: 0.25,
+        algorithm: {},
+        ...(backedUp ? { lastBackupAt: today.getTime() } : {}),
+      },
       updatedAt: Date.now(),
     },
     version: 1,
@@ -70,18 +153,24 @@ export function syntheticState(today: Date = new Date(), { backedUp = true }: { 
 
 export async function seed(page: Page, today?: Date, opts?: { backedUp?: boolean }) {
   await page.goto('./')
-  await page.evaluate(async (payload) => {
-    await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('keyval-store')
-      open.onupgradeneeded = () => open.result.createObjectStore('keyval')
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const tx = open.result.transaction('keyval', 'readwrite')
-        tx.objectStore('keyval').put(payload, 'openmacro_state_v1')
-        tx.oncomplete = () => { open.result.close(); resolve() }
-      }
-    })
-  }, JSON.stringify(syntheticState(today, opts)))
+  await page.evaluate(
+    async (payload) => {
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store')
+        open.onupgradeneeded = () => open.result.createObjectStore('keyval')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const tx = open.result.transaction('keyval', 'readwrite')
+          tx.objectStore('keyval').put(payload, 'openmacro_state_v1')
+          tx.oncomplete = () => {
+            open.result.close()
+            resolve()
+          }
+        }
+      })
+    },
+    JSON.stringify(syntheticState(today, opts)),
+  )
   await page.reload()
   await expect(page.locator('nav')).toBeVisible()
 }

@@ -4,9 +4,21 @@ import { createEmptyData, initFromOnboarding, upsertDay } from '../lib/appState'
 import { selectDerived } from './selectors'
 import type { StoreState } from './useStore'
 
-const state = (data = initFromOnboarding(createEmptyData(), {
-  sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate', goalRatePctPerWeek: -0.5, date: '2026-11-01',
-}, 1)) => data as unknown as StoreState
+const state = (
+  data = initFromOnboarding(
+    createEmptyData(),
+    {
+      sex: 'male',
+      ageYears: 30,
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'moderate',
+      goalRatePctPerWeek: -0.5,
+      date: '2026-11-01',
+    },
+    1,
+  ),
+) => data as unknown as StoreState
 
 describe('shared derived series', () => {
   it('computes series, targets and basis once per data change', () => {

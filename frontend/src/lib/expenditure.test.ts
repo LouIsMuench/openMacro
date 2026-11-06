@@ -9,7 +9,10 @@ const flat = <T>(n: number, v: T) => Array.from({ length: n }, () => v)
 describe('computeExpenditure', () => {
   it('stays at the initial value at energy balance with baseline steps', () => {
     const r = computeExpenditure({
-      trendWeight: flat(60, 80), calories: flat(60, 2500), steps: flat(60, P.baselineSteps), initialTdee: 2500,
+      trendWeight: flat(60, 80),
+      calories: flat(60, 2500),
+      steps: flat(60, P.baselineSteps),
+      initialTdee: 2500,
     })
     expect(new Set(r.baseTdee)).toEqual(new Set([2500]))
     expect(r.stepInformedTdee.every((v) => v === 2500)).toBe(true)
@@ -62,7 +65,10 @@ describe('computeExpenditure', () => {
 describe.skipIf(!hasSeed)('benchmark vs. TrackerApp export (local_seed.json)', () => {
   it('baseTdee MAE < 16 kcal over 924 days', () => {
     const { days } = loadSeed()
-    const trendWeight = computeTrendWeight(days.map((d) => d.scaleWeight), { initialTrend: days[0].mfTrendWeight })
+    const trendWeight = computeTrendWeight(
+      days.map((d) => d.scaleWeight),
+      { initialTrend: days[0].mfTrendWeight },
+    )
     const r = computeExpenditure({
       trendWeight,
       calories: days.map((d) => (hasValidCalories(d) ? d.calories : null)),

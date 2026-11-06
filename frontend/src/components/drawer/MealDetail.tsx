@@ -26,11 +26,15 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
     { label: 'Rename', Icon: IconPencil, pressed: renaming, run: () => setRenaming((r) => !r) },
     { label: 'Edit foods', Icon: IconList, pressed: editing, run: () => setEditing((v) => !v) },
     {
-      label: 'Favorite', Icon: IconHeart, pressed: !!meal.favorite,
+      label: 'Favorite',
+      Icon: IconHeart,
+      pressed: !!meal.favorite,
       run: () => saveMeal({ ...meal, favorite: !meal.favorite }),
     },
     {
-      label: 'Delete', Icon: IconTrash, pressed: false,
+      label: 'Delete',
+      Icon: IconTrash,
+      pressed: false,
       run: () => {
         undoable(`“${meal.name}” deleted`, () => deleteMeal(meal.id))
         useUI.getState().set({ drawerMealId: null })
@@ -41,44 +45,67 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onBack} aria-label="Back to search"><IconBack /></button>
+        <button className="rounded-full p-2" onClick={onBack} aria-label="Back to search">
+          <IconBack />
+        </button>
         <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">{meal.name}</h3>
       </div>
-      <div className="px-5 pt-4"><MacroHeader core={totals} /></div>
+      <div className="px-5 pt-4">
+        <MacroHeader core={totals} />
+      </div>
 
       <div className="mt-4 flex gap-1 px-3">
         {actions.map(({ label, Icon, pressed, run }) => (
           <button key={label} onClick={run} aria-pressed={pressed} className="flex w-[74px] flex-col items-center gap-1.5 text-[13px]">
-            <span className={`grid h-12 w-12 place-items-center rounded-xl ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}><Icon width={20} height={20} /></span>
+            <span className={`grid h-12 w-12 place-items-center rounded-xl ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+              <Icon width={20} height={20} />
+            </span>
             {label}
           </button>
         ))}
       </div>
 
       {renaming && (
-        <form className="mx-5 mt-3 flex gap-2" onSubmit={(e) => {
-          e.preventDefault()
-          if (!name.trim()) return
-          saveMeal({ ...meal, name: name.trim() })
-          setRenaming(false)
-        }}>
+        <form
+          className="mx-5 mt-3 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!name.trim()) return
+            saveMeal({ ...meal, name: name.trim() })
+            setRenaming(false)
+          }}
+        >
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Meal name" autoFocus />
-          <button type="submit" className="btn">Save</button>
+          <button type="submit" className="btn">
+            Save
+          </button>
         </form>
       )}
 
       <section className="mt-5 px-5 pb-6">
-        <h4 className="mb-1 text-[17px] font-semibold">{meal.items.length} {meal.items.length === 1 ? 'food' : 'foods'}</h4>
+        <h4 className="mb-1 text-[17px] font-semibold">
+          {meal.items.length} {meal.items.length === 1 ? 'food' : 'foods'}
+        </h4>
         <ul className="divide-y divide-line text-[14px]">
           {parts.map((p) => (
             <li key={p.food.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0 flex-1 truncate">{p.food.name}</span>
               {editing ? (
                 <>
-                  <input className="field !w-20 !py-1 text-right tabular-nums" inputMode="decimal" defaultValue={String(p.qty)} aria-label={`Amount ${p.food.name}`}
-                    onBlur={(e) => { const q = parseNum(e.target.value); if (q != null && q > 0 && q !== p.qty) saveMeal(withItemQty(meal, p.food.id, q)) }} />
+                  <input
+                    className="field !w-20 !py-1 text-right tabular-nums"
+                    inputMode="decimal"
+                    defaultValue={String(p.qty)}
+                    aria-label={`Amount ${p.food.name}`}
+                    onBlur={(e) => {
+                      const q = parseNum(e.target.value)
+                      if (q != null && q > 0 && q !== p.qty) saveMeal(withItemQty(meal, p.food.id, q))
+                    }}
+                  />
                   <span className="w-14 shrink-0 truncate text-xs text-muted">{p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}</span>
-                  <button className="p-1 text-muted" aria-label={`Remove ${p.food.name}`} onClick={() => saveMeal(withItemQty(meal, p.food.id, 0))}><IconTrash width={16} height={16} /></button>
+                  <button className="p-1 text-muted" aria-label={`Remove ${p.food.name}`} onClick={() => saveMeal(withItemQty(meal, p.food.id, 0))}>
+                    <IconTrash width={16} height={16} />
+                  </button>
                 </>
               ) : (
                 <span className="shrink-0 tabular-nums text-muted">{amountText(p.qty, p.portion.label, p.portion.grams)}</span>
@@ -87,16 +114,25 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
           ))}
           {missing.map((n) => (
             <li key={n} className="flex justify-between gap-3 py-2 text-muted">
-              <span className="truncate">{n}</span><span className="shrink-0 text-xs">no longer in your foods</span>
+              <span className="truncate">{n}</span>
+              <span className="shrink-0 text-xs">no longer in your foods</span>
             </li>
           ))}
         </ul>
-        {meal.logCount > 0 && <p className="mt-2 text-xs text-muted">Used {meal.logCount}× {meal.lastLogged ? `· last on ${formatDate(meal.lastLogged, 'medium')}` : ''}</p>}
+        {meal.logCount > 0 && (
+          <p className="mt-2 text-xs text-muted">
+            Used {meal.logCount}× {meal.lastLogged ? `· last on ${formatDate(meal.lastLogged, 'medium')}` : ''}
+          </p>
+        )}
       </section>
 
       <div className="pb-safe sticky bottom-0 mt-auto grid grid-cols-2 gap-2 border-t border-line bg-surface px-4 py-3">
-        <button className="btn !rounded-xl !py-3" disabled={!parts.length} onClick={onAdd}>Add to Plate</button>
-        <button className="btn btn-primary !rounded-xl !py-3" disabled={!parts.length} onClick={onLog}>Log</button>
+        <button className="btn !rounded-xl !py-3" disabled={!parts.length} onClick={onAdd}>
+          Add to Plate
+        </button>
+        <button className="btn btn-primary !rounded-xl !py-3" disabled={!parts.length} onClick={onLog}>
+          Log
+        </button>
       </div>
     </div>
   )

@@ -13,8 +13,10 @@ export function interpolateWeights(weights: (number | null)[]): (number | null)[
   const out = new Array<number>(weights.length)
   for (let i = 0; i <= known[0]; i++) out[i] = weights[known[0]]!
   for (let k = 1; k < known.length; k++) {
-    const a = known[k - 1], b = known[k]
-    const wa = weights[a]!, wb = weights[b]!
+    const a = known[k - 1],
+      b = known[k]
+    const wa = weights[a]!,
+      wb = weights[b]!
     for (let i = a + 1; i <= b; i++) out[i] = wa + ((wb - wa) * (i - a)) / (b - a)
   }
   for (let i = known[known.length - 1] + 1; i < weights.length; i++) out[i] = weights[known[known.length - 1]]!

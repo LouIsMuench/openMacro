@@ -2,9 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
 import { checkInBasis, clampGoalRate, editCurrentGoal, goalTypeOf, performCheckIn, startGoal } from './checkIn'
 
-const base = () => initFromOnboarding(createEmptyData(), {
-  sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate', goalRatePctPerWeek: -0.5, date: '2026-11-01',
-}, 1)
+const base = () =>
+  initFromOnboarding(
+    createEmptyData(),
+    {
+      sex: 'male',
+      ageYears: 30,
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'moderate',
+      goalRatePctPerWeek: -0.5,
+      date: '2026-11-01',
+    },
+    1,
+  )
 
 describe('goal helpers', () => {
   it('classifies and clamps weekly rates', () => {

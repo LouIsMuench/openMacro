@@ -32,7 +32,8 @@ export async function runAutoBackup({ interactive = false, force = false } = {})
   if (!force && !autoBackupDue(settings.autoBackupLastAt, Date.now())) return 'not-due'
   try {
     let folder: BackupFolder
-    if (isNative()) folder = await nativeBackupFolder() // the app's own files need no permission
+    if (isNative())
+      folder = await nativeBackupFolder() // the app's own files need no permission
     else {
       const dir = await get<FolderHandle>(FOLDER_KEY)
       if (!dir) return 'off'

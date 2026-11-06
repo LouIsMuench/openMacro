@@ -41,15 +41,15 @@ export function explainCheckIn(prev: CheckInSide | null, next: Required<CheckInS
     return { total, expenditure: null, weight: null, goalRate: null }
   }
   const k = KCAL_PER_KG / 700
-  const parts = [
-    next.tdee - prev.tdee,
-    prev.goalRate * (next.trendWeight - prev.trendWeight) * k,
-    (next.goalRate - prev.goalRate) * next.trendWeight * k,
-  ].map(Math.round)
+  const parts = [next.tdee - prev.tdee, prev.goalRate * (next.trendWeight - prev.trendWeight) * k, (next.goalRate - prev.goalRate) * next.trendWeight * k].map(
+    Math.round,
+  )
   const rest = total - parts.reduce((a, b) => a + b, 0)
   if (rest) {
     let big = 0
-    parts.forEach((p, i) => { if (Math.abs(p) > Math.abs(parts[big])) big = i })
+    parts.forEach((p, i) => {
+      if (Math.abs(p) > Math.abs(parts[big])) big = i
+    })
     parts[big] += rest
   }
   return { total, expenditure: parts[0], weight: parts[1], goalRate: parts[2] }
@@ -60,7 +60,13 @@ export function describeCheckIn(e: CheckInExplanation): string {
   const s = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toLocaleString(locale())}`
   const head = e.total === 0 ? t('Calorie target unchanged') : t('Calorie target {n} kcal', { n: s(e.total) })
   if (e.expenditure == null) return head
-  const parts = ([[t('expenditure'), e.expenditure], [t('weight change'), e.weight], [t('goal rate'), e.goalRate]] as const)
+  const parts = (
+    [
+      [t('expenditure'), e.expenditure],
+      [t('weight change'), e.weight],
+      [t('goal rate'), e.goalRate],
+    ] as const
+  )
     .filter(([, v]) => v !== 0)
     .map(([label, v]) => `${label} ${s(v!)}`)
   return parts.length ? `${head}: ${parts.join(' · ')}` : head
@@ -94,7 +100,10 @@ export function projectGoalDate(trendWeight: number, ratePctPerWeek: number, goa
 /** Straight line from today's trend weight to the goal date (for the dashed line in the weight chart). */
 export function projectionLine(p: GoalProjection, trendWeight: number, today: ISODate, goalWeight: number | null): { date: ISODate; value: number }[] {
   if (p.status !== 'on-track' || goalWeight == null) return []
-  return [{ date: today, value: trendWeight }, { date: p.date, value: goalWeight }]
+  return [
+    { date: today, value: trendWeight },
+    { date: p.date, value: goalWeight },
+  ]
 }
 
 // ---------------------------------------------------------------- 5.3 weekly report
@@ -134,18 +143,20 @@ export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null)
   const at = (d: ISODate) => {
     const i = Math.min(idx(d), trend.length - 1)
-    return i >= 0 ? trend[i] ?? null : null
+    return i >= 0 ? (trend[i] ?? null) : null
   }
   const trendStart = at(addDays(start, -1))
   const trendEnd = at(end)
   return {
-    start, end,
+    start,
+    end,
     loggedDays: logged.length,
     avgKcal: avg(logged.map((d) => d.calories!)),
     avgProtein: avg(logged.map((d) => d.protein ?? 0)),
     targetKcal,
     weighIns: days.filter((d) => d.scaleWeight != null).length,
-    trendStart, trendEnd,
+    trendStart,
+    trendEnd,
     trendChange: trendStart != null && trendEnd != null ? Math.round((trendEnd - trendStart) * 100) / 100 : null,
     avgSteps: avg(days.map((d) => d.steps).filter((s): s is number => s != null && s >= 1000)),
   }

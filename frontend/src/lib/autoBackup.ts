@@ -26,7 +26,12 @@ export interface BackupFolder {
 }
 
 /** Writes today's backup into the folder (same-day runs overwrite) and prunes old ones. */
-export async function writeBackupToFolder(dir: BackupFolder, json: string, today: ISODate, keep = AUTO_BACKUP_KEEP): Promise<{ file: string; removed: string[] }> {
+export async function writeBackupToFolder(
+  dir: BackupFolder,
+  json: string,
+  today: ISODate,
+  keep = AUTO_BACKUP_KEEP,
+): Promise<{ file: string; removed: string[] }> {
   const file = backupFileName(today)
   const writable = await (await dir.getFileHandle(file, { create: true })).createWritable()
   await writable.write(json)

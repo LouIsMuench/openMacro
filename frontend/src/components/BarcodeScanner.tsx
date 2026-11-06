@@ -3,8 +3,13 @@ import { isValidGtin } from '../lib/openFoodFacts'
 import { isNative, scanBarcodeNative } from '../platform'
 
 /** Minimal typing for the Shape Detection API (Chromium/Android); not in TS's DOM lib. */
-interface DetectedBarcode { rawValue: string; format: string }
-interface BarcodeDetectorLike { detect(source: CanvasImageSource): Promise<DetectedBarcode[]> }
+interface DetectedBarcode {
+  rawValue: string
+  format: string
+}
+interface BarcodeDetectorLike {
+  detect(source: CanvasImageSource): Promise<DetectedBarcode[]>
+}
 interface BarcodeDetectorCtor {
   new (opts: { formats: string[] }): BarcodeDetectorLike
   getSupportedFormats(): Promise<string[]>
@@ -35,16 +40,34 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
     }
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: open the scanner once when the tab opens
-  useEffect(() => { void start() }, [])
+  useEffect(() => {
+    void start()
+  }, [])
   return (
     <div className="space-y-3">
       <button className="btn btn-primary w-full !py-4 text-base" onClick={() => void start()} disabled={state === 'scanning'}>
         {state === 'scanning' ? 'Scanning…' : 'Scan barcode'}
       </button>
       {state === 'error' && <p className="text-sm text-muted">The scanner could not start. Enter the barcode below.</p>}
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const c = manual.replace(/\D/g, ''); if (c.length >= 8) onDetected(c) }}>
-        <input className="field" inputMode="numeric" placeholder="Enter barcode manually" value={manual} onChange={(e) => setManual(e.target.value)} aria-label="Barcode" />
-        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>Search</button>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const c = manual.replace(/\D/g, '')
+          if (c.length >= 8) onDetected(c)
+        }}
+      >
+        <input
+          className="field"
+          inputMode="numeric"
+          placeholder="Enter barcode manually"
+          value={manual}
+          onChange={(e) => setManual(e.target.value)}
+          aria-label="Barcode"
+        />
+        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>
+          Search
+        </button>
       </form>
     </div>
   )
@@ -116,10 +139,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
       }
 
       setEngine('zxing')
-      const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
-        import('@zxing/browser'),
-        import('@zxing/library'),
-      ])
+      const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([import('@zxing/browser'), import('@zxing/library')])
       if (cancelled) return
       const hints = new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]]])
       const reader = new BrowserMultiFormatReader(hints)
@@ -147,9 +167,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
     <div className="space-y-3">
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-line bg-black">
         <video ref={video} className="h-full w-full object-cover" playsInline muted />
-        {status === 'scanning' && (
-          <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-accent/80" />
-        )}
+        {status === 'scanning' && <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-accent/80" />}
         {status !== 'scanning' && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">
             {status === 'starting' && 'Starting camera…'}
@@ -164,9 +182,24 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
           </span>
         )}
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); submitManual() }}>
-        <input className="field" inputMode="numeric" placeholder="Enter barcode manually" value={manual} onChange={(e) => setManual(e.target.value)} aria-label="Barcode" />
-        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>Search</button>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submitManual()
+        }}
+      >
+        <input
+          className="field"
+          inputMode="numeric"
+          placeholder="Enter barcode manually"
+          value={manual}
+          onChange={(e) => setManual(e.target.value)}
+          aria-label="Barcode"
+        />
+        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>
+          Search
+        </button>
       </form>
     </div>
   )

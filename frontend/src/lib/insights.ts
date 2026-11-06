@@ -39,7 +39,10 @@ export function weekOf(date: ISODate): ISODate[] {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 }
 
-export interface Band { lo: number; hi: number }
+export interface Band {
+  lo: number
+  hi: number
+}
 
 /**
  * Uncertainty band around expenditure (own heuristic, shown as "Schwankungsbereich"):
@@ -89,7 +92,12 @@ export function weightInsights(trend: (number | null)[]): WeightInsights | null 
   }
 }
 
-export interface BalanceDay { date: ISODate; intake: number | null; expenditure: number; balance: number | null }
+export interface BalanceDay {
+  date: ISODate
+  intake: number | null
+  expenditure: number
+  balance: number | null
+}
 
 /** Intake − expenditure for the last `days` days of the grid. */
 export function energyBalance(grid: DayLog[], baseTdee: number[], days = 7): BalanceDay[] {
@@ -146,18 +154,25 @@ export interface HoldingStatus {
 }
 
 /** Mirrors the expenditure engine's update condition for the latest day (for UI explanations). */
-export function holdingStatus(grid: DayLog[], p: Pick<ExpenditureParams,
-  'holdWindowDays' | 'minNutritionDaysPerWindow' | 'minWeighInsPerWindow' | 'windowK' | 'minLoggedDays' | 'warmupDays'>): HoldingStatus {
+export function holdingStatus(
+  grid: DayLog[],
+  p: Pick<ExpenditureParams, 'holdWindowDays' | 'minNutritionDaysPerWindow' | 'minWeighInsPerWindow' | 'windowK' | 'minLoggedDays' | 'warmupDays'>,
+): HoldingStatus {
   const week = grid.slice(-p.holdWindowDays)
   const nutritionDays = week.filter(hasValidCalories).length
   const weighIns = week.filter((d) => d.scaleWeight != null).length
   const loggedLong = grid.slice(-p.windowK).filter(hasValidCalories).length
   return {
-    nutritionDays, weighIns, windowDays: p.holdWindowDays,
-    needNutrition: p.minNutritionDaysPerWindow, needWeighIns: p.minWeighInsPerWindow,
-    loggedLong, longWindow: p.windowK, needLong: p.minLoggedDays,
-    canUpdate: grid.length > p.warmupDays && nutritionDays >= p.minNutritionDaysPerWindow &&
-      weighIns >= p.minWeighInsPerWindow && loggedLong >= p.minLoggedDays,
+    nutritionDays,
+    weighIns,
+    windowDays: p.holdWindowDays,
+    needNutrition: p.minNutritionDaysPerWindow,
+    needWeighIns: p.minWeighInsPerWindow,
+    loggedLong,
+    longWindow: p.windowK,
+    needLong: p.minLoggedDays,
+    canUpdate:
+      grid.length > p.warmupDays && nutritionDays >= p.minNutritionDaysPerWindow && weighIns >= p.minWeighInsPerWindow && loggedLong >= p.minLoggedDays,
   }
 }
 

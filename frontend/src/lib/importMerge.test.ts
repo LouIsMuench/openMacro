@@ -4,11 +4,22 @@ import { addLogs, entryFromFood } from './foodLog'
 import { mergeDataset, previewMerge } from './importMerge'
 import type { FoodItem, ImportedDataset } from './types'
 
-const oats: FoodItem = { id: 'my-oats', name: 'Haferflocken', logCount: 3, lastLogged: '2026-11-03', per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 }, favorite: true }
+const oats: FoodItem = {
+  id: 'my-oats',
+  name: 'Haferflocken',
+  logCount: 3,
+  lastLogged: '2026-11-03',
+  per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 },
+  favorite: true,
+}
 
 /** Local: onboarding on Nov 1, own entries on Nov 2 and Nov 4, a weigh-in on Nov 3. */
 function local() {
-  let d = initFromOnboarding(createEmptyData(), { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' }, 1)
+  let d = initFromOnboarding(
+    createEmptyData(),
+    { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' },
+    1,
+  )
   d = { ...d, foods: [oats] }
   d = addLogs(d, [entryFromFood(oats, 100, '2026-11-02', '08:00', 'mf-0'), entryFromFood(oats, 50, '2026-11-04', '08:00', 'own-2')], 2)
   d = upsertDay(d, '2026-11-03', { scaleWeight: 79.5 }, 3)
@@ -26,9 +37,31 @@ const ds: ImportedDataset = {
     { ...emptyDay('2026-11-02'), calories: 500, protein: 30, carbs: 50, fat: 10 },
     { ...emptyDay('2026-11-03'), calories: 2100, protein: 150, carbs: 200, fat: 70 },
   ],
-  foodLogs: [{ id: 'mf-0', date: '2026-11-02', time: '12:00', foodName: 'Skyr', servingSize: 'g', servingQty: 500, servingWeightG: 1, calories: 500, protein: 30, carbs: 50, fat: 10, micros: {} }],
+  foodLogs: [
+    {
+      id: 'mf-0',
+      date: '2026-11-02',
+      time: '12:00',
+      foodName: 'Skyr',
+      servingSize: 'g',
+      servingQty: 500,
+      servingWeightG: 1,
+      calories: 500,
+      protein: 30,
+      carbs: 50,
+      fat: 10,
+      micros: {},
+    },
+  ],
   foods: [
-    { id: 'mf-food-0', name: 'haferflocken', logCount: 9, lastLogged: '2026-11-03', per100g: { calories: 370, protein: 13, carbs: 58, fat: 7 }, portions: [{ label: 'cup', grams: 80 }] },
+    {
+      id: 'mf-food-0',
+      name: 'haferflocken',
+      logCount: 9,
+      lastLogged: '2026-11-03',
+      per100g: { calories: 370, protein: 13, carbs: 58, fat: 7 },
+      portions: [{ label: 'cup', grams: 80 }],
+    },
     { id: 'mf-food-1', name: 'Skyr', logCount: 4, lastLogged: '2026-11-02', per100g: { calories: 100, protein: 6, carbs: 10, fat: 2 } },
   ],
 }
@@ -36,7 +69,13 @@ const ds: ImportedDataset = {
 describe('TrackerApp import: merge instead of replace', () => {
   it('previews what will happen', () => {
     expect(previewMerge(local(), ds)).toEqual({
-      importedDays: 5, importedEntries: 1, newFoods: 1, overlapDays: 3, replacedEntries: 1, keptEntries: 1, range: ['2026-10-30', '2026-11-03'],
+      importedDays: 5,
+      importedEntries: 1,
+      newFoods: 1,
+      overlapDays: 3,
+      replacedEntries: 1,
+      keptEntries: 1,
+      range: ['2026-10-30', '2026-11-03'],
     })
   })
 
@@ -51,7 +90,10 @@ describe('TrackerApp import: merge instead of replace', () => {
 
   it('replaces entries only on dates the export has entries for, with unique ids', () => {
     const m = mergeDataset(local(), ds, 9)
-    expect(m.foodLogs.map((l) => [l.date, l.foodName]).sort()).toEqual([['2026-11-02', 'Skyr'], ['2026-11-04', 'Haferflocken']])
+    expect(m.foodLogs.map((l) => [l.date, l.foodName]).sort()).toEqual([
+      ['2026-11-02', 'Skyr'],
+      ['2026-11-04', 'Haferflocken'],
+    ])
     expect(new Set(m.foodLogs.map((l) => l.id)).size).toBe(2)
     expect(m.days['2026-11-02'].calories).toBe(500)
   })

@@ -24,11 +24,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
         <div className="space-y-4">
           <h1 className="text-2xl font-semibold">Something went wrong</h1>
           <p className="text-sm text-muted">
-            Your data is safe on this device. Reload the app; if this keeps happening, copy the error log under
-            More → Device &amp; Data and attach it to a bug report.
+            Your data is safe on this device. Reload the app; if this keeps happening, copy the error log under More → Device &amp; Data and attach it to a bug
+            report.
           </p>
           <p className="break-words rounded-xl bg-surface p-3 text-left font-mono text-xs text-muted">{this.state.error.message}</p>
-          <button className="btn btn-primary w-full" onClick={() => location.reload()}>Reload</button>
+          <button className="btn btn-primary w-full" onClick={() => location.reload()}>
+            Reload
+          </button>
         </div>
       </main>
     )

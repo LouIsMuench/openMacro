@@ -22,25 +22,44 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
   return (
     <section className="mx-4 mt-4 space-y-3 rounded-2xl bg-surface-2 p-4" aria-label="Your units">
       <h4 className="font-semibold">Add unit</h4>
-      <form className="flex items-center gap-2" onSubmit={(e) => {
-        e.preventDefault()
-        if (!valid) return
-        save(addUserPortion(food, { label, grams: g }), `Unit “${label.trim()}” added`)
-        setLabel(''); setGrams('')
-      }}>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!valid) return
+          save(addUserPortion(food, { label, grams: g }), `Unit “${label.trim()}” added`)
+          setLabel('')
+          setGrams('')
+        }}
+      >
         <span className="text-sm text-muted">1</span>
         <input className="field !py-1.5" placeholder="e.g. slice" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Unit name" autoFocus />
         <span className="text-sm text-muted">=</span>
-        <input className="field !w-20 !py-1.5 text-right tabular-nums" inputMode="decimal" placeholder="30" value={grams} onChange={(e) => setGrams(e.target.value)} aria-label="Grams per unit" />
+        <input
+          className="field !w-20 !py-1.5 text-right tabular-nums"
+          inputMode="decimal"
+          placeholder="30"
+          value={grams}
+          onChange={(e) => setGrams(e.target.value)}
+          aria-label="Grams per unit"
+        />
         <span className="text-sm text-muted">g</span>
-        <button type="submit" className="btn btn-primary !px-3 !py-1.5" disabled={!valid}>Add</button>
+        <button type="submit" className="btn btn-primary !px-3 !py-1.5" disabled={!valid}>
+          Add
+        </button>
       </form>
       {(food.userPortions?.length ?? 0) > 0 && (
         <ul className="divide-y divide-line text-sm">
           {food.userPortions!.map((p) => (
             <li key={p.label} className="flex items-center justify-between py-1.5">
-              <span>1 {p.label} = {fmt1(p.grams)} g</span>
-              <button className="p-1 text-muted" aria-label={`Remove unit ${p.label}`} onClick={() => save(removeUserPortion(food, p.label), `Unit “${p.label}” removed`)}>
+              <span>
+                1 {p.label} = {fmt1(p.grams)} g
+              </span>
+              <button
+                className="p-1 text-muted"
+                aria-label={`Remove unit ${p.label}`}
+                onClick={() => save(removeUserPortion(food, p.label), `Unit “${p.label}” removed`)}
+              >
                 <IconTrash width={16} height={16} />
               </button>
             </li>
@@ -48,7 +67,9 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
         </ul>
       )}
       <p className="text-xs text-muted">Your units stay when the product is loaded again from Open Food Facts.</p>
-      <button className="btn w-full" onClick={onDone}>Done</button>
+      <button className="btn w-full" onClick={onDone}>
+        Done
+      </button>
     </section>
   )
 }
@@ -60,27 +81,54 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
   const [v, setV] = useState({ calories: s(n.calories), protein: s(n.protein), carbs: s(n.carbs), fat: s(n.fat) })
   const num = (k: keyof typeof v) => parseNum(v[k]) ?? 0
   const macroKcal = kcalFromMacros(num('protein'), num('carbs'), num('fat'))
-  const fields = [['protein', 'Protein', '!text-protein'], ['carbs', 'Carbs', '!text-carbs'], ['fat', 'Fat', '!text-fat'], ['calories', 'kcal', '']] as const
+  const fields = [
+    ['protein', 'Protein', '!text-protein'],
+    ['carbs', 'Carbs', '!text-carbs'],
+    ['fat', 'Fat', '!text-fat'],
+    ['calories', 'kcal', ''],
+  ] as const
   const orig = food.originalNutrition?.per100g
   return (
     <section className="mx-4 mt-4 space-y-3 rounded-2xl bg-surface-2 p-4" aria-label="Edit nutrition">
-      <h4 className="font-semibold">Edit nutrition <span className="text-sm font-normal text-muted">per 100 g</span></h4>
+      <h4 className="font-semibold">
+        Edit nutrition <span className="text-sm font-normal text-muted">per 100 g</span>
+      </h4>
       <div className="grid grid-cols-4 gap-2">
         {fields.map(([k, label, cls]) => (
           <label key={k} className="block">
             <span className={`mb-1 block text-xs text-muted ${cls}`}>{label}</span>
-            <input className="field text-right tabular-nums" inputMode="decimal" value={v[k]} aria-label={`${label} per 100 g`}
-              placeholder={k === 'calories' ? String(macroKcal) : '0'} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+            <input
+              className="field text-right tabular-nums"
+              inputMode="decimal"
+              value={v[k]}
+              aria-label={`${label} per 100 g`}
+              placeholder={k === 'calories' ? String(macroKcal) : '0'}
+              onChange={(e) => setV({ ...v, [k]: e.target.value })}
+            />
           </label>
         ))}
       </div>
-      {orig && <p className="text-xs text-muted">Original: {fmt0(orig.calories)} kcal · {fmt1(orig.protein)} P · {fmt1(orig.carbs)} C · {fmt1(orig.fat)} F</p>}
+      {orig && (
+        <p className="text-xs text-muted">
+          Original: {fmt0(orig.calories)} kcal · {fmt1(orig.protein)} P · {fmt1(orig.carbs)} C · {fmt1(orig.fat)} F
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn" onClick={onDone}>Cancel</button>
-        <button className="btn btn-primary" onClick={() => {
-          save(correctNutrition(food, { calories: parseNum(v.calories) ?? macroKcal, protein: num('protein'), carbs: num('carbs'), fat: num('fat') }), 'Nutrition saved')
-          onDone()
-        }}>Save</button>
+        <button className="btn" onClick={onDone}>
+          Cancel
+        </button>
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            save(
+              correctNutrition(food, { calories: parseNum(v.calories) ?? macroKcal, protein: num('protein'), carbs: num('carbs'), fat: num('fat') }),
+              'Nutrition saved',
+            )
+            onDone()
+          }}
+        >
+          Save
+        </button>
       </div>
     </section>
   )
@@ -92,7 +140,9 @@ export function EditedNote({ food }: { food: FoodItem }) {
   return (
     <p className="mt-1 text-center text-xs text-muted" data-testid="edited-note">
       Nutrition edited by you ·{' '}
-      <button className="underline underline-offset-2" onClick={() => save(resetNutrition(food), 'Original nutrition restored')}>Reset</button>
+      <button className="underline underline-offset-2" onClick={() => save(resetNutrition(food), 'Original nutrition restored')}>
+        Reset
+      </button>
     </p>
   )
 }
@@ -107,36 +157,77 @@ export function RecipeSection({ food }: { food: FoodItem }) {
   const ingredients = scaleIngredients(food.ingredients ?? [], factor)
   const y = scaledYield(food, factor)
   const steps = food.recipeSteps ?? []
-  const amount = (i: (typeof ingredients)[number]) => (i.qty != null && i.unit && i.unit !== 'g' ? `${fmt1(i.qty)} ${i.unit} · ${fmt0(i.grams)} g` : `${fmt1(i.grams)} g`)
+  const amount = (i: (typeof ingredients)[number]) =>
+    i.qty != null && i.unit && i.unit !== 'g' ? `${fmt1(i.qty)} ${i.unit} · ${fmt0(i.grams)} g` : `${fmt1(i.grams)} g`
   return (
     <section>
       <div className="mb-1 flex items-center justify-between gap-2">
         <h4 className="text-[17px] font-semibold">Ingredients</h4>
         <div className="flex items-center gap-1" role="radiogroup" aria-label="Batch size">
           {FACTORS.map((f) => (
-            <button key={f} role="radio" aria-checked={factor === f && !custom} onClick={() => { setFactor(f); setCustom('') }}
-              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'bg-text text-bg' : 'bg-surface-2'}`}>×{f.toLocaleString(locale())}</button>
+            <button
+              key={f}
+              role="radio"
+              aria-checked={factor === f && !custom}
+              onClick={() => {
+                setFactor(f)
+                setCustom('')
+              }}
+              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'bg-text text-bg' : 'bg-surface-2'}`}
+            >
+              ×{f.toLocaleString(locale())}
+            </button>
           ))}
-          <input className="field !w-14 !rounded-full !px-2 !py-1 text-center text-xs" inputMode="decimal" placeholder="×" aria-label="Custom batch size" value={custom}
-            onChange={(e) => { setCustom(e.target.value); const n = parseNum(e.target.value); if (n && n > 0) setFactor(n) }} />
+          <input
+            className="field !w-14 !rounded-full !px-2 !py-1 text-center text-xs"
+            inputMode="decimal"
+            placeholder="×"
+            aria-label="Custom batch size"
+            value={custom}
+            onChange={(e) => {
+              setCustom(e.target.value)
+              const n = parseNum(e.target.value)
+              if (n && n > 0) setFactor(n)
+            }}
+          />
         </div>
       </div>
       <ul className="divide-y divide-line text-[14px]">
         {ingredients.map((i, k) => (
-          <li key={k} className="flex justify-between gap-3 py-2"><span className="truncate">{i.name}</span><span className="shrink-0 tabular-nums text-muted">{amount(i)}</span></li>
+          <li key={k} className="flex justify-between gap-3 py-2">
+            <span className="truncate">{i.name}</span>
+            <span className="shrink-0 tabular-nums text-muted">{amount(i)}</span>
+          </li>
         ))}
       </ul>
       {(y.servings || y.weightG) && (
-        <p className="mt-1 text-xs text-muted">Makes {y.servings ? `${fmt1(y.servings)} ${y.servings === 1 ? 'serving' : 'servings'}` : ''}{y.servings && y.weightG ? ' · ' : ''}{y.weightG ? `${fmt0(y.weightG)} g` : ''}</p>
+        <p className="mt-1 text-xs text-muted">
+          Makes {y.servings ? `${fmt1(y.servings)} ${y.servings === 1 ? 'serving' : 'servings'}` : ''}
+          {y.servings && y.weightG ? ' · ' : ''}
+          {y.weightG ? `${fmt0(y.weightG)} g` : ''}
+        </p>
       )}
       {steps.length > 0 && (
         <>
           <h4 className="mb-1 mt-4 text-[17px] font-semibold">Steps</h4>
-          <ol className="list-decimal space-y-1 pl-5 text-[14px]">{steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
+          <ol className="list-decimal space-y-1 pl-5 text-[14px]">
+            {steps.map((s, k) => (
+              <li key={k}>{s}</li>
+            ))}
+          </ol>
         </>
       )}
-      <button className="btn mt-3 w-full" onClick={() => setPreparing(true)}>Prepare{factor !== 1 ? ` ×${factor.toLocaleString(locale())}` : ''}</button>
-      {preparing && <PrepareMode name={food.name} ingredients={ingredients.map(amount).map((a, k) => `${ingredients[k].name} – ${a}`)} steps={steps} onClose={() => setPreparing(false)} />}
+      <button className="btn mt-3 w-full" onClick={() => setPreparing(true)}>
+        Prepare{factor !== 1 ? ` ×${factor.toLocaleString(locale())}` : ''}
+      </button>
+      {preparing && (
+        <PrepareMode
+          name={food.name}
+          ingredients={ingredients.map(amount).map((a, k) => `${ingredients[k].name} – ${a}`)}
+          steps={steps}
+          onClose={() => setPreparing(false)}
+        />
+      )}
     </section>
   )
 }
@@ -153,32 +244,60 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
     let alive = true
     const request = () => {
       if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return
-      navigator.wakeLock.request('screen').then((l) => { if (alive) lock = l; else void l.release() }, () => { /* not allowed – fine */ })
+      navigator.wakeLock.request('screen').then(
+        (l) => {
+          if (alive) lock = l
+          else void l.release()
+        },
+        () => {
+          /* not allowed – fine */
+        },
+      )
     }
     request()
     // The lock is released when the page is hidden; take it again on return.
     document.addEventListener('visibilitychange', request)
-    return () => { alive = false; document.removeEventListener('visibilitychange', request); void lock?.release() }
+    return () => {
+      alive = false
+      document.removeEventListener('visibilitychange', request)
+      void lock?.release()
+    }
   }, [])
   const page = pages[i]
   return (
     <div className="pt-safe pb-safe fixed inset-0 z-50 flex flex-col bg-bg" role="dialog" aria-label={`Prepare ${name}`}>
       <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onClose} aria-label="Close prepare mode"><IconBack /></button>
+        <button className="rounded-full p-2" onClick={onClose} aria-label="Close prepare mode">
+          <IconBack />
+        </button>
         <h3 className="flex-1 truncate pr-10 text-center text-[17px] font-semibold">{name}</h3>
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <div className="mb-3 text-sm text-muted">{page.title}</div>
-        {i === 0
-          ? <ul className="space-y-2 text-xl">{page.body.map((b, k) => <li key={k}>{b}</li>)}</ul>
-          : <p className="text-[26px] leading-snug">{page.body[0]}</p>}
+        {i === 0 ? (
+          <ul className="space-y-2 text-xl">
+            {page.body.map((b, k) => (
+              <li key={k}>{b}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[26px] leading-snug">{page.body[0]}</p>
+        )}
         {steps.length === 0 && <p className="mt-6 text-sm text-muted">No steps yet – add them in the recipe editor.</p>}
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-line px-4 py-3">
-        <button className="btn !py-3" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
-        {i < pages.length - 1
-          ? <button className="btn btn-primary !py-3" onClick={() => setI(i + 1)}>Next</button>
-          : <button className="btn btn-primary !py-3" onClick={onClose}>Done</button>}
+        <button className="btn !py-3" disabled={i === 0} onClick={() => setI(i - 1)}>
+          Back
+        </button>
+        {i < pages.length - 1 ? (
+          <button className="btn btn-primary !py-3" onClick={() => setI(i + 1)}>
+            Next
+          </button>
+        ) : (
+          <button className="btn btn-primary !py-3" onClick={onClose}>
+            Done
+          </button>
+        )}
       </div>
     </div>
   )

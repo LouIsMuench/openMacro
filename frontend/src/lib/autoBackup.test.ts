@@ -8,11 +8,22 @@ function fakeFolder(initial: Record<string, string> = {}) {
     getFileHandle: async (name) => ({
       createWritable: async () => {
         let buf = ''
-        return { write: async (d: string) => { buf += d }, close: async () => { files.set(name, buf) } }
+        return {
+          write: async (d: string) => {
+            buf += d
+          },
+          close: async () => {
+            files.set(name, buf)
+          },
+        }
       },
     }),
-    removeEntry: async (name) => { files.delete(name) },
-    async *keys() { yield* files.keys() },
+    removeEntry: async (name) => {
+      files.delete(name)
+    },
+    async *keys() {
+      yield* files.keys()
+    },
   }
   return { dir, files }
 }

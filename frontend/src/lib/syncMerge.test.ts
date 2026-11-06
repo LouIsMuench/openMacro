@@ -10,7 +10,11 @@ const skyr: FoodItem = { id: 'skyr', name: 'Skyr', logCount: 0, lastLogged: '202
 
 /** Both devices start from this synced state. */
 function base(): AppData {
-  let d = initFromOnboarding(createEmptyData(), { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' }, 10)
+  let d = initFromOnboarding(
+    createEmptyData(),
+    { sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' },
+    10,
+  )
   d = upsertFood(d, oats, 11)
   d = addLogs(d, [entryFromFood(oats, 100, '2026-11-02', '08:00', 'e1'), entryFromFood(oats, 50, '2026-11-03', '08:00', 'e2')], 12)
   return d
@@ -61,7 +65,11 @@ describe('three-way sync merge', () => {
   it('without a base (first sync) keeps everything from both sides', () => {
     const b = base()
     const phone = addLogs(b, [entryFromFood(oats, 30, '2026-11-04', '07:00', 'p1')], 20)
-    const laptop = upsertMeal(addLogs(createEmptyData(), [entryFromFood(skyr, 100, '2026-10-30', '12:00', 'l1')], 30), { id: 'm', name: 'M', items: [], logCount: 0, lastLogged: null }, 31)
+    const laptop = upsertMeal(
+      addLogs(createEmptyData(), [entryFromFood(skyr, 100, '2026-10-30', '12:00', 'l1')], 30),
+      { id: 'm', name: 'M', items: [], logCount: 0, lastLogged: null },
+      31,
+    )
     const { data } = mergeStates(null, phone, { ...laptop, initialized: true }, 100)
     expect(data.foodLogs.map((l) => l.id).sort()).toEqual(['e1', 'e2', 'l1', 'p1'])
     expect(data.meals.map((m) => m.id)).toEqual(['m'])

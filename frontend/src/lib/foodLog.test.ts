@@ -1,28 +1,80 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, type AppData } from './appState'
 import {
-  addLogs, buildRecipe, calorieShares, duplicateFood, explodeRecipe, foodShareText, recipeToCustom, removeFood, copyLogs, defaultAmount, foodAtGrams, deleteLogs, entryFromFood, entryGrams, formatEntryAmount, GRAMS, groupByHour, portionLabel, portionsFor, setEntryPortion, kcalFromMacros, moveLogs,
-  quickAddEntry, scaleEntry, searchFoods, sumNutrients, updateLogGrams, upsertFood,
+  addLogs,
+  buildRecipe,
+  calorieShares,
+  duplicateFood,
+  explodeRecipe,
+  foodShareText,
+  recipeToCustom,
+  removeFood,
+  copyLogs,
+  defaultAmount,
+  foodAtGrams,
+  deleteLogs,
+  entryFromFood,
+  entryGrams,
+  formatEntryAmount,
+  GRAMS,
+  groupByHour,
+  portionLabel,
+  portionsFor,
+  setEntryPortion,
+  kcalFromMacros,
+  moveLogs,
+  quickAddEntry,
+  scaleEntry,
+  searchFoods,
+  sumNutrients,
+  updateLogGrams,
+  upsertFood,
 } from './foodLog'
 import type { FoodItem } from './types'
 
 const oats: FoodItem = {
-  id: 'f-oats', name: 'Haferflocken', logCount: 10, lastLogged: '2026-11-01',
-  per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 }, defaultServing: { label: 'g', qty: 1, grams: 60 },
+  id: 'f-oats',
+  name: 'Haferflocken',
+  logCount: 10,
+  lastLogged: '2026-11-01',
+  per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 },
+  defaultServing: { label: 'g', qty: 1, grams: 60 },
 }
 const skyr: FoodItem = {
-  id: 'f-skyr', name: 'Skyr Natur', brand: 'Arla', barcode: '4000000000001', logCount: 30, lastLogged: '2026-11-02',
+  id: 'f-skyr',
+  name: 'Skyr Natur',
+  brand: 'Arla',
+  barcode: '4000000000001',
+  logCount: 30,
+  lastLogged: '2026-11-02',
   per100g: { calories: 63, protein: 11, carbs: 4, fat: 0.2 },
 }
-const quick: FoodItem = { id: 'f-q', name: 'Quick Add', isQuickAdd: true, logCount: 99, lastLogged: '2026-11-02', per100g: { calories: 100, protein: 0, carbs: 0, fat: 0 } }
+const quick: FoodItem = {
+  id: 'f-q',
+  name: 'Quick Add',
+  isQuickAdd: true,
+  logCount: 99,
+  lastLogged: '2026-11-02',
+  per100g: { calories: 100, protein: 0, carbs: 0, fat: 0 },
+}
 
 let n = 0
 const id = () => `e${++n}`
 
 function base(): AppData {
-  const d = initFromOnboarding(createEmptyData(), {
-    sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate', goalRatePctPerWeek: 0, date: '2026-11-04',
-  }, 1)
+  const d = initFromOnboarding(
+    createEmptyData(),
+    {
+      sex: 'male',
+      ageYears: 30,
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'moderate',
+      goalRatePctPerWeek: 0,
+      date: '2026-11-04',
+    },
+    1,
+  )
   return { ...d, foods: [oats, skyr, quick] }
 }
 
@@ -53,7 +105,13 @@ describe('nutrient math', () => {
     expect(scaleEntry(quickAddEntry({ calories: 500 }, '2026-11-04', '12:00', 'q'), 50).calories).toBe(500) // no grams → unchanged
 
     // Imported "2 servings à 40 g" → 120 g keeps the 40 g unit: 3 servings, nutrients × 1.5.
-    const mf = { ...quickAddEntry({ calories: 300, protein: 10 }, '2026-11-04', '12:00', 'm'), foodName: 'Brot', servingSize: 'serving', servingQty: 2, servingWeightG: 40 }
+    const mf = {
+      ...quickAddEntry({ calories: 300, protein: 10 }, '2026-11-04', '12:00', 'm'),
+      foodName: 'Brot',
+      servingSize: 'serving',
+      servingQty: 2,
+      servingWeightG: 40,
+    }
     expect(scaleEntry(mf, 120)).toMatchObject({ servingQty: 3, servingWeightG: 40, calories: 450, protein: 15 })
   })
 
@@ -111,7 +169,15 @@ describe('catalog', () => {
   })
 
   it('builds a recipe per 100 g of the finished dish', () => {
-    const r = buildRecipe('r1', ' Overnight Oats ', [{ food: oats, grams: 60 }, { food: skyr, grams: 200 }], { today: '2026-11-04' })
+    const r = buildRecipe(
+      'r1',
+      ' Overnight Oats ',
+      [
+        { food: oats, grams: 60 },
+        { food: skyr, grams: 200 },
+      ],
+      { today: '2026-11-04' },
+    )
     // 223.2 + 126 = 349.2 kcal over 260 g
     expect(r).toMatchObject({ name: 'Overnight Oats', source: 'recipe', defaultServing: { grams: 260 } })
     expect(r.per100g).toMatchObject({ calories: 134, protein: 11.6 })
@@ -121,17 +187,36 @@ describe('catalog', () => {
 })
 
 describe('recipes: servings, explode, to custom, duplicate, delete, favorites', () => {
-  const r = buildRecipe('r', 'Bowl', [{ food: oats, grams: 60, qty: 60, unit: 'g' }, { food: skyr, grams: 200 }], { servings: 4, cookedWeightG: 300, today: '2026-11-05' })
+  const r = buildRecipe(
+    'r',
+    'Bowl',
+    [
+      { food: oats, grams: 60, qty: 60, unit: 'g' },
+      { food: skyr, grams: 200 },
+    ],
+    { servings: 4, cookedWeightG: 300, today: '2026-11-05' },
+  )
 
   it('splits the dish into servings of total weight / servings', () => {
-    expect(r).toMatchObject({ recipeServings: 4, recipeWeightG: 300, defaultServing: { label: 'serving', qty: 1, grams: 75 }, portions: [{ label: 'serving', grams: 75 }] })
+    expect(r).toMatchObject({
+      recipeServings: 4,
+      recipeWeightG: 300,
+      defaultServing: { label: 'serving', qty: 1, grams: 75 },
+      portions: [{ label: 'serving', grams: 75 }],
+    })
     expect(r.ingredients![0]).toEqual({ foodId: 'f-oats', name: 'Haferflocken', grams: 60, qty: 60, unit: 'g' })
     expect(r.ingredients![1]).toEqual({ foodId: 'f-skyr', name: 'Skyr Natur', grams: 200 })
   })
 
   it('explodes an amount into scaled ingredients and reports missing ones', () => {
     // 75 g = one quarter of the 300 g dish
-    expect(explodeRecipe(r, 75, [oats, skyr])).toEqual({ items: [{ food: oats, grams: 15 }, { food: skyr, grams: 50 }], missing: [] })
+    expect(explodeRecipe(r, 75, [oats, skyr])).toEqual({
+      items: [
+        { food: oats, grams: 15 },
+        { food: skyr, grams: 50 },
+      ],
+      missing: [],
+    })
     expect(explodeRecipe(r, 150, [skyr]).missing).toEqual(['Haferflocken'])
   })
 
@@ -158,12 +243,27 @@ describe('recipes: servings, explode, to custom, duplicate, delete, favorites', 
 })
 
 describe('micronutrients flow into entries and recipes', () => {
-  const muesli: FoodItem = { id: 'm', name: 'Müsli', logCount: 0, lastLogged: '2026-11-05', per100g: { calories: 380, protein: 10, carbs: 60, fat: 8, fiber: 9 }, micros100g: { 'Sodium (mg)': 200, 'Iron (mg)': 4.2 } }
+  const muesli: FoodItem = {
+    id: 'm',
+    name: 'Müsli',
+    logCount: 0,
+    lastLogged: '2026-11-05',
+    per100g: { calories: 380, protein: 10, carbs: 60, fat: 8, fiber: 9 },
+    micros100g: { 'Sodium (mg)': 200, 'Iron (mg)': 4.2 },
+  }
   it('entryFromFood scales micros to the logged amount', () => {
     expect(entryFromFood(muesli, 50, '2026-11-05', '08:00', 'x').micros).toEqual({ 'Sodium (mg)': 100, 'Iron (mg)': 2.1 })
   })
   it('recipes sum fiber and micros per 100 g of the dish', () => {
-    const r = buildRecipe('r', 'Bowl', [{ food: muesli, grams: 100 }, { food: { ...oats, micros100g: { 'Sodium (mg)': 10 } }, grams: 100 }], { today: '2026-11-05' })
+    const r = buildRecipe(
+      'r',
+      'Bowl',
+      [
+        { food: muesli, grams: 100 },
+        { food: { ...oats, micros100g: { 'Sodium (mg)': 10 } }, grams: 100 },
+      ],
+      { today: '2026-11-05' },
+    )
     expect(r.micros100g).toEqual({ 'Sodium (mg)': 105, 'Iron (mg)': 2.1 })
     expect(r.per100g!.fiber).toBe(4.5)
   })
@@ -171,10 +271,22 @@ describe('micronutrients flow into entries and recipes', () => {
 
 describe('portions', () => {
   const toast: FoodItem = {
-    id: 't', name: 'Toast', logCount: 0, lastLogged: '2026-11-05', per100g: { calories: 260, protein: 8, carbs: 48, fat: 3 },
-    portions: [{ label: 'portion', grams: 37.5 }], defaultServing: { label: 'portion', qty: 2, grams: 75 },
+    id: 't',
+    name: 'Toast',
+    logCount: 0,
+    lastLogged: '2026-11-05',
+    per100g: { calories: 260, protein: 8, carbs: 48, fat: 3 },
+    portions: [{ label: 'portion', grams: 37.5 }],
+    defaultServing: { label: 'portion', qty: 2, grams: 75 },
   }
-  const oil: FoodItem = { id: 'o', name: 'Olivenöl', logCount: 0, lastLogged: '2026-11-05', per100g: { calories: 884, protein: 0, carbs: 0, fat: 100 }, portions: [{ label: 'ml', grams: 0.92 }] }
+  const oil: FoodItem = {
+    id: 'o',
+    name: 'Olivenöl',
+    logCount: 0,
+    lastLogged: '2026-11-05',
+    per100g: { calories: 884, protein: 0, carbs: 0, fat: 100 },
+    portions: [{ label: 'ml', grams: 0.92 }],
+  }
 
   it('lists grams first, then own portions and the default serving', () => {
     expect(portionsFor(toast)).toEqual([GRAMS, { label: 'portion', grams: 37.5 }])
@@ -204,8 +316,13 @@ describe('portions', () => {
 
 describe('food detail helpers', () => {
   const nuts: FoodItem = {
-    id: 'n', name: 'Nusskernmischung', brand: 'Koro', logCount: 0, lastLogged: '2026-11-06',
-    per100g: { calories: 629, protein: 19.1, carbs: 9.7, fat: 56, fiber: 76.9 }, micros100g: { 'Sugars (g)': 4.9, 'Saturated Fat (g)': 8 },
+    id: 'n',
+    name: 'Nusskernmischung',
+    brand: 'Koro',
+    logCount: 0,
+    lastLogged: '2026-11-06',
+    per100g: { calories: 629, protein: 19.1, carbs: 9.7, fat: 56, fiber: 76.9 },
+    micros100g: { 'Sugars (g)': 4.9, 'Saturated Fat (g)': 8 },
   }
   it('scales core and micro nutrients to the amount', () => {
     const r = foodAtGrams(nuts, 35)

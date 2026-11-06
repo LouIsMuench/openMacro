@@ -52,7 +52,8 @@ export function useSwipe(onAction: (action: SwipeAction) => void, enabled: boole
           home()
           return
         }
-        const mx = e.clientX - st.x, my = e.clientY - st.y
+        const mx = e.clientX - st.x,
+          my = e.clientY - st.y
         if (!st.axis) {
           st.axis = lockAxis(mx, my)
           if (st.axis === 'x') e.currentTarget.setPointerCapture?.(e.pointerId)

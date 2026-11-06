@@ -6,7 +6,12 @@ import type { ISODate } from '../lib/types'
  * Long date-sorted lists (newest first) grouped under month headings, rendered in pages so years of
  * history stay fast. Used by the data managers and the daily lists of the detail pages.
  */
-export function MonthList<T extends { date: ISODate }>({ rows, render, empty, pageSize = 60 }: {
+export function MonthList<T extends { date: ISODate }>({
+  rows,
+  render,
+  empty,
+  pageSize = 60,
+}: {
   rows: T[]
   render(row: T): ReactNode
   empty?: string

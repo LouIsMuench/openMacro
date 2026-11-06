@@ -72,18 +72,26 @@ function sheetRows(wb: XLSX.WorkBook, name: string): Record<string, unknown>[] {
 export function parseTrackerAppWorkbook(data: ArrayBuffer | Uint8Array): WorkbookData {
   const wb = XLSX.read(data, { type: 'array', cellDates: false })
   const out: WorkbookData = {
-    weights: new Map(), macros: new Map(), steps: new Map(), mfTrend: new Map(), mfExpenditure: new Map(),
+    weights: new Map(),
+    macros: new Map(),
+    steps: new Map(),
+    mfTrend: new Map(),
+    mfExpenditure: new Map(),
   }
   for (const r of sheetRows(wb, 'Scale Weight')) {
-    const d = toISODate(r.Date), w = toNum(r['Weight (kg)'])
+    const d = toISODate(r.Date),
+      w = toNum(r['Weight (kg)'])
     if (d && w) out.weights.set(d, { scaleWeight: w, fatPercent: toNum(r['Fat Percent']) })
   }
   for (const r of sheetRows(wb, 'Calories & Macros')) {
     const d = toISODate(r.Date)
-    if (d) out.macros.set(d, {
-      calories: toNum(r['Calories (kcal)']), protein: toNum(r['Protein (g)']),
-      carbs: toNum(r['Carbs (g)']), fat: toNum(r['Fat (g)']),
-    })
+    if (d)
+      out.macros.set(d, {
+        calories: toNum(r['Calories (kcal)']),
+        protein: toNum(r['Protein (g)']),
+        carbs: toNum(r['Carbs (g)']),
+        fat: toNum(r['Fat (g)']),
+      })
   }
   for (const r of sheetRows(wb, 'Steps')) {
     const d = toISODate(r.Date)
@@ -130,7 +138,8 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
   const start = cutoff ?? sorted[0]
   const end = [...sorted, ...wbd.mfTrend.keys(), ...wbd.mfExpenditure.keys()].reduce((a, b) => (b > a ? b : a))
 
-  let stepsNulled = 0, partialDays = 0
+  let stepsNulled = 0,
+    partialDays = 0
   const days: DayLog[] = dateRange(start, end).map((date) => {
     const w = wbd.weights.get(date)
     const m = wbd.macros.get(date)
@@ -163,9 +172,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
     const foodName = (r['Food Name'] ?? '').trim()
     const grams = toNum(r['Serving Weight (g)'])
     const qty = toNum(r['Serving Qty'])
-    const core = Object.fromEntries(
-      Object.entries(CORE_COLUMNS).map(([col, key]) => [key, toNum(r[col])]),
-    ) as unknown as Required<Nutrients>
+    const core = Object.fromEntries(Object.entries(CORE_COLUMNS).map(([col, key]) => [key, toNum(r[col])])) as unknown as Required<Nutrients>
     const micros: Record<string, number> = {}
     for (const [col, raw] of Object.entries(r)) {
       if (LOG_META_COLUMNS.has(col) || col in CORE_COLUMNS) continue
@@ -173,9 +180,15 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
       if (v != null) micros[col] = v
     }
     foodLogs.push({
-      id: `mf-${idx}`, date, time: to24h(r.Time), foodName,
-      servingSize: r['Serving Size'] || null, servingQty: qty, servingWeightG: grams,
-      ...core, micros,
+      id: `mf-${idx}`,
+      date,
+      time: to24h(r.Time),
+      foodName,
+      servingSize: r['Serving Size'] || null,
+      servingQty: qty,
+      servingWeightG: grams,
+      ...core,
+      micros,
     })
 
     let entry = catalog.get(foodName)
@@ -200,9 +213,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
       const totalG = grams ? grams * (qty && qty > 0 ? qty : 1) : null
       if (totalG && totalG > 0) {
         const f = 100 / totalG
-        entry.per100g = Object.fromEntries(
-          Object.entries(core).map(([k, v]) => [k, v == null ? null : round2(v * f)]),
-        ) as unknown as Nutrients
+        entry.per100g = Object.fromEntries(Object.entries(core).map(([k, v]) => [k, v == null ? null : round2(v * f)])) as unknown as Nutrients
         entry.micros100g = Object.fromEntries(Object.entries(micros).map(([k, v]) => [k, round2(v * f)]))
         entry.defaultServing = { label: r['Serving Size'] || null, qty, grams: Math.round(totalG * 10) / 10 }
       }

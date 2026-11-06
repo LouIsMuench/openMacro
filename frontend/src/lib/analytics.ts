@@ -2,8 +2,12 @@
 
 /** Time ranges of the detail charts (series end = today). */
 export const RANGES = [
-  { key: '1W', days: 7 }, { key: '1M', days: 30 }, { key: '3M', days: 91 },
-  { key: '6M', days: 182 }, { key: '1Y', days: 365 }, { key: 'All', days: Infinity },
+  { key: '1W', days: 7 },
+  { key: '1M', days: 30 },
+  { key: '3M', days: 91 },
+  { key: '6M', days: 182 },
+  { key: '1Y', days: 365 },
+  { key: 'All', days: Infinity },
 ] as const
 export type RangeKey = (typeof RANGES)[number]['key']
 
@@ -30,8 +34,14 @@ export function interpolateGaps(values: (number | null)[]): (number | null)[] {
 
 /** Min/max over all non-null values of several series, padded so lines never touch the frame. */
 export function extent(series: (number | null | undefined)[][], padFraction = 0.08, minSpan = 1): [number, number] | null {
-  let lo = Infinity, hi = -Infinity
-  for (const s of series) for (const v of s) if (v != null && Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
+  let lo = Infinity,
+    hi = -Infinity
+  for (const s of series)
+    for (const v of s)
+      if (v != null && Number.isFinite(v)) {
+        lo = Math.min(lo, v)
+        hi = Math.max(hi, v)
+      }
   if (lo === Infinity) return null
   if (hi - lo < minSpan) {
     const mid = (hi + lo) / 2
@@ -48,9 +58,7 @@ export function niceTicks(min: number, max: number, target = 4): number[] {
   const span = max - min
   const mag = 10 ** Math.floor(Math.log10(span / target))
   // Step whose resulting tick count is closest to the target.
-  const step = [1, 2, 2.5, 5, 10]
-    .map((m) => m * mag)
-    .reduce((best, s) => (Math.abs(span / s - target) < Math.abs(span / best - target) ? s : best))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).reduce((best, s) => (Math.abs(span / s - target) < Math.abs(span / best - target) ? s : best))
   const out: number[] = []
   for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6)
   return out

@@ -27,7 +27,13 @@ describe('schema migrations', () => {
   })
 
   it('rejects data from a newer app version instead of downgrading it', () => {
-    const e = (() => { try { migrateAppData({ ...current(), schemaVersion: SCHEMA_VERSION + 1 }) } catch (err) { return err } })()
+    const e = (() => {
+      try {
+        migrateAppData({ ...current(), schemaVersion: SCHEMA_VERSION + 1 })
+      } catch (err) {
+        return err
+      }
+    })()
     expect(e).toBeInstanceOf(SchemaError)
     expect((e as SchemaError).kind).toBe('too-new')
     expect((e as SchemaError).message).toMatch(/newer version of openMacro/)

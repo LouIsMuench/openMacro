@@ -3,22 +3,48 @@ import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
 import { setWeighIn } from './dataManager'
 import { localDate, mergeHealthData, parseHealthCsv } from './healthImport'
 
-const base = () => initFromOnboarding(createEmptyData(), {
-  sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01',
-}, 1)
+const base = () =>
+  initFromOnboarding(
+    createEmptyData(),
+    {
+      sex: 'male',
+      ageYears: 30,
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'light',
+      goalRatePctPerWeek: 0,
+      date: '2026-11-01',
+    },
+    1,
+  )
 
 describe('health data import', () => {
   it('imports steps, first weigh-in per day and body fat with a weight', () => {
-    const { data, changes } = mergeHealthData(base(), {
-      steps: [{ date: '2026-11-02', count: 8423.6 }, { date: '2026-11-03', count: 640 }],
-      weights: [
-        { time: '2026-11-02T18:00:00', kg: 80.4 },
-        { time: '2026-11-02T06:30:00', kg: 79.81 }, // morning → wins
-        { time: '2026-11-03T07:00:00', kg: 79.7 },
-      ],
-      bodyFat: [{ time: '2026-11-02T06:30:00', percent: 18.25 }, { time: '2026-11-04T07:00:00', percent: 18 }],
-    }, 5)
-    expect(data.days['2026-11-02']).toMatchObject({ steps: 8424, scaleWeight: 79.81, fatPercent: 18.3, sources: { steps: 'health', scaleWeight: 'health', fatPercent: 'health' } })
+    const { data, changes } = mergeHealthData(
+      base(),
+      {
+        steps: [
+          { date: '2026-11-02', count: 8423.6 },
+          { date: '2026-11-03', count: 640 },
+        ],
+        weights: [
+          { time: '2026-11-02T18:00:00', kg: 80.4 },
+          { time: '2026-11-02T06:30:00', kg: 79.81 }, // morning → wins
+          { time: '2026-11-03T07:00:00', kg: 79.7 },
+        ],
+        bodyFat: [
+          { time: '2026-11-02T06:30:00', percent: 18.25 },
+          { time: '2026-11-04T07:00:00', percent: 18 },
+        ],
+      },
+      5,
+    )
+    expect(data.days['2026-11-02']).toMatchObject({
+      steps: 8424,
+      scaleWeight: 79.81,
+      fatPercent: 18.3,
+      sources: { steps: 'health', scaleWeight: 'health', fatPercent: 'health' },
+    })
     expect(data.days['2026-11-03']).toMatchObject({ scaleWeight: 79.7, steps: null }) // < 1,000 steps = dropout
     expect(data.days['2026-11-04']).toBeUndefined() // body fat without a weigh-in is not imported
     expect(changes).toEqual({ weights: 2, steps: 1, bodyFat: 1, skippedManual: 0 })
@@ -66,7 +92,10 @@ describe('health CSV import', () => {
   it('reads date + steps/weight/body fat with loose headers and separators', () => {
     const csv = ['Date;Steps;Weight (kg);Body fat (%)', '2026-11-02;8 000;79,8;18,2', '2026-11-03;6500;;', 'bad;1;2;3'].join('\n').replace('8 000', '8000')
     expect(parseHealthCsv(csv)).toEqual({
-      steps: [{ date: '2026-11-02', count: 8000 }, { date: '2026-11-03', count: 6500 }],
+      steps: [
+        { date: '2026-11-02', count: 8000 },
+        { date: '2026-11-03', count: 6500 },
+      ],
       weights: [{ time: '2026-11-02T12:00:00', kg: 79.8 }],
       bodyFat: [{ time: '2026-11-02T12:00:00', percent: 18.2 }],
     })

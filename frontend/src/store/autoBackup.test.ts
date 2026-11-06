@@ -23,11 +23,22 @@ function fakeFolder(permission: PermissionState) {
     getFileHandle: async (name: string) => ({
       createWritable: async () => {
         let buf = ''
-        return { write: async (d: string) => { buf += d }, close: async () => { files.set(name, buf) } }
+        return {
+          write: async (d: string) => {
+            buf += d
+          },
+          close: async () => {
+            files.set(name, buf)
+          },
+        }
       },
     }),
-    removeEntry: async (name: string) => { files.delete(name) },
-    async *keys() { yield* files.keys() },
+    removeEntry: async (name: string) => {
+      files.delete(name)
+    },
+    async *keys() {
+      yield* files.keys()
+    },
   }
   return { dir, files }
 }
@@ -35,7 +46,9 @@ function fakeFolder(permission: PermissionState) {
 beforeAll(() => {
   ;(globalThis as Record<string, unknown>).window ??= globalThis
   ;(globalThis as Record<string, unknown>).showDirectoryPicker = () => {}
-  useStore.getState().completeOnboarding({ sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' })
+  useStore
+    .getState()
+    .completeOnboarding({ sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' })
 })
 
 describe('automatic folder backup', () => {

@@ -17,8 +17,18 @@ export function useWidth<T extends HTMLElement>(fallback = 320) {
 }
 
 /** Tiny line chart for dashboard cards. */
-export function Sparkline({ values, color, dots = false, height = 44, fill = false }: {
-  values: (number | null)[]; color: string; dots?: boolean; height?: number; fill?: boolean
+export function Sparkline({
+  values,
+  color,
+  dots = false,
+  height = 44,
+  fill = false,
+}: {
+  values: (number | null)[]
+  color: string
+  dots?: boolean
+  height?: number
+  fill?: boolean
 }) {
   const [ref, w] = useWidth<HTMLDivElement>(140)
   const dom = extent([values], 0.15, 0.5)
@@ -32,17 +42,24 @@ export function Sparkline({ values, color, dots = false, height = 44, fill = fal
       <svg width={w} height={height} aria-hidden>
         {fill && d && <path d={`${d}L${x(n - 1)},${height}L${x(0)},${height}Z`} fill={color} opacity={0.18} />}
         <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
-        {(dots || n <= 2) && values.map((v, i) => v != null && (
-          <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="var(--color-surface)" stroke={color} strokeWidth={1.6} />
-        ))}
+        {(dots || n <= 2) &&
+          values.map((v, i) => v != null && <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="var(--color-surface)" stroke={color} strokeWidth={1.6} />)}
       </svg>
     </div>
   )
 }
 
 /** Small bar chart (supports negatives around a zero line). */
-export function MiniBars({ values, color, height = 44, zeroLine = false }: {
-  values: (number | null)[]; color: string | ((v: number) => string); height?: number; zeroLine?: boolean
+export function MiniBars({
+  values,
+  color,
+  height = 44,
+  zeroLine = false,
+}: {
+  values: (number | null)[]
+  color: string | ((v: number) => string)
+  height?: number
+  zeroLine?: boolean
 }) {
   const [ref, w] = useWidth<HTMLDivElement>(140)
   const nums = values.filter((v): v is number => v != null)
@@ -76,12 +93,23 @@ export interface DetailLine {
   width?: number
 }
 
-
 /**
  * Large interactive chart used by the Expenditure / Weight Trend detail screens:
  * optional band, a thin secondary line, the main line with markers, dashed grid with labels on the right.
  */
-export function DetailChart({ dates, main, secondary, band, target, format, height = 300, minSpan = 1, onHover, axis = 'fit', granularity = 'D' }: {
+export function DetailChart({
+  dates,
+  main,
+  secondary,
+  band,
+  target,
+  format,
+  height = 300,
+  minSpan = 1,
+  onHover,
+  axis = 'fit',
+  granularity = 'D',
+}: {
   dates: ISODate[]
   /** Dashed horizontal reference line (e.g. goal weight). Pulled into view with the expanded axis. */
   target?: { value: number; label: string; color: string }
@@ -103,10 +131,20 @@ export function DetailChart({ dates, main, secondary, band, target, format, heig
   const innerW = width - PAD.left - PAD.right
   const innerH = height - PAD.top - PAD.bottom
   const dom = useMemo(
-    () => axisDomain([main.values, secondary?.values ?? [], band?.map((b) => b.lo) ?? [], band?.map((b) => b.hi) ?? [], axis === 'expanded' && target ? [target.value] : []], axis, minSpan),
+    () =>
+      axisDomain(
+        [main.values, secondary?.values ?? [], band?.map((b) => b.lo) ?? [], band?.map((b) => b.hi) ?? [], axis === 'expanded' && target ? [target.value] : []],
+        axis,
+        minSpan,
+      ),
     [main.values, secondary?.values, band, minSpan, axis, target],
   )
-  if (!dom || !n) return <div ref={ref} className="grid place-items-center text-sm text-muted" style={{ height }}>No data yet</div>
+  if (!dom || !n)
+    return (
+      <div ref={ref} className="grid place-items-center text-sm text-muted" style={{ height }}>
+        No data yet
+      </div>
+    )
 
   const x = (i: number) => PAD.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW)
   const y = (v: number) => PAD.top + (1 - (v - dom[0]) / (dom[1] - dom[0])) * innerH
@@ -115,7 +153,10 @@ export function DetailChart({ dates, main, secondary, band, target, format, heig
   const showMarkers = n <= 62
 
   const bandPath = band?.length
-    ? `M${band.map((b, i) => `${x(i).toFixed(1)},${y(b.hi).toFixed(1)}`).join('L')}L${[...band].reverse().map((b, k) => `${x(n - 1 - k).toFixed(1)},${y(b.lo).toFixed(1)}`).join('L')}Z`
+    ? `M${band.map((b, i) => `${x(i).toFixed(1)},${y(b.hi).toFixed(1)}`).join('L')}L${[...band]
+        .reverse()
+        .map((b, k) => `${x(n - 1 - k).toFixed(1)},${y(b.lo).toFixed(1)}`)
+        .join('L')}Z`
     : ''
 
   const onPointer = (e: PointerEvent<SVGSVGElement>) => {
@@ -124,13 +165,17 @@ export function DetailChart({ dates, main, secondary, band, target, format, heig
     setHover(i)
     onHover?.(i)
   }
-  const leave = () => { setHover(null); onHover?.(null) }
+  const leave = () => {
+    setHover(null)
+    onHover?.(null)
+  }
 
   const marker = (line: DetailLine, i: number, key: string) => {
     const v = line.values[i]
     const kind = v == null ? null : line.marker?.(i)
     if (v == null || !kind) return null
-    if (kind === 'square') return <rect key={key} x={x(i) - 3.5} y={y(v) - 3.5} width={7} height={7} fill="var(--color-bg)" stroke={line.color} strokeWidth={1.8} />
+    if (kind === 'square')
+      return <rect key={key} x={x(i) - 3.5} y={y(v) - 3.5} width={7} height={7} fill="var(--color-bg)" stroke={line.color} strokeWidth={1.8} />
     return <circle key={key} cx={x(i)} cy={y(v)} r={3.6} fill={kind === 'hollow' ? 'var(--color-bg)' : line.color} stroke={line.color} strokeWidth={1.8} />
   }
 
@@ -140,7 +185,9 @@ export function DetailChart({ dates, main, secondary, band, target, format, heig
         {ticks.map((t) => (
           <g key={t}>
             <line x1={0} x2={width - PAD.right + 6} y1={y(t)} y2={y(t)} stroke="var(--color-muted)" strokeOpacity={0.35} strokeDasharray="4 4" />
-            <text x={width - 6} y={y(t) + 5} textAnchor="end" className="fill-text text-[13px] tabular-nums">{format(t)}</text>
+            <text x={width - 6} y={y(t) + 5} textAnchor="end" className="fill-text text-[13px] tabular-nums">
+              {format(t)}
+            </text>
           </g>
         ))}
         <line x1={0} x2={width - PAD.right + 6} y1={height - PAD.bottom} y2={height - PAD.bottom} stroke="var(--color-muted)" strokeOpacity={0.5} />
@@ -155,17 +202,23 @@ export function DetailChart({ dates, main, secondary, band, target, format, heig
         {target && target.value >= dom[0] && target.value <= dom[1] && (
           <g data-testid="chart-target">
             <line x1={0} x2={width - PAD.right + 6} y1={y(target.value)} y2={y(target.value)} stroke={target.color} strokeWidth={1.5} strokeDasharray="6 5" />
-            <text x={4} y={y(target.value) - 5} className="text-[12px]" fill={target.color}>{target.label}</text>
+            <text x={4} y={y(target.value) - 5} className="text-[12px]" fill={target.color}>
+              {target.label}
+            </text>
           </g>
         )}
         {bandPath && <path d={bandPath} fill={main.color} opacity={0.35} />}
-        {secondary && <path d={linePath(secondary.values, x, y)} fill="none" stroke={secondary.color} strokeWidth={secondary.width ?? 2} strokeLinejoin="round" />}
+        {secondary && (
+          <path d={linePath(secondary.values, x, y)} fill="none" stroke={secondary.color} strokeWidth={secondary.width ?? 2} strokeLinejoin="round" />
+        )}
         <path d={linePath(main.values, x, y)} fill="none" stroke={main.color} strokeWidth={main.width ?? 2.2} strokeLinejoin="round" />
         {showMarkers && main.values.map((_, i) => marker(main, i, `m${i}`))}
         {hover != null && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--color-text)" strokeOpacity={0.6} />
-            {main.values[hover] != null && <circle cx={x(hover)} cy={y(main.values[hover]!)} r={5} fill={main.color} stroke="var(--color-bg)" strokeWidth={2} />}
+            {main.values[hover] != null && (
+              <circle cx={x(hover)} cy={y(main.values[hover]!)} r={5} fill={main.color} stroke="var(--color-bg)" strokeWidth={2} />
+            )}
           </g>
         )}
       </svg>

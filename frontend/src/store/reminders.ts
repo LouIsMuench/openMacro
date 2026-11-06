@@ -51,7 +51,9 @@ export async function setReminders(patch: Partial<ReminderSettings>): Promise<bo
 /** At start and after every check-in (the check-in weekday may move). */
 export function installReminders() {
   if (!isNative()) return
-  void applyReminders().catch(() => { /* permission revoked – the settings page shows the state */ })
+  void applyReminders().catch(() => {
+    /* permission revoked – the settings page shows the state */
+  })
   let setOn = useStore.getState().targets?.setOn
   useStore.subscribe((s) => {
     if (s.targets?.setOn === setOn) return

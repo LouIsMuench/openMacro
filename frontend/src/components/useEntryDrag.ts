@@ -43,7 +43,9 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
   // Block page scrolling while an entry is being dragged. Registered once and non-passive, so the
   // browser waits for it from the first touch on (a listener added mid-gesture would be too late).
   useEffect(() => {
-    const block = (e: TouchEvent) => { if (dragRef.current) e.preventDefault() }
+    const block = (e: TouchEvent) => {
+      if (dragRef.current) e.preventDefault()
+    }
     window.addEventListener('touchmove', block, { passive: false })
     return () => window.removeEventListener('touchmove', block)
   }, [])
@@ -120,7 +122,8 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
   const handlers = (entry: { id: string; label: string; hour: number }) => ({
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.button !== 0) return
-      const x = e.clientX, y = e.clientY
+      const x = e.clientX,
+        y = e.clientY
       const timer = window.setTimeout(() => {
         pending.current = null
         navigator.vibrate?.(30)

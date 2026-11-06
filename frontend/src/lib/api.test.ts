@@ -8,7 +8,13 @@ const SERVER: SyncConfig = { syncMode: 'server', serverUrl: 'http://pi:8787/api/
 function data(updatedAt: number): AppData {
   return {
     ...initFromOnboarding(createEmptyData(), {
-      sex: 'female', ageYears: 28, heightCm: 168, weightKg: 62, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01',
+      sex: 'female',
+      ageYears: 28,
+      heightCm: 168,
+      weightKg: 62,
+      activity: 'light',
+      goalRatePctPerWeek: 0,
+      date: '2026-11-01',
     }),
     updatedAt,
   }
@@ -82,12 +88,21 @@ describe('server mode HTTP calls', () => {
   })
 
   it('checkServer reports reachability and token problems', async () => {
-    const ok = vi.fn<typeof fetch>().mockResolvedValueOnce(json(200, { ok: true })).mockResolvedValueOnce(json(404, {}))
+    const ok = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(404, {}))
     expect(await checkServer(SERVER, ok)).toEqual({ ok: true, hasState: false })
     expect(ok.mock.calls[0][0]).toBe('http://pi:8787/api/health')
-    const denied = vi.fn<typeof fetch>().mockResolvedValueOnce(json(200, { ok: true })).mockResolvedValueOnce(json(401, {}))
+    const denied = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(401, {}))
     expect(await checkServer(SERVER, denied)).toEqual({ ok: false, error: 'Token rejected (401)' })
-    expect(await checkServer(SERVER, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))).toEqual({ ok: false, error: 'Failed to fetch' })
+    expect(await checkServer(SERVER, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))).toEqual({
+      ok: false,
+      error: 'Failed to fetch',
+    })
   })
 
   it('flags unencrypted sync addresses except on this device', () => {
@@ -118,7 +133,13 @@ describe('syncer in server mode', () => {
       stored = body
       return json(200, { ok: true })
     })
-    return { f, get stored() { return stored }, posts: () => f.mock.calls.filter(([, i]) => i?.method === 'POST').length }
+    return {
+      f,
+      get stored() {
+        return stored
+      },
+      posts: () => f.mock.calls.filter(([, i]) => i?.method === 'POST').length,
+    }
   }
 
   it('debounces many changes into one push', async () => {
@@ -163,8 +184,13 @@ describe('syncer in server mode', () => {
     const srv = fakeServer(data(50))
     let local = data(10)
     const s = createSyncer({
-      getConfig: () => SERVER, getData: () => local, getBase: () => data(5),
-      applyRemote: (d) => { local = d }, fetchImpl: srv.f,
+      getConfig: () => SERVER,
+      getData: () => local,
+      getBase: () => data(5),
+      applyRemote: (d) => {
+        local = d
+      },
+      fetchImpl: srv.f,
     })
     await s.pullOnBoot()
     expect(local.updatedAt).toBeGreaterThan(50)
@@ -177,8 +203,14 @@ describe('syncer in server mode', () => {
     let local = data(10)
     const statuses: SyncStatus[] = []
     const s = createSyncer({
-      getConfig: () => SERVER, getData: () => local, getBase: () => data(5), onStatus: (x) => statuses.push(x),
-      applyRemote: (d) => { local = d }, fetchImpl: srv.f,
+      getConfig: () => SERVER,
+      getData: () => local,
+      getBase: () => data(5),
+      onStatus: (x) => statuses.push(x),
+      applyRemote: (d) => {
+        local = d
+      },
+      fetchImpl: srv.f,
     })
     await s.pullOnBoot()
     expect(statuses.at(-1)).toMatchObject({ state: 'synced', merged: true, conflicts: expect.any(Number) })
@@ -199,7 +231,14 @@ describe('syncer in server mode', () => {
     vi.setSystemTime(1_000)
     const srv = fakeServer(data(100))
     let local = data(20)
-    const s = createSyncer({ getConfig: () => SERVER, getData: () => local, applyRemote: (d) => { local = d }, fetchImpl: srv.f })
+    const s = createSyncer({
+      getConfig: () => SERVER,
+      getData: () => local,
+      applyRemote: (d) => {
+        local = d
+      },
+      fetchImpl: srv.f,
+    })
     await s.flush()
     expect(srv.posts()).toBe(2)
     expect(srv.stored?.updatedAt).toBe(local.updatedAt)
@@ -207,7 +246,10 @@ describe('syncer in server mode', () => {
   })
 
   it('reports errors and retries on the next flush', async () => {
-    const f = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(json(200, { ok: true }))
+    const f = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(json(200, { ok: true }))
     const statuses: SyncStatus[] = []
     const s = createSyncer({ getConfig: () => SERVER, getData: () => data(1), applyRemote: vi.fn(), onStatus: (x) => statuses.push(x), fetchImpl: f })
     await s.flush()

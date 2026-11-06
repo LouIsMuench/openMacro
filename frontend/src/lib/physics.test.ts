@@ -51,7 +51,8 @@ describe('momentum, boundaries, velocity', () => {
   })
 
   it('rubber-bands progressively', () => {
-    const a = rubberband(50, 300), b = rubberband(200, 300)
+    const a = rubberband(50, 300),
+      b = rubberband(200, 300)
     expect(a).toBeLessThan(50)
     expect(b).toBeLessThan(200)
     expect(b - a).toBeLessThan(150) // resistance grows
@@ -60,7 +61,10 @@ describe('momentum, boundaries, velocity', () => {
 
   it('tracks release velocity over the last 100 ms', () => {
     const t = new VelocityTracker()
-    t.add(0, 0); t.add(10, 16); t.add(20, 32); t.add(30, 48)
+    t.add(0, 0)
+    t.add(10, 16)
+    t.add(20, 32)
+    t.add(30, 48)
     expect(t.velocity()).toBeCloseTo(625, 0)
     t.add(30, 300) // finger held still, old samples drop out
     expect(Math.abs(t.velocity())).toBeLessThan(150)

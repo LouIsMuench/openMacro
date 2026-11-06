@@ -13,7 +13,11 @@ export type NutrientGroup = 'General' | 'Carbohydrates' | 'Fats' | 'Vitamins' | 
 export const NUTRIENT_GROUPS: NutrientGroup[] = ['General', 'Carbohydrates', 'Fats', 'Vitamins', 'Minerals', 'Amino Acids']
 
 export type TargetKind = 'min' | 'max'
-export interface TargetContext { kcal: number; sex: 'male' | 'female'; weightKg: number | null }
+export interface TargetContext {
+  kcal: number
+  sex: 'male' | 'female'
+  weightKg: number | null
+}
 
 type Target =
   | { kind: TargetKind; value: [number, number] } // [male, female]
@@ -110,7 +114,10 @@ export interface NutrientTotal {
 }
 
 export function sumNutrient(entries: FoodLogEntry[], key: string): NutrientTotal {
-  let amount = 0, kcalWith = 0, kcalAll = 0, nWith = 0
+  let amount = 0,
+    kcalWith = 0,
+    kcalAll = 0,
+    nWith = 0
   for (const e of entries) {
     const v = entryNutrient(e, key)
     const kcal = Math.max(0, e.calories ?? 0)
@@ -125,7 +132,10 @@ export function sumNutrient(entries: FoodLogEntry[], key: string): NutrientTotal
   return { amount: Math.round(amount * 1000) / 1000, coverage }
 }
 
-export interface ResolvedTarget { value: number; kind: TargetKind }
+export interface ResolvedTarget {
+  value: number
+  kind: TargetKind
+}
 
 /** Daily reference value for a nutrient (null if none is defined or it needs missing context). */
 export function nutrientTarget(def: NutrientDef, ctx: TargetContext): ResolvedTarget | null {

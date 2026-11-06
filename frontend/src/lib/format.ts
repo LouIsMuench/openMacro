@@ -11,19 +11,19 @@ export function parseNum(s: string, lang = getLang()): number | null {
   if (!v) return null
   const [group, decimal] = lang === 'de' ? ['.', ','] : [',', '.']
   const g = group === '.' ? '\\.' : ','
-  if (v.includes('.') && v.includes(',')) v = v.split(group).join('').replace(decimal, '.') // "1,500.5" / "1.500,5"
-  else if (new RegExp(`^-?\\d{1,3}(${g}\\d{3})+$`).test(v)) v = v.split(group).join('') // "1,500" / "1.500"
+  if (v.includes('.') && v.includes(','))
+    v = v.split(group).join('').replace(decimal, '.') // "1,500.5" / "1.500,5"
+  else if (new RegExp(`^-?\\d{1,3}(${g}\\d{3})+$`).test(v))
+    v = v.split(group).join('') // "1,500" / "1.500"
   else v = v.replace(',', '.') // "85,5" / "85.5"
   const n = Number(v)
   return Number.isFinite(n) ? n : null
 }
 
 export const fmt0 = (n: number | null | undefined) => (n == null ? '–' : Math.round(n).toLocaleString(locale()))
-export const fmt1 = (n: number | null | undefined) =>
-  n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 })
+export const fmt1 = (n: number | null | undefined) => (n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }))
 /** Exactly one decimal ("86.0") — body weight and body fat, like the reference app. */
-export const kg1 = (n: number | null | undefined) =>
-  n == null ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+export const kg1 = (n: number | null | undefined) => (n == null ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
 /** Value with an explicit sign and a typographic minus ("+120", "−45", "0"), formatted by `f`. */
 export const signed = (v: number, f: (n: number) => string = fmt0) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : f(0))
 

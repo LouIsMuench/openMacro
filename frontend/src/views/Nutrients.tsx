@@ -6,7 +6,17 @@ import { Sheet } from '../components/Sheet'
 import { addDays, todayISO } from '../lib/dates'
 import { logsByDate } from '../lib/foodLog'
 import { formatDayLabel } from '../lib/format'
-import { NUTRIENT_GROUPS, NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient, type NutrientDef, type NutrientGroup, type ResolvedTarget, type TargetContext } from '../lib/nutrients'
+import {
+  NUTRIENT_GROUPS,
+  NUTRIENTS,
+  nutrientByKey,
+  nutrientTarget,
+  sumNutrient,
+  type NutrientDef,
+  type NutrientGroup,
+  type ResolvedTarget,
+  type TargetContext,
+} from '../lib/nutrients'
 import { useNutrientContext } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
@@ -41,8 +51,18 @@ export function TargetBar({ amount, target, color }: { amount: number; target: R
   )
 }
 
-function NutrientRow({ def, amount, coverage, target, onClick }: {
-  def: NutrientDef; amount: number; coverage: number; target: ResolvedTarget | null; onClick(): void
+function NutrientRow({
+  def,
+  amount,
+  coverage,
+  target,
+  onClick,
+}: {
+  def: NutrientDef
+  amount: number
+  coverage: number
+  target: ResolvedTarget | null
+  onClick(): void
 }) {
   const none = coverage === 0
   return (
@@ -51,7 +71,13 @@ function NutrientRow({ def, amount, coverage, target, onClick }: {
         <span className={`text-[15px] ${none ? 'text-muted' : ''}`}>{def.label}</span>
         <span className="text-sm tabular-nums">
           {none ? <span className="text-muted">no data</span> : fmtAmount(amount, def.unit)}
-          {target && <span className="text-muted"> / {target.kind === 'max' ? '≤ ' : ''}{fmtAmount(target.value, def.unit)}</span>}
+          {target && (
+            <span className="text-muted">
+              {' '}
+              / {target.kind === 'max' ? '≤ ' : ''}
+              {fmtAmount(target.value, def.unit)}
+            </span>
+          )}
         </span>
       </div>
       <TargetBar amount={none ? 0 : amount} target={target} color={GROUP_COLOR[def.group]} />
@@ -77,14 +103,28 @@ export function NutrientsPage() {
   return (
     <Screen title="Nutrients">
       <div className="mx-4 mb-3 flex items-center justify-between rounded-full bg-surface-2 p-1">
-        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><IconChevronLeft /></button>
-        <span className="text-[15px] font-medium">{formatDayLabel(date, today)} · {logs.length} entries</span>
-        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, 1))} aria-label="Next day" disabled={date >= today}><IconChevronRight /></button>
+        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
+          <IconChevronLeft />
+        </button>
+        <span className="text-[15px] font-medium">
+          {formatDayLabel(date, today)} · {logs.length} entries
+        </span>
+        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, 1))} aria-label="Next day" disabled={date >= today}>
+          <IconChevronRight />
+        </button>
       </div>
       <div className="mx-4 mb-4 flex items-center justify-between text-sm">
         <span className="text-muted">Reference values for</span>
-        <Segmented label="Reference values for" size="sm" value={ctx.sex} onChange={(s) => updateSettings({ referenceSex: s })}
-          options={[['male', 'Men'], ['female', 'Women']]} />
+        <Segmented
+          label="Reference values for"
+          size="sm"
+          value={ctx.sex}
+          onChange={(s) => updateSettings({ referenceSex: s })}
+          options={[
+            ['male', 'Men'],
+            ['female', 'Women'],
+          ]}
+        />
       </div>
       {!referenceSex && <p className="mx-5 -mt-2 mb-4 text-xs text-muted">Taken from your profile (or the default) – change it here.</p>}
       <div className="space-y-5">
@@ -94,14 +134,23 @@ export function NutrientsPage() {
             <div className="mx-4 divide-y divide-line rounded-2xl bg-surface">
               {NUTRIENTS.filter((n) => n.group === g).map((def) => {
                 const t = sumNutrient(logs, def.key)
-                return <NutrientRow key={def.key} def={def} amount={t.amount} coverage={t.coverage} target={nutrientTarget(def, ctx)} onClick={() => setOpenKey(def.key)} />
+                return (
+                  <NutrientRow
+                    key={def.key}
+                    def={def}
+                    amount={t.amount}
+                    coverage={t.coverage}
+                    target={nutrientTarget(def, ctx)}
+                    onClick={() => setOpenKey(def.key)}
+                  />
+                )
               })}
             </div>
           </section>
         ))}
         <p className="mx-5 text-xs text-muted">
-          Reference values: NIH values for adults (19–50 y), amino acids per WHO/FAO per kg body weight,
-          added sugars and saturated fat max. 10 % of calories. General guidance, not medical advice.
+          Reference values: NIH values for adults (19–50 y), amino acids per WHO/FAO per kg body weight, added sugars and saturated fat max. 10 % of calories.
+          General guidance, not medical advice.
         </p>
       </div>
       <NutrientHistorySheet nutrientKey={openKey} endDate={date} ctx={ctx} onClose={() => setOpenKey(null)} />
@@ -110,8 +159,16 @@ export function NutrientsPage() {
 }
 
 /** Last 30 days of one nutrient. */
-export function NutrientHistorySheet({ nutrientKey, endDate, ctx, onClose }: {
-  nutrientKey: string | null; endDate: string; ctx: TargetContext; onClose(): void
+export function NutrientHistorySheet({
+  nutrientKey,
+  endDate,
+  ctx,
+  onClose,
+}: {
+  nutrientKey: string | null
+  endDate: string
+  ctx: TargetContext
+  onClose(): void
 }) {
   const foodLogs = useStore((s) => s.foodLogs)
   const byDate = useMemo(() => logsByDate(foodLogs), [foodLogs])
@@ -137,7 +194,9 @@ export function NutrientHistorySheet({ nutrientKey, endDate, ctx, onClose }: {
           </div>
           <div className="rounded-2xl bg-surface-2 p-3">
             <div className="text-xs text-muted">Reference</div>
-            <div className="text-2xl font-semibold tabular-nums">{target ? `${target.kind === 'max' ? '≤ ' : ''}${fmtAmount(target.value, def.unit)}` : '–'}</div>
+            <div className="text-2xl font-semibold tabular-nums">
+              {target ? `${target.kind === 'max' ? '≤ ' : ''}${fmtAmount(target.value, def.unit)}` : '–'}
+            </div>
           </div>
         </div>
         <MiniBars values={totals.map((t) => (t && t.coverage > 0 ? t.amount : null))} color={GROUP_COLOR[def.group]} height={110} />

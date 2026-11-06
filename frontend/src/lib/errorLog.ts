@@ -61,7 +61,9 @@ export function formatErrorLog(entries: ErrorEntry[], meta: { userAgent?: string
       e.message,
       // V8 stacks repeat the message in their first line.
       e.stack?.startsWith(e.message) ? e.stack.split('\n').slice(1).join('\n') : e.stack,
-    ].filter(Boolean).join('\n'),
+    ]
+      .filter(Boolean)
+      .join('\n'),
   )
   return [...head.filter(Boolean), '', ...body].join('\n\n').replace(/\n{3,}/g, '\n\n')
 }

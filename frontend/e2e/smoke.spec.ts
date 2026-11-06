@@ -38,7 +38,10 @@ test('new user: onboarding and every tab', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Quick Add' }).click()
   await page.getByRole('tab', { name: 'Quick Add' }).click()
   await page.getByRole('dialog').getByText('Protein (g)').locator('..').locator('input').fill('30')
-  await page.getByRole('dialog').getByRole('button', { name: /^Log \d+ kcal/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Log \d+ kcal/ })
+    .click()
   await expect(page.getByText('Quick Add').first()).toBeVisible()
 })
 
@@ -56,7 +59,10 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await page.getByRole('button', { name: 'Next week' }).click() // back to today for the food log below
 
   // Expenditure detail with every range / granularity / axis mode
-  await page.getByRole('button', { name: /^Expenditure/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Expenditure/ })
+    .first()
+    .click()
   await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
   for (const r of ['1W', '3M', 'All']) await page.getByRole('radio', { name: r }).click()
   for (const g of ['W', 'M', 'D']) await page.getByLabel('Group by').selectOption(g)
@@ -70,9 +76,15 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
   await back(page)
 
-  await page.getByRole('button', { name: /^Weight Trend/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Weight Trend/ })
+    .first()
+    .click()
   await page.getByLabel('Group by').selectOption('W')
-  await page.getByRole('button', { name: /^Scale Weight/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Scale Weight/ })
+    .first()
+    .click()
   await page.getByRole('button', { name: 'Add weigh-in' }).click()
   await page.getByRole('dialog').getByLabel('Weight (kg)').fill('85.5')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
@@ -122,7 +134,10 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
 test('browser back button closes sheets and pages before leaving', async ({ page }) => {
   await seed(page)
   await tab(page, 'Dashboard')
-  await page.getByRole('button', { name: /^Expenditure/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Expenditure/ })
+    .first()
+    .click()
   await page.getByRole('button', { name: /^Nutrition Data/ }).click()
   await page.locator('main .divide-y button').first().click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -141,7 +156,10 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
-  await dlg.getByRole('button', { name: /^Toast/ }).first().click() // row → detail page
+  await dlg
+    .getByRole('button', { name: /^Toast/ })
+    .first()
+    .click() // row → detail page
   await expect(dlg.getByText('Impact on Targets')).toBeVisible()
   await expect(dlg.getByRole('heading', { name: 'Carb Breakdown', exact: true })).toBeVisible()
   await dlg.getByRole('radio', { name: /^g$/ }).click()
@@ -151,7 +169,10 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
   await dlg.getByRole('button', { name: 'Add to Plate' }).click()
   await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
 
-  await dlg.getByRole('button', { name: /^Haferflocken/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Haferflocken/ })
+    .first()
+    .click()
   await dlg.getByRole('button', { name: 'Log', exact: true }).click() // logs plate + this food
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const evening = page.locator('[data-hour="18"]')
@@ -216,7 +237,10 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
 
   // Detail page of the new recipe: actions
   await dlg.locator('input[type=search]').fill('toast bowl')
-  await dlg.getByRole('button', { name: /^Toast Bowl/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Toast Bowl/ })
+    .first()
+    .click()
   await expect(dlg.getByText('Ingredients', { exact: true })).toBeVisible()
   await dlg.getByRole('button', { name: 'Favorite' }).click()
   await expect(dlg.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true')
@@ -244,7 +268,10 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await dlg.getByRole('button', { name: 'Explode' }).click()
   await expect(dlg.getByText(/Plate · 3 foods/)).toBeVisible() // recipe + its two ingredients
 
-  await dlg.getByRole('button', { name: /^Toast Bowl/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Toast Bowl/ })
+    .first()
+    .click()
   await dlg.getByRole('button', { name: 'Duplicate' }).click()
   await expect(dlg.getByRole('heading', { name: /Toast Bowl \(copy\)/ })).toBeVisible()
   await dlg.getByRole('button', { name: 'Delete' }).click()
@@ -275,7 +302,10 @@ test('food drawer: back steps through its pages and an accidental close keeps th
   await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
   await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
   await dlg.locator('input[type=search]').fill('hafer')
-  await dlg.getByRole('button', { name: /^Haferflocken/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Haferflocken/ })
+    .first()
+    .click()
   await expect(dlg.getByText('Impact on Targets')).toBeVisible()
 
   await page.goBack() // food page → search, drawer stays open
@@ -342,7 +372,10 @@ test('saved meals: save the plate or an hour, then log the meal with one tap', a
 
   // 2) Hour menu → "Save as meal" (08:00 has oats + milk in the seed)
   await page.getByRole('button', { name: 'Hour menu 08:00' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /^Save as meal/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Save as meal/ })
+    .click()
   await expect(page.getByRole('dialog').getByLabel('Meal name')).toHaveValue('Breakfast')
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Meal “Breakfast” saved')).toBeVisible()
@@ -416,7 +449,8 @@ test('swipe gestures with real touch: left deletes (undo), right copies, vertica
     const card = page.locator('li li').filter({ hasText: text }).first()
     await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const b = (await card.boundingBox())!
-    const x0 = b.x + b.width / 2, y = b.y + b.height / 2
+    const x0 = b.x + b.width / 2,
+      y = b.y + b.height / 2
     await touch('touchStart', x0, y)
     for (let i = 1; i <= 10; i++) await touch('touchMove', x0 + (dx * i) / 10, y + i * 0.3) // fast, before the long press
     await touch('touchEnd', x0 + dx, y)
@@ -470,7 +504,9 @@ test('TrackerApp import: preview, then merge keeps your other days', async ({ pa
   ].join('\n')
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Import Data/ }).click()
-  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'TrackerApp-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await page
+    .locator('input[type=file][accept=".xlsx,.xls,.csv"]')
+    .setInputFiles({ name: 'TrackerApp-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   const preview = page.getByRole('group', { name: 'Import preview' })
   await expect(preview.getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
   await expect(preview.getByText(/3 of your entries on those dates are replaced/)).toBeVisible()
@@ -487,7 +523,9 @@ test('TrackerApp import: preview, then merge keeps your other days', async ({ pa
 test('first start: restore a backup file (moving from the browser to the app)', async ({ page }) => {
   await page.goto('./')
   const backup = JSON.stringify(syntheticState().state) // same shape as an exported backup
-  await page.locator('input[type=file][accept="application/json,.json"]').setInputFiles({ name: 'openmacro-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
+  await page
+    .locator('input[type=file][accept="application/json,.json"]')
+    .setInputFiles({ name: 'openmacro-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
   await expect(page.locator('nav')).toBeVisible()
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible()
 })
@@ -513,7 +551,10 @@ test('own units, nutrition corrections with reset, and the food manager', async 
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
-  await dlg.getByRole('button', { name: /^Toast/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Toast/ })
+    .first()
+    .click()
 
   // 6.1 own unit
   await dlg.getByRole('button', { name: 'Add Unit' }).click()

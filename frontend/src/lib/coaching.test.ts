@@ -12,7 +12,10 @@ describe('check-in explanation', () => {
   it('splits the change into expenditure, weight and goal rate – parts add up', () => {
     const prev = { tdee: 2600, trendWeight: 82, goalRate: -0.5 }
     const next = { tdee: 2570, trendWeight: 81.4, goalRate: -0.75 }
-    const e = explainCheckIn({ ...prev, kcal: kcal(prev.tdee, prev.trendWeight, prev.goalRate) }, { ...next, kcal: kcal(next.tdee, next.trendWeight, next.goalRate) })
+    const e = explainCheckIn(
+      { ...prev, kcal: kcal(prev.tdee, prev.trendWeight, prev.goalRate) },
+      { ...next, kcal: kcal(next.tdee, next.trendWeight, next.goalRate) },
+    )
     expect(e.expenditure).toBe(-30)
     expect(e.weight).toBe(3) // smaller body → smaller deficit
     expect(e.goalRate).toBe(-218)
@@ -32,7 +35,10 @@ describe('goal projection', () => {
   it('projects the date at the planned rate', () => {
     const p = projectGoalDate(80, -0.5, 76, '2026-11-06') // 0.4 kg/week → 10 weeks
     expect(p).toMatchObject({ status: 'on-track', date: '2027-01-15', kgPerWeek: -0.4 })
-    expect(projectionLine(p, 80, '2026-11-06', 76)).toEqual([{ date: '2026-11-06', value: 80 }, { date: '2027-01-15', value: 76 }])
+    expect(projectionLine(p, 80, '2026-11-06', 76)).toEqual([
+      { date: '2026-11-06', value: 80 },
+      { date: '2027-01-15', value: 76 },
+    ])
   })
 
   it('handles reached, no rate, wrong direction and no goal', () => {
@@ -58,8 +64,17 @@ describe('weekly report', () => {
   it('summarizes logged days, weigh-ins, averages and the trend change', () => {
     expect(lastWeekStart('2026-11-04')).toBe('2026-10-26')
     expect(weeklyReport(grid, trend, '2026-10-26', 2100)).toEqual({
-      start: '2026-10-26', end: '2026-11-01', loggedDays: 4, avgKcal: 2150, avgProtein: 155, targetKcal: 2100,
-      weighIns: 2, trendStart: 79.7, trendEnd: 79.35, trendChange: -0.35, avgSteps: 9000,
+      start: '2026-10-26',
+      end: '2026-11-01',
+      loggedDays: 4,
+      avgKcal: 2150,
+      avgProtein: 155,
+      targetKcal: 2100,
+      weighIns: 2,
+      trendStart: 79.7,
+      trendEnd: 79.35,
+      trendChange: -0.35,
+      avgSteps: 9000,
     })
   })
 

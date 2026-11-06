@@ -15,8 +15,13 @@ const memoryStorage = (): StateStorage => {
 }
 
 const onboarding = {
-  sex: 'female' as const, ageYears: 35, heightCm: 170, weightKg: 68, activity: 'light' as const,
-  goalRatePctPerWeek: 0, date: '2026-11-04',
+  sex: 'female' as const,
+  ageYears: 35,
+  heightCm: 170,
+  weightKg: 68,
+  activity: 'light' as const,
+  goalRatePctPerWeek: 0,
+  date: '2026-11-04',
 }
 
 describe('bootApp in local mode (default)', () => {
@@ -107,7 +112,12 @@ describe.skipIf(!existsSync(SERVER_JS))('server mode end-to-end against api/serv
     const sync = { syncMode: 'server' as const, serverUrl: base, syncToken: 'pi-token' }
     const memBase = () => {
       let v: import('../lib/appState').AppData | null = null
-      return { get: async () => v, set: async (d: import('../lib/appState').AppData) => { v = d } }
+      return {
+        get: async () => v,
+        set: async (d: import('../lib/appState').AppData) => {
+          v = d
+        },
+      }
     }
     const device = async () => {
       const store = createAppStore(memoryStorage())

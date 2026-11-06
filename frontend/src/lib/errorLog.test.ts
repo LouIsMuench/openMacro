@@ -19,7 +19,10 @@ describe('local error log', () => {
     let log = appendError([], toErrorEntry('error', 'boom', 1))
     log = appendError(log, toErrorEntry('error', 'boom', 2))
     log = appendError(log, toErrorEntry('render', 'boom', 3))
-    expect(log.map((e) => [e.kind, e.count, e.at])).toEqual([['error', 2, 2], ['render', 1, 3]])
+    expect(log.map((e) => [e.kind, e.count, e.at])).toEqual([
+      ['error', 2, 2],
+      ['render', 1, 3],
+    ])
 
     for (let i = 0; i < 60; i++) log = appendError(log, toErrorEntry('error', `e${i}`, 10 + i))
     expect(log).toHaveLength(MAX_ERRORS)

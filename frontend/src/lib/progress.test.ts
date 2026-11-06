@@ -13,9 +13,19 @@ describe('macro progress (adherence-neutral)', () => {
 })
 
 describe('targets for display', () => {
-  const d = initFromOnboarding(createEmptyData(), {
-    sex: 'female', ageYears: 28, heightCm: 168, weightKg: 64, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01',
-  }, 1)
+  const d = initFromOnboarding(
+    createEmptyData(),
+    {
+      sex: 'female',
+      ageYears: 28,
+      heightCm: 168,
+      weightKg: 64,
+      activity: 'light',
+      goalRatePctPerWeek: 0,
+      date: '2026-11-01',
+    },
+    1,
+  )
 
   it('latest basis is the last expenditure and the last known trend weight', () => {
     expect(latestBasis({ baseTdee: [2000, 2010], trendWeight: [64, null] })).toEqual({ tdee: 2010, trendWeight: 64 })

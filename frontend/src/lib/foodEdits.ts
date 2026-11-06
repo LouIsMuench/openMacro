@@ -115,20 +115,25 @@ export function mergeFoods(data: AppData, keepId: string, dropId: string, now = 
     favorite: keep.favorite || drop.favorite || undefined,
     barcode: keep.barcode ?? drop.barcode,
   }
-  for (const p of drop.userPortions ?? []) if (!merged.userPortions?.some((x) => x.label.toLowerCase() === p.label.toLowerCase())) merged = addUserPortion(merged, p)
+  for (const p of drop.userPortions ?? [])
+    if (!merged.userPortions?.some((x) => x.label.toLowerCase() === p.label.toLowerCase())) merged = addUserPortion(merged, p)
   if (!merged.favorite) delete merged.favorite
   if (!merged.barcode) delete merged.barcode
   return {
     ...data,
-    foods: data.foods.filter((f) => f.id !== dropId).map((f) => {
-      if (f.id === keepId) return merged
-      if (!f.ingredients?.some((i) => i.foodId === dropId)) return f
-      return { ...f, ingredients: f.ingredients.map((i) => (i.foodId === dropId ? { ...i, foodId: keepId, name: merged.name } : i)) }
-    }),
+    foods: data.foods
+      .filter((f) => f.id !== dropId)
+      .map((f) => {
+        if (f.id === keepId) return merged
+        if (!f.ingredients?.some((i) => i.foodId === dropId)) return f
+        return { ...f, ingredients: f.ingredients.map((i) => (i.foodId === dropId ? { ...i, foodId: keepId, name: merged.name } : i)) }
+      }),
     foodLogs: data.foodLogs.map((l) => (l.foodId === dropId ? { ...l, foodId: keepId } : l)),
-    meals: data.meals.map((m) => (m.items.some((i) => i.foodId === dropId)
-      ? { ...m, items: m.items.map((i) => (i.foodId === dropId ? { ...i, foodId: keepId, name: merged.name } : i)) }
-      : m)),
+    meals: data.meals.map((m) =>
+      m.items.some((i) => i.foodId === dropId)
+        ? { ...m, items: m.items.map((i) => (i.foodId === dropId ? { ...i, foodId: keepId, name: merged.name } : i)) }
+        : m,
+    ),
     updatedAt: now,
   }
 }

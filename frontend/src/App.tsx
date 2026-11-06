@@ -34,11 +34,19 @@ function Toast() {
   if (!toast) return null
   return (
     <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4" role="status">
-      <div key={toast.id} className="toast-in flex items-center gap-3 rounded-full bg-surface-3/80 py-2 pl-4 pr-2 text-sm font-medium shadow-[0_10px_30px_rgb(0_0_0/0.5)] backdrop-blur-xl backdrop-saturate-150 material-edge-top">
+      <div
+        key={toast.id}
+        className="toast-in flex items-center gap-3 rounded-full bg-surface-3/80 py-2 pl-4 pr-2 text-sm font-medium shadow-[0_10px_30px_rgb(0_0_0/0.5)] backdrop-blur-xl backdrop-saturate-150 material-edge-top"
+      >
         <span className="py-0.5 pr-2">{toast.text}</span>
         {toast.action && (
-          <button className="pressable pointer-events-auto rounded-full bg-text px-3 py-1 text-sm font-semibold text-bg"
-            onClick={() => { toast.action!.run(); set({ toast: null }) }}>
+          <button
+            className="pressable pointer-events-auto rounded-full bg-text px-3 py-1 text-sm font-semibold text-bg"
+            onClick={() => {
+              toast.action!.run()
+              set({ toast: null })
+            }}
+          >
             {toast.action.label}
           </button>
         )}
@@ -48,7 +56,10 @@ function Toast() {
 }
 
 const darkQuery = typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
-const subscribeScheme = (fn: () => void) => { darkQuery?.addEventListener('change', fn); return () => darkQuery?.removeEventListener('change', fn) }
+const subscribeScheme = (fn: () => void) => {
+  darkQuery?.addEventListener('change', fn)
+  return () => darkQuery?.removeEventListener('change', fn)
+}
 
 /** Applies the colour theme: data-theme for an explicit choice, the browser bar colour and the Android system bars. */
 function useTheme() {
@@ -72,7 +83,7 @@ export function App() {
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
   const chosen = useStore((s) => s.settings.language)
-  const lang = I18N_READY ? chosen ?? detectLang() : 'en'
+  const lang = I18N_READY ? (chosen ?? detectLang()) : 'en'
   setLang(lang)
 
   // New screen → start at the top.
@@ -83,21 +94,36 @@ export function App() {
   }, [view, detail])
 
   if (!hydrated) return <Loading />
-  if (!initialized) return <Suspense key={lang} fallback={<Loading />}><Onboarding /></Suspense>
+  if (!initialized)
+    return (
+      <Suspense key={lang} fallback={<Loading />}>
+        <Onboarding />
+      </Suspense>
+    )
 
   return (
     <div className="min-h-dvh" key={lang} lang={lang}>
       <Suspense fallback={<Loading />}>
-      {detail === 'expenditure' ? <ExpenditureDetail /> : detail === 'weight' ? <WeightDetail />
-        : detail === 'weights' ? <WeighInsManager /> : detail === 'nutrition' ? <NutritionManager />
-        : detail === 'nutrients' ? <NutrientsPage /> : detail === 'body' ? <BodyPage /> : (
-        <>
-          {view === 'foodlog' && <FoodLog />}
-          {view === 'dashboard' && <Dashboard />}
-          {view === 'strategy' && <Strategy />}
-          {view === 'more' && <More />}
-        </>
-      )}
+        {detail === 'expenditure' ? (
+          <ExpenditureDetail />
+        ) : detail === 'weight' ? (
+          <WeightDetail />
+        ) : detail === 'weights' ? (
+          <WeighInsManager />
+        ) : detail === 'nutrition' ? (
+          <NutritionManager />
+        ) : detail === 'nutrients' ? (
+          <NutrientsPage />
+        ) : detail === 'body' ? (
+          <BodyPage />
+        ) : (
+          <>
+            {view === 'foodlog' && <FoodLog />}
+            {view === 'dashboard' && <Dashboard />}
+            {view === 'strategy' && <Strategy />}
+            {view === 'more' && <More />}
+          </>
+        )}
       </Suspense>
       <TabBar />
       <FoodDrawer />

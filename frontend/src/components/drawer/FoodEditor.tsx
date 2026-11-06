@@ -14,7 +14,17 @@ const numField = (label: string, value: string, set: (v: string) => void, extra 
 )
 
 /** Custom food: nutrients per 100 g, own units (Portion, Scheibe …), optional ml and barcode. */
-export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { barcode?: string; initial?: FoodItem; onSave(f: FoodItem): void; onCancel(): void }) {
+export function CustomFoodEditor({
+  barcode = '',
+  initial,
+  onSave,
+  onCancel,
+}: {
+  barcode?: string
+  initial?: FoodItem
+  onSave(f: FoodItem): void
+  onCancel(): void
+}) {
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
   const ml = initial?.portions?.find((u) => u.label === 'ml')
   const [name, setName] = useState(initial?.name ?? '')
@@ -25,7 +35,9 @@ export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { 
   const [c, setC] = useState(s(initial?.per100g?.carbs))
   const [f, setF] = useState(s(initial?.per100g?.fat))
   const [units, setUnits] = useState<{ label: string; grams: string }[]>(
-    initial ? (initial.portions ?? []).filter((u) => u.label !== 'ml').map((u) => ({ label: u.label, grams: String(u.grams) })) : [{ label: 'serving', grams: '100' }],
+    initial
+      ? (initial.portions ?? []).filter((u) => u.label !== 'ml').map((u) => ({ label: u.label, grams: String(u.grams) }))
+      : [{ label: 'serving', grams: '100' }],
   )
   const [liquid, setLiquid] = useState(!!ml)
   const [density, setDensity] = useState(ml ? String(ml.grams) : '1')
@@ -57,7 +69,9 @@ export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { 
           per100g: { ...(initial?.per100g ?? {}), calories, protein: parseNum(p) ?? 0, carbs: parseNum(c) ?? 0, fat: parseNum(f) ?? 0 },
           portions,
           // Default: one of the first unit (e.g. "1 serving"), otherwise 100 g.
-          defaultServing: first ? { label: first.label, qty: first.label === 'ml' ? 250 : 1, grams: first.label === 'ml' ? 250 * first.grams : first.grams } : { label: 'g', qty: 100, grams: 100 },
+          defaultServing: first
+            ? { label: first.label, qty: first.label === 'ml' ? 250 : 1, grams: first.label === 'ml' ? 250 * first.grams : first.grams }
+            : { label: 'g', qty: 100, grams: 100 },
         })
       }}
     >
@@ -74,7 +88,13 @@ export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { 
         {numField('Fat', f, setF, '!text-fat')}
         <label className="block">
           <span className="mb-1 block text-xs text-muted">kcal</span>
-          <input className="field text-right tabular-nums" inputMode="decimal" value={kcal} onChange={(e) => setKcal(e.target.value)} placeholder={String(macrosKcal)} />
+          <input
+            className="field text-right tabular-nums"
+            inputMode="decimal"
+            value={kcal}
+            onChange={(e) => setKcal(e.target.value)}
+            placeholder={String(macrosKcal)}
+          />
         </label>
       </div>
 
@@ -82,17 +102,30 @@ export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { 
         <p className="text-xs text-muted">Units (weight of one unit) – grams are always available</p>
         {units.map((u, i) => (
           <div key={i} className="flex items-center gap-2">
-            <input className="field !py-1.5" placeholder="e.g. slice" value={u.label} aria-label="Unit"
-              onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} />
+            <input
+              className="field !py-1.5"
+              placeholder="e.g. slice"
+              value={u.label}
+              aria-label="Unit"
+              onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
+            />
             <span className="text-sm text-muted">=</span>
-            <input className="field !w-20 !py-1.5 text-right tabular-nums" inputMode="decimal" value={u.grams} aria-label={`Grams per ${u.label || 'unit'}`}
-              onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: e.target.value } : x)))} />
+            <input
+              className="field !w-20 !py-1.5 text-right tabular-nums"
+              inputMode="decimal"
+              value={u.grams}
+              aria-label={`Grams per ${u.label || 'unit'}`}
+              onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: e.target.value } : x)))}
+            />
             <span className="text-sm text-muted">g</span>
-            <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label="Remove unit"><IconTrash width={16} height={16} /></button>
+            <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label="Remove unit">
+              <IconTrash width={16} height={16} />
+            </button>
           </div>
         ))}
         <button type="button" className="flex items-center gap-1 text-sm text-muted" onClick={() => setUnits([...units, { label: '', grams: '' }])}>
-          <IconPlus width={14} height={14} />Add unit
+          <IconPlus width={14} height={14} />
+          Add unit
         </button>
         <label className="flex items-center gap-2 pt-1 text-sm">
           <input type="checkbox" checked={liquid} onChange={(e) => setLiquid(e.target.checked)} className="h-4 w-4 accent-[var(--color-kcal)]" />
@@ -100,7 +133,13 @@ export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { 
           {liquid && (
             <span className="ml-auto flex items-center gap-1 text-xs text-muted">
               1 ml =
-              <input className="field !w-16 !py-1 text-right" inputMode="decimal" value={density} onChange={(e) => setDensity(e.target.value)} aria-label="Grams per ml" />
+              <input
+                className="field !w-16 !py-1 text-right"
+                inputMode="decimal"
+                value={density}
+                onChange={(e) => setDensity(e.target.value)}
+                aria-label="Grams per ml"
+              />
               g
             </span>
           )}
@@ -108,8 +147,12 @@ export function CustomFoodEditor({ barcode = '', initial, onSave, onCancel }: { 
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="btn btn-primary" disabled={!valid}>{initial ? 'Save' : 'Save & add to plate'}</button>
+        <button type="button" className="btn" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary" disabled={!valid}>
+          {initial ? 'Save' : 'Save & add to plate'}
+        </button>
       </div>
     </form>
   )

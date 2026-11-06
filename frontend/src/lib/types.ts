@@ -54,7 +54,10 @@ export interface FoodLogEntry extends Nutrients {
 }
 
 /** A unit an amount can be logged in: `grams` is the weight of ONE unit (TrackerApp "Serving Weight"). */
-export interface Portion { label: string; grams: number }
+export interface Portion {
+  label: string
+  grams: number
+}
 
 export interface FoodItem {
   id: string

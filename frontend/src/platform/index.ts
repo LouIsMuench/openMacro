@@ -100,12 +100,18 @@ export async function nativeBackupFolder(): Promise<BackupFolder> {
       createWritable: async () => {
         let buf = ''
         return {
-          write: async (d: string) => { buf += d },
-          close: async () => { await Filesystem.writeFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}`, data: buf, encoding: Encoding.UTF8 }) },
+          write: async (d: string) => {
+            buf += d
+          },
+          close: async () => {
+            await Filesystem.writeFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}`, data: buf, encoding: Encoding.UTF8 })
+          },
         }
       },
     }),
-    removeEntry: async (name) => { await Filesystem.deleteFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}` }) },
+    removeEntry: async (name) => {
+      await Filesystem.deleteFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}` })
+    },
     async *keys() {
       const { files } = await Filesystem.readdir({ ...dir, path: NATIVE_BACKUP_DIR })
       for (const f of files) yield f.name

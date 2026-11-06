@@ -12,7 +12,8 @@ export function loadSeed(): ImportedDataset {
 
 /** Mean absolute error over indices where both series have a value. */
 export function mae(ours: (number | null)[], ref: (number | null | undefined)[]): { mae: number; n: number } {
-  let sum = 0, n = 0
+  let sum = 0,
+    n = 0
   ours.forEach((x, i) => {
     const r = ref[i]
     if (x != null && r != null) {

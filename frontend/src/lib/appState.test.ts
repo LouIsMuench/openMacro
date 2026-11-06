@@ -1,19 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildDayGrid,
-  createEmptyData,
-  deriveSeries,
-  fromPortable,
-  initFromDataset,
-  initFromOnboarding,
-  toPortable,
-  upsertDay,
-} from './appState'
+import { buildDayGrid, createEmptyData, deriveSeries, fromPortable, initFromDataset, initFromOnboarding, toPortable, upsertDay } from './appState'
 import type { ImportedDataset } from './types'
 
 const onboarding = {
-  sex: 'male' as const, ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate' as const,
-  goalRatePctPerWeek: -0.5, date: '2026-11-04',
+  sex: 'male' as const,
+  ageYears: 30,
+  heightCm: 180,
+  weightKg: 80,
+  activity: 'moderate' as const,
+  goalRatePctPerWeek: -0.5,
+  date: '2026-11-04',
 }
 
 describe('initialization paths', () => {
@@ -37,7 +33,18 @@ describe('initialization paths', () => {
       version: 1,
       meta: { sources: [], cutoffDate: null, startDate: '2024-04-10', endDate: '2024-04-11', dayCount: 2, foodLogCount: 0, foodCount: 0 },
       days: [
-        { date: '2024-04-10', scaleWeight: 82.73, steps: null, calories: null, protein: null, carbs: null, fat: null, isPartial: false, mfTrendWeight: 82.89, mfExpenditure: 3120 },
+        {
+          date: '2024-04-10',
+          scaleWeight: 82.73,
+          steps: null,
+          calories: null,
+          protein: null,
+          carbs: null,
+          fat: null,
+          isPartial: false,
+          mfTrendWeight: 82.89,
+          mfExpenditure: 3120,
+        },
         { date: '2024-04-11', scaleWeight: null, steps: 8000, calories: 2000, protein: 150, carbs: 200, fat: 60, isPartial: false },
       ],
       foodLogs: [],
@@ -52,9 +59,11 @@ describe('initialization paths', () => {
 
   it('estimates the start TDEE from logged calories when the export has no Expenditure sheet', () => {
     const ds = {
-      version: 1, meta: { startDate: '2024-01-01' },
+      version: 1,
+      meta: { startDate: '2024-01-01' },
       days: [{ date: '2024-01-01', scaleWeight: 80, steps: null, calories: 2400, protein: null, carbs: null, fat: null, isPartial: false }],
-      foodLogs: [], foods: [],
+      foodLogs: [],
+      foods: [],
     } as unknown as ImportedDataset
     expect(initFromDataset(createEmptyData(), ds, 'TrackerApp-import').initialTdee).toBe(2400)
   })
@@ -67,9 +76,7 @@ describe('day grid & derived series', () => {
     d = upsertDay(d, '2026-11-02', { steps: 9000 }, 3)
     expect(d.startDate).toBe('2026-11-02')
     expect(d.updatedAt).toBe(3)
-    expect(buildDayGrid(d, '2026-11-06').map((x) => x.date)).toEqual([
-      '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06',
-    ])
+    expect(buildDayGrid(d, '2026-11-06').map((x) => x.date)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'])
   })
 
   it('deriveSeries runs trend + expenditure over the grid', () => {

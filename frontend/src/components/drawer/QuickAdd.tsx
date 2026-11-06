@@ -3,7 +3,13 @@ import { kcalFromMacros } from '../../lib/foodLog'
 import { parseNum } from '../../lib/format'
 import { t } from '../../i18n'
 
-export interface QuickAddValues { name: string; calories: number; protein: number; carbs: number; fat: number }
+export interface QuickAddValues {
+  name: string
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+}
 
 /** Direct macro entry. Calories follow 4P + 4C + 9F live until the user types their own value. */
 export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
@@ -17,7 +23,7 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
   const carbs = parseNum(c) ?? 0
   const fat = parseNum(f) ?? 0
   const computed = kcalFromMacros(protein, carbs, fat)
-  const calories = kcalOverride != null ? parseNum(kcalOverride) ?? 0 : computed
+  const calories = kcalOverride != null ? (parseNum(kcalOverride) ?? 0) : computed
   const valid = calories > 0 || protein + carbs + fat > 0
 
   const macro = (label: string, value: string, set: (v: string) => void, color: string) => (

@@ -8,7 +8,22 @@ import type { UIState } from './useUI'
  * which keeps it independent of re-renders and StrictMode double effects.
  */
 
-type UI = Pick<UIState, 'drawerHour' | 'drawerDetailId' | 'drawerMealId' | 'drawerEditor' | 'drawerPicking' | 'sheet' | 'editEntryId' | 'editWeighIn' | 'editNutritionDay' | 'selection' | 'detail' | 'prevDetail' | 'morePage'>
+type UI = Pick<
+  UIState,
+  | 'drawerHour'
+  | 'drawerDetailId'
+  | 'drawerMealId'
+  | 'drawerEditor'
+  | 'drawerPicking'
+  | 'sheet'
+  | 'editEntryId'
+  | 'editWeighIn'
+  | 'editNutritionDay'
+  | 'selection'
+  | 'detail'
+  | 'prevDetail'
+  | 'morePage'
+>
 
 /** Number of layers currently stacked on top of the base tab view. */
 export function countLayers(s: UI): number {

@@ -2,7 +2,8 @@ import type { FoodItem, ISODate, Portion } from './types'
 
 /** Public Open Food Facts API — called directly from the browser, no backend involved. */
 export const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/'
-const OFF_FIELDS = 'code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_size,product_quantity_unit,countries_tags'
+const OFF_FIELDS =
+  'code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_quantity,serving_size,product_quantity_unit,countries_tags'
 
 /** GTIN-8/12/13/14 check digit validation (EAN-13, EAN-8, UPC-A; UPC-E is expanded by scanners). */
 export function isValidGtin(code: string): boolean {
@@ -196,7 +197,8 @@ async function searchOnce(
   })
   try {
     const res = await fetchImpl(`${OFF_SEARCH_URL}?${params}`, { headers: { Accept: 'application/json' } })
-    if (res.status === 503 || res.status === 429) return { status: 'error', error: 'Open Food Facts is overloaded right now – please try again shortly.', retryable: true }
+    if (res.status === 503 || res.status === 429)
+      return { status: 'error', error: 'Open Food Facts is overloaded right now – please try again shortly.', retryable: true }
     if (!res.ok) return { status: 'error', error: `Open Food Facts: HTTP ${res.status}`, retryable: false }
     const body = (await res.json()) as { products?: OffResponse['product'][]; count?: number | string; page?: number | string }
     const seen = new Set<string>()
@@ -219,9 +221,12 @@ async function searchOnce(
     return {
       status: 'error',
       retryable: e instanceof TypeError,
-      error: e instanceof TypeError
-        ? 'Open Food Facts is unreachable or busy (max. ~10 searches/minute). Please try again in a minute.'
-        : e instanceof Error ? e.message : String(e),
+      error:
+        e instanceof TypeError
+          ? 'Open Food Facts is unreachable or busy (max. ~10 searches/minute). Please try again in a minute.'
+          : e instanceof Error
+            ? e.message
+            : String(e),
     }
   }
 }

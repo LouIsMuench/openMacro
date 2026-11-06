@@ -1,13 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, SCHEMA_VERSION } from './appState'
 import { entryFromFood, GRAMS, quickAddEntry } from './foodLog'
-import { defaultMealName, withItemQty, markMealLogged, mealFromEntries, mealFromParts, mealToParts, mealTotals, removeMeal, searchMeals, upsertMeal } from './meals'
+import {
+  defaultMealName,
+  withItemQty,
+  markMealLogged,
+  mealFromEntries,
+  mealFromParts,
+  mealToParts,
+  mealTotals,
+  removeMeal,
+  searchMeals,
+  upsertMeal,
+} from './meals'
 import { migrateAppData } from './migrations'
 import type { FoodItem } from './types'
 
-const oats: FoodItem = { id: 'oats', name: 'Haferflocken', logCount: 5, lastLogged: '2026-11-01', per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 } }
+const oats: FoodItem = {
+  id: 'oats',
+  name: 'Haferflocken',
+  logCount: 5,
+  lastLogged: '2026-11-01',
+  per100g: { calories: 372, protein: 13.5, carbs: 58.7, fat: 7 },
+}
 const toast: FoodItem = {
-  id: 'toast', name: 'Toast', logCount: 2, lastLogged: '2026-11-01', per100g: { calories: 260, protein: 8, carbs: 47, fat: 3 },
+  id: 'toast',
+  name: 'Toast',
+  logCount: 2,
+  lastLogged: '2026-11-01',
+  per100g: { calories: 260, protein: 8, carbs: 47, fat: 3 },
   portions: [{ label: 'slice', grams: 37.5 }],
 }
 const catalog = [oats, toast]
@@ -20,7 +41,10 @@ describe('saved meals', () => {
       { food: toast, qty: 0, portion: GRAMS },
     ])
     expect(m).toEqual({
-      id: 'm1', name: 'Breakfast', logCount: 0, lastLogged: null,
+      id: 'm1',
+      name: 'Breakfast',
+      logCount: 0,
+      lastLogged: null,
       items: [
         { foodId: 'oats', name: 'Haferflocken', qty: 80, unit: 'g', unitGrams: 1 },
         { foodId: 'toast', name: 'Toast', qty: 2, unit: 'slice', unitGrams: 37.5 },
@@ -29,9 +53,15 @@ describe('saved meals', () => {
   })
 
   it('restores the plate, using the food’s current unit weight and reporting deleted foods', () => {
-    const m = mealFromParts('m1', 'B', [{ food: oats, qty: 80, portion: GRAMS }, { food: toast, qty: 2, portion: { label: 'slice', grams: 30 } }])
+    const m = mealFromParts('m1', 'B', [
+      { food: oats, qty: 80, portion: GRAMS },
+      { food: toast, qty: 2, portion: { label: 'slice', grams: 30 } },
+    ])
     const { parts, missing } = mealToParts(m, catalog)
-    expect(parts.map((p) => [p.food.id, p.qty, p.portion.grams])).toEqual([['oats', 80, 1], ['toast', 2, 37.5]])
+    expect(parts.map((p) => [p.food.id, p.qty, p.portion.grams])).toEqual([
+      ['oats', 80, 1],
+      ['toast', 2, 37.5],
+    ])
     expect(missing).toEqual([])
     expect(mealToParts(m, [toast]).missing).toEqual(['Haferflocken'])
     expect(mealTotals(m, catalog).calories).toBe(298 + 195) // per-item values are rounded like logged entries
@@ -44,7 +74,10 @@ describe('saved meals', () => {
       quickAddEntry({ name: 'Coffee', calories: 20, protein: 1, carbs: 2, fat: 1 }, '2026-11-05', '08:00', 'e3'),
     ]
     const { meal, skipped } = mealFromEntries('m2', 'Breakfast', entries, catalog)
-    expect(meal.items.map((i) => [i.foodId, i.qty, i.unit])).toEqual([['oats', 80, 'g'], ['toast', 2, 'slice']])
+    expect(meal.items.map((i) => [i.foodId, i.qty, i.unit])).toEqual([
+      ['oats', 80, 'g'],
+      ['toast', 2, 'slice'],
+    ])
     expect(skipped).toEqual(['Coffee'])
   })
 
@@ -67,7 +100,14 @@ describe('saved meals', () => {
   })
 
   it('ranks meals usually eaten around the hour first, and edits amounts', () => {
-    const breakfast = { ...mealFromParts('b', 'Breakfast', [{ food: oats, qty: 80, portion: GRAMS }, { food: toast, qty: 2, portion: GRAMS }]), logCount: 1, lastHour: 8 }
+    const breakfast = {
+      ...mealFromParts('b', 'Breakfast', [
+        { food: oats, qty: 80, portion: GRAMS },
+        { food: toast, qty: 2, portion: GRAMS },
+      ]),
+      logCount: 1,
+      lastHour: 8,
+    }
     const dinner = { ...mealFromParts('d', 'Dinner', [{ food: oats, qty: 30, portion: GRAMS }]), logCount: 9, lastHour: 19 }
     expect(searchMeals([breakfast, dinner], '', 8).map((m) => m.id)).toEqual(['b', 'd'])
     expect(searchMeals([breakfast, dinner], '').map((m) => m.id)).toEqual(['d', 'b'])

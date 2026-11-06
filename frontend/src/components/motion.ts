@@ -1,13 +1,14 @@
 import { isSettled, SPRINGS, stepSpring, type SpringParams } from '../lib/physics'
 
-export const prefersReducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const prefersReducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Light haptic tick for meaningful commits (snap, delete, drop). No-op where unsupported. */
 export const haptic = (ms = 8) => {
   try {
     navigator.vibrate?.(ms)
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 /**
@@ -20,7 +21,10 @@ export class SpringValue {
   v = 0
   private raf = 0
 
-  constructor(initial: number, private readonly render: (x: number) => void) {
+  constructor(
+    initial: number,
+    private readonly render: (x: number) => void,
+  ) {
     this.x = initial
   }
 

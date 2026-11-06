@@ -59,9 +59,15 @@ export function Onboarding() {
 
   const parsed = { ageYears: parseNum(age), heightCm: parseNum(height), weightKg: parseNum(weight) }
   const valid =
-    parsed.ageYears != null && parsed.ageYears >= 14 && parsed.ageYears <= 100 &&
-    parsed.heightCm != null && parsed.heightCm >= 120 && parsed.heightCm <= 230 &&
-    parsed.weightKg != null && parsed.weightKg >= 30 && parsed.weightKg <= 300
+    parsed.ageYears != null &&
+    parsed.ageYears >= 14 &&
+    parsed.ageYears <= 100 &&
+    parsed.heightCm != null &&
+    parsed.heightCm >= 120 &&
+    parsed.heightCm <= 230 &&
+    parsed.weightKg != null &&
+    parsed.weightKg >= 30 &&
+    parsed.weightKg <= 300
   const tdee = useMemo(
     () => (valid ? initialExpenditure({ sex, activity, ageYears: parsed.ageYears!, heightCm: parsed.heightCm!, weightKg: parsed.weightKg! }) : null),
     [valid, sex, activity, parsed.ageYears, parsed.heightCm, parsed.weightKg],
@@ -91,28 +97,42 @@ export function Onboarding() {
       <Card title="Start fresh" subtitle="Initial expenditure via Mifflin-St Jeor – it then adapts to your data.">
         <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sex">
           {(['male', 'female'] as const).map((s) => (
-            <button key={s} role="radio" aria-checked={sex === s} onClick={() => setSex(s)}
-              className={`btn ${sex === s ? 'border-accent text-accent' : ''}`}>
+            <button key={s} role="radio" aria-checked={sex === s} onClick={() => setSex(s)} className={`btn ${sex === s ? 'border-accent text-accent' : ''}`}>
               {s === 'male' ? 'Male' : 'Female'}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <Labeled label="Age"><input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="30" /></Labeled>
-          <Labeled label="Height (cm)"><input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="180" /></Labeled>
-          <Labeled label="Weight (kg)"><input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="80" /></Labeled>
+          <Labeled label="Age">
+            <input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="30" />
+          </Labeled>
+          <Labeled label="Height (cm)">
+            <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="180" />
+          </Labeled>
+          <Labeled label="Weight (kg)">
+            <input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="80" />
+          </Labeled>
         </div>
         <div className="mt-2">
           <Labeled label="Activity">
             <select className="field" value={activity} onChange={(e) => setActivity(e.target.value as ActivityLevel)}>
-              {(Object.keys(ACTIVITY_FACTORS) as ActivityLevel[]).map((a) => <option key={a} value={a}>{ACTIVITY_LABELS[a]}</option>)}
+              {(Object.keys(ACTIVITY_FACTORS) as ActivityLevel[]).map((a) => (
+                <option key={a} value={a}>
+                  {ACTIVITY_LABELS[a]}
+                </option>
+              ))}
             </select>
           </Labeled>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Goal">
           {GOALS.map((g) => (
-            <button key={g.value} role="radio" aria-checked={goal === g.value} onClick={() => setGoal(g.value)}
-              className={`btn flex-col !gap-0 ${goal === g.value ? 'border-accent text-accent' : ''}`}>
+            <button
+              key={g.value}
+              role="radio"
+              aria-checked={goal === g.value}
+              onClick={() => setGoal(g.value)}
+              className={`btn flex-col !gap-0 ${goal === g.value ? 'border-accent text-accent' : ''}`}
+            >
               <span>{g.label}</span>
               <span className="text-[11px] text-muted">{g.hint}</span>
             </button>
@@ -125,7 +145,15 @@ export function Onboarding() {
           <button
             className="btn btn-primary"
             disabled={!valid || !!busy}
-            onClick={() => completeOnboarding({ sex, activity, goalRatePctPerWeek: goal, date: todayISO(), ...(parsed as { ageYears: number; heightCm: number; weightKg: number }) })}
+            onClick={() =>
+              completeOnboarding({
+                sex,
+                activity,
+                goalRatePctPerWeek: goal,
+                date: todayISO(),
+                ...(parsed as { ageYears: number; heightCm: number; weightKg: number }),
+              })
+            }
           >
             Let's go
           </button>

@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  barcodeVariants, fetchOffProduct, findByBarcode, isValidGtin, OFF_PRODUCT_URL, OFF_SEARCH_URL, parseOffProduct, searchOffProducts,
+  barcodeVariants,
+  fetchOffProduct,
+  findByBarcode,
+  isValidGtin,
+  OFF_PRODUCT_URL,
+  OFF_SEARCH_URL,
+  parseOffProduct,
+  searchOffProducts,
 } from './openFoodFacts'
 import type { FoodItem } from './types'
 
@@ -72,13 +79,24 @@ describe('Open Food Facts', () => {
     expect(await searchOffProducts('x1', '2026-11-04', fast, overloaded)).toMatchObject({ status: 'error', error: expect.stringContaining('overloaded') })
     expect(overloaded).toHaveBeenCalledTimes(3) // up to 3 attempts
     // Browser view of a 503 without CORS headers:
-    expect(await searchOffProducts('x2', '2026-11-04', fast, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'))))
-      .toMatchObject({ status: 'error', error: expect.stringContaining('try again') })
+    expect(await searchOffProducts('x2', '2026-11-04', fast, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))).toMatchObject({
+      status: 'error',
+      error: expect.stringContaining('try again'),
+    })
   })
 
   it('ranks products sold in Germany / with a German name first and pages with "load more"', async () => {
     const p = (code: string, extra: object) => ({ code, product_name: `P${code}`, nutriments: { 'energy-kcal_100g': 100 }, ...extra })
-    const body = { count: 30, products: [p('1', {}), p('2', { countries_tags: ['en:france'] }), p('3', { countries_tags: ['en:germany'] }), p('4', { product_name_de: 'Vier', countries_tags: ['en:germany'] }), p('5', { product_name_de: 'Fünf' })] }
+    const body = {
+      count: 30,
+      products: [
+        p('1', {}),
+        p('2', { countries_tags: ['en:france'] }),
+        p('3', { countries_tags: ['en:germany'] }),
+        p('4', { product_name_de: 'Vier', countries_tags: ['en:germany'] }),
+        p('5', { product_name_de: 'Fünf' }),
+      ],
+    }
     const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify(body)))
     const r = await searchOffProducts('rank me', '2026-11-04', { pageSize: 24 }, f)
     expect(r.status === 'ok' && r.foods.map((x) => x.id)).toEqual(['off-4', 'off-3', 'off-5', 'off-1', 'off-2'])
@@ -89,7 +107,8 @@ describe('Open Food Facts', () => {
   })
 
   it('search retries once after a blip and caches successful results per term', async () => {
-    const f = vi.fn<typeof fetch>()
+    const f = vi
+      .fn<typeof fetch>()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValue(new Response(JSON.stringify({ products: [offJson.product] })))
     const r = await searchOffProducts('Nutella Glas', '2026-11-04', { retryDelayMs: 0 }, f)
@@ -105,24 +124,47 @@ describe('Open Food Facts', () => {
     expect(r.status).toBe('found')
     expect(String(f.mock.calls[0][0])).toMatch(new RegExp(`^${OFF_PRODUCT_URL}3017620422003\\.json`))
     expect((await fetchOffProduct('1', '2026-11-04', vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 404 })))).status).toBe('not_found')
-    expect(await fetchOffProduct('1', '2026-11-04', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))).toEqual({ status: 'error', error: 'offline' })
+    expect(await fetchOffProduct('1', '2026-11-04', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))).toEqual({
+      status: 'error',
+      error: 'offline',
+    })
   })
 })
 
 describe('Open Food Facts micronutrients', () => {
   it('maps nutriments (g → mg/µg) and derives sodium from salt', () => {
-    const json = { product: { code: '1', product_name: 'Müsli', nutriments: {
-      'energy-kcal_100g': 380, 'saturated-fat_100g': 1.5, sugars_100g: 12, salt_100g: 0.5, 'vitamin-d_100g': 0.0000025, iron_100g: 0.0042,
-    } } }
+    const json = {
+      product: {
+        code: '1',
+        product_name: 'Müsli',
+        nutriments: {
+          'energy-kcal_100g': 380,
+          'saturated-fat_100g': 1.5,
+          sugars_100g: 12,
+          salt_100g: 0.5,
+          'vitamin-d_100g': 0.0000025,
+          iron_100g: 0.0042,
+        },
+      },
+    }
     expect(parseOffProduct(json, '1', '2026-11-05')!.micros100g).toEqual({
-      'Saturated Fat (g)': 1.5, 'Sugars (g)': 12, 'Iron (mg)': 4.2, 'Vitamin D (mcg)': 2.5, 'Sodium (mg)': 200,
+      'Saturated Fat (g)': 1.5,
+      'Sugars (g)': 12,
+      'Iron (mg)': 4.2,
+      'Vitamin D (mcg)': 2.5,
+      'Sodium (mg)': 200,
     })
   })
 })
 
 describe('Open Food Facts units', () => {
   it('drinks sold in ml get an ml unit', () => {
-    const json = { product: { code: '2', product_name: 'Hafer Drink', product_quantity_unit: 'ml', serving_quantity: 250, nutriments: { 'energy-kcal_100g': 40 } } }
-    expect(parseOffProduct(json, '2', '2026-11-05')!.portions).toEqual([{ label: 'serving', grams: 250 }, { label: 'ml', grams: 1 }])
+    const json = {
+      product: { code: '2', product_name: 'Hafer Drink', product_quantity_unit: 'ml', serving_quantity: 250, nutriments: { 'energy-kcal_100g': 40 } },
+    }
+    expect(parseOffProduct(json, '2', '2026-11-05')!.portions).toEqual([
+      { label: 'serving', grams: 250 },
+      { label: 'ml', grams: 1 },
+    ])
   })
 })

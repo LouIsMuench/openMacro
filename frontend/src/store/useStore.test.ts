@@ -9,8 +9,13 @@ import { requestPersistentStorage, STORAGE_KEY } from './storage'
 import { createAppStore, whenHydrated } from './useStore'
 
 const onboarding = {
-  sex: 'male' as const, ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate' as const,
-  goalRatePctPerWeek: -0.5, date: '2026-11-04',
+  sex: 'male' as const,
+  ageYears: 30,
+  heightCm: 180,
+  weightKg: 80,
+  activity: 'moderate' as const,
+  goalRatePctPerWeek: -0.5,
+  date: '2026-11-04',
 }
 
 async function freshStore() {
@@ -91,8 +96,22 @@ describe('new-user initialization paths', () => {
     const ds = {
       version: 1,
       meta: { sources: [], cutoffDate: null, startDate: '2024-04-10', endDate: '2024-04-10', dayCount: 1, foodLogCount: 0, foodCount: 0 },
-      days: [{ date: '2024-04-10', scaleWeight: 82.73, steps: null, calories: null, protein: null, carbs: null, fat: null, isPartial: false, mfTrendWeight: 82.89, mfExpenditure: 3120 }],
-      foodLogs: [], foods: [],
+      days: [
+        {
+          date: '2024-04-10',
+          scaleWeight: 82.73,
+          steps: null,
+          calories: null,
+          protein: null,
+          carbs: null,
+          fat: null,
+          isPartial: false,
+          mfTrendWeight: 82.89,
+          mfExpenditure: 3120,
+        },
+      ],
+      foodLogs: [],
+      foods: [],
     }
     const f = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(ds)))
     const s = await freshStore()
@@ -210,7 +229,12 @@ describe('requestPersistentStorage', () => {
     backup.foodLogs = [entryFromFood(food, 50, '2026-11-03', '08:00', 'from-backup')]
     s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'here')])
     s.getState().mergeBackup(backup)
-    expect(s.getState().foodLogs.map((l) => l.id).sort()).toEqual(['from-backup', 'here'])
+    expect(
+      s
+        .getState()
+        .foodLogs.map((l) => l.id)
+        .sort(),
+    ).toEqual(['from-backup', 'here'])
     expect(s.getState().days['2026-11-03'].calories).toBe(190)
   })
 })

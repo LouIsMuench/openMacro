@@ -18,15 +18,21 @@ export function BackupReminder({ className = '' }: { className?: string }) {
   return (
     <section className={`rounded-2xl bg-surface p-4 ${className}`} aria-label={t('Backup reminder')}>
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2"><IconUpload width={20} height={20} /></span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2">
+          <IconUpload width={20} height={20} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold">{r.daysSince == null ? t('Back up your data') : t('Last backup {n} days ago', { n: r.daysSince })}</div>
           <p className="text-sm text-muted">{t('Your data lives only in this browser. Save a copy to Drive, mail or Files.')}</p>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button className="btn" onClick={() => updateSettings({ backupReminderSnoozedUntil: snoozeUntil(Date.now()) })}>{t('Later')}</button>
-        <button className="btn btn-primary" onClick={() => void exportBackupFile()}>{t('Back up now')}</button>
+        <button className="btn" onClick={() => updateSettings({ backupReminderSnoozedUntil: snoozeUntil(Date.now()) })}>
+          {t('Later')}
+        </button>
+        <button className="btn btn-primary" onClick={() => void exportBackupFile()}>
+          {t('Back up now')}
+        </button>
       </div>
     </section>
   )

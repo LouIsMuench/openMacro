@@ -8,7 +8,10 @@ export const BACKUP_INTERVAL_DAYS = 14
 export const SNOOZE_DAYS = 3
 const DAY = 86_400_000
 
-export interface BackupReminder { due: boolean; daysSince: number | null }
+export interface BackupReminder {
+  due: boolean
+  daysSince: number | null
+}
 
 /**
  * Whether to nudge for a backup. Never with server sync (the server holds a copy) or before there is data

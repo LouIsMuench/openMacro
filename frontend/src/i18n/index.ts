@@ -17,10 +17,13 @@ export type TKey = keyof typeof de
  */
 export const I18N_READY = false
 
-export const LANGS: { id: Lang; label: string }[] = [{ id: 'en', label: 'English' }, { id: 'de', label: 'Deutsch' }]
+export const LANGS: { id: Lang; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'de', label: 'Deutsch' },
+]
 
 /** The first of the browser's preferred languages that the app supports; English otherwise. */
-export function detectLang(languages: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]): Lang {
+export function detectLang(languages: readonly string[] = typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language])): Lang {
   for (const l of languages) {
     const code = l?.toLowerCase().slice(0, 2)
     if (code === 'de' || code === 'en') return code
@@ -43,11 +46,12 @@ export function setLang(lang: Lang) {
 }
 export function onLangChange(fn: () => void) {
   listeners.add(fn)
-  return () => { listeners.delete(fn) }
+  return () => {
+    listeners.delete(fn)
+  }
 }
 
-const fill = (s: string, vars?: Record<string, string | number>) =>
-  vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s
+const fill = (s: string, vars?: Record<string, string | number>) => (vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s)
 
 export function t(key: TKey, vars?: Record<string, string | number>): string {
   return fill(current === 'de' ? de[key] : key, vars)

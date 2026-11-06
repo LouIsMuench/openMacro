@@ -16,7 +16,15 @@ const heightOf = (el: HTMLElement | null) => el?.offsetHeight || window.innerHei
  * `auto` hugs content. Closed from outside (back button, a store change) it still slides out, and once its
  * content is scrolled to the top a downward drag on the content moves the sheet too.
  */
-export function Sheet({ open, onClose, title, children, footer, size = 'full', right }: {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  size = 'full',
+  right,
+}: {
   open: boolean
   onClose(): void
   title: ReactNode
@@ -38,7 +46,8 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
   onCloseRef.current = onClose
 
   const render = useCallback((y: number) => {
-    const p = panel.current, s = scrim.current
+    const p = panel.current,
+      s = scrim.current
     if (!p || !s) return
     // No transform at rest: a transformed ancestor would trap position:fixed children.
     p.style.transform = Math.abs(y) < 0.5 ? '' : `translate3d(0, ${y}px, 0)`
@@ -61,7 +70,10 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
   useEffect(() => {
     if (open || !mounted) return
     const s = spring.current
-    if (closing.current || !s || !panel.current) { setMounted(false); return }
+    if (closing.current || !s || !panel.current) {
+      setMounted(false)
+      return
+    }
     closing.current = true
     s.to(heightOf(panel.current), { params: SPRINGS.sheet, onRest: () => setMounted(false) })
   }, [open, mounted])
@@ -107,7 +119,10 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
     let y0 = 0
     let active = false
     const onStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || closing.current) { start = null; return }
+      if (e.touches.length !== 1 || closing.current) {
+        start = null
+        return
+      }
       start = { x: e.touches[0].clientX, y: e.touches[0].clientY, atTop: el.scrollTop <= 0 }
       active = false
     }
@@ -115,9 +130,13 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
       if (!start) return
       const t = e.touches[0]
       if (!active) {
-        const dx = t.clientX - start.x, dy = t.clientY - start.y
+        const dx = t.clientX - start.x,
+          dy = t.clientY - start.y
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-        if (!start.atTop || el.scrollTop > 0 || lockAxis(dx, dy) !== 'y' || dy < 0) { start = null; return }
+        if (!start.atTop || el.scrollTop > 0 || lockAxis(dx, dy) !== 'y' || dy < 0) {
+          start = null
+          return
+        }
         active = true
         spring.current?.stop()
         tracker.current.reset()
@@ -188,7 +207,13 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
   if (!open && !mounted) return null
   return (
     // While sliding out after an outside close it is inert: no clicks, not in the accessibility tree.
-    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" inert={!open || undefined} aria-hidden={!open || undefined}>
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      inert={!open || undefined}
+      aria-hidden={!open || undefined}
+    >
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: backdrop tap; keyboard users have Escape and the close button */}
       <div ref={scrim} className="absolute inset-0 bg-black/55" style={{ opacity: 0 }} onClick={() => open && dismiss()} />
       <div
@@ -208,7 +233,9 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
             <div className="min-w-[36px]">{right}</div>
           </div>
         </div>
-        <div ref={content} className="scroll-edge min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        <div ref={content} className="scroll-edge min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
         {footer && <div className="border-t border-line">{footer}</div>}
       </div>
     </div>

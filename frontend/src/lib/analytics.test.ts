@@ -15,7 +15,15 @@ describe('chart helpers', () => {
   })
 
   it('extent pads and enforces a minimum span', () => {
-    expect(extent([[80, 82], [null, 81]], 0)).toEqual([80, 82])
+    expect(
+      extent(
+        [
+          [80, 82],
+          [null, 81],
+        ],
+        0,
+      ),
+    ).toEqual([80, 82])
     expect(extent([[80, 80]], 0, 2)).toEqual([79, 81])
     expect(extent([[null]])).toBeNull()
   })
@@ -26,7 +34,13 @@ describe('chart helpers', () => {
   })
 
   it('line path breaks at gaps', () => {
-    expect(linePath([1, 2, null, 4], (i) => i * 10, (v) => v)).toBe('M0.0,1.0L10.0,2.0M30.0,4.0')
+    expect(
+      linePath(
+        [1, 2, null, 4],
+        (i) => i * 10,
+        (v) => v,
+      ),
+    ).toBe('M0.0,1.0L10.0,2.0M30.0,4.0')
   })
 })
 
@@ -36,7 +50,10 @@ describe('day / week / month aggregation', () => {
     const dates = ['2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03'] // Thu..Tue
     const w = bucketDates(dates, 'W')
     expect(w.dates).toEqual(['2026-10-26', '2026-11-02'])
-    expect(w.members).toEqual([[0, 1, 2, 3], [4, 5]])
+    expect(w.members).toEqual([
+      [0, 1, 2, 3],
+      [4, 5],
+    ])
     const m = bucketDates(dates, 'M')
     expect(m.dates).toEqual(['2026-10-01', '2026-11-01'])
     expect(aggregateMean([80, null, 82, 84, null, null], w)).toEqual([82, null])

@@ -28,8 +28,7 @@ export interface MergePreview {
   range: [ISODate, ISODate]
 }
 
-const hasData = (d: DayLog | undefined) =>
-  !!d && (d.scaleWeight != null || d.calories != null || d.steps != null || d.protein != null || d.fatPercent != null)
+const hasData = (d: DayLog | undefined) => !!d && (d.scaleWeight != null || d.calories != null || d.steps != null || d.protein != null || d.fatPercent != null)
 
 function matchFood(catalog: FoodItem[], f: FoodItem): FoodItem | undefined {
   return (f.barcode && catalog.find((c) => c.barcode === f.barcode)) || catalog.find((c) => !c.isQuickAdd && norm(c.name) === norm(f.name))
@@ -106,8 +105,8 @@ export function mergeDataset(data: AppData, ds: ImportedDataset, now = Date.now(
     initialized: true,
     source: data.initialized ? data.source : 'TrackerApp-import',
     startDate: extendsEarlier ? ds.meta.startDate : data.startDate,
-    initialTdee: extendsEarlier || data.initialTdee == null ? first?.mfExpenditure ?? estimateInitialTdee(ds.days) : data.initialTdee,
-    initialTrendWeight: extendsEarlier ? first?.mfTrendWeight ?? null : data.initialTrendWeight,
+    initialTdee: extendsEarlier || data.initialTdee == null ? (first?.mfExpenditure ?? estimateInitialTdee(ds.days)) : data.initialTdee,
+    initialTrendWeight: extendsEarlier ? (first?.mfTrendWeight ?? null) : data.initialTrendWeight,
     days,
     foodLogs: [...kept, ...imported],
     foods,

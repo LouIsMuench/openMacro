@@ -23,7 +23,12 @@ export interface HealthInput {
   bodyFat?: { time: string; percent: number }[]
 }
 
-export interface HealthChanges { weights: number; steps: number; bodyFat: number; skippedManual: number }
+export interface HealthChanges {
+  weights: number
+  steps: number
+  bodyFat: number
+  skippedManual: number
+}
 
 /** Local calendar date of an ISO timestamp (Health Connect reports UTC instants). */
 export const localDate = (iso: string): ISODate => todayISO(new Date(iso))

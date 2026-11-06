@@ -5,7 +5,11 @@ import type { DayLog, ISODate } from './types'
 
 /** Pure operations behind the data managers (scale weight & nutrition history). */
 
-export interface WeighInRow { date: ISODate; kg: number; fatPercent: number | null }
+export interface WeighInRow {
+  date: ISODate
+  kg: number
+  fatPercent: number | null
+}
 
 export function listWeighIns(days: Record<ISODate, DayLog>): WeighInRow[] {
   return Object.values(days)
@@ -85,13 +89,18 @@ export function setDayTotals(
 ): AppData {
   if (data.foodLogs.some((l) => l.date === date)) throw new Error('This day has entries – edit it in the food log')
   const kcal = totals.calories && totals.calories > 0 ? Math.round(totals.calories) : null
-  return upsertDay(data, date, {
-    calories: kcal,
-    protein: kcal == null ? null : totals.protein,
-    fat: kcal == null ? null : totals.fat,
-    carbs: kcal == null ? null : totals.carbs,
-    isPartial: isPartialDay(kcal),
-  }, now)
+  return upsertDay(
+    data,
+    date,
+    {
+      calories: kcal,
+      protein: kcal == null ? null : totals.protein,
+      fat: kcal == null ? null : totals.fat,
+      carbs: kcal == null ? null : totals.carbs,
+      isPartial: isPartialDay(kcal),
+    },
+    now,
+  )
 }
 
 /** Removes all nutrition of a day (entries and totals); weight and steps stay. */
@@ -101,7 +110,10 @@ export function clearNutrition(data: AppData, date: ISODate, now = Date.now()): 
   const day = next.days[date] ?? emptyDay(date)
   return {
     ...next,
-    days: { ...next.days, [date]: { ...day, calories: null, protein: null, fat: null, carbs: null, isPartial: false, markedComplete: false, markedIncomplete: false } },
+    days: {
+      ...next.days,
+      [date]: { ...day, calories: null, protein: null, fat: null, carbs: null, isPartial: false, markedComplete: false, markedIncomplete: false },
+    },
     updatedAt: now,
   }
 }

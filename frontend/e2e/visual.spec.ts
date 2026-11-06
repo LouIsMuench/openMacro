@@ -31,14 +31,20 @@ test('food detail', async ({ page }) => {
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
-  await dlg.getByRole('button', { name: /^Toast/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Toast/ })
+    .first()
+    .click()
   await expect(dlg.getByText('Impact on Targets')).toBeVisible()
   await expect(page).toHaveScreenshot('food-detail.png', shot)
 })
 
 test('expenditure', async ({ page }) => {
   await tab(page, 'Dashboard')
-  await page.getByRole('button', { name: /^Expenditure/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Expenditure/ })
+    .first()
+    .click()
   await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
   await expect(page).toHaveScreenshot('expenditure.png', shot)
 })

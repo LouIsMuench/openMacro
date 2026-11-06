@@ -26,11 +26,19 @@ describe('error log store', () => {
 
   it('captures uncaught errors and rejections from the window', () => {
     const listeners: Record<string, (e: unknown) => void> = {}
-    const win = { addEventListener: (t: string, fn: (e: unknown) => void) => { listeners[t] = fn }, removeEventListener: vi.fn() }
+    const win = {
+      addEventListener: (t: string, fn: (e: unknown) => void) => {
+        listeners[t] = fn
+      },
+      removeEventListener: vi.fn(),
+    }
     const uninstall = installErrorLog(win as never)
     listeners.error({ error: new RangeError('bad'), message: 'bad' })
     listeners.unhandledrejection({ reason: 'offline' })
-    expect(useErrorLog.getState().entries.map((e) => [e.kind, e.message])).toEqual([['error', 'RangeError: bad'], ['unhandledrejection', 'offline']])
+    expect(useErrorLog.getState().entries.map((e) => [e.kind, e.message])).toEqual([
+      ['error', 'RangeError: bad'],
+      ['unhandledrejection', 'offline'],
+    ])
     uninstall()
     expect(win.removeEventListener).toHaveBeenCalledTimes(2)
   })

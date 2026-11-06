@@ -21,7 +21,10 @@ export type SyncStatus =
   | { state: 'error'; error: string; lastSyncedAt?: number }
 
 export class SyncError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
     super(message)
     this.name = 'SyncError'
   }
@@ -33,7 +36,10 @@ export const isServerMode = (c: SyncConfig) => c.syncMode === 'server' && c.serv
 export function isInsecureSyncUrl(url: string): boolean {
   const u = url.trim()
   if (!/^http:\/\//i.test(u)) return false
-  const host = u.replace(/^http:\/\//i, '').split(/[/:?#]/)[0].toLowerCase()
+  const host = u
+    .replace(/^http:\/\//i, '')
+    .split(/[/:?#]/)[0]
+    .toLowerCase()
   return !['localhost', '127.0.0.1', '[::1]'].includes(host) && !host.endsWith('.localhost')
 }
 
@@ -140,7 +146,14 @@ export interface Syncer {
 }
 
 export function createSyncer({
-  getConfig, getData, applyRemote, onStatus, fetchImpl = (...a) => fetch(...a), debounceMs = 1500, getBase, setBase,
+  getConfig,
+  getData,
+  applyRemote,
+  onStatus,
+  fetchImpl = (...a) => fetch(...a),
+  debounceMs = 1500,
+  getBase,
+  setBase,
 }: SyncerDeps): Syncer {
   let timer: ReturnType<typeof setTimeout> | undefined
   /** `updatedAt` of the newest state known to be on the server. */

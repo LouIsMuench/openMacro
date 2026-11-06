@@ -53,7 +53,10 @@ describe('onboarding expenditure (Mifflin-St Jeor)', () => {
 describe.skipIf(!hasSeed)('end-to-end on local_seed.json', () => {
   it('produces plausible targets from the latest trend & expenditure', () => {
     const { days } = loadSeed()
-    const tw = computeTrendWeight(days.map((d) => d.scaleWeight), { initialTrend: days[0].mfTrendWeight })
+    const tw = computeTrendWeight(
+      days.map((d) => d.scaleWeight),
+      { initialTrend: days[0].mfTrendWeight },
+    )
     const { baseTdee } = computeExpenditure({
       trendWeight: tw,
       calories: days.map((d) => (hasValidCalories(d) ? d.calories : null)),
@@ -61,7 +64,9 @@ describe.skipIf(!hasSeed)('end-to-end on local_seed.json', () => {
       initialTdee: days[0].mfExpenditure!,
     })
     const t = computeCoachedTargets({
-      currentBaseTdee: baseTdee.at(-1)!, currentTrendWeight: tw.at(-1)!, goalRatePctPerWeek: -0.5,
+      currentBaseTdee: baseTdee.at(-1)!,
+      currentTrendWeight: tw.at(-1)!,
+      goalRatePctPerWeek: -0.5,
     })
     console.info(`[coachedProgram] TDEE ${baseTdee.at(-1)} kcal, trend ${tw.at(-1)} kg → cut target`, t)
     expect(t.kcal).toBeLessThan(baseTdee.at(-1)!)

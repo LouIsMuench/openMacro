@@ -17,13 +17,21 @@ export interface Clipboard {
 }
 
 /** A food waiting on the plate (multi-add) with its amount as typed and its unit. */
-export interface PlateItem { key: string; food: FoodItem; amount: string; portion: Portion }
+export interface PlateItem {
+  key: string
+  food: FoodItem
+  amount: string
+  portion: Portion
+}
 
 /** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
 export type DrawerEditor = { kind: 'food'; foodId?: string; barcode?: string } | { kind: 'recipe'; foodId?: string }
 
 /** Optional toast button, e.g. "Undo". */
-export interface ToastAction { label: string; run(): void }
+export interface ToastAction {
+  label: string
+  run(): void
+}
 
 /** Ephemeral UI state — never persisted, never synced. */
 export interface UIState {
@@ -116,16 +124,23 @@ export const useUI = create<UIState>()((set) => ({
   openDetail: (detail) => set((s) => ({ detail, prevDetail: s.detail })),
   closeDetail: () => set((s) => ({ detail: s.prevDetail, prevDetail: null })),
   selectDate: (selectedDate) => set({ selectedDate, selection: null }),
-  openDrawer: (hour, tab = 'search') => set({
-    drawerHour: hour ?? defaultLogHour(), drawerTab: tab, sheet: null, drawerDetailId: null, drawerMealId: null, drawerPicking: false,
-    drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
-  }),
+  openDrawer: (hour, tab = 'search') =>
+    set({
+      drawerHour: hour ?? defaultLogHour(),
+      drawerTab: tab,
+      sheet: null,
+      drawerDetailId: null,
+      drawerMealId: null,
+      drawerPicking: false,
+      drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
+    }),
   closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
   openSheet: (sheet) => set({ sheet }),
   setClipboard: (clipboard) => set({ clipboard }),
-  toggleSelected: (id) => set((s) => ({
-    selection: s.selection == null ? [id] : s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id],
-  })),
+  toggleSelected: (id) =>
+    set((s) => ({
+      selection: s.selection == null ? [id] : s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id],
+    })),
   showToast: (text, action) => set({ toast: { id: Date.now(), text, action } }),
   setSync: (sync) => set({ sync }),
 }))

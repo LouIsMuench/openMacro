@@ -46,9 +46,7 @@ export function weeklyTargets(input: CoachedProgramInput): MacroTargets[] {
 export type Sex = 'male' | 'female'
 
 /** Mifflin-St Jeor BMR (kcal/day). */
-export function mifflinStJeor({ sex, ageYears, heightCm, weightKg }: {
-  sex: Sex; ageYears: number; heightCm: number; weightKg: number
-}): number {
+export function mifflinStJeor({ sex, ageYears, heightCm, weightKg }: { sex: Sex; ageYears: number; heightCm: number; weightKg: number }): number {
   return 10 * weightKg + 6.25 * heightCm - 5 * ageYears + (sex === 'male' ? 5 : -161)
 }
 

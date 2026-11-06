@@ -17,7 +17,10 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
 }
 
 export class SchemaError extends Error {
-  constructor(message: string, readonly kind: 'invalid' | 'too-new' | 'missing-step') {
+  constructor(
+    message: string,
+    readonly kind: 'invalid' | 'too-new' | 'missing-step',
+  ) {
     super(message)
     this.name = 'SchemaError'
   }
@@ -28,13 +31,19 @@ export class SchemaError extends Error {
  * are not openMacro data, that come from a newer app version (never downgrade them) or that have no
  * migration path.
  */
-export function migrateAppData(raw: unknown, { migrations = MIGRATIONS, target = SCHEMA_VERSION }: { migrations?: Readonly<Record<number, Migration>>; target?: number } = {}): AppData {
+export function migrateAppData(
+  raw: unknown,
+  { migrations = MIGRATIONS, target = SCHEMA_VERSION }: { migrations?: Readonly<Record<number, Migration>>; target?: number } = {},
+): AppData {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new SchemaError('Not an openMacro data file', 'invalid')
   let state = raw as Record<string, unknown>
   const version = state.schemaVersion
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) throw new SchemaError('Not an openMacro data file', 'invalid')
   if (version > target) {
-    throw new SchemaError(`This data comes from a newer version of openMacro (data version ${version}, this app supports ${target}). Please update the app.`, 'too-new')
+    throw new SchemaError(
+      `This data comes from a newer version of openMacro (data version ${version}, this app supports ${target}). Please update the app.`,
+      'too-new',
+    )
   }
   for (let v = version; v < target; v++) {
     const step = migrations[v]

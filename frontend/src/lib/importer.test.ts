@@ -26,7 +26,8 @@ describe('importer helpers', () => {
     expect(ds.foodLogs[0]).toMatchObject({ time: '08:00', calories: 190, micros: { 'Sodium (mg)': 2 } })
     expect(ds.foods).toEqual([
       expect.objectContaining({
-        name: 'Oats', logCount: 2,
+        name: 'Oats',
+        logCount: 2,
         per100g: expect.objectContaining({ calories: 380, protein: 13 }),
         defaultServing: { label: 'serving', qty: 2, grams: 80 },
       }),
@@ -36,8 +37,14 @@ describe('importer helpers', () => {
 
 const RAW_DIR = fileURLToPath(new URL('../../../data_raw/', import.meta.url))
 const raw = existsSync(RAW_DIR) ? readdirSync(RAW_DIR) : []
-const xlsxFile = raw.filter((f) => /^TrackerApp-.*\.xlsx$/.test(f)).sort().at(-1)
-const csvFile = raw.filter((f) => /^TrackerApp-.*\.csv$/.test(f)).sort().at(-1)
+const xlsxFile = raw
+  .filter((f) => /^TrackerApp-.*\.xlsx$/.test(f))
+  .sort()
+  .at(-1)
+const csvFile = raw
+  .filter((f) => /^TrackerApp-.*\.csv$/.test(f))
+  .sort()
+  .at(-1)
 
 describe.skipIf(!hasSeed || !xlsxFile || !csvFile)('browser importer ≡ prepare_seed.py on data_raw/', () => {
   it('reproduces local_seed.json', () => {

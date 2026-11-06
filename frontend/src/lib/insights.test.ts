@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyData, emptyDay, initFromOnboarding, upsertDay } from './appState'
 import { startGoal } from './checkIn'
 import {
-  balanceSummary, changeOver, countThisWeek, daysUntilCheckIn, energyBalance, expenditureBand, goalProgress, habitDays, rangeSummary,
-  weekOf, weightInsights,
+  balanceSummary,
+  changeOver,
+  countThisWeek,
+  daysUntilCheckIn,
+  energyBalance,
+  expenditureBand,
+  goalProgress,
+  habitDays,
+  rangeSummary,
+  weekOf,
+  weightInsights,
 } from './insights'
 
 describe('series helpers', () => {
@@ -79,9 +88,19 @@ describe('weight & energy insights', () => {
 
 describe('goal phases', () => {
   it('startGoal closes the open phase at the current trend and opens a new one', () => {
-    let d = initFromOnboarding(createEmptyData(), {
-      sex: 'male', ageYears: 30, heightCm: 180, weightKg: 90, activity: 'moderate', goalRatePctPerWeek: 0, date: '2026-10-01',
-    }, 1)
+    let d = initFromOnboarding(
+      createEmptyData(),
+      {
+        sex: 'male',
+        ageYears: 30,
+        heightCm: 180,
+        weightKg: 90,
+        activity: 'moderate',
+        goalRatePctPerWeek: 0,
+        date: '2026-10-01',
+      },
+      1,
+    )
     d = upsertDay(d, '2026-10-10', { scaleWeight: 89 })
     const g = startGoal(d, { rate: -0.75, goalWeight: 82 }, '2026-10-10', 5)
     expect(g.goals).toHaveLength(2)
@@ -95,9 +114,19 @@ describe('goal phases', () => {
 describe('editCurrentGoal', () => {
   it('updates the open phase only', async () => {
     const { editCurrentGoal } = await import('./checkIn')
-    let d = initFromOnboarding(createEmptyData(), {
-      sex: 'female', ageYears: 30, heightCm: 165, weightKg: 70, activity: 'light', goalRatePctPerWeek: -0.5, date: '2026-10-01',
-    }, 1)
+    let d = initFromOnboarding(
+      createEmptyData(),
+      {
+        sex: 'female',
+        ageYears: 30,
+        heightCm: 165,
+        weightKg: 70,
+        activity: 'light',
+        goalRatePctPerWeek: -0.5,
+        date: '2026-10-01',
+      },
+      1,
+    )
     d = startGoal(d, { rate: -0.5, goalWeight: 65 }, '2026-10-08')
     const e = editCurrentGoal(d, { goalWeight: 63, rate: -0.75 })
     expect(e.goals[0].goalWeight).toBeNull()
@@ -110,7 +139,11 @@ describe('holdingStatus', () => {
   it('explains the weekly TrackerApp-style rule', async () => {
     const { holdingStatus } = await import('./insights')
     const { DEFAULT_EXPENDITURE_PARAMS: P } = await import('./expenditure')
-    const grid = Array.from({ length: 20 }, (_, i) => ({ ...emptyDay(`2026-10-${String(i + 1).padStart(2, '0')}`), calories: i % 2 ? 2200 : null, scaleWeight: i === 18 ? 80 : null }))
+    const grid = Array.from({ length: 20 }, (_, i) => ({
+      ...emptyDay(`2026-10-${String(i + 1).padStart(2, '0')}`),
+      calories: i % 2 ? 2200 : null,
+      scaleWeight: i === 18 ? 80 : null,
+    }))
     const s = holdingStatus(grid, P)
     expect(s).toMatchObject({ nutritionDays: 4, weighIns: 1, loggedLong: 7, canUpdate: true }) // days 13,15,17,19
     expect(holdingStatus(grid.slice(0, 15), P)).toMatchObject({ weighIns: 0, canUpdate: false })

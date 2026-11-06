@@ -51,7 +51,7 @@ export function entryGrams(e: Pick<FoodLogEntry, 'servingQty' | 'servingWeightG'
 /** Quick adds (imported "Quick Add" rows carry a dummy 1 × 100 g serving) are edited by kcal, not grams. */
 export const isGramEditable = (e: FoodLogEntry) => entryGrams(e) != null && e.foodName.toLowerCase() !== 'quick add'
 
-export const hourOf =(time: string | null): number => (time ? Number(time.slice(0, 2)) : 12)
+export const hourOf = (time: string | null): number => (time ? Number(time.slice(0, 2)) : 12)
 export const hourToTime = (h: number) => `${String(h).padStart(2, '0')}:00`
 
 export function groupByHour(entries: FoodLogEntry[]): Map<number, FoodLogEntry[]> {
@@ -226,15 +226,16 @@ function bumpUsage(foods: FoodItem[], entries: FoodLogEntry[]): FoodItem[] {
   }
   if (!byId.size) return foods
   const last = entries.reduce((a, e) => (e.date > a ? e.date : a), '')
-  return foods.map((f) =>
-    byId.has(f.id) ? { ...f, logCount: f.logCount + byId.get(f.id)!, lastLogged: f.lastLogged > last ? f.lastLogged : last } : f,
-  )
+  return foods.map((f) => (byId.has(f.id) ? { ...f, logCount: f.logCount + byId.get(f.id)!, lastLogged: f.lastLogged > last ? f.lastLogged : last } : f))
 }
 
 export function addLogs(data: AppData, entries: FoodLogEntry[], now = Date.now()): AppData {
   if (!entries.length) return data
   const next = { ...data, foodLogs: [...data.foodLogs, ...entries], foods: bumpUsage(data.foods, entries), updatedAt: now }
-  return recomputeDays(next, entries.map((e) => e.date))
+  return recomputeDays(
+    next,
+    entries.map((e) => e.date),
+  )
 }
 
 export function updateLog(data: AppData, id: string, update: (e: FoodLogEntry) => FoodLogEntry, now = Date.now()): AppData {
@@ -245,8 +246,7 @@ export function updateLog(data: AppData, id: string, update: (e: FoodLogEntry) =
   return recomputeDays(next, [old.date, changed.date])
 }
 
-export const updateLogGrams = (data: AppData, id: string, grams: number, now = Date.now()) =>
-  updateLog(data, id, (e) => scaleEntry(e, grams), now)
+export const updateLogGrams = (data: AppData, id: string, grams: number, now = Date.now()) => updateLog(data, id, (e) => scaleEntry(e, grams), now)
 
 /** Moves entries to another date and/or hour (`time` undefined keeps each entry's time). */
 export function moveLogs(data: AppData, ids: string[], date: ISODate, time?: string, now = Date.now()): AppData {
@@ -279,9 +279,10 @@ export function deleteLogs(data: AppData, ids: string[], now = Date.now()): AppD
 export function upsertFood(data: AppData, food: FoodItem, now = Date.now(), { refresh = false } = {}): AppData {
   const idx = data.foods.findIndex((f) => f.id === food.id || (!!food.barcode && f.barcode === food.barcode))
   // Same item saved again (edit) → replace; a fresh copy of a product → refresh, keeping your units and corrections.
-  const foods = idx >= 0
-    ? data.foods.map((f, i) => (i !== idx ? f : f.id === food.id && !refresh ? { ...f, ...food, logCount: f.logCount } : mergeRefreshedFood(f, food)))
-    : [...data.foods, food]
+  const foods =
+    idx >= 0
+      ? data.foods.map((f, i) => (i !== idx ? f : f.id === food.id && !refresh ? { ...f, ...food, logCount: f.logCount } : mergeRefreshedFood(f, food)))
+      : [...data.foods, food]
   return { ...data, foods, updatedAt: now }
 }
 
@@ -299,7 +300,10 @@ export function searchFoods(foods: FoodItem[], query: string, limit = 50): FoodI
       const hay = norm(`${f.name} ${f.brand ?? ''} ${f.barcode ?? ''}`)
       return tokens.every((t) => hay.includes(t))
     })
-    .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.logCount - a.logCount || b.lastLogged.localeCompare(a.lastLogged) || a.name.localeCompare(b.name))
+    .sort(
+      (a, b) =>
+        Number(!!b.favorite) - Number(!!a.favorite) || b.logCount - a.logCount || b.lastLogged.localeCompare(a.lastLogged) || a.name.localeCompare(b.name),
+    )
     .slice(0, limit)
 }
 
@@ -315,17 +319,22 @@ export function buildRecipe(
   ingredients: RecipeIngredient[],
   { cookedWeightG, servings = 1, today }: { cookedWeightG?: number; servings?: number; today: ISODate },
 ): FoodItem {
-  const totals = sumNutrients(ingredients.map(({ food, grams }) => ({
-    calories: null, protein: null, carbs: null, fat: null,
-    ...(food.per100g ? nutrientsForGrams(food.per100g, grams) : {}),
-  })))
+  const totals = sumNutrients(
+    ingredients.map(({ food, grams }) => ({
+      calories: null,
+      protein: null,
+      carbs: null,
+      fat: null,
+      ...(food.per100g ? nutrientsForGrams(food.per100g, grams) : {}),
+    })),
+  )
   const rawWeight = ingredients.reduce((a, i) => a + i.grams, 0)
   const weight = cookedWeightG && cookedWeightG > 0 ? cookedWeightG : rawWeight
   const f = weight > 0 ? 100 / weight : 0
   const n = servings > 0 ? servings : 1
   const servingG = Math.round((weight / n) * 10) / 10
   // Fiber and micronutrients: summed over ingredients, then per 100 g of the finished dish.
-  const fiber = ingredients.reduce((a, { food, grams }) => a + (food.per100g?.fiber ?? 0) * grams / 100, 0)
+  const fiber = ingredients.reduce((a, { food, grams }) => a + ((food.per100g?.fiber ?? 0) * grams) / 100, 0)
   const micros: Record<string, number> = {}
   for (const { food, grams } of ingredients) {
     for (const [k, v] of Object.entries(scaleMicros(food.micros100g, grams / 100))) micros[k] = (micros[k] ?? 0) + v
@@ -337,7 +346,10 @@ export function buildRecipe(
     logCount: 0,
     lastLogged: today,
     per100g: {
-      calories: Math.round(totals.calories * f), protein: round1(totals.protein * f), carbs: round1(totals.carbs * f), fat: round1(totals.fat * f),
+      calories: Math.round(totals.calories * f),
+      protein: round1(totals.protein * f),
+      carbs: round1(totals.carbs * f),
+      fat: round1(totals.fat * f),
       fiber: round1(fiber * f),
     },
     micros100g: scaleMicros(micros, f),
@@ -379,7 +391,15 @@ export function recipeToCustom(recipe: FoodItem, id: string, today: ISODate): Fo
 /** "Duplicate": an independent copy (no barcode, since the catalog merges by barcode). */
 export function duplicateFood(food: FoodItem, id: string, today: ISODate): FoodItem {
   const { barcode: _b, ...rest } = food
-  return { ...rest, id, name: `${food.name} (copy)`, logCount: 0, lastLogged: today, favorite: false, ...(food.source === 'openfoodfacts' ? { source: 'custom' as const } : {}) }
+  return {
+    ...rest,
+    id,
+    name: `${food.name} (copy)`,
+    logCount: 0,
+    lastLogged: today,
+    favorite: false,
+    ...(food.source === 'openfoodfacts' ? { source: 'custom' as const } : {}),
+  }
 }
 
 /** Plain-text summary for sharing a food or recipe (nutrition per 100 g, recipe ingredients). */
@@ -411,7 +431,9 @@ export function foodAtGrams(food: Pick<FoodItem, 'per100g' | 'micros100g'>, gram
  * Relative to the stated calories (like the reference app), falling back to the macro sum.
  */
 export function calorieShares(n: Pick<Nutrients, 'calories' | 'protein' | 'fat' | 'carbs'>): { protein: number; fat: number; carbs: number } {
-  const p = 4 * (n.protein ?? 0), f = 9 * (n.fat ?? 0), c = 4 * (n.carbs ?? 0)
+  const p = 4 * (n.protein ?? 0),
+    f = 9 * (n.fat ?? 0),
+    c = 4 * (n.carbs ?? 0)
   const total = n.calories && n.calories > 0 ? n.calories : p + f + c
   if (total <= 0) return { protein: 0, fat: 0, carbs: 0 }
   return { protein: Math.round((p / total) * 100), fat: Math.round((f / total) * 100), carbs: Math.round((c / total) * 100) }

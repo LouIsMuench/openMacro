@@ -14,8 +14,9 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 
 function pick3<T>(base: T | undefined, local: T | undefined, remote: T | undefined, localWins: boolean, hasBase: boolean): T | undefined {
   // First sync: keep whatever exists; an empty value (null) never overrides real data.
-  if (!hasBase) return local == null ? remote ?? local : remote == null ? local : localWins ? local : remote
-  const l = !same(local, base), r = !same(remote, base)
+  if (!hasBase) return local == null ? (remote ?? local) : remote == null ? local : localWins ? local : remote
+  const l = !same(local, base),
+    r = !same(remote, base)
   if (!l) return remote
   if (!r) return local
   return localWins ? local : remote
@@ -44,7 +45,10 @@ function ordered<T extends { id: string }>(merged: Record<string, T>, local: T[]
   return out
 }
 
-export interface MergeResult { data: AppData; conflicts: number }
+export interface MergeResult {
+  data: AppData
+  conflicts: number
+}
 
 export function mergeStates(base: AppData | null, local: AppData, remote: AppData, now = Date.now()): MergeResult {
   const localWins = local.updatedAt >= remote.updatedAt
@@ -59,8 +63,9 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
   const foods = mergeKeyed(byId(b?.foods), byId(local.foods)!, byId(remote.foods)!, localWins)
   const meals = mergeKeyed(byId(b?.meals), byId(local.meals)!, byId(remote.meals)!, localWins)
   const byDate = <T extends { date: string }>(xs: T[] | undefined) => (xs ? Object.fromEntries(xs.map((x) => [x.date, x])) : undefined)
-  const checkIns = Object.values(mergeKeyed(byDate(b?.checkIns), byDate(local.checkIns ?? [])!, byDate(remote.checkIns ?? [])!, localWins))
-    .sort((x, y) => x.date.localeCompare(y.date))
+  const checkIns = Object.values(mergeKeyed(byDate(b?.checkIns), byDate(local.checkIns ?? [])!, byDate(remote.checkIns ?? [])!, localWins)).sort((x, y) =>
+    x.date.localeCompare(y.date),
+  )
   for (const k of new Set([...local.foodLogs, ...remote.foodLogs].map((x) => x.id))) {
     count(byId(b?.foodLogs)?.[k], byId(local.foodLogs)![k], byId(remote.foodLogs)![k])
   }
@@ -101,7 +106,13 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
   }
 
   // Day totals follow the merged entries wherever entries changed on either side.
-  const logsOf = (xs: AppData['foodLogs'], date: ISODate) => JSON.stringify(xs.filter((l) => l.date === date).map((l) => l.id).sort())
+  const logsOf = (xs: AppData['foodLogs'], date: ISODate) =>
+    JSON.stringify(
+      xs
+        .filter((l) => l.date === date)
+        .map((l) => l.id)
+        .sort(),
+    )
   const touched = new Set<ISODate>()
   for (const l of [...local.foodLogs, ...remote.foodLogs, ...foodLogs]) touched.add(l.date)
   const recompute = [...touched].filter((d) => logsOf(foodLogs, d) !== logsOf(local.foodLogs, d) || logsOf(foodLogs, d) !== logsOf(remote.foodLogs, d))

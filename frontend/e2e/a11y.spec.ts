@@ -9,7 +9,15 @@ import { expect, seed, tab, test } from './fixtures'
 async function audit(page: Page, name: string) {
   await page.waitForTimeout(350) // sheet / page transitions settle
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
-  const report = violations.map((v) => `[${name}] ${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n  ')}`).join('\n')
+  const report = violations
+    .map(
+      (v) =>
+        `[${name}] ${v.id} (${v.impact}): ${v.help}\n  ${v.nodes
+          .slice(0, 3)
+          .map((n) => n.target.join(' '))
+          .join('\n  ')}`,
+    )
+    .join('\n')
   expect(violations, report).toEqual([])
 }
 
@@ -33,7 +41,10 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
   const dlg = page.getByRole('dialog')
   await audit(page, 'food drawer')
   await dlg.locator('input[type=search]').fill('toast')
-  await dlg.getByRole('button', { name: /^Toast/ }).first().click()
+  await dlg
+    .getByRole('button', { name: /^Toast/ })
+    .first()
+    .click()
   await expect(dlg.getByText('Impact on Targets')).toBeVisible()
   await audit(page, 'food detail')
 })
@@ -41,11 +52,17 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
 test('detail screens have no axe violations', async ({ page }) => {
   await seed(page)
   await tab(page, 'Dashboard')
-  await page.getByRole('button', { name: /^Expenditure/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Expenditure/ })
+    .first()
+    .click()
   await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
   await audit(page, 'expenditure')
   await page.goBack()
-  await page.getByRole('button', { name: /^Weight Trend/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Weight Trend/ })
+    .first()
+    .click()
   await audit(page, 'weight trend')
 })
 

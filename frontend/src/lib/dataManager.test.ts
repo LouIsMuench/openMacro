@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, deriveSeries, initFromOnboarding, upsertDay, type AppData } from './appState'
 import { hasValidCalories } from './cleaning'
-import {
-  clearNutrition, completionChoice, listNutritionDays, listWeighIns, nutritionStatus, setCompletion, setDayTotals, setWeighIn,
-} from './dataManager'
+import { clearNutrition, completionChoice, listNutritionDays, listWeighIns, nutritionStatus, setCompletion, setDayTotals, setWeighIn } from './dataManager'
 import { addLogs, entryFromFood } from './foodLog'
 
 const food = { id: 'f', name: 'Reis', logCount: 0, lastLogged: '2026-10-01', per100g: { calories: 350, protein: 7, carbs: 77, fat: 1 } }
 
 function base(): AppData {
-  return initFromOnboarding(createEmptyData(), {
-    sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'moderate', goalRatePctPerWeek: 0, date: '2026-10-01',
-  }, 1)
+  return initFromOnboarding(
+    createEmptyData(),
+    {
+      sex: 'male',
+      ageYears: 30,
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'moderate',
+      goalRatePctPerWeek: 0,
+      date: '2026-10-01',
+    },
+    1,
+  )
 }
 
 describe('scale weight manager', () => {
@@ -19,7 +27,9 @@ describe('scale weight manager', () => {
     let d = setWeighIn(base(), '2026-10-03', 79.6, 18.5)
     d = setWeighIn(d, '2026-10-02', 79.9)
     expect(listWeighIns(d.days).map((w) => [w.date, w.kg, w.fatPercent])).toEqual([
-      ['2026-10-03', 79.6, 18.5], ['2026-10-02', 79.9, null], ['2026-10-01', 80, null],
+      ['2026-10-03', 79.6, 18.5],
+      ['2026-10-02', 79.9, null],
+      ['2026-10-01', 80, null],
     ])
     d = setWeighIn(d, '2026-10-03', null)
     expect(listWeighIns(d.days)).toHaveLength(2)

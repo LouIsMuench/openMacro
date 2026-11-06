@@ -74,10 +74,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
 /** Expenditure Engine V3 with step-informed feedforward (see CLAUDE.md §2.3). */
-export function computeExpenditure(
-  input: ExpenditureInput,
-  params: Partial<ExpenditureParams> = {},
-): ExpenditureResult {
+export function computeExpenditure(input: ExpenditureInput, params: Partial<ExpenditureParams> = {}): ExpenditureResult {
   const p = { ...DEFAULT_EXPENDITURE_PARAMS, ...params }
   const { trendWeight, calories, steps, initialTdee, weighIns } = input
   const n = trendWeight.length
@@ -105,9 +102,11 @@ export function computeExpenditure(
     }
 
     const lb = Math.min(p.lookback, t)
-    const twNow = trendWeight[t], twThen = trendWeight[t - lb]
+    const twNow = trendWeight[t],
+      twThen = trendWeight[t - lb]
     // Weekly holding rule (see params).
-    let recentCal = 0, recentWeigh = 0
+    let recentCal = 0,
+      recentWeigh = 0
     for (let i = Math.max(0, t - p.holdWindowDays + 1); i <= t; i++) {
       if (calories[i] != null) recentCal++
       if (weighIns?.[i]) recentWeigh++

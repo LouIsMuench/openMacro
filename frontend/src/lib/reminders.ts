@@ -34,7 +34,8 @@ export interface PlannedReminder {
 const parseTime = (t: string | null): { hour: number; minute: number } | null => {
   const m = t?.match(/^(\d{1,2}):(\d{2})$/)
   if (!m) return null
-  const hour = Number(m[1]), minute = Number(m[2])
+  const hour = Number(m[1]),
+    minute = Number(m[2])
   return hour < 24 && minute < 60 ? { hour, minute } : null
 }
 
@@ -51,10 +52,18 @@ export function nextCheckInDate(lastCheckIn: ISODate | null | undefined, today: 
 export function planReminders(r: ReminderSettings, checkInDay: ISODate): PlannedReminder[] {
   const out: PlannedReminder[] = []
   const w = parseTime(r.weighIn)
-  if (w) out.push({ id: REMINDER_IDS.weighIn, title: 'Morning weigh-in', body: 'Step on the scale before breakfast – it keeps your trend weight accurate.', ...w })
+  if (w)
+    out.push({ id: REMINDER_IDS.weighIn, title: 'Morning weigh-in', body: 'Step on the scale before breakfast – it keeps your trend weight accurate.', ...w })
   const l = parseTime(r.log)
   if (l) out.push({ id: REMINDER_IDS.log, title: 'Log your day', body: 'Anything left to log today? Complete days make your expenditure more accurate.', ...l })
   const c = parseTime(r.checkIn)
-  if (c) out.push({ id: REMINDER_IDS.checkIn, title: 'Weekly check-in', body: 'Your check-in is due – see your updated targets.', ...c, weekday: pluginWeekday(checkInDay) })
+  if (c)
+    out.push({
+      id: REMINDER_IDS.checkIn,
+      title: 'Weekly check-in',
+      body: 'Your check-in is due – see your updated targets.',
+      ...c,
+      weekday: pluginWeekday(checkInDay),
+    })
   return out
 }
