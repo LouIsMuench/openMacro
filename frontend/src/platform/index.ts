@@ -7,6 +7,13 @@ import type { BackupFolder } from '../lib/autoBackup'
  */
 export const isNative = () => Capacitor.isNativePlatform()
 
+/** Status / navigation bar icons that fit the current theme (Android app). */
+export async function setSystemBarsTheme(theme: 'dark' | 'light') {
+  if (!isNative()) return
+  const { SystemBars, SystemBarsStyle } = await import('@capacitor/core')
+  await SystemBars.setStyle({ style: theme === 'light' ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {})
+}
+
 /** Shares a text (food, recipe). Native share sheet in the app, Web Share or clipboard in the browser. */
 export async function shareText(title: string, text: string): Promise<'shared' | 'copied' | 'cancelled'> {
   try {

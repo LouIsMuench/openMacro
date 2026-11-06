@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { detectLang, I18N_READY, setLang } from './i18n'
+import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { useUI } from './store/useUI'
 import { Dashboard } from './views/Dashboard'
@@ -46,11 +47,29 @@ function Toast() {
   )
 }
 
+const darkQuery = typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
+const subscribeScheme = (fn: () => void) => { darkQuery?.addEventListener('change', fn); return () => darkQuery?.removeEventListener('change', fn) }
+
+/** Applies the colour theme: data-theme for an explicit choice, the browser bar colour and the Android system bars. */
+function useTheme() {
+  const choice = useStore((s) => s.settings.theme) ?? 'system'
+  const systemDark = useSyncExternalStore(subscribeScheme, () => darkQuery?.matches ?? true)
+  const theme = choice === 'system' ? (systemDark ? 'dark' : 'light') : choice
+  useEffect(() => {
+    const root = document.documentElement
+    if (choice === 'system') delete root.dataset.theme
+    else root.dataset.theme = choice
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f2f2f7' : '#121212')
+    void setSystemBarsTheme(theme)
+  }, [choice, theme])
+}
+
 export function App() {
   const hydrated = useUI((s) => s.hydrated)
   const view = useUI((s) => s.view)
   const detail = useUI((s) => s.detail)
   const initialized = useStore((s) => s.initialized)
+  useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
   const chosen = useStore((s) => s.settings.language)
   const lang = I18N_READY ? chosen ?? detectLang() : 'en'

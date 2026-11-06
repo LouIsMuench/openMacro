@@ -16,8 +16,54 @@
   --color-carbs: #6dbd7d;
   --color-trend: #a68cf5;
   --color-tdee: #e4835c;
+  /* Dark text on macro-coloured chips, in both themes. */
+  --color-ink: #121212;
+  /* Hairline at the top edge of materials. */
+  --color-edge: rgb(255 255 255 / 0.07);
   /* System font first: it ships optical sizing and tuned tracking on every platform. */
   --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+/* Light theme: follows the system unless the user picked one (More → Appearance sets data-theme). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+  --color-bg: #f2f2f7;
+    --color-surface: #ffffff;
+    --color-surface-2: #ebebf0;
+    --color-surface-3: #dadae0;
+    --color-line: #e2e2e8;
+    --color-muted: #64646c;
+    --color-text: #111114;
+    --color-accent: #111114;
+    --color-kcal: #3563cf;
+    --color-protein: #bf4f2b;
+    --color-fat: #8a6900;
+    --color-carbs: #2c7a41;
+    --color-trend: #6b4bd0;
+    --color-tdee: #b5552f;
+    --color-edge: rgb(0 0 0 / 0.08);
+  --color-ink: #ffffff;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --color-bg: #f2f2f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #ebebf0;
+  --color-surface-3: #dadae0;
+  --color-line: #e2e2e8;
+  --color-muted: #64646c;
+  --color-text: #111114;
+  --color-accent: #111114;
+  --color-kcal: #3563cf;
+  --color-protein: #bf4f2b;
+  --color-fat: #8a6900;
+  --color-carbs: #2c7a41;
+  --color-trend: #6b4bd0;
+  --color-tdee: #b5552f;
+  --color-edge: rgb(0 0 0 / 0.08);
+  --color-ink: #ffffff;
+  color-scheme: light;
 }
 
 @layer base {
@@ -150,13 +196,13 @@
   }
 }
 @utility material-edge-top {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 1px 0 var(--color-edge);
 }
 
 /* Sheets are a thicker, solid surface (they hold content), lifted by a deep shadow. */
 @utility sheet-material {
   background: var(--color-surface);
-  box-shadow: 0 -18px 50px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.07);
+  box-shadow: 0 -18px 50px rgb(0 0 0 / 0.45), inset 0 1px 0 var(--color-edge);
 }
 
 /* Scroll edge effect instead of a hard divider: content fades out under the floating header. */
@@ -184,5 +230,5 @@
 @utility btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #0b0b0d;
+  color: var(--color-bg);
 }

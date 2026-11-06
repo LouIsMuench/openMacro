@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}/`,
     ...devices['Pixel 7'],
     locale: 'en-US',
+    // The app follows the system theme; tests (and screenshot baselines) use dark unless a test sets light.
+    colorScheme: 'dark',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

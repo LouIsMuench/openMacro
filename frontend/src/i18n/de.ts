@@ -339,4 +339,9 @@ export const de = {
 
   // ---- plate
   'Plate · {items}': 'Teller · {items}',
+
+  // ---- appearance
+  'Appearance': 'Darstellung',
+  'Dark': 'Dunkel',
+  'Light': 'Hell',
 } as const satisfies Record<string, string>

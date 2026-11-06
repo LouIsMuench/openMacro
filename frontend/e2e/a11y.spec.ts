@@ -48,3 +48,25 @@ test('detail screens have no axe violations', async ({ page }) => {
   await page.getByRole('button', { name: /^Weight Trend/ }).first().click()
   await audit(page, 'weight trend')
 })
+
+test.describe('light theme', () => {
+  test.use({ colorScheme: 'light' })
+  test('main screens have no axe violations in the light theme', async ({ page }) => {
+    await seed(page)
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
+    await audit(page, 'food log (light)')
+    await tab(page, 'Dashboard')
+    await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+    await audit(page, 'dashboard (light)')
+    await tab(page, 'Strategy')
+    await audit(page, 'strategy (light)')
+  })
+
+  test('appearance can be fixed to dark', async ({ page }) => {
+    await seed(page)
+    await tab(page, 'More')
+    await page.getByLabel('Appearance').selectOption('dark')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 18)')
+  })
+})

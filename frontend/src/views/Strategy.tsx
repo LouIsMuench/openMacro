@@ -50,7 +50,7 @@ function ProgramBars({ kcal, p, f, c }: { kcal: number; p: number; f: number; c:
   return (
     <div className="grid grid-cols-7 gap-1.5">
       {weekdays().map((d, i) => (
-        <div key={i} className="flex flex-col items-stretch gap-1 text-center text-[11px] font-semibold text-bg">
+        <div key={i} className="flex flex-col items-stretch gap-1 text-center text-[11px] font-semibold text-ink">
           <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums">{Math.round(kcal)}</span>
           <span className="grid place-items-center rounded-md bg-protein" style={{ height: h(4 * p) }}>{p} {t('P')}</span>
           <span className="grid place-items-center rounded-md bg-fat" style={{ height: h(9 * f) }}>{f} {t('F')}</span>

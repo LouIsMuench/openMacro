@@ -47,6 +47,8 @@ export interface Settings {
   /** Device-local: Health Connect import on (Android app) and the last import. */
   healthEnabled?: boolean
   healthLastSyncAt?: number
+  /** Device-local: colour theme (default: follows the system). */
+  theme?: 'system' | 'dark' | 'light'
   /** Device-local: UI language (default: the browser language). */
   language?: 'en' | 'de'
   /** Device-local: reminder times (Android app). */
@@ -107,7 +109,7 @@ export interface AppData {
 }
 
 /** Device-local settings that must never travel to the sync server. */
-export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt', 'healthEnabled', 'healthLastSyncAt', 'reminders', 'language'] as const satisfies readonly (keyof Settings)[]
+export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt', 'healthEnabled', 'healthLastSyncAt', 'reminders', 'language', 'theme'] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
   syncMode: 'local',

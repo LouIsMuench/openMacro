@@ -73,6 +73,7 @@ export function More() {
               </button>
             ))}
           </section>
+          <ThemeRow />
           {I18N_READY && <LanguageRow />}
           </>
         )}
@@ -91,6 +92,22 @@ function LanguageRow() {
         onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}>
         <option value="">{t('Automatic')}</option>
         {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+      </select>
+    </section>
+  )
+}
+
+/** Appearance: follow the system, or always dark / light (device-local setting). */
+function ThemeRow() {
+  const current = useStore((s) => s.settings.theme) ?? 'system'
+  return (
+    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+      <span className="text-base">{t('Appearance')}</span>
+      <select className="field !w-auto !py-1.5" aria-label={t('Appearance')} value={current}
+        onChange={(e) => useStore.getState().updateSettings({ theme: e.target.value as 'system' | 'dark' | 'light' })}>
+        <option value="system">{t('Automatic')}</option>
+        <option value="dark">{t('Dark')}</option>
+        <option value="light">{t('Light')}</option>
       </select>
     </section>
   )
