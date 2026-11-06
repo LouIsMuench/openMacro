@@ -78,7 +78,7 @@ const GRANULARITY: { key: Granularity; short: string; label: TKey }[] = [
 function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
   return (
     <div className="mx-4 mt-3 flex gap-2">
-      <div className="flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label={t('Range')}>
+      <div className="segmented flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label={t('Range')}>
         {RANGES.map((r) => (
           <button
             key={r.key}

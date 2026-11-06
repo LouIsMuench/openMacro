@@ -11,6 +11,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 - Weight entry from + always starts on today; the date can be changed.
 - Day swipe in the food log follows the finger (springs, momentum, interruptible); the week strip too.
 - DM Sans font (self-hosted), Google Material Symbols for tabs, settings, recipes and quick add, and brand themes Navy / Sand next to the classic dark and light.
+- Navy theme without borders: depth from surface contrast, soft radial gradients and ambient shadows; Vibrant Rust (#E06A3B) for progress, selection and focus with a glow on the calorie ring; macro colours steel blue / amber / sage.
 - kJ as energy unit (More → Energy unit); data stays in kcal.
 - Food page: common sizes in one tap and the day total including the food. Manual targets in kcal and grams. Optional water tracking. CSV export. Import from Cronometer, MyFitnessPal and Lose It. Android home-screen widget "kcal left".
 - Health Connect: optionally writes daily nutrition totals (kcal, protein, fat, carbs) so other apps can use them.

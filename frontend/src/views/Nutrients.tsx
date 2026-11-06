@@ -106,7 +106,7 @@ export function NutrientsPage() {
 
   return (
     <Screen title={t('Nutrients')}>
-      <div className="mx-4 mb-3 flex items-center justify-between rounded-full bg-surface-2 p-1">
+      <div className="segmented mx-4 mb-3 flex items-center justify-between rounded-full bg-surface-2 p-1">
         <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}>
           <IconChevronLeft />
         </button>

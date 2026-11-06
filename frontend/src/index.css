@@ -16,6 +16,8 @@
   --color-carbs: #6dbd7d;
   --color-trend: #a68cf5;
   --color-tdee: #e4835c;
+  /* Active progress, focus and interactive highlights (a brighter accent where the theme has one). */
+  --color-highlight: var(--color-accent);
   /* Text on the accent colour (primary buttons, the + button). */
   --color-on-accent: #121212;
   /* Dark text on macro-coloured chips, in both themes. */
@@ -76,24 +78,61 @@
  * (sage, amber, steel blue), toned for contrast on each background.
  */
 :root[data-theme="navy"] {
-  --color-bg: #121e2c;
-  --color-surface: #1a2838;
-  --color-surface-2: #233445;
-  --color-surface-3: #2f4357;
-  --color-line: #2a3c4f;
-  --color-muted: #b3aaa2;
+  --color-bg: #121e2c; /* Midnight Dark canvas */
+  --color-surface: #1b2a39; /* cards */
+  --color-surface-2: #233445; /* Deep Slate Navy: raised controls */
+  /* Inactive tracks and empty chart cells: a translucent veil instead of a grey. */
+  --color-surface-3: rgb(255 255 255 / 0.08);
+  /* No hairlines in this theme: depth comes from surfaces and shadows (see "Navy depth" below). */
+  --color-line: transparent;
+  --color-muted: #a69c94; /* Muted Taupe */
   --color-text: #ffffff;
-  --color-accent: #b5552f;
+  --color-accent: #732f16; /* Rust: primary brand touchpoints */
   --color-on-accent: #ffffff;
-  --color-kcal: #7fa3bf;
-  --color-protein: #d9825f;
+  --color-highlight: #e06a3b; /* Vibrant Rust: active progress, focus, interactive highlights */
+  --color-kcal: #e06a3b;
+  --color-protein: #4a90e2;
   --color-fat: #d49a3e;
-  --color-carbs: #6fa07d;
+  --color-carbs: #4a7c59;
   --color-trend: #a99bd6;
   --color-tdee: #c98a5b;
   --color-ink: #121e2c;
-  --color-edge: rgb(217 209 199 / 0.08);
+  --color-edge: transparent;
   color-scheme: dark;
+}
+
+/*
+ * Navy depth: hierarchy only from surface contrast, soft gradients and shadows — no borders, strokes or light edges.
+ * Cards float on ambient shadows with a faint radial volume; the tab bar lifts off the content with a shadow.
+ */
+:root[data-theme="navy"] .bg-surface {
+  background-image: radial-gradient(130% 110% at 50% 35%, #233445 0%, #1b2a39 55%, #182635 100%);
+  box-shadow:
+    0 16px 36px -8px rgb(0 0 0 / 0.5),
+    0 6px 16px -4px rgb(0 0 0 / 0.3);
+}
+/* The timeline's hour axis stays as a faint guide, not a line around anything. */
+:root[data-theme="navy"] .bg-line {
+  background-color: rgb(255 255 255 / 0.07);
+}
+:root[data-theme="navy"] .material-edge-top {
+  box-shadow: 0 -12px 28px rgb(0 0 0 / 0.45);
+}
+/* Segmented controls: the active segment is a white pill with Midnight text, the track a light veil. */
+:root[data-theme="navy"] .segmented {
+  background-color: rgb(255 255 255 / 0.06);
+}
+/* Selection and focus glow in Vibrant Rust instead of an outline. */
+:root[data-theme="navy"] .ring-text {
+  --tw-ring-color: var(--color-highlight);
+}
+:root[data-theme="navy"] .kcal-glow {
+  filter: drop-shadow(0 0 8px rgb(224 106 59 / 0.45));
+}
+@media (prefers-contrast: more) {
+  :root[data-theme="navy"] {
+    --color-line: #a69c94;
+  }
 }
 :root[data-theme="sand"] {
   --color-bg: #d9d1c7;
@@ -179,7 +218,8 @@
   color: var(--color-text);
   outline: none;
   &:focus {
-    border-color: var(--color-accent);
+    border-color: var(--color-highlight);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-highlight) 35%, transparent);
   }
 }
 

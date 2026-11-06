@@ -20,7 +20,7 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   return (
-    <div className={`flex rounded-full bg-surface-2 p-1 text-sm ${stretch ? 'w-full' : 'w-fit'} ${className}`} role="radiogroup" aria-label={label}>
+    <div className={`segmented flex rounded-full bg-surface-2 p-1 text-sm ${stretch ? 'w-full' : 'w-fit'} ${className}`} role="radiogroup" aria-label={label}>
       {options.map(([v, text]) => (
         <button
           key={v}
