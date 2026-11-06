@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German texts for the parts Android shows itself (app shortcuts, widget picker). -->
+<resources>
+    <string name="shortcut_weight">Gewicht eintragen</string>
+    <string name="shortcut_scan">Barcode scannen</string>
+    <string name="shortcut_search">Lebensmittel suchen</string>
+    <string name="shortcut_quick">Schnell hinzufügen</string>
+    <string name="widget_name">openMacro – kcal übrig</string>
+    <string name="widget_description">Heute übrige Kalorien und Protein</string>
+</resources>

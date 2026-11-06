@@ -8,4 +8,6 @@
     <string name="shortcut_scan">Scan barcode</string>
     <string name="shortcut_search">Search food</string>
     <string name="shortcut_quick">Quick add</string>
+    <string name="widget_name">openMacro – kcal left</string>
+    <string name="widget_description">Calories left and protein today</string>
 </resources>

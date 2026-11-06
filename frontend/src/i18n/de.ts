@@ -922,4 +922,8 @@ export const de = {
     'TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal oder Lose It (.csv-Exporte). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Please choose .xlsx or .csv export files.': 'Bitte wähle .xlsx- oder .csv-Exportdateien.',
   'No food or weight data found in the selected files.': 'In den gewählten Dateien wurden keine Ernährungs- oder Gewichtsdaten gefunden.',
+
+  // ---- widget
+  'kcal left': 'kcal übrig',
+  'kcal over': 'kcal darüber',
 } as const satisfies Record<string, string>

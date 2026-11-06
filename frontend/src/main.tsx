@@ -12,6 +12,7 @@ import { installErrorLog } from './store/errorLog'
 import { installHealthSync } from './store/health'
 import { installNutritionWrite } from './store/healthWrite'
 import { installReminders } from './store/reminders'
+import { installWidget } from './store/widget'
 import { useStore, whenHydrated } from './store/useStore'
 import { defaultLogHour, useUI } from './store/useUI'
 
@@ -26,6 +27,7 @@ void whenHydrated(useStore).then(() => {
   installHealthSync()
   installReminders()
   void installNutritionWrite()
+  void installWidget()
   // Long press on the app icon → "Log weight", "Scan barcode", "Search food", "Quick add" (today, food log).
   void installUrlHandler((url) => {
     const action = parseShortcutUrl(url)
