@@ -1,4 +1,4 @@
-import { locale } from '../i18n'
+import { locale, t } from '../i18n'
 import { useMemo } from 'react'
 import { deriveSeries, type DerivedSeries } from '../lib/appState'
 import type { MacroTargets } from '../lib/coachedProgram'
@@ -76,9 +76,9 @@ export function useGoalProjection(): { projection: GoalProjection; goalWeight: n
 /** Short text for a goal projection, e.g. "Goal ≈ Feb 14, 2027". */
 export function projectionText(p: GoalProjection): string | null {
   switch (p.status) {
-    case 'on-track': return `Goal ≈ ${new Date(`${p.date}T12:00:00`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' })}`
-    case 'reached': return 'Goal weight reached'
-    case 'wrong-direction': return 'Rate points away from the goal weight'
+    case 'on-track': return t('Goal ≈ {date}', { date: new Date(`${p.date}T12:00:00`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) })
+    case 'reached': return t('Goal weight reached')
+    case 'wrong-direction': return t('Rate points away from the goal weight')
     default: return null
   }
 }
