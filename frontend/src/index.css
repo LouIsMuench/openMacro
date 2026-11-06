@@ -14,7 +14,7 @@
   --color-kcal: #72a783;
   --color-protein: #a7b4ba;
   --color-fat: #aa8baf;
-  --color-carbs: #6a331c;
+  --color-carbs: #b8704f; /* lighter terracotta of the brand brown #6A331C: visible as bars and rings on dark */
   --color-trend: #a68cf5;
   --color-tdee: #e4835c;
   /* Active progress, focus and interactive highlights (a brighter accent where the theme has one). */
@@ -26,7 +26,7 @@
   --color-on-kcal: var(--color-ink);
   --color-on-protein: var(--color-ink);
   --color-on-fat: var(--color-ink);
-  --color-on-carbs: #ffffff;
+  --color-on-carbs: var(--color-ink);
   /* Hairline at the top edge of materials. */
   --color-edge: rgb(255 255 255 / 0.07);
   /* DM Sans (variable, with optical sizing); the system font until it has loaded. */
@@ -104,7 +104,7 @@
   --color-kcal: #72a783;
   --color-protein: #a7b4ba;
   --color-fat: #aa8baf;
-  --color-carbs: #6a331c;
+  --color-carbs: #b8704f; /* lighter terracotta of the brand brown #6A331C: visible as bars and rings on dark */
   --color-trend: #a99bd6;
   --color-tdee: #c98a5b;
   --color-ink: #121e2c;
@@ -339,16 +339,16 @@
 }
 
 /*
- * Text in the dark themes' carbs brown would miss WCAG AA on dark surfaces: such text is lifted towards white.
- * Bars, rings and chips keep the exact colour.
+ * Small text in the dark themes' carbs terracotta is lifted a little towards white for WCAG AA on dark surfaces.
+ * Bars, rings and chips keep the colour.
  */
 :root[data-theme="dark"] .text-carbs,
 :root[data-theme="navy"] .text-carbs {
-  color: color-mix(in srgb, var(--color-carbs) 45%, #ffffff);
+  color: color-mix(in srgb, var(--color-carbs) 75%, #ffffff);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .text-carbs {
-    color: color-mix(in srgb, var(--color-carbs) 45%, #ffffff);
+    color: color-mix(in srgb, var(--color-carbs) 75%, #ffffff);
   }
 }
 

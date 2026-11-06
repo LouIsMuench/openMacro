@@ -412,7 +412,7 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
 | E5 | Health Connect nur lesen oder auch Ernährung schreiben? | Erst lesen (4.1–4.4), Schreiben danach |
 | E6 | Eigene Programme trotz „Pure Coached Mode“? | Optional, erst nach Phase 5.1–5.3 |
 | E7 | Deutsch/Englisch umschaltbar? | Ja, Phase 7.1 |
-| E8 | KH-Braun `#6A331C` ist auf Navy als Balken/Ring kaum sichtbar – exakt lassen oder für Balken/Ringe einen helleren Ton derselben Farbe? | Für Balken/Ringe heller (z. B. `#B06A4C`), Chips/Legende exakt – **noch offen, Farbe bisher exakt** |
+| E8 | KH-Braun `#6A331C` ist auf Navy als Balken/Ring kaum sichtbar – exakt lassen oder für Balken/Ringe einen helleren Ton derselben Farbe? | Für Balken/Ringe heller (z. B. `#B06A4C`), Chips/Legende exakt – **entschieden 6.11.: in beiden Dark-Themes überall `#B8704F` (helleres Terrakotta des Brauns, Kontrast ≥ 4,5 für dunkle Chip-Schrift)** |
 | E9 | Leere Stunden zusammenfassen: nur vergangene (heute vor jetzt, frühere Tage ganz) oder alle? | Nur vergangene; kommende Stunden bleiben sichtbar zum Planen |
 | E10 | Wochenleiste: heutigen Ring um den Tag behalten oder Balken unter dem Tag wie im Entwurf? | Ring behalten (bekannt, zeigt mehr) – Balken nur, wenn dir der Entwurf besser gefällt |
 | E11 | Gewicht-Sheet: letzten Wert direkt ins Feld schreiben oder nur als Platzhalter (± übernimmt ihn)? | Platzhalter + ± startet dort – verhindert versehentlich kopierte Werte |
