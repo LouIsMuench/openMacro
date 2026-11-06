@@ -127,7 +127,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
       ))}
       {hidden > 0 && (
         <button className="w-full rounded-2xl bg-surface-2 px-4 py-3 text-left text-sm" onClick={() => setAllRows((v) => !v)}>
-          {allRows ? t('Show only nutrients with data') : `${hidden} nutrients without data hidden – show`}
+          {allRows ? t('Show only nutrients with data') : t('{n} nutrients without data hidden – show', { n: hidden })}
         </button>
       )}
     </div>

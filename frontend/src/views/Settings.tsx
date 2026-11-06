@@ -1,4 +1,3 @@
-import { locale } from '../i18n'
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { IconUpload } from '../components/icons'
 import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
@@ -19,6 +18,7 @@ import { useSeries } from '../store/selectors'
 import { selectData, useStore } from '../store/useStore'
 import { clearErrorLog, useErrorLog } from '../store/errorLog'
 import { useUI } from '../store/useUI'
+import { locale, t, type TKey } from '../i18n'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -42,7 +42,7 @@ export function TrackerAppImport() {
   /** Read first, then let the user choose: merge into the existing data or replace it. */
   async function handle(files: File[]) {
     const relevant = files.filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name))
-    if (!relevant.length) return setResult('Please choose .xlsx or .csv files from your TrackerApp export.')
+    if (!relevant.length) return setResult(t('Please choose .xlsx or .csv files from your TrackerApp export.'))
     setBusy(true)
     setResult(null)
     try {
@@ -51,7 +51,7 @@ export function TrackerAppImport() {
       if (!data.initialized || (!data.foodLogs.length && !Object.keys(data.days).length)) apply(ds, 'replace')
       else setPending({ ds, preview: previewMerge(data, ds) })
     } catch (e) {
-      setResult(`Error: ${e instanceof Error ? e.message : String(e)}`)
+      setResult(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) }))
     } finally {
       setBusy(false)
     }
@@ -59,13 +59,24 @@ export function TrackerAppImport() {
 
   function apply(ds: ImportedDataset, mode: 'merge' | 'replace') {
     const { meta } = ds
-    undoable(mode === 'merge' ? 'TrackerApp data merged' : 'TrackerApp import complete', () => {
+    undoable(mode === 'merge' ? t('TrackerApp data merged') : t('TrackerApp import complete'), () => {
       if (mode === 'merge') useStore.getState().mergeDataset(ds)
       else useStore.getState().importDataset(ds, 'TrackerApp-import')
     })
     setPending(null)
     setResult(
-      `${mode === 'merge' ? 'Merged' : 'Imported'} ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods (${meta.startDate} – ${meta.endDate}).`,
+      t(
+        mode === 'merge'
+          ? 'Merged {days} days, {logs} food logs, {foods} foods ({from} – {to}).'
+          : 'Imported {days} days, {logs} food logs, {foods} foods ({from} – {to}).',
+        {
+          days: meta.dayCount,
+          logs: meta.foodLogCount,
+          foods: meta.foodCount,
+          from: meta.startDate,
+          to: meta.endDate,
+        },
+      ),
     )
   }
 
@@ -76,7 +87,7 @@ export function TrackerAppImport() {
   }
 
   return (
-    <Section title="Import TrackerApp" subtitle="Export files (.xlsx and/or .csv) are read locally in your browser only.">
+    <Section title={t('Import TrackerApp')} subtitle={t('Export files (.xlsx and/or .csv) are read locally in your browser only.')}>
       <label
         onDragOver={(e) => {
           e.preventDefault()
@@ -87,7 +98,7 @@ export function TrackerAppImport() {
         className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-accent text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
       >
         <IconUpload />
-        {busy ? 'Importing…' : 'Drop files here or tap to choose'}
+        {busy ? t('Importing…') : t('Drop files here or tap to choose')}
         <input
           type="file"
           multiple
@@ -101,31 +112,41 @@ export function TrackerAppImport() {
         />
       </label>
       {pending && (
-        <div className="mt-3 space-y-3 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label="Import preview">
+        <div className="mt-3 space-y-3 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
           <div className="font-medium">
-            {pending.preview.importedDays} days · {pending.preview.importedEntries} entries · {pending.preview.newFoods} new foods
+            {t('{days} days · {entries} entries · {foods} new foods', {
+              days: pending.preview.importedDays,
+              entries: pending.preview.importedEntries,
+              foods: pending.preview.newFoods,
+            })}
             <span className="block text-xs font-normal text-muted">
               {pending.preview.range[0]} – {pending.preview.range[1]}
             </span>
           </div>
           <p className="text-xs text-muted">
-            Merge keeps your data: {pending.preview.overlapDays} overlapping days take the export's values where it has them, {pending.preview.replacedEntries}{' '}
-            of your entries on those dates are replaced by the export, {pending.preview.keptEntries} other entries stay.
+            {t(
+              "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.",
+              {
+                overlap: pending.preview.overlapDays,
+                replaced: pending.preview.replacedEntries,
+                kept: pending.preview.keptEntries,
+              },
+            )}
           </p>
           <button className="btn btn-primary w-full" onClick={() => apply(pending.ds, 'merge')}>
-            Merge (recommended)
+            {t('Merge (recommended)')}
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn" onClick={() => setPending(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               className="btn"
               onClick={() => {
-                if (confirm('Replace all daily data, food logs and the catalog with the export? Goals & settings are kept.')) apply(pending.ds, 'replace')
+                if (confirm(t('Replace all daily data, food logs and the catalog with the export? Goals & settings are kept.'))) apply(pending.ds, 'replace')
               }}
             >
-              Replace everything
+              {t('Replace everything')}
             </button>
           </div>
         </div>
@@ -136,19 +157,21 @@ export function TrackerAppImport() {
           className="btn mt-3 w-full"
           disabled={busy}
           onClick={async () => {
-            if (!confirm('Load the local dev seed? Daily data, food logs and catalog will be replaced.')) return
+            if (!confirm(t('Load the local dev seed? Daily data, food logs and catalog will be replaced.'))) return
             setBusy(true)
             try {
               const meta = await loadDevSeed()
-              setResult(`Dev seed loaded: ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods.`)
+              setResult(
+                t('Dev seed loaded: {days} days, {logs} food logs, {foods} foods.', { days: meta.dayCount, logs: meta.foodLogCount, foods: meta.foodCount }),
+              )
             } catch (e) {
-              setResult(`Error: ${e instanceof Error ? e.message : String(e)}`)
+              setResult(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) }))
             } finally {
               setBusy(false)
             }
           }}
         >
-          Load local dev seed (development only)
+          {t('Load local dev seed (development only)')}
         </button>
       )}
     </Section>
@@ -164,36 +187,37 @@ function AutoBackupSettings() {
   const report = (r: string) =>
     showToast(
       r === 'written'
-        ? 'Backup written to the folder'
+        ? t('Backup written to the folder')
         : r === 'needs-permission'
-          ? 'Folder access not granted'
+          ? t('Folder access not granted')
           : r === 'error'
-            ? 'Backup to folder failed'
-            : 'Done',
+            ? t('Backup to folder failed')
+            : t('Done'),
     )
   if (!isAutoBackupSupported()) {
     return (
       <p className="mt-3 text-xs text-muted">
-        Automatic backups to a folder need a desktop browser (Chrome or Edge). On phones, use Export – the reminder tells you when it is time.
+        {t('Automatic backups to a folder need a desktop browser (Chrome or Edge). On phones, use Export – the reminder tells you when it is time.')}
       </p>
     )
   }
   return (
     <div className="mt-3 rounded-xl bg-surface-2 p-3">
-      <div className="text-sm font-medium">Automatic backup</div>
+      <div className="text-sm font-medium">{t('Automatic backup')}</div>
       {folder ? (
         <>
           <p className="text-xs text-muted">
-            Weekly into “{folder}” (newest 8 are kept){lastAt ? ` · last ${new Date(lastAt).toLocaleDateString(locale())}` : ''}
+            {t('Weekly into “{folder}” (newest 8 are kept)', { folder })}
+            {lastAt ? ` · ${t('last {date}', { date: new Date(lastAt).toLocaleDateString(locale()) })}` : ''}
           </p>
-          {status === 'needs-permission' && <p className="mt-1 text-xs">The browser needs your permission again to write into the folder.</p>}
-          {status === 'error' && <p className="mt-1 text-xs">The last automatic backup failed. Choose the folder again.</p>}
+          {status === 'needs-permission' && <p className="mt-1 text-xs">{t('The browser needs your permission again to write into the folder.')}</p>}
+          {status === 'error' && <p className="mt-1 text-xs">{t('The last automatic backup failed. Choose the folder again.')}</p>}
           <div className="mt-2 grid grid-cols-2 gap-2">
             <button className="btn !py-1.5 text-sm" onClick={async () => report(await runAutoBackup({ interactive: true, force: true }))}>
-              {status === 'needs-permission' ? 'Allow access' : 'Back up now'}
+              {status === 'needs-permission' ? t('Allow access') : t('Back up now')}
             </button>
             <button className="btn !py-1.5 text-sm" onClick={() => void disableAutoBackup()}>
-              Turn off
+              {t('Turn off')}
             </button>
           </div>
         </>
@@ -201,8 +225,8 @@ function AutoBackupSettings() {
         <>
           <p className="text-xs text-muted">
             {isNative()
-              ? 'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled.'
-              : 'Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.'}
+              ? t('openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled.')
+              : t('Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.')}
           </p>
           <button
             className="btn mt-2 w-full !py-1.5 text-sm"
@@ -211,7 +235,7 @@ function AutoBackupSettings() {
               if (r !== 'cancelled') report(r)
             }}
           >
-            {isNative() ? 'Turn on' : 'Choose folder'}
+            {isNative() ? t('Turn on') : t('Choose folder')}
           </button>
         </>
       )}
@@ -239,7 +263,7 @@ export function HealthSettings() {
     try {
       setMsg(await fn())
     } catch (e) {
-      setMsg(`Error: ${e instanceof Error ? e.message : String(e)}`)
+      setMsg(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) }))
     } finally {
       setBusy(false)
     }
@@ -248,26 +272,29 @@ export function HealthSettings() {
   return (
     <>
       <Section
-        title="Health Connect"
-        subtitle="Imports steps, weigh-ins and body fat from Health Connect (e.g. a smart scale or your watch). Read only – openMacro writes nothing back."
+        title={t('Health Connect')}
+        subtitle={t('Imports steps, weigh-ins and body fat from Health Connect (e.g. a smart scale or your watch). Read only – openMacro writes nothing back.')}
       >
         {!isNative() ? (
-          <p className="text-sm text-muted">Health Connect is available in the Android app. In the browser, import a CSV file below.</p>
+          <p className="text-sm text-muted">{t('Health Connect is available in the Android app. In the browser, import a CSV file below.')}</p>
         ) : availability && !availability.available ? (
           <>
             <p className="text-sm text-muted">
-              Health Connect is not available on this phone{availability.reason ? ` (${availability.reason})` : ''}. On Android 13 and older, install the Health
-              Connect app first.
+              {t('Health Connect is not available on this phone{reason}. On Android 13 and older, install the Health Connect app first.', {
+                reason: availability.reason ? ` (${availability.reason})` : '',
+              })}
             </p>
             <button className="btn mt-3 w-full" onClick={() => void import('@capgo/capacitor-health').then((m) => m.Health.openHealthConnectSettings())}>
-              Open Health Connect
+              {t('Open Health Connect')}
             </button>
           </>
         ) : enabled ? (
           <>
-            <p className="text-sm">Connected · {lastAt ? `last import ${new Date(lastAt).toLocaleString(locale())}` : 'not imported yet'}</p>
+            <p className="text-sm">
+              {t('Connected')} · {lastAt ? t('last import {date}', { date: new Date(lastAt).toLocaleString(locale()) }) : t('not imported yet')}
+            </p>
             <p className="mt-1 text-xs text-muted">
-              Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.
+              {t('Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.')}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
@@ -276,27 +303,27 @@ export function HealthSettings() {
                 onClick={() =>
                   void run(async () => {
                     const c = await syncHealth({ days: 30 })
-                    return c ? describeChanges(c) : 'Not connected'
+                    return c ? describeChanges(c) : t('Not connected')
                   })
                 }
               >
-                Import now
+                {t('Import now')}
               </button>
               <button
                 className="btn"
                 onClick={() => {
                   disconnectHealth()
-                  showToast('Health Connect disconnected')
+                  showToast(t('Health Connect disconnected'))
                 }}
               >
-                Disconnect
+                {t('Disconnect')}
               </button>
             </div>
             <button
               className="mt-2 w-full text-xs text-muted underline underline-offset-4"
               onClick={() => void import('@capgo/capacitor-health').then((m) => m.Health.openHealthConnectSettings())}
             >
-              Manage permissions in Health Connect
+              {t('Manage permissions in Health Connect')}
             </button>
           </>
         ) : (
@@ -307,23 +334,23 @@ export function HealthSettings() {
               void run(async () => {
                 const r = await connectHealth()
                 return r.granted.length
-                  ? `Connected (${r.granted.join(', ')}). ${r.changes ? describeChanges(r.changes) : ''}`
-                  : 'No access granted. You can allow it in Health Connect at any time.'
+                  ? `${t('Connected ({types}).', { types: r.granted.join(', ') })} ${r.changes ? describeChanges(r.changes) : ''}`
+                  : t('No access granted. You can allow it in Health Connect at any time.')
               })
             }
           >
-            Connect Health Connect
+            {t('Connect Health Connect')}
           </button>
         )}
         {msg && <p className="mt-2 text-xs text-muted">{msg}</p>}
       </Section>
       <Section
-        title="Import from a CSV file"
-        subtitle="A CSV with a date column and any of steps, weight (kg), body fat (%) – e.g. exported from a health app."
+        title={t('Import from a CSV file')}
+        subtitle={t('A CSV with a date column and any of steps, weight (kg), body fat (%) – e.g. exported from a health app.')}
       >
         <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <IconUpload />
-          Choose CSV file
+          {t('Choose CSV file')}
           <input
             type="file"
             accept=".csv,text/csv"
@@ -345,23 +372,23 @@ export function ReminderSettingsPage() {
   const r = useStore((s) => remindersOf(s))
   const [msg, setMsg] = useState<string | null>(null)
   const rows = [
-    ['weighIn', 'Morning weigh-in', 'Daily'],
-    ['log', 'Log your day', 'Daily, in the evening'],
-    ['checkIn', 'Weekly check-in', 'On your check-in day'],
+    ['weighIn', t('Morning weigh-in'), t('Daily')],
+    ['log', t('Log your day'), t('Daily, in the evening')],
+    ['checkIn', t('Weekly check-in'), t('On your check-in day')],
   ] as const
   const update = async (patch: Partial<ReminderSettings>) => {
     const ok = await setReminders(patch)
-    setMsg(ok ? null : 'Notifications are not allowed. Allow them for openMacro in the Android settings.')
+    setMsg(ok ? null : t('Notifications are not allowed. Allow them for openMacro in the Android settings.'))
   }
   if (!isNative()) {
     return (
-      <Section title="Reminders" subtitle="Reminders need the Android app – a web page can't send reliable notifications without a push server.">
-        <p className="text-sm text-muted">Install the openMacro APK to get reminders for weighing in, logging and your check-in.</p>
+      <Section title={t('Reminders')} subtitle={t("Reminders need the Android app – a web page can't send reliable notifications without a push server.")}>
+        <p className="text-sm text-muted">{t('Install the openMacro APK to get reminders for weighing in, logging and your check-in.')}</p>
       </Section>
     )
   }
   return (
-    <Section title="Reminders" subtitle="A gentle nudge at the time you choose. Everything stays on this phone.">
+    <Section title={t('Reminders')} subtitle={t('A gentle nudge at the time you choose. Everything stays on this phone.')}>
       <div className="divide-y divide-line">
         {rows.map(([key, title, sub]) => {
           const on = r[key] != null
@@ -376,7 +403,7 @@ export function ReminderSettingsPage() {
                   type="time"
                   className="field !w-28 !py-1.5 text-right tabular-nums"
                   value={r[key] ?? ''}
-                  aria-label={`${title} time`}
+                  aria-label={t('{name} time', { name: title })}
                   onChange={(e) => e.target.value && void update({ [key]: e.target.value })}
                 />
               )}
@@ -403,7 +430,7 @@ export function Backup() {
   const [pending, setPending] = useState<unknown>(null)
   const restore = (mode: 'merge' | 'replace') => {
     try {
-      undoable(mode === 'merge' ? 'Backup merged' : 'Backup restored', () =>
+      undoable(mode === 'merge' ? t('Backup merged') : t('Backup restored'), () =>
         mode === 'merge' ? useStore.getState().mergeBackup(pending) : useStore.getState().restoreBackup(pending),
       )
       setPending(null)
@@ -413,13 +440,13 @@ export function Backup() {
   }
   const [error, setError] = useState<string | null>(null)
   return (
-    <Section title="JSON Backup" subtitle="Full backup of all data. Sync URL and token are not exported.">
+    <Section title={t('JSON Backup')} subtitle={t('Full backup of all data. Sync URL and token are not exported.')}>
       <div className="grid grid-cols-2 gap-2">
         <button className="btn" onClick={() => void exportBackupFile()}>
-          Export
+          {t('Export')}
         </button>
         <label className="btn cursor-pointer">
-          Restore
+          {t('Restore')}
           <input
             type="file"
             accept="application/json,.json"
@@ -440,23 +467,26 @@ export function Backup() {
       </div>
       <AutoBackupSettings />
       <p className="mt-2 text-xs text-muted">
-        {lastBackupAt ? `Last backup from this device: ${new Date(lastBackupAt).toLocaleString(locale())}` : 'No backup from this device yet.'}
+        {lastBackupAt
+          ? t('Last backup from this device: {date}', { date: new Date(lastBackupAt).toLocaleString(locale()) })
+          : t('No backup from this device yet.')}
       </p>
       {pending != null && (
-        <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label="Restore backup">
+        <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Restore backup')}>
           <p className="text-xs text-muted">
-            Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like
-            the backup.
+            {t(
+              'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.',
+            )}
           </p>
           <button className="btn btn-primary w-full" onClick={() => restore('merge')}>
-            Merge with this device
+            {t('Merge with this device')}
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button className="btn" onClick={() => setPending(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button className="btn" onClick={() => restore('replace')}>
-              Replace
+              {t('Replace')}
             </button>
           </div>
         </div>
@@ -466,7 +496,7 @@ export function Backup() {
   )
 }
 
-const PARAMS: { key: keyof ExpenditureParams; label: string; hint: string; step: number; min?: number; max?: number }[] = [
+const PARAMS: { key: keyof ExpenditureParams; label: TKey; hint: TKey; step: number; min?: number; max?: number }[] = [
   { key: 'rho', label: 'ρ (kcal/kg)', hint: 'Tissue energy density, damped (up to 7500)', step: 50, min: 3000, max: 7500 },
   { key: 'windowK', label: 'Window (days)', hint: 'Rolling window', step: 1, min: 7, max: 28 },
   { key: 'minLoggedDays', label: 'Min. logged days', hint: 'in window, else holding', step: 1, min: 1, max: 28 },
@@ -491,11 +521,14 @@ export function Algorithm() {
     updateSettings({ algorithm: next })
   }
   return (
-    <Section title="Algorithm" subtitle={`Expenditure V3. Current expenditure: ${fmt0(series.baseTdee.at(-1))} kcal. Empty fields = default value.`}>
+    <Section
+      title={t('Algorithm')}
+      subtitle={t('Expenditure V3. Current expenditure: {n} kcal. Empty fields = default value.', { n: fmt0(series.baseTdee.at(-1)) })}
+    >
       <div className="grid grid-cols-2 gap-2">
         {PARAMS.map((p) => (
           <label key={p.key} className="block">
-            <span className="block text-xs">{p.label}</span>
+            <span className="block text-xs">{t(p.label)}</span>
             <input
               className={`field !py-1.5 tabular-nums ${algorithm[p.key] != null ? 'border-accent' : ''}`}
               inputMode="decimal"
@@ -506,14 +539,14 @@ export function Algorithm() {
               aria-describedby={`hint-${p.key}`}
             />
             <span id={`hint-${p.key}`} className="text-[10px] text-muted">
-              {p.hint}
+              {t(p.hint)}
             </span>
           </label>
         ))}
       </div>
       {Object.keys(algorithm).length > 0 && (
         <button className="btn mt-3 w-full" onClick={() => updateSettings({ algorithm: {} })}>
-          Reset to defaults
+          {t('Reset to defaults')}
         </button>
       )}
     </Section>
@@ -530,12 +563,12 @@ export function SyncSettings() {
   const server = settings.syncMode === 'server'
 
   return (
-    <Section title="Storage & Sync">
+    <Section title={t('Storage & Sync')}>
       <div className="mb-3 grid gap-2">
         {(
           [
-            ['local', 'Standalone Local Mode', 'No server. Everything stays in this browser (IndexedDB).'],
-            ['server', 'Self-Hosted Pi Sync', 'Syncs with your own openMacro server.'],
+            ['local', t('Standalone Local Mode'), t('No server. Everything stays in this browser (IndexedDB).')],
+            ['server', t('Self-Hosted Pi Sync'), t('Syncs with your own openMacro server.')],
           ] as const
         ).map(([mode, title, desc]) => (
           <button
@@ -552,7 +585,7 @@ export function SyncSettings() {
       </div>
       <div className="space-y-2">
         <label className="block">
-          <span className="text-xs text-muted">Server URL</span>
+          <span className="text-xs text-muted">{t('Server URL')}</span>
           <input
             className="field"
             placeholder="/api or https://pi.tailnet.ts.net/api"
@@ -565,7 +598,7 @@ export function SyncSettings() {
           />
         </label>
         <label className="block">
-          <span className="text-xs text-muted">Sync token (optional)</span>
+          <span className="text-xs text-muted">{t('Sync token (optional)')}</span>
           <input
             className="field"
             type="password"
@@ -584,32 +617,39 @@ export function SyncSettings() {
               setTest(await checkServer({ serverUrl: url, syncToken: token }))
             }}
           >
-            {test === 'busy' ? 'Testing…' : 'Test connection'}
+            {test === 'busy' ? t('Testing…') : t('Test connection')}
           </button>
           <button className="btn" disabled={!server} onClick={() => void syncNow()}>
-            Sync now
+            {t('Sync now')}
           </button>
         </div>
         {test && test !== 'busy' && (
-          <p className="text-xs">{test.ok ? `✓ Connected${test.hasState ? ' – server already has data' : ' – server is still empty'}` : `⚠️ ${test.error}`}</p>
+          <p className="text-xs">
+            {test.ok ? `✓ ${t('Connected')} – ${test.hasState ? t('server already has data') : t('server is still empty')}` : `⚠️ ${test.error}`}
+          </p>
         )}
         <p className="text-xs text-muted">
-          Status: {sync.state === 'local' ? 'local' : sync.state}
-          {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · last ${new Date(sync.lastSyncedAt).toLocaleTimeString(locale())}` : ''}
+          {t('Status:')} {sync.state === 'local' ? t('local') : sync.state}
+          {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · ${t('last {date}', { date: new Date(sync.lastSyncedAt).toLocaleTimeString(locale()) })}` : ''}
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
         {isInsecureSyncUrl(url) && (
           <p className="rounded-lg bg-surface-2 p-2 text-xs" role="alert">
-            ⚠️ This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this
-            device.
+            ⚠️{' '}
+            {t(
+              'This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.',
+            )}
           </p>
         )}
         <p className="text-[11px] text-muted">
-          Changes from several devices are merged per day, entry, food and meal; if the same item changed on both, the newer one wins. An empty device takes the
-          server data.
+          {t(
+            'Changes from several devices are merged per day, entry, food and meal; if the same item changed on both, the newer one wins. An empty device takes the server data.',
+          )}
         </p>
         <p className="text-[11px] text-muted">
-          The very first sync of a device (or after this update) combines both sides completely – entries you deleted on only one device may come back once.
+          {t(
+            'The very first sync of a device (or after this update) combines both sides completely – entries you deleted on only one device may come back once.',
+          )}
         </p>
       </div>
     </Section>
@@ -627,15 +667,20 @@ export function DeviceSettings() {
   const persisted = useUI((s) => s.storagePersisted)
 
   return (
-    <Section title="Device & Data">
+    <Section title={t('Device & Data')}>
       <p className="text-xs text-muted">
-        {counts.days} days · {counts.logs} food logs · {counts.foods} foods · Source: {source ?? '–'}
+        {t('{days} days · {logs} food logs · {foods} foods · Source: {source}', {
+          days: counts.days,
+          logs: counts.logs,
+          foods: counts.foods,
+          source: source ?? '–',
+        })}
         <br />
-        Persistent storage:{' '}
-        {persisted == null ? 'unknown' : persisted ? 'granted' : 'not granted (the browser may evict data when space runs low – backup recommended)'}
+        {t('Persistent storage:')}{' '}
+        {persisted == null ? t('unknown') : persisted ? t('granted') : t('not granted (the browser may evict data when space runs low – backup recommended)')}
       </p>
-      <button className="btn mt-3 w-full" onClick={() => confirm('Delete all local data on this device?') && reset()}>
-        Reset all data
+      <button className="btn mt-3 w-full" onClick={() => confirm(t('Delete all local data on this device?')) && reset()}>
+        {t('Reset all data')}
       </button>
     </Section>
   )
@@ -646,9 +691,9 @@ export function ErrorLogSettings() {
   const entries = useErrorLog((s) => s.entries)
   const { showToast } = useUI.getState()
   return (
-    <Section title="Error log" subtitle="The last errors on this device. Stays here – nothing is sent anywhere.">
+    <Section title={t('Error log')} subtitle={t('The last errors on this device. Stays here – nothing is sent anywhere.')}>
       {entries.length === 0 ? (
-        <p className="text-sm text-muted">No errors recorded.</p>
+        <p className="text-sm text-muted">{t('No errors recorded.')}</p>
       ) : (
         <>
           <ul className="max-h-60 space-y-2 overflow-y-auto">
@@ -669,16 +714,16 @@ export function ErrorLogSettings() {
                 const text = formatErrorLog(entries, { now: Date.now(), userAgent: navigator.userAgent })
                 try {
                   await navigator.clipboard.writeText(text)
-                  showToast('Error log copied')
+                  showToast(t('Error log copied'))
                 } catch {
-                  showToast('Copy failed')
+                  showToast(t('Copy failed'))
                 }
               }}
             >
-              Copy
+              {t('Copy')}
             </button>
             <button className="btn" onClick={() => void clearErrorLog()}>
-              Clear
+              {t('Clear')}
             </button>
           </div>
         </>

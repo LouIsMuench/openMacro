@@ -3,6 +3,7 @@ import { axisDomain, extent, linePath, niceTicks, type Granularity } from '../li
 import { formatDate } from '../lib/format'
 import type { Band } from '../lib/insights'
 import type { ISODate } from '../lib/types'
+import { t } from '../i18n'
 
 export function useWidth<T extends HTMLElement>(fallback = 320) {
   const ref = useRef<T>(null)
@@ -142,7 +143,7 @@ export function DetailChart({
   if (!dom || !n)
     return (
       <div ref={ref} className="grid place-items-center text-sm text-muted" style={{ height }}>
-        No data yet
+        {t('No data yet')}
       </div>
     )
 

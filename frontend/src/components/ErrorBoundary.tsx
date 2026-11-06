@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { recordError } from '../store/errorLog'
+import { t } from '../i18n'
 
 /**
  * Last line of defence against a white screen: a rendering error shows a recovery screen instead,
@@ -22,14 +23,15 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <main className="pt-safe mx-auto grid min-h-dvh max-w-xl place-items-center px-6 text-center">
         <div className="space-y-4">
-          <h1 className="text-2xl font-semibold">Something went wrong</h1>
+          <h1 className="text-2xl font-semibold">{t('Something went wrong')}</h1>
           <p className="text-sm text-muted">
-            Your data is safe on this device. Reload the app; if this keeps happening, copy the error log under More → Device &amp; Data and attach it to a bug
-            report.
+            {t(
+              'Your data is safe on this device. Reload the app; if this keeps happening, copy the error log under More → Device & Data and attach it to a bug report.',
+            )}
           </p>
           <p className="break-words rounded-xl bg-surface p-3 text-left font-mono text-xs text-muted">{this.state.error.message}</p>
           <button className="btn btn-primary w-full" onClick={() => location.reload()}>
-            Reload
+            {t('Reload')}
           </button>
         </div>
       </main>
