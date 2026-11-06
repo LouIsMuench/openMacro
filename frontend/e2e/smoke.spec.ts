@@ -110,7 +110,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
 
   // More: every settings page
   await tab(page, 'More')
-  for (const p of ['Import Data', 'Backup', 'Storage & Sync', 'Algorithm', 'Device & Data']) {
+  for (const p of ['Import Data', 'Backup', 'Health Connect', 'Reminders', 'Storage & Sync', 'Algorithm', 'Device & Data']) {
     await page.getByRole('button', { name: new RegExp(`^${p}`) }).click()
     await expect(page.locator('header h1')).toHaveText(p)
     await back(page)

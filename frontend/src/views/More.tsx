@@ -1,9 +1,9 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
-import { IconBack, IconBurger, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
+import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
-import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, HealthSettings, TrackerAppImport, SyncSettings } from './Settings'
+import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, HealthSettings, TrackerAppImport, ReminderSettingsPage, SyncSettings } from './Settings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -12,6 +12,7 @@ const PAGES: { page: Exclude<MorePage, null>; title: string; subtitle: string; I
   { page: 'import', title: 'Import Data', subtitle: 'TrackerApp .xlsx / .csv', Icon: IconUpload, render: () => <TrackerAppImport /> },
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
   { page: 'health', title: 'Health Connect', subtitle: 'Steps, weight, body fat', Icon: IconHeart, render: () => <HealthSettings /> },
+  { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconCalendar, render: () => <ReminderSettingsPage /> },
   { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSettings, render: () => <SyncSettings /> },
   { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSettings, render: () => <Algorithm /> },
   { page: 'device', title: 'Device & Data', subtitle: 'Storage, reset, error log', Icon: IconSettings, render: () => <><DeviceSettings /><ErrorLogSettings /></> },

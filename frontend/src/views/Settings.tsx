@@ -9,6 +9,8 @@ import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
 import { isNative } from '../platform'
 import { exportBackupFile } from '../store/backup'
+import { remindersOf, setReminders } from '../store/reminders'
+import { SUGGESTED_TIMES, type ReminderSettings } from '../lib/reminders'
 import { connectHealth, describeChanges, disconnectHealth, healthAvailability, importHealthCsv, syncHealth } from '../store/health'
 import { undoable } from '../store/undo'
 import { syncNow } from '../store/boot'
@@ -228,6 +230,52 @@ export function HealthSettings() {
         </label>
       </Section>
     </>
+  )
+}
+
+/** Reminders (Android app): local notifications at times you choose. */
+export function ReminderSettingsPage() {
+  const r = useStore((s) => remindersOf(s))
+  const [msg, setMsg] = useState<string | null>(null)
+  const rows = [
+    ['weighIn', 'Morning weigh-in', 'Daily'],
+    ['log', 'Log your day', 'Daily, in the evening'],
+    ['checkIn', 'Weekly check-in', 'On your check-in day'],
+  ] as const
+  const update = async (patch: Partial<ReminderSettings>) => {
+    const ok = await setReminders(patch)
+    setMsg(ok ? null : 'Notifications are not allowed. Allow them for openMacro in the Android settings.')
+  }
+  if (!isNative()) {
+    return (
+      <Section title="Reminders" subtitle="Reminders need the Android app – a web page can't send reliable notifications without a push server.">
+        <p className="text-sm text-muted">Install the openMacro APK to get reminders for weighing in, logging and your check-in.</p>
+      </Section>
+    )
+  }
+  return (
+    <Section title="Reminders" subtitle="A gentle nudge at the time you choose. Everything stays on this phone.">
+      <div className="divide-y divide-line">
+        {rows.map(([key, title, sub]) => {
+          const on = r[key] != null
+          return (
+            <div key={key} className="flex items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[15px]">{title}</div>
+                <div className="text-xs text-muted">{sub}</div>
+              </div>
+              {on && (
+                <input type="time" className="field !w-28 !py-1.5 text-right tabular-nums" value={r[key] ?? ''} aria-label={`${title} time`}
+                  onChange={(e) => e.target.value && void update({ [key]: e.target.value })} />
+              )}
+              <input type="checkbox" role="switch" aria-checked={on} className="h-5 w-5 accent-[var(--color-kcal)]" checked={on} aria-label={title}
+                onChange={(e) => void update({ [key]: e.target.checked ? SUGGESTED_TIMES[key] : null })} />
+            </div>
+          )
+        })}
+      </div>
+      {msg && <p className="mt-2 text-sm">{msg}</p>}
+    </Section>
   )
 }
 

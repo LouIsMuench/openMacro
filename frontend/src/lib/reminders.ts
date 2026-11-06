@@ -1,0 +1,60 @@
+import { addDays, daysBetween } from './dates'
+import type { ISODate } from './types'
+
+/**
+ * Reminders (Android app only – a browser PWA can't fire reliable notifications without a push server).
+ * Pure part: which notifications to schedule for the user's choices. `store/reminders.ts` hands the result
+ * to @capacitor/local-notifications.
+ */
+
+export interface ReminderSettings {
+  /** "HH:MM", or null = off. */
+  weighIn: string | null
+  log: string | null
+  /** Morning of the check-in day. */
+  checkIn: string | null
+}
+
+export const DEFAULT_REMINDERS: ReminderSettings = { weighIn: null, log: null, checkIn: null }
+export const SUGGESTED_TIMES = { weighIn: '07:30', log: '20:30', checkIn: '09:00' } as const
+
+/** Stable notification ids, so rescheduling replaces instead of duplicating. */
+export const REMINDER_IDS = { weighIn: 101, log: 102, checkIn: 103 } as const
+
+export interface PlannedReminder {
+  id: number
+  title: string
+  body: string
+  hour: number
+  minute: number
+  /** Weekly on this weekday (1 = Sunday … 7 = Saturday, as the plugin expects); absent = daily. */
+  weekday?: number
+}
+
+const parseTime = (t: string | null): { hour: number; minute: number } | null => {
+  const m = t?.match(/^(\d{1,2}):(\d{2})$/)
+  if (!m) return null
+  const hour = Number(m[1]), minute = Number(m[2])
+  return hour < 24 && minute < 60 ? { hour, minute } : null
+}
+
+/** Weekday (plugin numbering, 1 = Sunday) of an ISO date. */
+export const pluginWeekday = (date: ISODate): number => new Date(`${date}T12:00:00Z`).getUTCDay() + 1
+
+/** Date of the next weekly check-in on or after `today` (check-ins every 7 days from `lastCheckIn`). */
+export function nextCheckInDate(lastCheckIn: ISODate | null | undefined, today: ISODate, interval = 7): ISODate {
+  if (!lastCheckIn) return today
+  const since = daysBetween(lastCheckIn, today)
+  return since <= interval ? addDays(lastCheckIn, interval) : addDays(today, (interval - (since % interval)) % interval)
+}
+
+export function planReminders(r: ReminderSettings, checkInDay: ISODate): PlannedReminder[] {
+  const out: PlannedReminder[] = []
+  const w = parseTime(r.weighIn)
+  if (w) out.push({ id: REMINDER_IDS.weighIn, title: 'Morning weigh-in', body: 'Step on the scale before breakfast – it keeps your trend weight accurate.', ...w })
+  const l = parseTime(r.log)
+  if (l) out.push({ id: REMINDER_IDS.log, title: 'Log your day', body: 'Anything left to log today? Complete days make your expenditure more accurate.', ...l })
+  const c = parseTime(r.checkIn)
+  if (c) out.push({ id: REMINDER_IDS.checkIn, title: 'Weekly check-in', body: 'Your check-in is due – see your updated targets.', ...c, weekday: pluginWeekday(checkInDay) })
+  return out
+}

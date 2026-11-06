@@ -8,6 +8,7 @@ import { countLayers, installBackButton } from './store/backButton'
 import { bootApp } from './store/boot'
 import { installErrorLog } from './store/errorLog'
 import { installHealthSync } from './store/health'
+import { installReminders } from './store/reminders'
 import { useStore, whenHydrated } from './store/useStore'
 import { useUI } from './store/useUI'
 
@@ -18,7 +19,7 @@ installBackButton(useUI)
 void installNativeBackButton(() => countLayers(useUI.getState()) > 0)
 if (isNative()) document.documentElement.classList.add('native')
 // Health Connect import at start and on every return to the app (no-op in the browser / when off).
-void whenHydrated(useStore).then(() => installHealthSync())
+void whenHydrated(useStore).then(() => { installHealthSync(); installReminders() })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

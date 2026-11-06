@@ -3,6 +3,7 @@ import { computeCoachedTargets, initialExpenditure, type ActivityLevel, type Mac
 import { dateRange } from './dates'
 import { computeExpenditure, type ExpenditureParams } from './expenditure'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, SavedMeal } from './types'
+import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
 
 /**
@@ -46,6 +47,8 @@ export interface Settings {
   /** Device-local: Health Connect import on (Android app) and the last import. */
   healthEnabled?: boolean
   healthLastSyncAt?: number
+  /** Device-local: reminder times (Android app). */
+  reminders?: ReminderSettings
 }
 
 /** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
@@ -102,7 +105,7 @@ export interface AppData {
 }
 
 /** Device-local settings that must never travel to the sync server. */
-export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt', 'healthEnabled', 'healthLastSyncAt'] as const satisfies readonly (keyof Settings)[]
+export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt', 'healthEnabled', 'healthLastSyncAt', 'reminders'] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
   syncMode: 'local',
