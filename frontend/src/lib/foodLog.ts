@@ -1,9 +1,9 @@
-import { locale } from '../i18n'
 import { mergeRefreshedFood } from './foodEdits'
 import { isPartialDay } from './cleaning'
 import type { AppData } from './appState'
 import { emptyDay } from './appState'
 import type { FoodItem, FoodLogEntry, ISODate, Nutrients, Portion } from './types'
+import { locale, t } from '../i18n'
 
 /** Pure food-log operations. Every mutation re-derives the affected days' calorie/macro totals. */
 
@@ -81,7 +81,7 @@ export const GRAMS: Portion = { label: 'g', grams: 1 }
 /** Display label for a unit ("serving" / "portion" / German "Portion" → "serving"). */
 export function portionLabel(label: string): string {
   const l = label.trim()
-  return /^(serving|portion)$/i.test(l) ? 'serving' : l
+  return /^(serving|portion)$/i.test(l) ? t('serving') : l
 }
 
 /** Units a food can be logged in: grams first, then its own portions (deduplicated by label). */

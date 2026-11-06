@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { kcalFromMacros } from '../../lib/foodLog'
 import { parseNum } from '../../lib/format'
+import { t } from '../../i18n'
 
 export interface QuickAddValues { name: string; calories: number; protein: number; carbs: number; fat: number }
 
@@ -35,19 +36,19 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
       }}
     >
       <div className="grid grid-cols-3 gap-2">
-        {macro('Protein', p, setP, 'text-protein')}
-        {macro('Carbs', c, setC, 'text-carbs')}
-        {macro('Fat', f, setF, 'text-fat')}
+        {macro(t('Protein'), p, setP, 'text-protein')}
+        {macro(t('Carbs'), c, setC, 'text-carbs')}
+        {macro(t('Fat'), f, setF, 'text-fat')}
       </div>
       <label className="block">
         <span className="mb-1 flex items-center justify-between text-xs text-muted">
-          <span>Calories (kcal)</span>
+          <span>{t('Calories (kcal)')}</span>
           {kcalOverride != null ? (
             <button type="button" className="text-accent" onClick={() => setKcalOverride(null)}>
-              ↺ from macros ({computed})
+              {t('↺ from macros ({n})', { n: computed })}
             </button>
           ) : (
-            <span>= 4·P + 4·C + 9·F</span>
+            <span>{t('= 4·P + 4·C + 9·F')}</span>
           )}
         </span>
         <input
@@ -55,12 +56,12 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
           inputMode="numeric"
           value={kcalOverride ?? String(computed)}
           onChange={(e) => setKcalOverride(e.target.value)}
-          aria-label="Calories"
+          aria-label={t('Calories')}
         />
       </label>
-      <input className="field" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+      <input className="field" placeholder={t('Name (optional)')} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn btn-primary w-full" type="submit" disabled={!valid}>
-        Log {Math.round(calories)} kcal
+        {t('Log {n} kcal', { n: Math.round(calories) })}
       </button>
     </form>
   )

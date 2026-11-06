@@ -4,6 +4,7 @@ import { fmt0, fmt1, parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import type { PlateItem } from '../../store/useUI'
 import { IconTrash } from '../icons'
+import { t, tn } from '../../i18n'
 
 export const plateGrams = (i: PlateItem) => (parseNum(i.amount) ?? 0) * i.portion.grams
 
@@ -21,10 +22,10 @@ export function AmountInput({ food, amount, portion, onChange, label }: {
   const options = portionsFor(food)
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <input className="field !w-16 shrink-0 !px-2 !py-1.5 text-right tabular-nums" inputMode="decimal" value={amount} aria-label={`Amount ${label}`}
+      <input className="field !w-16 shrink-0 !px-2 !py-1.5 text-right tabular-nums" inputMode="decimal" value={amount} aria-label={t('Amount {name}', { name: label })}
         onChange={(e) => onChange(e.target.value, portion)} />
       {options.length > 1 ? (
-        <select className="min-w-0 max-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-1.5 py-1.5 text-xs" value={portion.label} aria-label={`Unit ${label}`}
+        <select className="min-w-0 max-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-1.5 py-1.5 text-xs" value={portion.label} aria-label={t('Unit {name}', { name: label })}
           onChange={(e) => {
             const next = options.find((o) => o.label === e.target.value)!
             // Keep the same total weight when switching units, rounded to a sensible amount.
@@ -54,7 +55,7 @@ export function Plate({ items, onChange, onLog, onSaveMeal }: {
   const [expanded, setExpanded] = useState(false)
   const [mealName, setMealName] = useState<string | null>(null)
   if (!items.length) return null
-  const t = plateNutrients(items)
+  const sum = plateNutrients(items)
 
   return (
     <div className="bg-surface-2/60">
@@ -65,16 +66,16 @@ export function Plate({ items, onChange, onLog, onSaveMeal }: {
               <span className="min-w-0 flex-1 truncate text-sm">{it.food.name}</span>
               <AmountInput food={it.food} amount={it.amount} portion={it.portion} label={it.food.name}
                 onChange={(amount, portion) => onChange(items.map((x) => (x.key === it.key ? { ...x, amount, portion } : x)))} />
-              <button className="p-1 text-muted" onClick={() => onChange(items.filter((x) => x.key !== it.key))} aria-label="Remove from plate">
+              <button className="p-1 text-muted" onClick={() => onChange(items.filter((x) => x.key !== it.key))} aria-label={t('Remove from plate')}>
                 <IconTrash width={16} height={16} />
               </button>
             </li>
           ))}
           <li className="flex justify-end gap-4">
             {onSaveMeal && mealName == null && (
-              <button className="px-1 py-1 text-xs underline underline-offset-4" onClick={() => setMealName('')}>Save as meal</button>
+              <button className="px-1 py-1 text-xs underline underline-offset-4" onClick={() => setMealName('')}>{t('Save as meal')}</button>
             )}
-            <button className="px-1 py-1 text-xs text-muted underline underline-offset-4" onClick={() => onChange([])}>Clear plate</button>
+            <button className="px-1 py-1 text-xs text-muted underline underline-offset-4" onClick={() => onChange([])}>{t('Clear plate')}</button>
           </li>
           {onSaveMeal && mealName != null && (
             <li>
@@ -84,9 +85,9 @@ export function Plate({ items, onChange, onLog, onSaveMeal }: {
                 onSaveMeal(mealName.trim())
                 setMealName(null)
               }}>
-                <input className="field !py-1.5 text-sm" placeholder="Meal name, e.g. Breakfast" value={mealName} aria-label="Meal name"
+                <input className="field !py-1.5 text-sm" placeholder={t('Meal name, e.g. Breakfast')} value={mealName} aria-label={t('Meal name')}
                   onChange={(e) => setMealName(e.target.value)} autoFocus />
-                <button type="submit" className="btn !py-1.5 text-sm" disabled={!mealName.trim()}>Save</button>
+                <button type="submit" className="btn !py-1.5 text-sm" disabled={!mealName.trim()}>{t('Save')}</button>
               </form>
             </li>
           )}
@@ -94,14 +95,14 @@ export function Plate({ items, onChange, onLog, onSaveMeal }: {
       )}
       <div className="flex items-center gap-3 px-4 py-3">
         <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
-          <div className="text-sm font-medium">Plate · {items.length} {items.length === 1 ? 'food' : 'foods'} {expanded ? '▾' : '▴'}</div>
+          <div className="text-sm font-medium">{t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })} {expanded ? '▾' : '▴'}</div>
           <div className="text-xs tabular-nums text-muted">
-            {fmt0(t.calories)} kcal · <span className="text-protein">{fmt0(t.protein)}P</span> <span className="text-carbs">{fmt0(t.carbs)}C</span>{' '}
-            <span className="text-fat">{fmt0(t.fat)}F</span>
+            {fmt0(sum.calories)} kcal · <span className="text-protein">{fmt0(sum.protein)}{t('P')}</span> <span className="text-carbs">{fmt0(sum.carbs)}{t('C')}</span>{' '}
+            <span className="text-fat">{fmt0(sum.fat)}{t('F')}</span>
           </div>
         </button>
         <button className="btn btn-primary" onClick={onLog} disabled={items.some((i) => !(plateGrams(i) > 0))}>
-          Log
+          {t('Log')}
         </button>
       </div>
     </div>
