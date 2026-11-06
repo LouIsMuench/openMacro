@@ -1,6 +1,7 @@
 import { get, set } from 'idb-keyval'
 import { createSyncer, isServerMode, type Syncer } from '../lib/api'
 import type { AppData } from '../lib/appState'
+import { packJson, unpackJson, type Packed } from '../lib/packJson'
 import { runAutoBackup } from './autoBackup'
 import { requestPersistentStorage } from './storage'
 import { DEV_SEED_URL, selectData, useStore, whenHydrated, type AppStore } from './useStore'
@@ -9,19 +10,21 @@ import { useUI } from './useUI'
 let activeSyncer: Syncer | null = null
 export const SYNC_BASE_KEY = 'openmacro_sync_base'
 
-/** Device-local copy of the last synced state; failures (no IndexedDB) just mean "no base". */
+/** Device-local copy of the last synced state (gzip, B1); failures (no IndexedDB) just mean "no base". */
 const idbSyncBase = {
   async get(): Promise<AppData | null> {
     try {
-      return (await get<AppData>(SYNC_BASE_KEY)) ?? null
+      return await unpackJson(await get<Packed<AppData>>(SYNC_BASE_KEY))
     } catch {
       return null
     }
   },
   async set(d: AppData) {
     try {
-      await set(SYNC_BASE_KEY, d)
-    } catch { /* ignore */ }
+      await set(SYNC_BASE_KEY, await packJson(d))
+    } catch {
+      /* ignore */
+    }
   },
 }
 
@@ -79,9 +82,11 @@ export async function bootApp({
       ui.getState().setSync(s)
       // Merged with another device: say so, and say when both had changed the same items.
       if (s.state === 'synced' && s.merged) {
-        ui.getState().showToast(s.conflicts
-          ? `Synced with another device · ${s.conflicts} ${s.conflicts === 1 ? 'item was' : 'items were'} changed on both, the newer version was kept`
-          : 'Synced changes from another device')
+        ui.getState().showToast(
+          s.conflicts
+            ? `Synced with another device · ${s.conflicts} ${s.conflicts === 1 ? 'item was' : 'items were'} changed on both, the newer version was kept`
+            : 'Synced changes from another device',
+        )
       }
     },
     fetchImpl,
