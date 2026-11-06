@@ -7,13 +7,14 @@ import { useStore } from './useStore'
  * Local notifications (Android app): weigh-in in the morning, logging in the evening, check-in day.
  * Inexact alarms on purpose – no "exact alarm" permission, a few minutes' delay doesn't matter.
  */
-const plugin = async () => (await import('@capacitor/local-notifications')).LocalNotifications
+// Module, not the plugin object (a plugin returned from an async function is treated as a thenable).
+const plugin = () => import('@capacitor/local-notifications')
 
 export const remindersOf = (s: { settings: { reminders?: ReminderSettings } }) => s.settings.reminders ?? DEFAULT_REMINDERS
 
 /** Asks for the notification permission (Android 13+) when needed. */
 export async function ensureNotificationPermission(): Promise<boolean> {
-  const LN = await plugin()
+  const { LocalNotifications: LN } = await plugin()
   let p = await LN.checkPermissions()
   if (p.display === 'prompt' || p.display === 'prompt-with-rationale') p = await LN.requestPermissions()
   return p.display === 'granted'
@@ -22,7 +23,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
 /** Replaces all openMacro reminders with the current choices. */
 export async function applyReminders(): Promise<void> {
   if (!isNative()) return
-  const LN = await plugin()
+  const { LocalNotifications: LN } = await plugin()
   const { settings, targets } = useStore.getState()
   const planned = planReminders(remindersOf({ settings }), nextCheckInDate(targets?.setOn, todayISO()))
   await LN.cancel({ notifications: Object.values(REMINDER_IDS).map((id) => ({ id })) })

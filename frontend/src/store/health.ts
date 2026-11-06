@@ -14,12 +14,14 @@ const READ = ['steps', 'weight', 'bodyFat'] as const
 const FIRST_IMPORT_DAYS = 365
 const REGULAR_DAYS = 30
 
-const plugin = async () => (await import('@capgo/capacitor-health')).Health
+// Returns the module, not the plugin object: a Capacitor plugin returned from an async function is treated as a
+// thenable, and its missing .then() rejects ("Health.then() is not implemented on android").
+const plugin = () => import('@capgo/capacitor-health')
 
 export async function healthAvailability(): Promise<{ available: boolean; reason?: string }> {
   if (!isNative()) return { available: false, reason: t('Health Connect is only available in the Android app.') }
   try {
-    return await (await plugin()).isAvailable()
+    return await (await plugin()).Health.isAvailable()
   } catch (e) {
     return { available: false, reason: e instanceof Error ? e.message : String(e) }
   }
@@ -27,7 +29,7 @@ export async function healthAvailability(): Promise<{ available: boolean; reason
 
 /** Asks for read access (Health Connect's own permission sheet) and runs the first import. */
 export async function connectHealth(): Promise<{ granted: string[]; changes?: HealthChanges | null }> {
-  const Health = await plugin()
+  const { Health } = await plugin()
   const status = await Health.requestAuthorization({ read: [...READ], requestHistoryAccess: true })
   const granted = status.readAuthorized.filter((t) => (READ as readonly string[]).includes(t))
   if (!granted.length) return { granted }
@@ -44,7 +46,7 @@ export function disconnectHealth() {
 export async function syncHealth({ days = REGULAR_DAYS } = {}): Promise<HealthChanges | null> {
   const { settings, initialized } = useStore.getState()
   if (!isNative() || !settings.healthEnabled || !initialized) return null
-  const Health = await plugin()
+  const { Health } = await plugin()
   const today = todayISO()
   const startDate = new Date(`${addDays(today, -days)}T00:00:00`).toISOString()
   const endDate = new Date().toISOString()
