@@ -10,6 +10,7 @@ import { useDayTargets, useDayTotals } from '../store/selectors'
 import { logUsualMeal, mealTitle, useUsualMeal } from '../store/usualMeal'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
+import { useCurrentHour } from '../store/clock'
 import { IconCalendar, IconPlus, IconScale } from './icons'
 import { RollingNumber } from './RollingNumber'
 
@@ -86,7 +87,7 @@ export function NextActions() {
   const today = todayISO()
   const days = useStore((s) => s.days)
   const stored = useStore((s) => s.targets)
-  const now = new Date().getHours()
+  const now = useCurrentHour()
   const meal = useUsualMeal(
     today,
     [now, now + 1, now + 2].filter((h) => h <= 23),

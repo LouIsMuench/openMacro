@@ -69,6 +69,7 @@ describe('usual meal at an hour', () => {
     expect(m.copyIds).toEqual(['y1', 'y2'])
     expect(m.names).toEqual(['Oats', 'Milk'])
     expect(m.days).toBe(4)
+    expect(m.window).toBe(7)
     expect(m.alternatives.map((s) => s.food.id)).toEqual(['pasta'])
   })
 
@@ -78,8 +79,20 @@ describe('usual meal at an hour', () => {
     const m = usualMealAt(logs, catalog, '2026-11-06', 7)!
     expect(m.source).toBe('foods')
     expect(m.foods[0]).toMatchObject({ qty: 70 })
+    expect([m.days, m.window]).toEqual([2, 28]) // counted over the suggestion window, and says so
     expect(m.totals.calories).toBe(70)
     expect(usualMealAt([...logs, at(pasta, '2026-11-06', '07:30')], catalog, '2026-11-06', 7)).toBeNull()
     expect(usualMealAt([at(oats, '2026-11-04', '07:00')], catalog, '2026-11-06', 7)).toBeNull() // once is no habit
+  })
+})
+
+describe('usual meal alternatives', () => {
+  it('skip foods already in the meal, also for imported entries without a food id', async () => {
+    const { usualMealAt } = await import('./suggestions')
+    const imported = (date: string, id: string) => ({ ...at(oats, date, '08:00', 80, GRAMS, id), foodId: undefined })
+    const logs = [imported('2026-11-05', 'i1'), imported('2026-11-04', 'i2'), at(pasta, '2026-11-03', '08:00')]
+    const m = usualMealAt(logs, catalog, '2026-11-06', 8)!
+    expect(m.source).toBe('yesterday')
+    expect(m.alternatives.map((s) => s.food.id)).toEqual(['pasta'])
   })
 })

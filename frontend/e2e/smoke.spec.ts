@@ -967,6 +967,17 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await dlg.getByRole('button', { name: 'More', exact: true }).click()
   await expect(amount).toHaveValue(String(before + 10))
   await expect(dlg.getByRole('button', { name: `Log ${before + 10} g at 18:00` })).toBeVisible()
+  // Activation without a pointer (keyboard, TalkBack, switch access) steps once too
+  await dlg.getByRole('button', { name: 'More', exact: true }).press('Enter')
+  await expect(amount).toHaveValue(String(before + 20))
+  // With something on the plate, the button says that the plate is logged too
+  await dlg.getByRole('button', { name: 'Add to Plate' }).click()
+  await dlg.locator('input[type=search]').fill('milch')
+  await dlg
+    .getByRole('button', { name: /^Milch/ })
+    .first()
+    .click()
+  await expect(dlg.getByRole('button', { name: 'Log 2 foods at 18:00' })).toBeVisible()
   await closeSheet(page)
 
   // Weight sheet: + starts at the last weigh-in, with the trend afterwards
@@ -986,6 +997,13 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   const yesterday = new Date(now.getTime() - 86_400_000)
   const iso = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
   await page.locator(`[data-date="${iso}"]`).click()
+  // Paste onto a folded run: it lands in the run's first hour
+  await page.getByRole('button', { name: 'Hour menu 08:00' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Copy hour' }).click()
+  const gap = page.locator('[data-hour="9"]')
+  await gap.getByRole('button', { name: 'Paste' }).click()
+  await expect(page.locator('[data-hour="9"]').getByText('Haferflocken')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
   await page.getByRole('button', { name: /^09:00 to 11:00, empty/ }).click()
   await expect(page.getByLabel('Log food at 10:00')).toBeVisible()
 })

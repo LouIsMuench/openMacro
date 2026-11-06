@@ -27,3 +27,16 @@ describe('up next on the dashboard', () => {
     expect(nextActions({ days: old, today: '2026-11-06', meal: null, checkInDaysLeft: 0 })).toEqual([{ kind: 'checkin', daysLeft: 0, logged: 0 }])
   })
 })
+
+describe('last weigh-in', () => {
+  it('finds the latest weigh-in before the date within the window', async () => {
+    const { lastWeighIn } = await import('./nextActions')
+    const days = {
+      '2026-11-01': day('2026-11-01', { scaleWeight: 87 }),
+      '2026-11-04': day('2026-11-04', { scaleWeight: 86 }),
+      '2026-11-06': day('2026-11-06', { scaleWeight: 85 }),
+    }
+    expect(lastWeighIn(days, '2026-11-06', 14)).toEqual({ date: '2026-11-04', kg: 86 }) // the day itself does not count
+    expect(lastWeighIn(days, '2026-11-06', 1)).toBeNull()
+  })
+})

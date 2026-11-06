@@ -26,7 +26,8 @@ export function logUsualMeal(meal: UsualMeal, date: ISODate) {
   const time = hourToTime(meal.hour)
   const { copyFoodLogs, addFoodLogs } = useStore.getState()
   undoable(t('Logged at {time}', { time }), () => {
-    if (meal.source === 'yesterday') copyFoodLogs(meal.copyIds, date, time)
+    // Same hour as yesterday: keep each entry's own time (08:05, 08:40 …).
+    if (meal.source === 'yesterday') copyFoodLogs(meal.copyIds, date)
     else addFoodLogs(meal.foods.map((f) => entryFromFood(f.food, f.qty, date, time, newId(), f.portion)))
   })
 }

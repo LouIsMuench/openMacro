@@ -1067,4 +1067,9 @@ export const de = {
   empty: 'leer',
   'Show all hours': 'Alle Stunden zeigen',
   'Fold empty hours': 'Leere Stunden zusammenfassen',
+
+  // ---- review fixes
+  'Log {n} food at {time}': '{n} Lebensmittel um {time} eintragen',
+  'Log {n} foods at {time}': '{n} Lebensmittel um {time} eintragen',
+  '{n}× in {d} days': '{n}× in {d} Tagen',
 } as const satisfies Record<string, string>

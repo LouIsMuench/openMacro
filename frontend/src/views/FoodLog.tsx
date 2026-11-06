@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { collapseEmptyHours, type TimelineRow } from '../lib/timeline'
+import { useCurrentHour } from '../store/clock'
+
+const NO_HOURS: number[] = []
 import { logSuggestion, logUsualMeal, mealTitle, useUsualMeal } from '../store/usualMeal'
 import { RollingNumber } from '../components/RollingNumber'
 import {
@@ -342,7 +345,7 @@ function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
           <div className="truncate text-[16px] font-semibold">{mealTitle(meal)}</div>
           <div className="truncate text-[13px] text-muted tabular-nums">
             {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')} ·{' '}
-            {t('{n}× in 7 days', { n: meal.days })}
+            {t('{n}× in {d} days', { n: meal.days, d: meal.window })}
           </div>
         </div>
         <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => logUsualMeal(meal, date)}>
@@ -398,9 +401,9 @@ export function FoodLog() {
   // Runs of empty hours fold into one row: past hours only (today: before now; future days: none).
   const showAll = useStore((s) => !!s.settings.showAllHours)
   const [opened, setOpened] = useState<{ date: ISODate; hours: number[] }>({ date, hours: [] })
-  const nowHour = new Date().getHours()
+  const nowHour = useCurrentHour()
   const foldBefore = date < today ? 24 : date === today ? nowHour : 0
-  const openHours = opened.date === date ? opened.hours : []
+  const openHours = opened.date === date ? opened.hours : NO_HOURS
   const rows: TimelineRow[] = useMemo(
     () =>
       showAll

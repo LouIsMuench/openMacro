@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts } from '../../lib/foodLog'
+import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
 import { useStore } from '../../store/useStore'
 import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
@@ -9,7 +9,7 @@ import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { IconBack, IconPencil, IconRuler } from '../icons'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
-import { t } from '../../i18n'
+import { t, tn } from '../../i18n'
 import { ExpressionResult, OperatorKeys, resolveExpression } from './OperatorKeys'
 
 /** One macro of "Your day afterwards": eaten so far (solid) and this food (lighter), neutral above the target. */
@@ -38,10 +38,14 @@ function DayAfterBar({ label, row, color, format, unit }: { label: string; row: 
   )
 }
 
-/** − / + that repeats while held (faster after a moment). */
+/**
+ * − / + that repeats while held (faster after a moment). A press steps on pointer-down; the click that follows is
+ * swallowed. Clicks without a pointer-down (TalkBack double-tap, switch access, Enter/Space) step once.
+ */
 function StepButton({ label, onStep, children }: { label: string; onStep(times: number): void; children: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const count = useRef(0)
+  const pressed = useRef(false)
   const stop = () => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
@@ -54,6 +58,7 @@ function StepButton({ label, onStep, children }: { label: string; onStep(times: 
   )
   const start = (e: ReactPointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
+    pressed.current = true
     count.current = 0
     onStep(1)
     const tick = () => {
@@ -72,11 +77,9 @@ function StepButton({ label, onStep, children }: { label: string; onStep(times: 
       onPointerUp={stop}
       onPointerLeave={stop}
       onPointerCancel={stop}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onStep(1)
-        }
+      onClick={() => {
+        if (pressed.current) pressed.current = false
+        else onStep(1)
       }}
     >
       {children}
@@ -129,6 +132,7 @@ export function FoodDetail({
   onBack,
   onAdd,
   onLog,
+  plate,
 }: {
   food: FoodItem
   initial: { amount: number; portion: Portion }
@@ -136,6 +140,8 @@ export function FoodDetail({
   onBack(): void
   onAdd(amount: number, portion: Portion): void
   onLog(amount: number, portion: Portion): void
+  /** What is already on the plate: logged together with this food, so it counts for "Your day afterwards". */
+  plate?: { count: number; totals: MacroTotals }
 }) {
   const selectedDate = useUI((s) => s.selectedDate)
   const hour = useUI((s) => s.drawerHour)
@@ -160,16 +166,26 @@ export function FoodDetail({
     })
   // "As last time": the most recent amount of this food (only when it differs from what is shown).
   const lastTime = useMemo(() => {
+    const known = portionsFor(food)
     let best: (typeof foodLogs)[number] | null = null
     for (const e of foodLogs) {
       if (e.foodId !== food.id && e.foodName !== food.name) continue
       if (!best || e.date > best.date || (e.date === best.date && (e.time ?? '') > (best.time ?? ''))) best = e
     }
     if (!best?.servingQty) return null
-    const p = units.find((u) => u.label === (best.servingSize ?? 'g'))
+    const p = known.find((u) => u.label === (best.servingSize ?? 'g'))
     return p ? { qty: best.servingQty, portion: p } : null
-  }, [foodLogs, food.id, food.name, units])
-  const after = targets ? dayAfter(eaten, core, targets) : null
+  }, [foodLogs, food])
+  // The plate is logged with this food, so it belongs to the day afterwards.
+  const withPlate = plate?.count
+    ? {
+        calories: eaten.calories + plate.totals.calories,
+        protein: eaten.protein + plate.totals.protein,
+        fat: eaten.fat + plate.totals.fat,
+        carbs: eaten.carbs + plate.totals.carbs,
+      }
+    : eaten
+  const after = targets ? dayAfter(withPlate, core, targets) : null
   const [panel, setPanel] = useState<'unit' | 'nutrition' | null>(null)
   // Own units for every food; nutrition corrections where there is no full editor (Open Food Facts, imports).
   const all: FoodAction[] = [
@@ -325,7 +341,11 @@ export function FoodDetail({
             {t('Add to Plate')}
           </button>
           <button className="btn btn-primary !rounded-xl !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>
-            {hour == null || !valid ? t('Log') : t('Log {amount} at {time}', { amount: `${fmt1(qty)} ${unitText(portion.label)}`, time: hourToTime(hour) })}
+            {hour == null || !valid
+              ? t('Log')
+              : plate?.count
+                ? tn(plate.count + 1, 'Log {n} food at {time}', 'Log {n} foods at {time}', { time: hourToTime(hour) })
+                : t('Log {amount} at {time}', { amount: `${fmt1(qty)} ${unitText(portion.label)}`, time: hourToTime(hour) })}
           </button>
         </div>
       </div>

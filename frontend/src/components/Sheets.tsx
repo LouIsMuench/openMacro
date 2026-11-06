@@ -6,9 +6,10 @@ import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
 import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed } from '../lib/format'
 import { previewTrend } from '../lib/preview'
+import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
 import { undoable } from '../store/undo'
-import { newId, selectData, useStore } from '../store/useStore'
+import { newId, useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import {
   IconBarcode,
@@ -107,14 +108,7 @@ export function WeightSheet() {
   const [fat, setFat] = useState('')
   const days = useStore((s) => s.days)
   // The last weigh-in before this day: a suggestion (placeholder), never copied in by itself.
-  const last = useMemo(() => {
-    for (let i = 1; i <= 60; i++) {
-      const d = addDays(date, -i)
-      const kg = days[d]?.scaleWeight
-      if (kg != null) return { date: d, kg }
-    }
-    return null
-  }, [days, date])
+  const last = useMemo(() => lastWeighIn(days, date, 60), [days, date])
   const typed = parseNum(w)
   const kgNow = typed != null && typed > 20 ? typed : null
   const nudge = (delta: number) => {
@@ -122,11 +116,14 @@ export function WeightSheet() {
     if (base == null) return
     setW(kg1(Math.round((base + delta) * 10) / 10))
   }
+  const startDate = useStore((s) => s.startDate)
+  const initialTrendWeight = useStore((s) => s.initialTrendWeight)
+  // Recomputed when the data changes too (e.g. a Health Connect sync while the sheet is open).
   const preview = useMemo(() => {
     if (kgNow == null) return null
-    const { before, after } = previewTrend(selectData(useStore.getState()), date, kgNow, todayISO())
+    const { before, after } = previewTrend({ days, startDate, initialTrendWeight }, date, kgNow, todayISO())
     return after == null ? null : { after, change: before == null ? null : after - before }
-  }, [kgNow, date])
+  }, [kgNow, date, days, startDate, initialTrendWeight])
 
   useEffect(() => {
     if (!open) return

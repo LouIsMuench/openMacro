@@ -12,6 +12,9 @@ export interface Suggestion {
   score: number
 }
 
+/** History window of the suggestions (days before the date). */
+export const SUGGEST_DAYS = 28
+
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').trim()
 
 /**
@@ -24,7 +27,7 @@ export function suggestFoods(
   catalog: FoodItem[],
   hour: number,
   date: ISODate,
-  { days = 28, window = 1, limit = 6, exclude = new Set<string>() }: { days?: number; window?: number; limit?: number; exclude?: Set<string> } = {},
+  { days = SUGGEST_DAYS, window = 1, limit = 6, exclude = new Set<string>() }: { days?: number; window?: number; limit?: number; exclude?: Set<string> } = {},
 ): Suggestion[] {
   const from = addDays(date, -days)
   const byId = new Map(catalog.map((f) => [f.id, f]))
@@ -79,8 +82,9 @@ export interface UsualMeal {
   /** Foods with their usual amount (source 'foods'). */
   foods: Suggestion[]
   totals: MacroTotals
-  /** Days in the last week with something at this hour. */
+  /** On how many of the last `window` days this happened at this hour. */
   days: number
+  window: number
   /** Further single-food suggestions, for one-tap alternatives. */
   alternatives: Suggestion[]
 }
@@ -99,7 +103,9 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
   const suggestions = suggestFoods(logs, catalog, hour, date, { window: 0, limit: 4 })
   if (yesterday.length && week.size >= 2) {
     const names = [...new Set(yesterday.map((e) => e.foodName))]
+    // Imported entries have no food id: compare names as well.
     const ids = new Set(yesterday.map((e) => e.foodId).filter(Boolean))
+    const inMeal = new Set(names.map(norm))
     return {
       hour,
       source: 'yesterday',
@@ -108,7 +114,8 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
       foods: [],
       totals: sumNutrients(yesterday),
       days: week.size,
-      alternatives: suggestions.filter((s) => !ids.has(s.food.id)).slice(0, 2),
+      window: 7,
+      alternatives: suggestions.filter((s) => !ids.has(s.food.id) && !inMeal.has(norm(s.food.name))).slice(0, 2),
     }
   }
   const top = suggestions[0]
@@ -122,6 +129,7 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
     foods: [top],
     totals: sumNutrients([entry]),
     days: top.days,
+    window: SUGGEST_DAYS,
     alternatives: suggestions.slice(1, 3),
   }
 }

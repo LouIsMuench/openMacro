@@ -3,6 +3,16 @@ import { addDays } from './dates'
 import type { UsualMeal } from './suggestions'
 import type { DayLog, ISODate } from './types'
 
+/** The last weigh-in before `date`, looking back at most `maxDays` days. */
+export function lastWeighIn(days: Record<ISODate, DayLog>, date: ISODate, maxDays: number): { date: ISODate; kg: number } | null {
+  for (let i = 1; i <= maxDays; i++) {
+    const d = addDays(date, -i)
+    const kg = days[d]?.scaleWeight
+    if (kg != null) return { date: d, kg }
+  }
+  return null
+}
+
 /** One line of the dashboard's "Up next". */
 export type NextAction =
   | { kind: 'weigh'; last: { date: ISODate; kg: number } | null }
@@ -28,12 +38,7 @@ export function nextActions({
 }): NextAction[] {
   const out: NextAction[] = []
   if (days[today]?.scaleWeight == null) {
-    let last: { date: ISODate; kg: number } | null = null
-    for (let i = 1; i <= 14 && !last; i++) {
-      const d = addDays(today, -i)
-      const kg = days[d]?.scaleWeight
-      if (kg != null) last = { date: d, kg }
-    }
+    const last = lastWeighIn(days, today, 14)
     if (last) out.push({ kind: 'weigh', last })
   }
   if (meal) out.push({ kind: 'meal', meal })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { defaultAmount, entryFromFood, hourToTime, quickAddEntry } from '../lib/foodLog'
+import { defaultAmount, entryFromFood, foodAtGrams, hourToTime, quickAddEntry, sumNutrients } from '../lib/foodLog'
 import { mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, formatDayLabel, parseNum, roundE } from '../lib/format'
@@ -62,6 +62,7 @@ export function FoodDrawer() {
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
   const dayTotals = useDayTotals(date)
+  const plateTotals = useMemo(() => sumNutrients(plate.map((i) => foodAtGrams(i.food, (parseNum(i.amount) ?? 0) * i.portion.grams).core)), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
   const onPlate = useMemo(() => new Set(plate.map((p) => p.food.id)), [plate])
@@ -211,6 +212,7 @@ export function FoodDrawer() {
             showToast(t('{name} added to plate', { name: detail.name }))
           }}
           onLog={(amount, portion) => logPlate([{ key: newId(), food: detail, amount: String(amount), portion }])}
+          plate={{ count: plate.length, totals: plateTotals }}
         />
       )}
 
