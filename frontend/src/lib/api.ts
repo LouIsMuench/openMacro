@@ -1,6 +1,7 @@
 import { toPortable, type AppData, type Settings } from './appState'
 import { migrateAppData, SchemaError } from './migrations'
 import { mergeStates } from './syncMerge'
+import { t } from '../i18n'
 
 /**
  * Dual-mode persistence.
@@ -108,9 +109,9 @@ export async function checkServer(c: Pick<SyncConfig, 'serverUrl' | 'syncToken'>
   const base = stateEndpoint(cfg).replace(/\/state$/, '')
   try {
     const health = await fetchImpl(`${base}/health`, { headers: { Accept: 'application/json' }, cache: 'no-store' })
-    if (!health.ok) return { ok: false, error: `Server unreachable (HTTP ${health.status})` }
+    if (!health.ok) return { ok: false, error: t('Server unreachable (HTTP {n})', { n: health.status }) }
     const res = await fetchImpl(stateEndpoint(cfg), { method: 'GET', headers: headers(cfg), cache: 'no-store' })
-    if (res.status === 401) return { ok: false, error: 'Token rejected (401)' }
+    if (res.status === 401) return { ok: false, error: t('Token rejected (401)') }
     if (res.status === 404) return { ok: true, hasState: false }
     if (!res.ok) return { ok: false, error: `GET /state: HTTP ${res.status}` }
     return { ok: true, hasState: true }

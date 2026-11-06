@@ -3,6 +3,7 @@ import { mergeHealthData, parseHealthCsv, type HealthChanges, type HealthInput }
 import { isNative } from '../platform'
 import { useStore } from './useStore'
 import { useUI } from './useUI'
+import { t, tn } from '../i18n'
 
 /**
  * Health Connect (Android app only): reads steps, weight and body fat — nothing is written back.
@@ -16,7 +17,7 @@ const REGULAR_DAYS = 30
 const plugin = async () => (await import('@capgo/capacitor-health')).Health
 
 export async function healthAvailability(): Promise<{ available: boolean; reason?: string }> {
-  if (!isNative()) return { available: false, reason: 'Health Connect is only available in the Android app.' }
+  if (!isNative()) return { available: false, reason: t('Health Connect is only available in the Android app.') }
   try {
     return await (await plugin()).isAvailable()
   } catch (e) {
@@ -76,10 +77,13 @@ export async function importHealthCsv(file: File): Promise<HealthChanges> {
 }
 
 export const describeChanges = (c: HealthChanges) => {
-  const n = (count: number, one: string, many: string) => count && `${count} ${count === 1 ? one : many}`
-  const parts = [n(c.weights, 'weigh-in', 'weigh-ins'), n(c.steps, 'step day', 'step days'), n(c.bodyFat, 'body-fat value', 'body-fat values')].filter(Boolean)
-  const kept = c.skippedManual ? ` · ${c.skippedManual} of your own ${c.skippedManual === 1 ? 'value' : 'values'} kept` : ''
-  return (parts.length ? `Imported ${parts.join(', ')}` : 'Already up to date') + kept
+  const parts = [
+    c.weights && tn(c.weights, '{n} weigh-in', '{n} weigh-ins'),
+    c.steps && tn(c.steps, '{n} step day', '{n} step days'),
+    c.bodyFat && tn(c.bodyFat, '{n} body-fat value', '{n} body-fat values'),
+  ].filter(Boolean)
+  const kept = c.skippedManual ? ` · ${tn(c.skippedManual, '{n} of your own values kept', '{n} of your own values kept')}` : ''
+  return (parts.length ? t('Imported {items}', { items: parts.join(', ') }) : t('Already up to date')) + kept
 }
 
 /** Start + every return to the foreground (Android app only). Quiet unless something was imported. */

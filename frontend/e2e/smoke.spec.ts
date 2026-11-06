@@ -8,7 +8,7 @@ import { back, closeSheet, expect, seed, syntheticState, tab, test } from './fix
 test('new user: onboarding and every tab', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
-  await page.getByLabel('Age').fill('30')
+  await page.getByLabel('Age', { exact: true }).fill('30')
   await page.getByLabel('Height (cm)').fill('180')
   await page.getByLabel('Weight (kg)').fill('80')
   await page.getByRole('button', { name: /Let's go/ }).click()
@@ -613,4 +613,27 @@ test('custom program: more calories on the weekend, same weekly total; diet brea
   await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')
   await page.getByTestId('diet-break').getByRole('button', { name: 'End' }).click()
   await expect(page.getByTestId('diet-break')).toHaveCount(0)
+})
+
+test.describe('German', () => {
+  test.use({ locale: 'de-DE' })
+  test('the app follows a German browser: texts, numbers and the language switch', async ({ page }) => {
+    await seed(page)
+    await expect(page.getByRole('heading', { name: 'HEUTE', exact: true })).toBeVisible()
+    await tab(page, 'Dashboard')
+    await expect(page.getByText('Ernährung der Woche')).toBeVisible()
+    await tab(page, 'Strategie')
+    await expect(page.getByRole('heading', { name: 'STRATEGIE', exact: true })).toBeVisible()
+    await tab(page, 'Mehr')
+    for (const p of ['Daten importieren', 'Backup', 'Erinnerungen', 'Speicher & Sync', 'Algorithmus', 'Gerät & Daten']) {
+      await page.getByRole('button', { name: new RegExp(`^${p}`) }).click()
+      await expect(page.locator('header h1')).toHaveText(p)
+      await page.getByRole('button', { name: 'Zurück', exact: true }).click()
+    }
+    // Switch to English and back
+    await page.getByLabel('Sprache').selectOption('en')
+    await expect(page.getByRole('heading', { name: 'MORE', exact: true })).toBeVisible()
+    await page.getByLabel('Language').selectOption('')
+    await expect(page.getByRole('heading', { name: 'MEHR', exact: true })).toBeVisible()
+  })
 })

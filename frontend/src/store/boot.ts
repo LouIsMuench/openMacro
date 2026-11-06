@@ -6,6 +6,7 @@ import { runAutoBackup } from './autoBackup'
 import { requestPersistentStorage } from './storage'
 import { DEV_SEED_URL, selectData, useStore, whenHydrated, type AppStore } from './useStore'
 import { useUI } from './useUI'
+import { t, tn } from '../i18n'
 
 let activeSyncer: Syncer | null = null
 export const SYNC_BASE_KEY = 'openmacro_sync_base'
@@ -84,8 +85,8 @@ export async function bootApp({
       if (s.state === 'synced' && s.merged) {
         ui.getState().showToast(
           s.conflicts
-            ? `Synced with another device · ${s.conflicts} ${s.conflicts === 1 ? 'item was' : 'items were'} changed on both, the newer version was kept`
-            : 'Synced changes from another device',
+            ? `${t('Synced with another device')} · ${tn(s.conflicts, '{n} item was changed on both, the newer version was kept', '{n} items were changed on both, the newer version was kept')}`
+            : t('Synced changes from another device'),
         )
       }
     },

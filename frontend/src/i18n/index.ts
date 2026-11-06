@@ -15,7 +15,7 @@ export type TKey = keyof typeof de
  * German is only partly translated (Planung.md 7.1, continued in a later phase). Until then the app runs in
  * English and the language switch is hidden; set to true once every view uses t().
  */
-export const I18N_READY = false
+export const I18N_READY = true
 
 export const LANGS: { id: Lang; label: string }[] = [
   { id: 'en', label: 'English' },

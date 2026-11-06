@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import type { BackupFolder } from '../lib/autoBackup'
+import { t } from '../i18n'
 
 /**
  * Thin platform layer: the same app runs as a PWA in the browser and as the Android app (Capacitor).
@@ -51,7 +52,7 @@ export async function shareFile(name: string, contents: string, mime = 'applicat
     const [{ Filesystem, Directory, Encoding }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
     const { uri } = await Filesystem.writeFile({ path: name, data: contents, directory: Directory.Cache, encoding: Encoding.UTF8 })
     try {
-      await Share.share({ title: name, files: [uri], dialogTitle: 'Save backup' })
+      await Share.share({ title: name, files: [uri], dialogTitle: t('Save backup') })
       return 'shared'
     } catch {
       return 'cancelled'

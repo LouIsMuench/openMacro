@@ -13,7 +13,7 @@ Aus `CLAUDE.md` und den bisherigen Entscheidungen:
 - **Adherence-neutral:** Überschreitungen nie rot, Formulierungen neutral.
 - **Reine Domänenlogik:** Berechnungen, Parser und Zusammenführungen gehören als framework-freie Funktionen nach `frontend/src/lib/` – mit Vitest-Tests daneben.
 - **Datenschutz:** `data_raw/`, `data/` und `frontend/public/local_seed.json` werden nie committet. Keystores, Signaturschlüssel und Tokens ebenfalls nicht.
-- **UI-Sprache:** Englisch (bis Phase 7.1 ein Umschalter kommt).
+- **UI-Sprache:** Englisch und Deutsch (Phase 7.1). Neue Texte immer über `t()` mit deutscher Übersetzung in `src/i18n/de.ts`.
 
 ### Definition of Done (für jeden Schritt)
 
@@ -270,15 +270,15 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 7 – Sprache, Erinnerungen, Feinschliff (7.2–7.5 umgesetzt; 7.1 zur Hälfte, später fortsetzen)
+## Phase 7 – Sprache, Erinnerungen, Feinschliff ✅
 
 ### 7.1 Sprachumschalter Deutsch/Englisch · M
-> **Stand (zurückgestellt auf eine spätere Phase):** Grundlage fertig – `src/i18n` (`t()`/`tn()`, Schlüssel = englischer Text, `de.ts`; Test prüft, dass jeder `t('…')`-Aufruf übersetzt ist und Platzhalter stimmen), Sprache als gerätelokale Einstellung, Zahlen/Datum/Eingabe nach Sprache (`lib/format.ts`). Übersetzt: Tab-Leiste, More, Einführung, Tagebuch, Dashboard (+ Unterseiten, Wochenbericht, Nährstoffnamen), Strategie, Sheets, Essens-Schublade (Suche, Teller, Schnell-Eintrag). **Offen:** Lebensmittelseite, Mahlzeiten, Rezept-Editor, Nährwert-Aufschlüsselung, Scanner, Einstellungen, Onboarding, Details, Datenmanager, Nährstoffe, Körperwerte, Lebensmittelverwaltung, Meldungen aus `store/`. Bis dahin: `I18N_READY = false` → App fest auf Englisch, Sprachwahl ausgeblendet. Zum Abschluss auf `true` setzen.
+> **Fertig (6.11.2026):** Alle Ansichten, Sheets und Meldungen nutzen `t()`; `I18N_READY = true`. Die App folgt der Browsersprache, umschaltbar unter More → Language und auf dem Startbildschirm. Zahlen, Datum und Eingaben folgen der Sprache. Tests: jeder `t('…')`-Aufruf hat eine Übersetzung, alle Nährstoffnamen sind übersetzt, ein Browser-Test läuft auf Deutsch.
 
 - [x] `src/i18n` mit typisierten Schlüsseln (englischer Text als Schlüssel, `de.ts`), `t()`-Funktion, Sprache als gerätelokale Einstellung (Standard: Browsersprache).
 - [x] Zahlen-/Datumsformat folgt der Sprache (`lib/format.ts` bekommt das Locale als Parameter).
 - [x] Test: jeder `t('…')`-Aufruf im Code hat eine Übersetzung, Platzhalter gleich.
-- [ ] Ansichten schrittweise umstellen (eine Ansicht pro Commit) – etwa zur Hälfte, siehe Stand.
+- [x] Ansichten schrittweise umstellen (eine Ansicht pro Commit).
 
 ### 7.2 Erinnerungen · S (nativ)
 - [x] Native App: `@capacitor/local-notifications` – Wiegen (morgens), Loggen (abends), Check-in-Tag.

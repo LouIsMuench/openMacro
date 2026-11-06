@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx'
 import { detectTrackingStart, isPartialDay, sanitizeSteps } from './cleaning'
 import { dateRange, todayISO } from './dates'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Nutrients } from './types'
+import { t } from '../i18n'
 
 /**
  * Client-side TrackerApp importer. Mirrors scripts/prepare_seed.py so that the browser
@@ -131,7 +132,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
     ...[...wbd.macros].filter(([, m]) => m.calories).map(([d]) => d),
     ...foodLogCsv.map((r) => toISODate(r.Date)).filter((d): d is ISODate => !!d),
   ]
-  if (!activity.length) throw new Error('No TrackerApp data found in the selected files.')
+  if (!activity.length) throw new Error(t('No TrackerApp data found in the selected files.'))
 
   const cutoff = keepEarlyData ? null : detectTrackingStart(activity)
   const sorted = [...activity].sort()

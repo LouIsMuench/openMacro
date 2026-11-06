@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from './dates'
 import type { ISODate } from './types'
+import { t } from '../i18n'
 
 /**
  * Reminders (Android app only – a browser PWA can't fire reliable notifications without a push server).
@@ -53,15 +54,26 @@ export function planReminders(r: ReminderSettings, checkInDay: ISODate): Planned
   const out: PlannedReminder[] = []
   const w = parseTime(r.weighIn)
   if (w)
-    out.push({ id: REMINDER_IDS.weighIn, title: 'Morning weigh-in', body: 'Step on the scale before breakfast – it keeps your trend weight accurate.', ...w })
+    out.push({
+      id: REMINDER_IDS.weighIn,
+      title: t('Morning weigh-in'),
+      body: t('Step on the scale before breakfast – it keeps your trend weight accurate.'),
+      ...w,
+    })
   const l = parseTime(r.log)
-  if (l) out.push({ id: REMINDER_IDS.log, title: 'Log your day', body: 'Anything left to log today? Complete days make your expenditure more accurate.', ...l })
+  if (l)
+    out.push({
+      id: REMINDER_IDS.log,
+      title: t('Log your day'),
+      body: t('Anything left to log today? Complete days make your expenditure more accurate.'),
+      ...l,
+    })
   const c = parseTime(r.checkIn)
   if (c)
     out.push({
       id: REMINDER_IDS.checkIn,
-      title: 'Weekly check-in',
-      body: 'Your check-in is due – see your updated targets.',
+      title: t('Weekly check-in'),
+      body: t('Your check-in is due – see your updated targets.'),
       ...c,
       weekday: pluginWeekday(checkInDay),
     })

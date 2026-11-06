@@ -5,6 +5,8 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- German / English: follows the browser language, switchable under More → Language; numbers and dates in the chosen language.
+- Light theme (follows the system or fixed), app shortcuts on the Android icon, custom programs (more calories on chosen days) and diet breaks.
 - Check-in report: the check-in explains why the calorie target changes (expenditure · weight change · goal rate); check-in history under Strategy.
 - Goal date: when you reach your goal weight at the planned rate – on the goal card, in Strategy and as a dashed goal line in the weight chart.
 - Weekly report: a neutral summary of last week on the dashboard.
