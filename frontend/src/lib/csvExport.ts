@@ -13,7 +13,9 @@ function cell(v: string | number | null | undefined): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-const csv = (rows: (string | number | null | undefined)[][]) => BOM + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+const csv = (rows: (string | number | null | undefined)[][]) => `${BOM}${rows.map((r) => r.map(cell).join(',')).join('
+')}
+`
 
 /** Daily values over the tracking grid: logged data plus trend weight and expenditure. */
 export function daysCsv(s: Pick<DerivedSeries, 'grid' | 'trendWeight' | 'baseTdee' | 'stepInformedTdee'>): string {
