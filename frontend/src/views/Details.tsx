@@ -1,4 +1,4 @@
-import { locale } from '../i18n'
+import { locale, t, type TKey } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import { DetailChart, Sparkline } from '../components/charts'
 import { MonthList } from '../components/MonthList'
@@ -18,7 +18,7 @@ export function Screen({ title, children }: { title: string; children: ReactNode
     <div className="min-h-dvh pb-28">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-2 py-3">
-          <button className="rounded-full p-2" onClick={closeDetail} aria-label="Back">
+          <button className="rounded-full p-2" onClick={closeDetail} aria-label={t('Back')}>
             <IconBack width={26} height={26} />
           </button>
           <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{title}</h1>
@@ -68,7 +68,7 @@ function Header({
   )
 }
 
-const GRANULARITY: { key: Granularity; short: string; label: string }[] = [
+const GRANULARITY: { key: Granularity; short: string; label: TKey }[] = [
   { key: 'D', short: 'D', label: 'Day' },
   { key: 'W', short: 'W', label: 'Week' },
   { key: 'M', short: 'M', label: 'Month' },
@@ -78,7 +78,7 @@ const GRANULARITY: { key: Granularity; short: string; label: string }[] = [
 function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
   return (
     <div className="mx-4 mt-3 flex gap-2">
-      <div className="flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Range">
+      <div className="flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label={t('Range')}>
         {RANGES.map((r) => (
           <button
             key={r.key}
@@ -97,12 +97,12 @@ function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
         <select
           className="absolute inset-0 cursor-pointer opacity-0"
           value={c.granularity}
-          aria-label="Group by"
+          aria-label={t('Group by')}
           onChange={(e) => c.setGranularity(e.target.value as Granularity)}
         >
           {GRANULARITY.map((g) => (
             <option key={g.key} value={g.key}>
-              {g.label}
+              {t(g.label)}
             </option>
           ))}
         </select>
@@ -116,7 +116,7 @@ function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
     <button
       onClick={() => c.setAxis(c.axis === 'fit' ? 'expanded' : 'fit')}
       aria-pressed={c.axis === 'expanded'}
-      aria-label={c.axis === 'fit' ? 'Expand axis' : 'Fit axis'}
+      aria-label={c.axis === 'fit' ? t('Expand axis') : t('Fit axis')}
       className={`mt-2 grid h-12 w-12 place-items-center rounded-full ${c.axis === 'expanded' ? 'bg-text text-bg' : 'bg-surface-2'}`}
     >
       <IconAxis />
@@ -127,7 +127,7 @@ function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
 /** Label of a chart point for the hover header. */
 function bucketLabel(date: ISODate, g: Granularity): string {
   if (g === 'M') return formatDate(date, 'month')
-  if (g === 'W') return `Week of ${formatDate(date, 'medium')}`
+  if (g === 'W') return t('Week of {date}', { date: formatDate(date, 'medium') })
   return formatDate(date, 'medium')
 }
 
@@ -142,7 +142,7 @@ function Card({ title, children }: { title?: string; children: ReactNode }) {
 
 function Direction({ v, threshold, color }: { v: number | null; threshold: number; color: string }) {
   if (v == null) return <span className="text-muted">–</span>
-  const [Icon, text] = Math.abs(v) < threshold ? [IconArrowRight, 'No change'] : v < 0 ? [IconArrowDown, 'Decrease'] : [IconArrowUp, 'Increase']
+  const [Icon, text] = Math.abs(v) < threshold ? [IconArrowRight, t('No change')] : v < 0 ? [IconArrowDown, t('Decrease')] : [IconArrowUp, t('Increase')]
   return (
     <span className="flex items-center gap-1.5 text-[14px]">
       <Icon width={16} height={16} style={{ color }} />
@@ -173,7 +173,7 @@ function ChangesCard({
           const c = changeOver(values, d)
           return (
             <div key={d} className="grid grid-cols-[64px_64px_1fr_auto] items-center gap-3 py-2.5 text-[15px]">
-              <span className="text-muted">{d}-day</span>
+              <span className="text-muted">{t('{n}-day', { n: d })}</span>
               <div className="min-w-0 overflow-hidden">
                 <Sparkline values={values.slice(-d - 1)} color={color} height={24} fill />
               </div>
@@ -190,10 +190,10 @@ function ChangesCard({
 /** "Data Sources" card linking to the data managers. */
 function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] }) {
   const openDetail = useUI((s) => s.openDetail)
-  const rows = { nutrition: [IconBurger, 'Nutrition Data'], weights: [IconScale, 'Scale Weight'] } as const
+  const rows = { nutrition: [IconBurger, t('Nutrition Data')], weights: [IconScale, t('Scale Weight')] } as const
   return (
     <div>
-      <h3 className="mx-5 mb-2 text-xl font-semibold">Data Sources</h3>
+      <h3 className="mx-5 mb-2 text-xl font-semibold">{t('Data Sources')}</h3>
       <section className="mx-4 divide-y divide-line rounded-2xl bg-surface">
         {sources.map((k) => {
           const [Icon, label] = rows[k]
@@ -202,7 +202,7 @@ function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] }) {
               <Icon width={22} height={22} />
               <span className="flex-1">
                 <span className="block text-[15px] font-medium">{label}</span>
-                <span className="block text-sm text-muted">Manage data</span>
+                <span className="block text-sm text-muted">{t('Manage data')}</span>
               </span>
               <IconChevron width={18} height={18} className="text-muted" />
             </button>
@@ -299,7 +299,7 @@ export function ExpenditureDetail() {
           ) : (
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 border-2 border-tdee" />
-              Holding
+              {t('Holding')}
             </span>
           ),
         }))
@@ -308,19 +308,19 @@ export function ExpenditureDetail() {
   )
 
   return (
-    <Screen title="Expenditure">
+    <Screen title={t('Expenditure')}>
       {hover != null && dates[hover] ? (
         <Header
-          label={['Expenditure', 'Status']}
+          label={[t('Expenditure'), t('Status')]}
           value={fmt0(values[hover])}
           unit="kcal"
-          diff={updated[hover] ? 'Update' : 'Holding'}
+          diff={updated[hover] ? t('Update') : t('Holding')}
           sub={bucketLabel(dates[hover], g)}
           right={<AxisButton c={c} />}
         />
       ) : (
         <Header
-          label={['Average', 'Difference']}
+          label={[t('Average'), t('Difference')]}
           value={sum ? fmt0(sum.average) : '–'}
           unit="kcal"
           diff={sum ? signed(Math.round(sum.difference), fmt0) : '–'}
@@ -342,35 +342,47 @@ export function ExpenditureDetail() {
       <div className="mx-4 mt-6 flex justify-around rounded-2xl bg-surface px-3 py-4 text-[15px]">
         <span className="flex items-center gap-2">
           <span className="h-3 w-5 rounded-sm bg-tdee/40" />
-          Range of uncertainty
+          {t('Range of uncertainty')}
         </span>
         <span className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full border-2 border-tdee" />
-          Expenditure
+          {t('Expenditure')}
         </span>
         <span className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 border-2 border-tdee" />
-          Holding
+          {t('Holding')}
         </span>
       </div>
-      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">Insights & Data</h2>
+      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
       <div className="space-y-4">
-        <ChangesCard title="Expenditure Change" values={s.baseTdee} color="var(--color-tdee)" unit="kcal" threshold={1} fmt={fmt0} />
+        <ChangesCard title={t('Expenditure Change')} values={s.baseTdee} color="var(--color-tdee)" unit="kcal" threshold={1} fmt={fmt0} />
         <DataSources sources={['nutrition', 'weights']} />
         <Card>
           <Tile
             value={fmt0(s.baseTdee.at(-1))}
             unit="kcal"
-            title="Current Expenditure"
-            text="Your latest estimate of daily energy expenditure, based on trend weight and nutrition data."
+            title={t('Current Expenditure')}
+            text={t('Your latest estimate of daily energy expenditure, based on trend weight and nutrition data.')}
           />
           <Tile
-            value={holding ? 'Holding' : 'Update'}
-            title="Current Strategy"
+            value={holding ? t('Holding') : t('Update')}
+            title={t('Current Strategy')}
             text={
               holding
-                ? `Holding protects the estimate from insufficient data. An update needs at least ${hs.needNutrition} days with nutrition data in the last ${hs.windowDays} days (currently ${hs.nutritionDays}) and ${hs.needWeighIns} weigh-in (currently ${hs.weighIns}), plus ${hs.needLong} logged days within ${hs.longWindow} days (currently ${hs.loggedLong}).`
-                : 'The estimate is adjusted daily based on your latest data.'
+                ? t(
+                    'Holding protects the estimate from insufficient data. An update needs at least {needN} days with nutrition data in the last {window} days (currently {n}) and {needW} weigh-in (currently {w}), plus {needL} logged days within {long} days (currently {l}).',
+                    {
+                      needN: hs.needNutrition,
+                      window: hs.windowDays,
+                      n: hs.nutritionDays,
+                      needW: hs.needWeighIns,
+                      w: hs.weighIns,
+                      needL: hs.needLong,
+                      long: hs.longWindow,
+                      l: hs.loggedLong,
+                    },
+                  )
+                : t('The estimate is adjusted daily based on your latest data.')
             }
           />
         </Card>
@@ -407,7 +419,7 @@ export function WeightDetail() {
         ? {
             value: goal.goalWeight,
             color: 'var(--color-carbs)',
-            label: `Goal ${fmt1(goal.goalWeight)} kg${goal.projection.status === 'on-track' && goalText ? ` · ${goalText.replace('Goal ', '')}` : ''}`,
+            label: `${t('Goal {n} kg', { n: fmt1(goal.goalWeight) })}${goal.projection.status === 'on-track' && goalText ? ` · ${goalText}` : ''}`,
           }
         : undefined,
     [goal, goalText],
@@ -430,10 +442,10 @@ export function WeightDetail() {
   )
 
   return (
-    <Screen title="Weight Trend">
+    <Screen title={t('Weight Trend')}>
       {hover != null && dates[hover] ? (
         <Header
-          label={['Trend', 'Scale']}
+          label={[t('Trend'), t('Scale')]}
           value={trend[hover] != null ? kg1(trend[hover]) : '–'}
           unit="kg"
           diff={scale[hover] != null ? kg1(scale[hover]) : '–'}
@@ -442,7 +454,7 @@ export function WeightDetail() {
         />
       ) : (
         <Header
-          label={['Average', 'Difference']}
+          label={[t('Average'), t('Difference')]}
           value={sum ? kg1(sum.average) : '–'}
           unit="kg"
           diff={sum ? signed(Math.round(sum.difference * 10) / 10, kg1) : '–'}
@@ -465,41 +477,44 @@ export function WeightDetail() {
       <div className="mx-4 mt-6 flex justify-around rounded-2xl bg-surface px-3 py-4 text-[15px]">
         <span className="flex items-center gap-2">
           <span className="h-0.5 w-5 rounded" style={{ background: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)' }} />
-          Scale weight
+          {t('Scale weight')}
         </span>
         <span className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full border-2 border-trend" />
-          Trend weight
+          {t('Trend weight')}
         </span>
       </div>
-      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">Insights & Data</h2>
+      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
       <div className="space-y-4">
-        <ChangesCard title="Weight Change" values={s.trendWeight} color="var(--color-trend)" unit="kg" threshold={0.05} fmt={fmt1} />
+        <ChangesCard title={t('Weight Change')} values={s.trendWeight} color="var(--color-trend)" unit="kg" threshold={0.05} fmt={fmt1} />
         <DataSources sources={['weights']} />
         {ins && (
           <Card>
-            <Tile value={fmt1(ins.current)} unit="kg" title="Current Weight" text="Estimate of your true weight, smoothed for daily fluctuations." />
+            <Tile value={fmt1(ins.current)} unit="kg" title={t('Current Weight')} text={t('Estimate of your true weight, smoothed for daily fluctuations.')} />
             <Tile
               value={signed(Math.round(ins.weeklyChange * 100) / 100, (n) =>
                 n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
               )}
-              unit="kg per week"
-              title="Weekly Change"
-              text="Typical weekly weight change over the last three weeks."
+              unit={t('kg per week')}
+              title={t('Weekly Change')}
+              text={t('Typical weekly weight change over the last three weeks.')}
             />
             <Tile
               value={deficit != null ? signed(deficit, fmt0) : '–'}
-              unit="kcal per day"
-              title={deficit != null && deficit > 0 ? 'Energy Surplus' : 'Energy Deficit'}
-              text="Estimated average daily deficit or surplus, derived from your weight change over the last three weeks."
+              unit={t('kcal per day')}
+              title={deficit != null && deficit > 0 ? t('Energy Surplus') : t('Energy Deficit')}
+              text={t('Estimated average daily deficit or surplus, derived from your weight change over the last three weeks.')}
             />
-            <Tile value={fmt1(ins.projection30)} unit="kg" title="30-Day Projection" text="Your projected weight in 30 days at the current rate." />
+            <Tile value={fmt1(ins.projection30)} unit="kg" title={t('30-Day Projection')} text={t('Your projected weight in 30 days at the current rate.')} />
             {goal?.projection.status === 'on-track' && (
               <Tile
                 value={formatDate(goal.projection.date, 'medium')}
                 unit=""
-                title="Goal Date"
-                text={`When your trend weight reaches ${fmt1(goal.goalWeight!)} kg at your planned rate of ${goal.projection.kgPerWeek.toLocaleString(locale(), { maximumFractionDigits: 2 })} kg per week.`}
+                title={t('Goal Date')}
+                text={t('When your trend weight reaches {goal} kg at your planned rate of {rate} kg per week.', {
+                  goal: fmt1(goal.goalWeight!),
+                  rate: goal.projection.kgPerWeek.toLocaleString(locale(), { maximumFractionDigits: 2 }),
+                })}
               />
             )}
           </Card>

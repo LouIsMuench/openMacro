@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { formatDate } from '../lib/format'
 import type { ISODate } from '../lib/types'
+import { t } from '../i18n'
 
 /**
  * Long date-sorted lists (newest first) grouped under month headings, rendered in pages so years of
@@ -35,7 +36,7 @@ export function MonthList<T extends { date: ISODate }>({
       ))}
       {rows.length > limit && (
         <button className="btn mx-4 w-[calc(100%-2rem)]" onClick={() => setLimit((l) => l + pageSize * 2)}>
-          Show more ({rows.length - limit} left)
+          {t('Show more ({n} left)', { n: rows.length - limit })}
         </button>
       )}
     </div>
