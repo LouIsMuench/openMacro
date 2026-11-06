@@ -1,6 +1,6 @@
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { IconUpload } from '../components/icons'
-import { checkServer, type HealthResult } from '../lib/api'
+import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
 import { formatErrorLog } from '../lib/errorLog'
 import { fmt0, parseNum } from '../lib/format'
@@ -8,6 +8,7 @@ import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBa
 import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
 import { exportBackupFile } from '../store/backup'
+import { undoable } from '../store/undo'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
 import { selectData, useStore } from '../store/useStore'
@@ -29,7 +30,6 @@ export function TrackerAppImport() {
   const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview } | null>(null)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
-  const { showToast } = useUI.getState()
   const [drag, setDrag] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
@@ -54,11 +54,12 @@ export function TrackerAppImport() {
 
   function apply(ds: ImportedDataset, mode: 'merge' | 'replace') {
     const { meta } = ds
-    if (mode === 'merge') useStore.getState().mergeDataset(ds)
-    else useStore.getState().importDataset(ds, 'TrackerApp-import')
+    undoable(mode === 'merge' ? 'TrackerApp data merged' : 'TrackerApp import complete', () => {
+      if (mode === 'merge') useStore.getState().mergeDataset(ds)
+      else useStore.getState().importDataset(ds, 'TrackerApp-import')
+    })
     setPending(null)
     setResult(`${mode === 'merge' ? 'Merged' : 'Imported'} ${meta.dayCount} days, ${meta.foodLogCount} food logs, ${meta.foodCount} foods (${meta.startDate} – ${meta.endDate}).`)
-    showToast(mode === 'merge' ? 'TrackerApp data merged' : 'TrackerApp import complete')
   }
 
   const onDrop = (e: DragEvent) => {
@@ -165,9 +166,17 @@ function AutoBackupSettings() {
 }
 
 export function Backup() {
-  const { restoreBackup } = useStore.getState()
   const lastBackupAt = useStore((s) => s.settings.lastBackupAt)
-  const { showToast } = useUI.getState()
+  const [pending, setPending] = useState<unknown>(null)
+  const restore = (mode: 'merge' | 'replace') => {
+    try {
+      undoable(mode === 'merge' ? 'Backup merged' : 'Backup restored', () =>
+        mode === 'merge' ? useStore.getState().mergeBackup(pending) : useStore.getState().restoreBackup(pending))
+      setPending(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
   const [error, setError] = useState<string | null>(null)
   return (
     <Section title="JSON Backup" subtitle="Full backup of all data. Sync URL and token are not exported.">
@@ -178,11 +187,10 @@ export function Backup() {
           <input type="file" accept="application/json,.json" className="sr-only" onChange={async (e) => {
             const file = e.target.files?.[0]
             e.target.value = ''
-            if (!file || !confirm('Restore this backup? All current data on this device will be replaced.')) return
+            if (!file) return
             try {
-              restoreBackup(JSON.parse(await file.text()))
+              setPending(JSON.parse(await file.text()))
               setError(null)
-              showToast('Backup restored')
             } catch (err) {
               setError(err instanceof Error ? err.message : String(err))
             }
@@ -191,6 +199,16 @@ export function Backup() {
       </div>
       <AutoBackupSettings />
       <p className="mt-2 text-xs text-muted">{lastBackupAt ? `Last backup from this device: ${new Date(lastBackupAt).toLocaleString('en-US')}` : 'No backup from this device yet.'}</p>
+      {pending != null && (
+        <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label="Restore backup">
+          <p className="text-xs text-muted">Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.</p>
+          <button className="btn btn-primary w-full" onClick={() => restore('merge')}>Merge with this device</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn" onClick={() => setPending(null)}>Cancel</button>
+            <button className="btn" onClick={() => restore('replace')}>Replace</button>
+          </div>
+        </div>
+      )}
       {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
     </Section>
   )
@@ -291,7 +309,13 @@ export function SyncSettings() {
           {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · last ${new Date(sync.lastSyncedAt).toLocaleTimeString('en-US')}` : ''}
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
+        {isInsecureSyncUrl(url) && (
+          <p className="rounded-lg bg-surface-2 p-2 text-xs" role="alert">
+            ⚠️ This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.
+          </p>
+        )}
         <p className="text-[11px] text-muted">Changes from several devices are merged per day, entry, food and meal; if the same item changed on both, the newer one wins. An empty device takes the server data.</p>
+        <p className="text-[11px] text-muted">The very first sync of a device (or after this update) combines both sides completely – entries you deleted on only one device may come back once.</p>
       </div>
     </Section>
   )

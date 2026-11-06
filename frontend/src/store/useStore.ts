@@ -18,6 +18,7 @@ import { editCurrentGoal, performCheckIn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, deleteLogs, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
 import { mergeDataset } from '../lib/importMerge'
+import { mergeStates } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
@@ -80,6 +81,8 @@ export interface StoreActions {
   /** Backup JSON for download (device-local sync settings stripped). */
   exportBackup(): AppData
   restoreBackup(payload: unknown): void
+  /** Adds a backup to the current data (keeps everything from both; same record → the newer state). */
+  mergeBackup(payload: unknown): void
   /** Applies server state verbatim (keeps its `updatedAt`, so it is not echoed back). */
   applyRemote(payload: AppData): void
   reset(): void
@@ -143,9 +146,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         saveMeal: (meal) => set((s) => upsertMeal(selectData(s), meal)),
         deleteMeal: (id) => set((s) => removeMeal(selectData(s), id)),
         markMealLogged: (id, date) => set((s) => markMealLogged(selectData(s), id, date)),
+        // Full snapshot of the synced data (imports and restores also change start date, profile …);
+        // device-local settings are kept as they are now.
         checkpoint: () => {
-          const { days, foodLogs, foods, meals, goals, targets } = get()
-          return () => set({ days, foodLogs, foods, meals, goals, targets, updatedAt: Date.now() })
+          const snap = selectData(get())
+          return () => set((s) => ({ ...fromPortable(selectData(s), snap), updatedAt: Date.now() }))
         },
         setWeighIn: (date, kg, fatPercent = null) => set((s) => setWeighIn(selectData(s), date, kg, fatPercent)),
         setCompletion: (date, choice) => set((s) => setCompletion(selectData(s), date, choice)),
@@ -167,6 +172,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
 
         restoreBackup: (payload) =>
           set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })),
+        mergeBackup: (payload) =>
+          set((s) => {
+            const incoming = fromPortable(selectData(s), migrateAppData(payload))
+            return mergeStates(null, selectData(s), incoming).data
+          }),
 
         applyRemote: (payload) => set((s) => fromPortable(selectData(s), payload)),
 

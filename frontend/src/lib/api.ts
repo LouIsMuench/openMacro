@@ -16,7 +16,8 @@ export type SyncConfig = Pick<Settings, 'syncMode' | 'serverUrl' | 'syncToken'>
 export type SyncStatus =
   | { state: 'local' }
   | { state: 'idle' | 'syncing'; lastSyncedAt?: number }
-  | { state: 'synced'; lastSyncedAt: number }
+  /** `conflicts`: records both devices had changed in the last merge (the newer one was kept). */
+  | { state: 'synced'; lastSyncedAt: number; merged?: boolean; conflicts?: number }
   | { state: 'error'; error: string; lastSyncedAt?: number }
 
 export class SyncError extends Error {
@@ -27,6 +28,14 @@ export class SyncError extends Error {
 }
 
 export const isServerMode = (c: SyncConfig) => c.syncMode === 'server' && c.serverUrl.trim() !== ''
+
+/** Plain http:// to anything but this device sends the token and all data unencrypted. */
+export function isInsecureSyncUrl(url: string): boolean {
+  const u = url.trim()
+  if (!/^http:\/\//i.test(u)) return false
+  const host = u.replace(/^http:\/\//i, '').split(/[/:?#]/)[0].toLowerCase()
+  return !['localhost', '127.0.0.1', '[::1]'].includes(host) && !host.endsWith('.localhost')
+}
 
 export function stateEndpoint(c: SyncConfig): string {
   return `${c.serverUrl.trim().replace(/\/+$/, '')}/state`
@@ -148,9 +157,12 @@ export function createSyncer({
 
   const report = (s: SyncStatus) => onStatus?.(s)
   const fail = (e: unknown) => report({ state: 'error', error: e instanceof Error ? e.message : String(e), lastSyncedAt })
+  /** Result of the last merge, reported once with the next "synced". */
+  let lastMerge: { conflicts: number } | null = null
   const synced = () => {
     lastSyncedAt = Date.now()
-    report({ state: 'synced', lastSyncedAt })
+    report({ state: 'synced', lastSyncedAt, ...(lastMerge ? { merged: true, conflicts: lastMerge.conflicts } : {}) })
+    lastMerge = null
   }
 
   async function adopt(remote: AppData) {
@@ -161,8 +173,9 @@ export function createSyncer({
 
   /** Both sides changed since the last sync: merge per record, apply locally; the next push uploads it. */
   async function merge(remote: AppData) {
-    const { data } = mergeStates(await loadBase(), getData(), remote)
+    const { data, conflicts } = mergeStates(await loadBase(), getData(), remote)
     serverUpdatedAt = remote.updatedAt
+    lastMerge = { conflicts: (lastMerge?.conflicts ?? 0) + conflicts }
     applyRemote(data)
   }
 

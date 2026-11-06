@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkServer, createSyncer, fetchRemoteState, pushRemoteState, stateEndpoint, type SyncConfig, type SyncStatus } from './api'
+import { checkServer, createSyncer, fetchRemoteState, isInsecureSyncUrl, pushRemoteState, stateEndpoint, type SyncConfig, type SyncStatus } from './api'
 import { createEmptyData, initFromOnboarding, type AppData } from './appState'
 
 const LOCAL: SyncConfig = { syncMode: 'local', serverUrl: '/api', syncToken: '' }
@@ -90,6 +90,15 @@ describe('server mode HTTP calls', () => {
     expect(await checkServer(SERVER, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))).toEqual({ ok: false, error: 'Failed to fetch' })
   })
 
+  it('flags unencrypted sync addresses except on this device', () => {
+    expect(isInsecureSyncUrl('http://192.168.1.20:8787/api')).toBe(true)
+    expect(isInsecureSyncUrl('HTTP://pi.local/api')).toBe(true)
+    expect(isInsecureSyncUrl('https://pi.tailnet.ts.net/api')).toBe(false)
+    expect(isInsecureSyncUrl('/api')).toBe(false)
+    expect(isInsecureSyncUrl('http://localhost:8787/api')).toBe(false)
+    expect(isInsecureSyncUrl('http://127.0.0.1/api')).toBe(false)
+  })
+
   it('normalizes trailing slashes in the endpoint', () => {
     expect(stateEndpoint({ ...SERVER, serverUrl: '/api//' })).toBe('/api/state')
   })
@@ -160,6 +169,22 @@ describe('syncer in server mode', () => {
     await s.pullOnBoot()
     expect(local.updatedAt).toBeGreaterThan(50)
     expect(srv.stored?.updatedAt).toBe(local.updatedAt)
+  })
+
+  it('reports a merge and its conflicts once with "synced"', async () => {
+    vi.setSystemTime(1_000)
+    const srv = fakeServer(data(50))
+    let local = data(10)
+    const statuses: SyncStatus[] = []
+    const s = createSyncer({
+      getConfig: () => SERVER, getData: () => local, getBase: () => data(5), onStatus: (x) => statuses.push(x),
+      applyRemote: (d) => { local = d }, fetchImpl: srv.f,
+    })
+    await s.pullOnBoot()
+    expect(statuses.at(-1)).toMatchObject({ state: 'synced', merged: true, conflicts: expect.any(Number) })
+    local = { ...local, updatedAt: local.updatedAt + 10 }
+    await s.flush()
+    expect(statuses.at(-1)).not.toHaveProperty('merged')
   })
 
   it('a fresh device adopts server data even if its own clock is ahead', async () => {

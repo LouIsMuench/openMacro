@@ -187,4 +187,30 @@ describe('requestPersistentStorage', () => {
     expect(await requestPersistentStorage({ storage: { persist: () => Promise.reject(new Error('x')) } } as never)).toBe(false)
     expect(await requestPersistentStorage(undefined)).toBe(false)
   })
+
+  it('undo also reverts a full replace (start date, profile, settings stay consistent)', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().updateSettings({ syncToken: 'device-secret' })
+    const before = { startDate: s.getState().startDate, profile: s.getState().profile, initialTdee: s.getState().initialTdee }
+    const undo = s.getState().checkpoint()
+    s.getState().restoreBackup({ ...s.getState().exportBackup(), startDate: '2020-01-01', profile: null, initialTdee: 1500, updatedAt: 5 })
+    expect(s.getState().startDate).toBe('2020-01-01')
+    undo()
+    expect(s.getState()).toMatchObject(before)
+    expect(s.getState().settings.syncToken).toBe('device-secret')
+  })
+
+  it('merging a backup keeps entries from both sides', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().saveFood({ id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } })
+    const food = s.getState().foods[0]
+    const backup = { ...s.getState().exportBackup() }
+    backup.foodLogs = [entryFromFood(food, 50, '2026-11-03', '08:00', 'from-backup')]
+    s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'here')])
+    s.getState().mergeBackup(backup)
+    expect(s.getState().foodLogs.map((l) => l.id).sort()).toEqual(['from-backup', 'here'])
+    expect(s.getState().days['2026-11-03'].calories).toBe(190)
+  })
 })

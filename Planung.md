@@ -166,6 +166,45 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 
 ---
 
+## Phase 3.5 – Nachbesserungen (aus Phase 0–3)
+
+Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
+
+### Daten & Sync
+- [ ] A1 Undo nach „Replace everything“ (Import) und „Restore backup“ (über `checkpoint`).
+- [ ] A2 Backup wiederherstellen wahlweise per Merge (Dreiwege-Merge ohne Basis) statt nur Ersetzen.
+- [ ] A3 Erster Sync ohne gemerkten Stand: Hinweis in den Sync-Einstellungen (einmalige Vereinigung, gelöschte Einträge können zurückkommen).
+- [ ] A4 Sync-Konflikte anzeigen („2 changes from another device replaced yours“).
+- [ ] A5 Warnung bei `http://`-Sync-URL (außer localhost): Token und Daten nur über HTTPS.
+- [ ] B1 Gemerkter Sync-Stand ist eine volle Kopie der Daten (doppelter Speicher) – bei Bedarf komprimieren.
+
+### Android-App
+- [ ] A6 APK verkleinern: R8-Shrinking + Ressourcen-Kürzung (danach Gerätetest).
+- [ ] A7 Automatisches Backup in der App (Documents/openMacro, wöchentlich) – Nachtrag zu 2.2.
+- [ ] A8 Versionsnummer aus `package.json` + Release-Ablauf (Version hochzählen, Tag, Changelog); GitHub-Secrets für den Android-Workflow hinterlegen (Nutzer).
+- [ ] B2 Build-Skript ohne laufenden Dev-Container (eigenes Build-Image).
+- [ ] B3 Automatische App-Tests (Android-Emulator in CI oder Maestro).
+- [ ] B4 Gradle-Deprecations vor Gradle 9 aufräumen.
+- [ ] B5 App-Shortcuts am Icon („Gewicht eintragen“, „Barcode scannen“), später Widget „kcal übrig“.
+
+### Bedienung
+- [ ] A9 Zwischenablage endet nach dem ersten Einfügen (statt „Paste“ an allen Stunden bis „Cancel“).
+- [ ] A10 Mahlzeiten direkt bearbeiten (Mengen ändern, Zutaten entfernen) auf der Mahlzeit-Seite.
+- [ ] A11 Mahlzeiten nach Tageszeit vorschlagen (Uhrzeit der letzten Verwendung merken).
+- [ ] A12 „Ganze Stunde / ganzen Tag auswählen“ für die Mehrfachauswahl.
+- [ ] A13 Vorgeschlagene Lebensmittel in der Liste darunter nicht doppelt zeigen.
+- [ ] B6 Gesten erklären (langes Drücken, Wischen, rundes Symbol) – gehört zu 7.5.
+- [ ] B7 Sheets: Ausfahr-Animation auch bei der Zurück-Taste; Ziehen aus dem Inhalt, wenn er oben steht.
+- [ ] B8 Toast verdeckt oben kurz die Tagesleiste – Position prüfen (Gerätetest).
+- [ ] B9 Helles Design nach Systemeinstellung (Farb-Tokens sind vorbereitet).
+
+### Pipeline & Code
+- [ ] B10 GitHub Actions auf Node-24-Versionen (Dependabot schlägt vor); Ubuntu-26-Umstellung beobachten.
+- [ ] B11 Lighthouse auch für Food Log/Dashboard mit Testdaten.
+- [ ] B12 Biome-Formatter einschalten (einmaliger Umformatier-Commit).
+
+---
+
 ## Phase 4 – Health Connect
 
 **Ziel:** Schritte, Gewicht und Körperfett automatisch aus Health Connect übernehmen; optional Ernährung zurückschreiben. Hintergrund: Anhang B.

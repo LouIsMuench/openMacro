@@ -75,7 +75,15 @@ export async function bootApp({
     // Last synced state for the three-way merge (device-local IndexedDB key, never synced itself).
     getBase: syncBase.get,
     setBase: syncBase.set,
-    onStatus: (s) => ui.getState().setSync(s),
+    onStatus: (s) => {
+      ui.getState().setSync(s)
+      // Merged with another device: say so, and say when both had changed the same items.
+      if (s.state === 'synced' && s.merged) {
+        ui.getState().showToast(s.conflicts
+          ? `Synced with another device · ${s.conflicts} ${s.conflicts === 1 ? 'item was' : 'items were'} changed on both, the newer version was kept`
+          : 'Synced changes from another device')
+      }
+    },
     fetchImpl,
   })
   activeSyncer = syncer
