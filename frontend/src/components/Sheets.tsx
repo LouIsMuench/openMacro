@@ -14,6 +14,7 @@ import {
   IconSearch, IconTrash, IconCheck,
 } from './icons'
 import { Sheet } from './Sheet'
+import { t, tn } from '../i18n'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -49,18 +50,18 @@ export function ShortcutsSheet() {
     openDrawer(defaultLogHour(), tab)
   }
   return (
-    <Sheet open={open} onClose={close} title="Shortcuts" size="auto">
+    <Sheet open={open} onClose={close} title={t('Shortcuts')} size="auto">
       <div className="grid grid-cols-4 gap-2 px-4 py-5">
-        <RoundAction Icon={IconChef} label="Recipes" onClick={() => log('recipes')} />
-        <RoundAction Icon={IconBarcode} label="Barcode" onClick={() => log('scan')} />
-        <RoundAction Icon={IconScale} label="Weight" onClick={() => openSheet('weight')} />
-        <RoundAction Icon={IconSearch} label="Search" onClick={() => log('search')} />
+        <RoundAction Icon={IconChef} label={t('Recipes')} onClick={() => log('recipes')} />
+        <RoundAction Icon={IconBarcode} label={t('Barcode')} onClick={() => log('scan')} />
+        <RoundAction Icon={IconScale} label={t('Weight')} onClick={() => openSheet('weight')} />
+        <RoundAction Icon={IconSearch} label={t('Search')} onClick={() => log('search')} />
       </div>
       <div className="px-5 pb-4">
-        <ListRow Icon={IconBurger} label="Your Foods" onClick={() => log('search')} />
-        <ListRow Icon={IconRocket} label="Quick Add" onClick={() => log('quick')} />
-        <ListRow Icon={IconChef} label="New Recipe" onClick={() => log('newRecipe')} />
-        <ListRow Icon={IconEditDay} label="Edit Day" onClick={() => { setView('foodlog'); openSheet('day') }} />
+        <ListRow Icon={IconBurger} label={t('Your Foods')} onClick={() => log('search')} />
+        <ListRow Icon={IconRocket} label={t('Quick Add')} onClick={() => log('quick')} />
+        <ListRow Icon={IconChef} label={t('New Recipe')} onClick={() => log('newRecipe')} />
+        <ListRow Icon={IconEditDay} label={t('Edit Day')} onClick={() => { setView('foodlog'); openSheet('day') }} />
       </div>
     </Sheet>
   )
@@ -95,16 +96,16 @@ export function WeightSheet() {
       fatPercent: scaleWeight != null && f != null && f > 0 && f < 70 ? Math.round(f * 10) / 10 : null,
       steps: st != null && st >= 1000 ? Math.round(st) : null,
     })
-    showToast('Saved')
+    showToast(t('Saved'))
     openSheet(null)
   }
 
   return (
-    <Sheet open={open} onClose={() => openSheet(null)} title="Weight" size="auto">
+    <Sheet open={open} onClose={() => openSheet(null)} title={t('Weight')} size="auto">
       <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); save() }}>
         <p className="text-center text-sm text-muted">{formatDayLabel(date, todayISO())}</p>
         <label className="block rounded-2xl bg-surface-2 p-4">
-          <span className="text-sm text-muted">Scale weight</span>
+          <span className="text-sm text-muted">{t('Scale weight')}</span>
           <div className="flex items-baseline gap-2">
             <input className="w-full bg-transparent text-4xl font-semibold tabular-nums outline-none" inputMode="decimal" placeholder="–"
               value={w} onChange={(e) => setW(e.target.value)} autoFocus />
@@ -113,17 +114,17 @@ export function WeightSheet() {
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block rounded-2xl bg-surface-2 p-4">
-            <span className="text-sm text-muted">Body fat (%)</span>
+            <span className="text-sm text-muted">{t('Body fat (%)')}</span>
             <input className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none" inputMode="decimal" placeholder="–"
               value={fat} onChange={(e) => setFat(e.target.value)} />
           </label>
           <label className="block rounded-2xl bg-surface-2 p-4">
-            <span className="text-sm text-muted">Steps</span>
+            <span className="text-sm text-muted">{t('Steps')}</span>
             <input className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none" inputMode="numeric" placeholder="–"
               value={steps} onChange={(e) => setSteps(e.target.value)} />
           </label>
         </div>
-        <button type="submit" className="btn btn-primary w-full !rounded-full !py-3 text-base">Save</button>
+        <button type="submit" className="btn btn-primary w-full !rounded-full !py-3 text-base">{t('Save')}</button>
       </form>
     </Sheet>
   )
@@ -141,7 +142,7 @@ export function HourSheet() {
   useEffect(() => { if (open) setName(null) }, [open])
   if (!open || hour == null) return null
   const entries = logs.filter((l) => Number((l.time ?? '12:00').slice(0, 2)) === hour)
-  const t = sumNutrients(entries)
+  const sum = sumNutrients(entries)
   const time = hourToTime(hour)
   const close = () => openSheet(null)
   const label = `${formatDayLabel(date, todayISO())} ${time}`
@@ -149,11 +150,11 @@ export function HourSheet() {
   const save = (mealName: string) => {
     const { meal, skipped } = mealFromEntries(newId(), mealName, entries, useStore.getState().foods)
     if (!meal.items.length) {
-      showToast('Nothing to save – quick adds can’t be part of a meal')
+      showToast(t('Nothing to save – quick adds can’t be part of a meal'))
       return
     }
     saveMeal(meal)
-    showToast(`Meal “${meal.name}” saved${skipped.length ? ` (${skipped.length} quick add${skipped.length === 1 ? '' : 's'} left out)` : ''}`)
+    showToast(`${t('Meal “{name}” saved', { name: meal.name })}${skipped.length ? ` (${tn(skipped.length, '{n} quick add left out', '{n} quick adds left out')})` : ''}`)
     close()
   }
 
@@ -161,29 +162,29 @@ export function HourSheet() {
     <Sheet open onClose={close} title={time} size="auto">
       <div className="px-5 py-3">
         <p className="pb-2 text-center text-sm text-muted">
-          {formatDayLabel(date, todayISO())} · {entries.length} {entries.length === 1 ? 'entry' : 'entries'} · {fmt0(t.calories)} kcal
+          {formatDayLabel(date, todayISO())} · {tn(entries.length, '{n} entry', '{n} entries')} · {fmt0(sum.calories)} kcal
         </p>
         {name == null ? (
-          <ListRow Icon={IconBurger} label="Save as meal" onClick={() => setName(defaultMealName(hour))} />
+          <ListRow Icon={IconBurger} label={t('Save as meal')} onClick={() => setName(defaultMealName(hour))} />
         ) : (
           <form className="flex gap-2 border-b border-line py-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) save(name.trim()) }}>
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Meal name" autoFocus />
-            <button type="submit" className="btn" disabled={!name.trim()}>Save</button>
+            <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Meal name')} autoFocus />
+            <button type="submit" className="btn" disabled={!name.trim()}>{t('Save')}</button>
           </form>
         )}
-        <ListRow Icon={IconCheck} label="Select these entries" onClick={() => { useUI.getState().set({ selection: entries.map((l) => l.id) }); close() }} />
-        <ListRow Icon={IconCopy} label="Copy hour" onClick={() => {
+        <ListRow Icon={IconCheck} label={t('Select these entries')} onClick={() => { useUI.getState().set({ selection: entries.map((l) => l.id) }); close() }} />
+        <ListRow Icon={IconCopy} label={t('Copy hour')} onClick={() => {
           setClipboard({ ids: entries.map((l) => l.id), mode: 'copy', label })
-          showToast('Copied – paste at another hour or day')
+          showToast(t('Copied – paste at another hour or day'))
           close()
         }} />
-        <ListRow Icon={IconMove} label="Move hour" onClick={() => {
+        <ListRow Icon={IconMove} label={t('Move hour')} onClick={() => {
           setClipboard({ ids: entries.map((l) => l.id), mode: 'move', label })
-          showToast('Pick the target hour or day')
+          showToast(t('Pick the target hour or day'))
           close()
         }} />
-        <ListRow Icon={IconTrash} label="Delete entries" onClick={() => {
-          undoable(`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} deleted`, () => deleteFoodLogs(entries.map((l) => l.id)))
+        <ListRow Icon={IconTrash} label={t('Delete entries')} onClick={() => {
+          undoable(t('{name} deleted', { name: tn(entries.length, '{n} entry', '{n} entries') }), () => deleteFoodLogs(entries.map((l) => l.id)))
           close()
         }} />
       </div>
@@ -200,33 +201,33 @@ export function DaySheet() {
   const { copyFoodLogs, moveFoodLogs, deleteFoodLogs } = useStore.getState()
   const { openSheet, setClipboard, showToast } = useUI.getState()
   const close = () => openSheet(null)
-  const t = sumNutrients(logs)
+  const sum = sumNutrients(logs)
 
   return (
-    <Sheet open={open} onClose={close} title="Edit Day" size="auto">
+    <Sheet open={open} onClose={close} title={t('Edit Day')} size="auto">
       <div className="px-5 py-3">
         <p className="pb-2 text-center text-sm text-muted">
-          {formatDayLabel(date, todayISO())} · {logs.length} entries · {fmt0(t.calories)} kcal
+          {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmt0(sum.calories)} kcal
         </p>
-        <ListRow Icon={IconCopy} label="Copy day" onClick={() => {
+        <ListRow Icon={IconCopy} label={t('Copy day')} onClick={() => {
           setClipboard({ ids: logs.map((l) => l.id), mode: 'copy', label: `${formatDayLabel(date, todayISO())} (${logs.length})` })
-          showToast('Day copied – pick another day and paste')
+          showToast(t('Day copied – pick another day and paste'))
           close()
         }} />
         {clipboard && (
-          <ListRow Icon={IconPaste} label={clipboard.mode === 'move' ? 'Move here' : 'Paste (same times)'} hint={clipboard.label} onClick={() => {
+          <ListRow Icon={IconPaste} label={clipboard.mode === 'move' ? t('Move here') : t('Paste (same times)')} hint={clipboard.label} onClick={() => {
             const { ids, mode } = clipboard
-            undoable(mode === 'move' ? 'Moved here' : 'Pasted', () => (mode === 'move' ? moveFoodLogs(ids, date) : copyFoodLogs(ids, date)))
+            undoable(mode === 'move' ? t('Moved here') : t('Pasted'), () => (mode === 'move' ? moveFoodLogs(ids, date) : copyFoodLogs(ids, date)))
             setClipboard(null)
             close()
           }} />
         )}
-        <ListRow Icon={IconCheck} label="Select entries" onClick={() => { useUI.getState().set({ selection: [] }); close() }} />
-        <ListRow Icon={IconCheck} label="Select all entries" hint={String(logs.length)} onClick={() => { useUI.getState().set({ selection: logs.map((l) => l.id) }); close() }} />
-        <ListRow Icon={IconMove} label="Copy to tomorrow" onClick={() => { copyFoodLogs(logs.map((l) => l.id), addDays(date, 1)); showToast('Copied to the next day'); close() }} />
-        <ListRow Icon={IconTrash} label="Delete all entries" onClick={() => {
+        <ListRow Icon={IconCheck} label={t('Select entries')} onClick={() => { useUI.getState().set({ selection: [] }); close() }} />
+        <ListRow Icon={IconCheck} label={t('Select all entries')} hint={String(logs.length)} onClick={() => { useUI.getState().set({ selection: logs.map((l) => l.id) }); close() }} />
+        <ListRow Icon={IconMove} label={t('Copy to tomorrow')} onClick={() => { copyFoodLogs(logs.map((l) => l.id), addDays(date, 1)); showToast(t('Copied to the next day')); close() }} />
+        <ListRow Icon={IconTrash} label={t('Delete all entries')} onClick={() => {
           if (!logs.length) return
-          undoable(`${logs.length} ${logs.length === 1 ? 'entry' : 'entries'} deleted`, () => deleteFoodLogs(logs.map((l) => l.id)))
+          undoable(t('{name} deleted', { name: tn(logs.length, '{n} entry', '{n} entries') }), () => deleteFoodLogs(logs.map((l) => l.id)))
           close()
         }} />
       </div>
@@ -261,24 +262,24 @@ export function EntrySheet() {
   const unitSource = { portions: [current, ...(food ? portionsFor(food) : [])], defaultServing: undefined }
 
   return (
-    <Sheet open onClose={close} title="Entry" size="auto">
+    <Sheet open onClose={close} title={t('Entry')} size="auto">
       <div className="space-y-4 p-5">
         <div>
           <div className="text-lg font-semibold">{entry.foodName}</div>
           <div className="text-sm text-muted tabular-nums">
-            {fmt0(entry.calories)} kcal · <span className="text-protein">{fmt0(entry.protein)}P</span> <span className="text-fat">{fmt0(entry.fat)}F</span>{' '}
-            <span className="text-carbs">{fmt0(entry.carbs)}C</span>{editable ? ` · ${formatEntryAmount(entry)}` : ''}
+            {fmt0(entry.calories)} kcal · <span className="text-protein">{fmt0(entry.protein)}{t('P')}</span> <span className="text-fat">{fmt0(entry.fat)}{t('F')}</span>{' '}
+            <span className="text-carbs">{fmt0(entry.carbs)}{t('C')}</span>{editable ? ` · ${formatEntryAmount(entry)}` : ''}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           {editable && (
             <div className="rounded-2xl bg-surface-2 p-3">
-              <span className="text-xs text-muted">Amount</span>
+              <span className="text-xs text-muted">{t('Amount')}</span>
               <div className="mt-1"><AmountInput food={unitSource} amount={qty} portion={portion} label={entry.foodName} onChange={(a, p) => { setQty(a); setPortion(p) }} /></div>
             </div>
           )}
           <label className="block rounded-2xl bg-surface-2 p-3">
-            <span className="text-xs text-muted">Time</span>
+            <span className="text-xs text-muted">{t('Time')}</span>
             <select className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none" value={hour}
               onChange={(e) => moveFoodLogs([entry.id], entry.date, hourToTime(Number(e.target.value)))}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h} className="bg-surface">{hourToTime(h)}</option>)}
@@ -286,14 +287,14 @@ export function EntrySheet() {
           </label>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <button className="btn flex-col !gap-1 text-xs" onClick={() => { setClipboard({ ids: [entry.id], mode: 'copy', label: entry.foodName }); showToast('Copied – paste at an hour'); close() }}>
-            <IconCopy width={18} height={18} />Copy
+          <button className="btn flex-col !gap-1 text-xs" onClick={() => { setClipboard({ ids: [entry.id], mode: 'copy', label: entry.foodName }); showToast(t('Copied – paste at an hour')); close() }}>
+            <IconCopy width={18} height={18} />{t('Copy')}
           </button>
-          <button className="btn flex-col !gap-1 text-xs" onClick={() => { setClipboard({ ids: [entry.id], mode: 'move', label: entry.foodName }); showToast('Pick the target hour or day'); close() }}>
-            <IconMove width={18} height={18} />Move
+          <button className="btn flex-col !gap-1 text-xs" onClick={() => { setClipboard({ ids: [entry.id], mode: 'move', label: entry.foodName }); showToast(t('Pick the target hour or day')); close() }}>
+            <IconMove width={18} height={18} />{t('Move')}
           </button>
-          <button className="btn flex-col !gap-1 text-xs" onClick={() => { undoable(`${entry.foodName} deleted`, () => deleteFoodLogs([entry.id])); close() }}>
-            <IconTrash width={18} height={18} />Delete
+          <button className="btn flex-col !gap-1 text-xs" onClick={() => { undoable(t('{name} deleted', { name: entry.foodName }), () => deleteFoodLogs([entry.id])); close() }}>
+            <IconTrash width={18} height={18} />{t('Delete')}
           </button>
         </div>
         {editable && (
@@ -303,7 +304,7 @@ export function EntrySheet() {
               setFoodLogPortion(entry.id, q, portion)
             }
             close()
-          }}>Save</button>
+          }}>{t('Save')}</button>
         )}
       </div>
     </Sheet>
