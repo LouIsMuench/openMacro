@@ -34,12 +34,14 @@ describe('swipe gestures', () => {
   })
 })
 
-describe('day swipe', () => {
-  it('clear horizontal swipes change the day, vertical scrolling and short moves do not', async () => {
-    const { daySwipe } = await import('./gestures')
-    expect(daySwipe(-120, 10)).toBe(1)
-    expect(daySwipe(120, -20)).toBe(-1)
-    expect(daySwipe(-50, 0)).toBe(0)
-    expect(daySwipe(-100, 90)).toBe(0)
+describe('page swipe (days, weeks)', () => {
+  it('pages by the projected end point, in the direction of the flick', async () => {
+    const { pageRelease } = await import('./gestures')
+    expect(pageRelease(-120, 0, 400)).toBe(1) // dragged far enough → next
+    expect(pageRelease(120, 0, 400)).toBe(-1) // → previous
+    expect(pageRelease(-50, 0, 400)).toBe(0) // short and slow → back
+    expect(pageRelease(-50, -900, 400)).toBe(1) // short but flicked
+    expect(pageRelease(-150, 600, 400)).toBe(0) // far, but flicked back
+    expect(pageRelease(-8, -2000, 400)).toBe(0) // a twitch is not a page
   })
 })

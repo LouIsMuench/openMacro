@@ -41,10 +41,15 @@ export function swipeOffset(dx: number, width: number): number {
 }
 
 /**
- * Horizontal swipe across the food log (not on an entry): next / previous day. A clearly horizontal move of at
- * least `threshold` px; left = next day (+1), right = previous day (−1), otherwise 0.
+ * Paging swipe (food log days, the week strip): at release, by where the flick is *going* — the content follows
+ * the finger, a quick flick pages even when short, and flicking back cancels. Left = next page (+1),
+ * right = previous (−1), otherwise 0 (spring back).
  */
-export function daySwipe(dx: number, dy: number, threshold = 70): -1 | 0 | 1 {
-  if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.5) return 0
+export function pageRelease(dx: number, velocity: number, width: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < 16) return 0
+  if (velocity !== 0 && Math.sign(velocity) !== Math.sign(dx) && Math.abs(velocity) > 150) return 0
+  const threshold = Math.min(110, width * 0.25)
+  const end = dx + project(velocity, 0.99)
+  if (Math.abs(end) < threshold || Math.sign(end) !== Math.sign(dx)) return 0
   return dx < 0 ? 1 : -1
 }

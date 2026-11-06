@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   IconBarcode,
   IconCalendar,
@@ -30,7 +30,7 @@ import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import { t, tn } from '../i18n'
-import { daySwipe } from '../lib/gestures'
+import { usePageSwipe } from '../components/usePageSwipe'
 
 const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
 /** Compact numbers without thousands separator, like the reference header ("1722 / 1514"). */
@@ -315,47 +315,6 @@ function Badge({ v, l }: { v: number; l: ReactNode }) {
   )
 }
 
-/**
- * Swipe across the log (outside entry cards, which have their own swipe actions): previous / next day.
- * Off while selecting entries or dragging one.
- */
-function useDaySwipe(disabled: boolean) {
-  const start = useRef<{ x: number; y: number } | null>(null)
-  return {
-    onTouchStart: (e: TouchEvent) => {
-      const onEntry = (e.target as HTMLElement).closest?.('[data-entry]')
-      start.current = disabled || onEntry || e.touches.length !== 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }
-    },
-    onTouchEnd: (e: TouchEvent) => {
-      const s = start.current
-      start.current = null
-      if (!s) return
-      const step = daySwipe(e.changedTouches[0].clientX - s.x, e.changedTouches[0].clientY - s.y)
-      if (!step) return
-      const { selectedDate, selectDate } = useUI.getState()
-      selectDate(addDays(selectedDate, step))
-    },
-  }
-}
-
-function useWeekSwipe() {
-  const start = useRef<{ x: number; y: number } | null>(null)
-  return {
-    onTouchStart: (e: TouchEvent) => {
-      start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-    },
-    onTouchEnd: (e: TouchEvent) => {
-      const s = start.current
-      start.current = null
-      if (!s) return
-      const dx = e.changedTouches[0].clientX - s.x
-      if (Math.abs(dx) < 50 || Math.abs(e.changedTouches[0].clientY - s.y) > Math.abs(dx)) return
-      const { selectedDate, selectDate } = useUI.getState()
-      selectDate(addDays(selectedDate, dx < 0 ? 7 : -7))
-    },
-  }
-}
-
 export function FoodLog() {
   const date = useUI((s) => s.selectedDate)
   const clipboard = useUI((s) => s.clipboard)
@@ -369,14 +328,23 @@ export function FoodLog() {
   const picker = useRef<HTMLInputElement>(null)
   const today = todayISO()
   const week = weekOf(date)
-  const swipe = useWeekSwipe()
+  const weekStrip = useRef<HTMLDivElement>(null)
+  const weekContent = useRef<HTMLDivElement>(null)
+  const dayPage = useRef<HTMLElement>(null)
+  const dayContent = useRef<HTMLDivElement>(null)
+  const page = (n: number) => {
+    const { selectedDate, selectDate } = useUI.getState()
+    selectDate(addDays(selectedDate, n))
+  }
+  usePageSwipe(weekStrip, weekContent, { onPage: (dir) => page(dir * 7) })
 
   const selection = useUI((s) => s.selection)
   const { drag, handlers, consumeClick } = useEntryDrag((id, hour) => {
     undoable(t('Moved to {time}', { time: hourToTime(hour) }), () => moveFoodLogs([id], date, hourToTime(hour)))
   })
   const dragged = drag ? logs.find((l) => l.id === drag.id) : undefined
-  const daySwipeHandlers = useDaySwipe(selection != null || !!drag)
+  // Swipe across the log (outside entry cards, which have their own swipe actions): previous / next day.
+  usePageSwipe(dayPage, dayContent, { onPage: (dir) => page(dir), disabled: selection != null || !!drag, exclude: '[data-entry]' })
 
   const byHour = useMemo(() => groupByHour(logs), [logs])
   const hours = useMemo(() => [...[...byHour.keys()].filter((h) => h < 6).sort((a, b) => a - b), ...DAY_HOURS], [byHour])
@@ -394,7 +362,7 @@ export function FoodLog() {
   const title = date === today ? t('TODAY') : date === addDays(today, -1) ? t('YESTERDAY') : formatDate(date, 'weekday').replace(/[.,]/g, '').toUpperCase()
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh overflow-x-clip">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto max-w-xl">
           <div className="flex items-center gap-2 px-4 pb-2 pt-4">
@@ -429,110 +397,114 @@ export function FoodLog() {
               <IconDots />
             </button>
           </div>
-          <div className="flex justify-between px-3 pb-3" {...swipe}>
-            {week.map((d) => {
-              const kcal = days[d]?.calories ?? 0
-              return (
-                <DayPill
-                  key={d}
-                  date={d}
-                  selected={d === date}
-                  isToday={d === today}
-                  fraction={kcal / (targetsFor(d)?.kcal ?? Number.POSITIVE_INFINITY)}
-                  onClick={() => selectDate(d)}
-                />
-              )
-            })}
+          <div ref={weekStrip} className="px-3 pb-3">
+            <div ref={weekContent} className="flex justify-between">
+              {week.map((d) => {
+                const kcal = days[d]?.calories ?? 0
+                return (
+                  <DayPill
+                    key={d}
+                    date={d}
+                    selected={d === date}
+                    isToday={d === today}
+                    fraction={kcal / (targetsFor(d)?.kcal ?? Number.POSITIVE_INFINITY)}
+                    onClick={() => selectDate(d)}
+                  />
+                )
+              })}
+            </div>
           </div>
           <MacroSummary totals={totals} mode={mode} date={date} />
           <WaterRow date={date} />
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl pb-44" {...daySwipeHandlers}>
-        {clipboard && (
-          <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
-            <span className="truncate">
-              {clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}
-            </span>
-            <button className="text-text" onClick={() => setClipboard(null)}>
-              {t('Cancel')}
-            </button>
-          </div>
-        )}
-        {logs.length === 0 && !clipboard && (
-          <div className="mx-4 mb-2 mt-1 rounded-2xl bg-surface px-4 py-3 text-sm">
-            <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
-            <div className="text-muted">{t('Tap + next to an hour, or search, scan or add a recipe with the buttons below.')}</div>
-          </div>
-        )}
-        <ol className="relative pl-4 pr-3">
-          <span className="absolute bottom-0 left-[46px] top-0 w-px bg-line" aria-hidden />
-          {hours.map((h) => {
-            const entries = byHour.get(h) ?? []
-            const sum = entries.length ? sumNutrients(entries) : null
-            const isTarget = drag?.hour === h && drag.fromHour !== h
-            return (
-              <li
-                key={h}
-                data-hour={h}
-                className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
-              >
-                <div className="flex items-center gap-2">
-                  <button
-                    className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
-                    aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
-                    onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
-                  >
-                    {hourToTime(h)}
-                  </button>
-                  <button
-                    className="grid h-8 w-8 place-items-center rounded-full bg-surface-2"
-                    onClick={() => openDrawer(h)}
-                    aria-label={t('Log food at {time}', { time: hourToTime(h) })}
-                  >
-                    <IconPlus width={16} height={16} />
-                  </button>
-                  {clipboard && (
-                    <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(h)}>
-                      <IconPaste width={14} height={14} />
-                      {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
+      <main ref={dayPage} className="mx-auto max-w-xl pb-44">
+        <div ref={dayContent}>
+          {clipboard && (
+            <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
+              <span className="truncate">
+                {clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}
+              </span>
+              <button className="text-text" onClick={() => setClipboard(null)}>
+                {t('Cancel')}
+              </button>
+            </div>
+          )}
+          {logs.length === 0 && !clipboard && (
+            <div className="mx-4 mb-2 mt-1 rounded-2xl bg-surface px-4 py-3 text-sm">
+              <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
+              <div className="text-muted">{t('Tap + next to an hour, or search, scan or add a recipe with the buttons below.')}</div>
+            </div>
+          )}
+          <ol className="relative pl-4 pr-3">
+            <span className="absolute bottom-0 left-[46px] top-0 w-px bg-line" aria-hidden />
+            {hours.map((h) => {
+              const entries = byHour.get(h) ?? []
+              const sum = entries.length ? sumNutrients(entries) : null
+              const isTarget = drag?.hour === h && drag.fromHour !== h
+              return (
+                <li
+                  key={h}
+                  data-hour={h}
+                  className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
+                      aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
+                      onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
+                    >
+                      {hourToTime(h)}
                     </button>
+                    <button
+                      className="grid h-8 w-8 place-items-center rounded-full bg-surface-2"
+                      onClick={() => openDrawer(h)}
+                      aria-label={t('Log food at {time}', { time: hourToTime(h) })}
+                    >
+                      <IconPlus width={16} height={16} />
+                    </button>
+                    {clipboard && (
+                      <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(h)}>
+                        <IconPaste width={14} height={14} />
+                        {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
+                      </button>
+                    )}
+                    {sum && (
+                      <span className="ml-auto flex gap-3 text-[13px] font-semibold">
+                        <Badge v={toEnergy(sum.calories) ?? 0} l={<IconFlame width={11} height={11} />} />
+                        <Badge v={sum.protein} l={t('P')} />
+                        <Badge v={sum.fat} l={t('F')} />
+                        <Badge v={sum.carbs} l={t('C')} />
+                      </span>
+                    )}
+                  </div>
+                  {entries.length > 0 && (
+                    <ul className="mt-2 space-y-2 pl-[52px]">
+                      {entries.map((e) => (
+                        <EntryCard
+                          key={e.id}
+                          e={e}
+                          dragging={drag?.id === e.id}
+                          consumeClick={consumeClick}
+                          selecting={selection != null}
+                          selected={!!selection?.includes(e.id)}
+                          swipeEnabled={selection == null && !drag}
+                          dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })}
+                        />
+                      ))}
+                    </ul>
                   )}
-                  {sum && (
-                    <span className="ml-auto flex gap-3 text-[13px] font-semibold">
-                      <Badge v={toEnergy(sum.calories) ?? 0} l={<IconFlame width={11} height={11} />} />
-                      <Badge v={sum.protein} l={t('P')} />
-                      <Badge v={sum.fat} l={t('F')} />
-                      <Badge v={sum.carbs} l={t('C')} />
-                    </span>
-                  )}
-                </div>
-                {entries.length > 0 && (
-                  <ul className="mt-2 space-y-2 pl-[52px]">
-                    {entries.map((e) => (
-                      <EntryCard
-                        key={e.id}
-                        e={e}
-                        dragging={drag?.id === e.id}
-                        consumeClick={consumeClick}
-                        selecting={selection != null}
-                        selected={!!selection?.includes(e.id)}
-                        swipeEnabled={selection == null && !drag}
-                        dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-        {!drag && logs.length > 0 && (
-          <p className="px-6 pt-4 text-center text-xs text-muted">
-            {t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}
-          </p>
-        )}
+                </li>
+              )
+            })}
+          </ol>
+          {!drag && logs.length > 0 && (
+            <p className="px-6 pt-4 text-center text-xs text-muted">
+              {t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}
+            </p>
+          )}
+        </div>
       </main>
 
       {/* Floating copy of the dragged entry, following the finger. */}
