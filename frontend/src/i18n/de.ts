@@ -877,4 +877,12 @@ export const de = {
   'Step on the scale before breakfast – it keeps your trend weight accurate.': 'Vor dem Frühstück auf die Waage – so bleibt dein Trendgewicht genau.',
   'Anything left to log today? Complete days make your expenditure more accurate.': 'Noch etwas zu loggen? Vollständige Tage machen deinen Verbrauch genauer.',
   'Your check-in is due – see your updated targets.': 'Dein Check-in ist fällig – sieh dir deine neuen Ziele an.',
+
+  // ---- health write
+  'Nutrition is written to Health Connect.': 'Ernährung wird nach Health Connect geschrieben.',
+  'No write access granted. You can allow it in Health Connect at any time.':
+    'Kein Schreibzugriff erteilt. Du kannst ihn jederzeit in Health Connect erlauben.',
+  'Write nutrition to Health Connect': 'Ernährung nach Health Connect schreiben',
+  'Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.':
+    'Tagessummen von Kalorien, Protein, Fett und Kohlenhydraten der letzten 30 Tage, aktualisiert beim Loggen. Andere Apps können sie dort lesen.',
 } as const satisfies Record<string, string>

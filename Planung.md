@@ -205,7 +205,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 4 – Health Connect ✅ (umgesetzt, Gerätetest offen)
+## Phase 4 – Health Connect ✅ (umgesetzt inkl. 4.5, Gerätetest offen)
 
 **Ziel:** Schritte, Gewicht und Körperfett automatisch aus Health Connect übernehmen. Hintergrund: Anhang B.
 
@@ -213,7 +213,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 - [x] 4.2 Manifest: nur `READ_STEPS`, `READ_WEIGHT`, `READ_BODY_FAT`, `READ_HEALTH_DATA_HISTORY`; die übrigen 44 Berechtigungen des Plugins werden per `tools:node="remove"` entfernt. minSdk 26 (Android 8.0). Datenschutzerklärung `public/privacypolicy.html` (Health Connect zeigt sie im Berechtigungsdialog).
 - [x] 4.3 Lib `src/lib/healthImport.ts`: Schritte < 1.000 → nicht übernommen; Gewicht = erste Messung des lokalen Tages; Körperfett nur mit Wiegung; **eigene Werte werden nie überschrieben** (`days[date].sources`, ein manueller Eintrag entfernt die Markierung); idempotent; erweitert das Startdatum bei älterer Historie. Tests.
 - [x] 4.4 Ablauf (`src/store/health.ts`): beim Verbinden ein Jahr, danach beim Start und bei jeder Rückkehr in die App die letzten 30 Tage; Meldung nur, wenn etwas neu ist; „Import now“, „Disconnect“, Berechtigungen in Health Connect verwalten. Datenmanager zeigt „imported“.
-- [ ] 4.5 Ernährung zurückschreiben: mit dem Plugin nur Kalorien (`dietaryEnergyConsumed`), keine Makros → zurückgestellt (eigenes kleines Kotlin-Plugin nötig, wenn gewünscht).
+- [x] 4.5 Ernährung zurückschreiben: eigenes Kotlin-Plugin `HealthNutritionPlugin.kt` (Health Connect Client 1.1.0) schreibt pro Tag einen NutritionRecord (kcal, Protein, Fett, KH) mit fester clientRecordId → Update statt Duplikat; geleerte Tage werden gelöscht. `lib/healthWrite.ts` plant, was neu/geändert/zu löschen ist (letzte 30 Tage, Tests). Standardmäßig aus; More → Health Connect → „Write nutrition“. Nur `WRITE_NUTRITION` zusätzlich. **Gerätetest offen.**
 - [x] 4.6 Einstellungsseite More → Health Connect (Status, Verbinden, Import, Trennen; Hinweis, wenn Health Connect fehlt).
 - [x] 4.7 Ausweichweg für Browser: CSV-Import (Datum + Schritte/Gewicht/Körperfett, `,`/`;`, lockere Spaltennamen) mit derselben Zusammenführung. E2E-Test.
 

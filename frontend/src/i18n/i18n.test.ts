@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { de } from './de'
-import { detectLang, setLang, t, tn } from './index'
+import { detectLang, loadLang, setLang, t, tn } from './index'
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
@@ -22,6 +22,8 @@ function usedKeys(): { key: string; file: string }[] {
   }
   return out
 }
+
+beforeAll(() => loadLang('de'))
 
 describe('i18n', () => {
   afterEach(() => setLang('en'))

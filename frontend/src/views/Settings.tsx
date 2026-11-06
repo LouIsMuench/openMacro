@@ -19,6 +19,7 @@ import { selectData, useStore } from '../store/useStore'
 import { clearErrorLog, useErrorLog } from '../store/errorLog'
 import { useUI } from '../store/useUI'
 import { locale, t, type TKey } from '../i18n'
+import { disableNutritionWrite, enableNutritionWrite } from '../store/healthWrite'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -319,6 +320,7 @@ export function HealthSettings() {
                 {t('Disconnect')}
               </button>
             </div>
+            <NutritionWriteToggle onMessage={setMsg} />
             <button
               className="mt-2 w-full text-xs text-muted underline underline-offset-4"
               onClick={() => void import('@capgo/capacitor-health').then((m) => m.Health.openHealthConnectSettings())}
@@ -364,6 +366,45 @@ export function HealthSettings() {
         </label>
       </Section>
     </>
+  )
+}
+
+/** Optional: write daily nutrition totals to Health Connect (4.5). */
+function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void }) {
+  const on = useStore((s) => !!s.settings.healthWriteNutrition)
+  const [busy, setBusy] = useState(false)
+  return (
+    <label className="mt-3 flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={on}
+        checked={on}
+        disabled={busy}
+        className="mt-0.5 h-5 w-5 accent-[var(--color-kcal)]"
+        onChange={async (e) => {
+          if (!e.target.checked) return disableNutritionWrite()
+          setBusy(true)
+          try {
+            onMessage(
+              (await enableNutritionWrite())
+                ? t('Nutrition is written to Health Connect.')
+                : t('No write access granted. You can allow it in Health Connect at any time.'),
+            )
+          } catch (err) {
+            onMessage(t('Error: {msg}', { msg: err instanceof Error ? err.message : String(err) }))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      />
+      <span>
+        {t('Write nutrition to Health Connect')}
+        <span className="block text-xs text-muted">
+          {t('Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.')}
+        </span>
+      </span>
+    </label>
   )
 }
 

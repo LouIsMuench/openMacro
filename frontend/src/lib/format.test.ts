@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { setLang } from '../i18n'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { loadLang, setLang } from '../i18n'
 import { fmt0, fmt1, formatDate, formatDayLabel, kg1, parseNum, signed } from './format'
+
+beforeAll(() => loadLang('de'))
 
 describe('parseNum', () => {
   it('accepts decimal points and decimal commas', () => {

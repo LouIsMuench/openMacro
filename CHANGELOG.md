@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Health Connect: optionally writes daily nutrition totals (kcal, protein, fat, carbs) so other apps can use them.
 - German / English: follows the browser language, switchable under More → Language; numbers and dates in the chosen language.
 - Light theme (follows the system or fixed), app shortcuts on the Android icon, custom programs (more calories on chosen days) and diet breaks.
 - Check-in report: the check-in explains why the calorie target changes (expenditure · weight change · goal rate); check-in history under Strategy.

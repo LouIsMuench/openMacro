@@ -45,7 +45,7 @@ The same app also ships as an Android app (Capacitor): it starts offline from th
 
 **Install:** download the APK from a GitHub release (or build it, below), open it on the phone and allow "Install unknown apps" once for your browser/file manager. **Move your data:** in the browser version export a backup (More → Backup → Export), then choose **Restore a backup** on the app's first screen — or use the same sync server on both.
 
-**Health Connect** (More → Health Connect): the app *reads* steps, weigh-ins and body fat — nothing is written back, and values you enter yourself are never overwritten. First connect imports a year, then the last 30 days whenever you open the app. In the browser version, the same page imports a CSV (date + steps/weight/body fat). Privacy policy: [`frontend/public/privacypolicy.html`](frontend/public/privacypolicy.html).
+**Health Connect** (More → Health Connect): the app *reads* steps, weigh-ins and body fat — values you enter yourself are never overwritten. Optionally it *writes* daily nutrition totals (kcal, protein, fat, carbs; last 30 days) so other apps can use them (own small plugin, `android/app/src/main/java/…/HealthNutritionPlugin.kt`). First connect imports a year, then the last 30 days whenever you open the app. In the browser version, the same page imports a CSV (date + steps/weight/body fat). Privacy policy: [`frontend/public/privacypolicy.html`](frontend/public/privacypolicy.html).
 
 **Build without Android Studio** (Docker; the SDK image comes with the Android SDK licenses accepted):
 

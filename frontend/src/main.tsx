@@ -10,6 +10,7 @@ import { countLayers, installBackButton } from './store/backButton'
 import { bootApp } from './store/boot'
 import { installErrorLog } from './store/errorLog'
 import { installHealthSync } from './store/health'
+import { installNutritionWrite } from './store/healthWrite'
 import { installReminders } from './store/reminders'
 import { useStore, whenHydrated } from './store/useStore'
 import { defaultLogHour, useUI } from './store/useUI'
@@ -24,6 +25,7 @@ if (isNative()) document.documentElement.classList.add('native')
 void whenHydrated(useStore).then(() => {
   installHealthSync()
   installReminders()
+  void installNutritionWrite()
   // Long press on the app icon → "Log weight", "Scan barcode", "Search food", "Quick add" (today, food log).
   void installUrlHandler((url) => {
     const action = parseShortcutUrl(url)

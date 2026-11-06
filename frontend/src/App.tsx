@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
-import { detectLang, I18N_READY, setLang } from './i18n'
+import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang } from './i18n'
 import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { useUI } from './store/useUI'
@@ -84,7 +84,12 @@ export function App() {
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
   const chosen = useStore((s) => s.settings.language)
   const lang = I18N_READY ? (chosen ?? detectLang()) : 'en'
-  setLang(lang)
+  const [, langLoaded] = useState(0)
+  const langReady = isLangLoaded(lang)
+  useEffect(() => {
+    if (!langReady) void loadLang(lang).then(() => langLoaded((n) => n + 1))
+  }, [lang, langReady])
+  if (langReady) setLang(lang)
 
   // New screen → start at the top.
   // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
@@ -93,7 +98,7 @@ export function App() {
     window.scrollTo(0, 0)
   }, [view, detail])
 
-  if (!hydrated) return <Loading />
+  if (!hydrated || !langReady) return <Loading />
   if (!initialized)
     return (
       <Suspense key={lang} fallback={<Loading />}>

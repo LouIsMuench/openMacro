@@ -54,6 +54,9 @@ export interface Settings {
   healthLastSyncAt?: number
   /** Device-local: colour theme (default: follows the system). */
   theme?: 'system' | 'dark' | 'light'
+  /** Device-local: write daily nutrition totals to Health Connect, and what was last written (date → fingerprint). */
+  healthWriteNutrition?: boolean
+  healthWrittenMemo?: Record<string, string>
   /** Device-local: UI language (default: the browser language). */
   language?: 'en' | 'de'
   /** Device-local: reminder times (Android app). */
@@ -127,6 +130,8 @@ export const DEVICE_LOCAL_SETTINGS = [
   'reminders',
   'language',
   'theme',
+  'healthWriteNutrition',
+  'healthWrittenMemo',
 ] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
