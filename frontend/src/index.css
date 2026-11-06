@@ -10,10 +10,11 @@
   --color-muted: #9b9b9b;
   --color-text: #f2f2f2;
   --color-accent: #ffffff;
-  --color-kcal: #6f93ee;
-  --color-protein: #ee8669;
-  --color-fat: #efc552;
-  --color-carbs: #6dbd7d;
+  /* Macro colours of the dark themes (classic dark and navy). */
+  --color-kcal: #73254c;
+  --color-protein: #fae95b;
+  --color-fat: #4764e8;
+  --color-carbs: #37a960;
   --color-trend: #a68cf5;
   --color-tdee: #e4835c;
   /* Active progress, focus and interactive highlights (a brighter accent where the theme has one). */
@@ -22,6 +23,10 @@
   --color-on-accent: #121212;
   /* Dark text on macro-coloured chips, in both themes. */
   --color-ink: #121212;
+  --color-on-kcal: #ffffff;
+  --color-on-protein: var(--color-ink);
+  --color-on-fat: #ffffff;
+  --color-on-carbs: var(--color-ink);
   /* Hairline at the top edge of materials. */
   --color-edge: rgb(255 255 255 / 0.07);
   /* DM Sans (variable, with optical sizing); the system font until it has loaded. */
@@ -48,6 +53,8 @@
     --color-tdee: #b5552f;
     --color-edge: rgb(0 0 0 / 0.08);
   --color-ink: #ffffff;
+  --color-on-kcal: var(--color-ink);
+  --color-on-fat: var(--color-ink);
     color-scheme: light;
   }
 }
@@ -69,6 +76,8 @@
   --color-tdee: #b5552f;
   --color-edge: rgb(0 0 0 / 0.08);
   --color-ink: #ffffff;
+  --color-on-kcal: var(--color-ink);
+  --color-on-fat: var(--color-ink);
   color-scheme: light;
 }
 
@@ -90,10 +99,10 @@
   --color-accent: #732f16; /* Rust: primary brand touchpoints */
   --color-on-accent: #ffffff;
   --color-highlight: #e06a3b; /* Vibrant Rust: active progress, focus, interactive highlights */
-  --color-kcal: #e06a3b;
-  --color-protein: #4a90e2;
-  --color-fat: #d49a3e;
-  --color-carbs: #4a7c59;
+  --color-kcal: #73254c;
+  --color-protein: #fae95b;
+  --color-fat: #4764e8;
+  --color-carbs: #37a960;
   --color-trend: #a99bd6;
   --color-tdee: #c98a5b;
   --color-ink: #121e2c;
@@ -127,7 +136,7 @@
   --tw-ring-color: var(--color-highlight);
 }
 :root[data-theme="navy"] .kcal-glow {
-  filter: drop-shadow(0 0 8px rgb(224 106 59 / 0.45));
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-kcal) 70%, transparent));
 }
 @media (prefers-contrast: more) {
   :root[data-theme="navy"] {
@@ -151,6 +160,8 @@
   --color-trend: #5e5394;
   --color-tdee: #8f5427;
   --color-ink: #ffffff;
+  --color-on-kcal: var(--color-ink);
+  --color-on-fat: var(--color-ink);
   --color-edge: rgb(35 52 69 / 0.1);
   color-scheme: light;
 }
@@ -329,4 +340,25 @@
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * Text in the dark themes' kcal plum and fat blue would miss WCAG AA on dark surfaces: such text is lifted towards
+ * white. Bars, rings and chips keep the exact colours.
+ */
+:root[data-theme="dark"] .text-kcal,
+:root[data-theme="navy"] .text-kcal {
+  color: color-mix(in srgb, var(--color-kcal) 40%, #ffffff);
+}
+:root[data-theme="dark"] .text-fat,
+:root[data-theme="navy"] .text-fat {
+  color: color-mix(in srgb, var(--color-fat) 70%, #ffffff);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .text-kcal {
+    color: color-mix(in srgb, var(--color-kcal) 40%, #ffffff);
+  }
+  :root:not([data-theme]) .text-fat {
+    color: color-mix(in srgb, var(--color-fat) 70%, #ffffff);
+  }
 }
