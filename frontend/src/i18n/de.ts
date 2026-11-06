@@ -344,4 +344,9 @@ export const de = {
   'Appearance': 'Darstellung',
   'Dark': 'Dunkel',
   'Light': 'Hell',
+
+  // ---- gestures
+  'Quick gestures': 'Schnelle Gesten',
+  'Swipe an entry left to delete it (with Undo) or right to copy it. Press and hold to drag it to another hour. Tap the round initial to select several entries at once.': 'Wische einen Eintrag nach links zum Löschen (mit Rückgängig) oder nach rechts zum Kopieren. Gedrückt halten, um ihn zu einer anderen Stunde zu ziehen. Tippe auf den runden Anfangsbuchstaben, um mehrere Einträge auszuwählen.',
+  'Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.': 'Tipp: Eintrag nach links wischen zum Löschen, nach rechts zum Kopieren; gedrückt halten, um ihn zu einer anderen Stunde zu verschieben.',
 } as const satisfies Record<string, string>

@@ -332,7 +332,7 @@ export function FoodLog() {
             )
           })}
         </ol>
-        {!drag && logs.length > 0 && <p className="px-6 pt-4 text-center text-xs text-muted">{t('Tip: press and hold an entry, then drag it to another hour.')}</p>}
+        {!drag && logs.length > 0 && <p className="px-6 pt-4 text-center text-xs text-muted">{t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}</p>}
       </main>
 
       {/* Floating copy of the dragged entry, following the finger. */}

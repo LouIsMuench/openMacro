@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { t, type TKey } from '../i18n'
 import { useStore } from '../store/useStore'
-import { IconCalendar, IconFlame, IconScale } from './icons'
+import { IconCalendar, IconFlame, IconMove, IconScale } from './icons'
 
 const CARDS: { Icon: typeof IconScale; title: TKey; text: TKey }[] = [
   {
@@ -13,6 +13,11 @@ const CARDS: { Icon: typeof IconScale; title: TKey; text: TKey }[] = [
     Icon: IconFlame,
     title: 'Expenditure',
     text: 'From what you eat and how your trend weight moves, openMacro learns how much energy you really burn. It starts with an estimate and gets more accurate over the first weeks – log your food as completely as you can.',
+  },
+  {
+    Icon: IconMove,
+    title: 'Quick gestures',
+    text: 'Swipe an entry left to delete it (with Undo) or right to copy it. Press and hold to drag it to another hour. Tap the round initial to select several entries at once.',
   },
   {
     Icon: IconCalendar,

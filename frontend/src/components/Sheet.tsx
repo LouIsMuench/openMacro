@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { lockAxis } from '../lib/gestures'
 import { project, rubberband, SPRINGS, VelocityTracker } from '../lib/physics'
+import { t } from '../i18n'
 import { IconClose } from './icons'
 import { haptic, SpringValue } from './motion'
 
@@ -12,7 +13,8 @@ const heightOf = (el: HTMLElement | null) => el?.offsetHeight || window.innerHei
  * the same way. The grabber + header follow the finger 1:1 (rubber-banding upwards); on release the
  * flick is projected and the sheet either settles back or is thrown out with the finger's velocity.
  * Grabbing it mid-animation catches it where it is. `full` keeps a fixed height so lists don't jump;
- * `auto` hugs content.
+ * `auto` hugs content. Closed from outside (back button, a store change) it still slides out, and once its
+ * content is scrolled to the top a downward drag on the content moves the sheet too.
  */
 export function Sheet({ open, onClose, title, children, footer, size = 'full', right }: {
   open: boolean
@@ -24,6 +26,9 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
   right?: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  // Stays mounted after `open` turns false until the exit animation has finished.
+  const [mounted, setMounted] = useState(open)
   const scrim = useRef<HTMLDivElement>(null)
   const spring = useRef<SpringValue | null>(null)
   const drag = useRef<{ id: number; y0: number; x0: number; dragging: boolean; startX: number } | null>(null)
@@ -43,6 +48,7 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
   // Enter: from just below the screen to rest.
   useLayoutEffect(() => {
     if (!open) return
+    setMounted(true)
     closing.current = false
     const s = new SpringValue(heightOf(panel.current), render)
     spring.current = s
@@ -50,6 +56,15 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
     s.to(0, { params: SPRINGS.sheet })
     return () => s.stop()
   }, [open, render])
+
+  // Closed from outside: slide out along the same path, then unmount. (After our own dismiss it is already gone.)
+  useEffect(() => {
+    if (open || !mounted) return
+    const s = spring.current
+    if (closing.current || !s || !panel.current) { setMounted(false); return }
+    closing.current = true
+    s.to(heightOf(panel.current), { params: SPRINGS.sheet, onRest: () => setMounted(false) })
+  }, [open, mounted])
 
   /** Leave along the same path it came from, then tell the owner. */
   const dismiss = useCallback((velocity = 0) => {
@@ -69,6 +84,66 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
       document.body.style.overflow = overflow
     }
   }, [open, dismiss])
+
+  /** Finger released after dragging: projected flick decides between throwing it out and settling back. */
+  const release = useCallback(() => {
+    const s = spring.current
+    if (!s) return
+    const v = tracker.current.velocity()
+    const projected = s.x + project(v)
+    if (projected > heightOf(panel.current) * 0.5 && v > -100) {
+      haptic()
+      dismiss(v)
+    } else {
+      s.to(0, { velocity: v, params: Math.abs(v) > 600 ? SPRINGS.flick : SPRINGS.sheet })
+    }
+  }, [dismiss])
+
+  // Pull down from the content when it is scrolled to the top (touch; the content keeps scrolling otherwise).
+  useEffect(() => {
+    const el = content.current
+    if (!open || !el) return
+    let start: { x: number; y: number; atTop: boolean } | null = null
+    let y0 = 0
+    let active = false
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || closing.current) { start = null; return }
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, atTop: el.scrollTop <= 0 }
+      active = false
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!start) return
+      const t = e.touches[0]
+      if (!active) {
+        const dx = t.clientX - start.x, dy = t.clientY - start.y
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+        if (!start.atTop || el.scrollTop > 0 || lockAxis(dx, dy) !== 'y' || dy < 0) { start = null; return }
+        active = true
+        spring.current?.stop()
+        tracker.current.reset()
+        y0 = t.clientY - (spring.current?.x ?? 0)
+      }
+      e.preventDefault() // the sheet moves instead of the content
+      const y = Math.max(0, t.clientY - y0)
+      spring.current?.set(y)
+      tracker.current.add(y, e.timeStamp)
+    }
+    const onEnd = () => {
+      if (active) release()
+      start = null
+      active = false
+    }
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd)
+    el.addEventListener('touchcancel', onEnd)
+    return () => {
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onEnd)
+    }
+  }, [open, release])
 
   const grab = {
     onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -101,17 +176,8 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
         if (d && spring.current && Math.abs(spring.current.x) > 0.5) spring.current.to(0, { params: SPRINGS.sheet })
         return
       }
-      const s = spring.current
-      if (!s) return
-      const v = tracker.current.velocity()
       // Decide by where the flick is going, not where the finger let go.
-      const projected = s.x + project(v)
-      if (projected > heightOf(panel.current) * 0.5 && v > -100) {
-        haptic()
-        dismiss(v)
-      } else {
-        s.to(0, { velocity: v, params: Math.abs(v) > 600 ? SPRINGS.flick : SPRINGS.sheet })
-      }
+      release()
     },
     onPointerCancel: () => {
       drag.current = null
@@ -119,11 +185,12 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
     },
   }
 
-  if (!open) return null
+  if (!open && !mounted) return null
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+    // While sliding out after an outside close it is inert: no clicks, not in the accessibility tree.
+    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" inert={!open || undefined} aria-hidden={!open || undefined}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: backdrop tap; keyboard users have Escape and the close button */}
-      <div ref={scrim} className="absolute inset-0 bg-black/55" style={{ opacity: 0 }} onClick={() => dismiss()} />
+      <div ref={scrim} className="absolute inset-0 bg-black/55" style={{ opacity: 0 }} onClick={() => open && dismiss()} />
       <div
         ref={panel}
         className={`pb-safe sheet-material relative flex w-full max-w-xl flex-col rounded-t-[28px] will-change-transform sm:rounded-[28px] ${
@@ -132,17 +199,17 @@ export function Sheet({ open, onClose, title, children, footer, size = 'full', r
         style={{ transform: 'translate3d(0, 100vh, 0)' }}
       >
         <div className="touch-none select-none" {...grab}>
-          <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-white/25" aria-hidden />
+          <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-text/25" aria-hidden />
           <div className="flex items-center gap-2 px-3 py-2.5">
-            <button onClick={() => dismiss()} className="pressable grid h-9 w-9 place-items-center rounded-full bg-white/8 text-text" aria-label="Close">
+            <button onClick={() => dismiss()} className="pressable grid h-9 w-9 place-items-center rounded-full bg-text/8 text-text" aria-label={t('Close')}>
               <IconClose width={20} height={20} />
             </button>
             <div className="min-w-0 flex-1 text-center text-[17px] font-semibold tracking-[-0.01em]">{title}</div>
             <div className="min-w-[36px]">{right}</div>
           </div>
         </div>
-        <div className="scroll-edge min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
-        {footer && <div className="border-t border-white/6">{footer}</div>}
+        <div ref={content} className="scroll-edge min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        {footer && <div className="border-t border-line">{footer}</div>}
       </div>
     </div>
   )

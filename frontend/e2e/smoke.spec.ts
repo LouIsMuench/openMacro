@@ -19,6 +19,8 @@ test('new user: onboarding and every tab', async ({ page }) => {
   await intro.getByRole('button', { name: 'Next' }).click()
   await expect(intro.getByRole('heading', { name: 'Expenditure' })).toBeVisible()
   await intro.getByRole('button', { name: 'Next' }).click()
+  await expect(intro.getByRole('heading', { name: 'Quick gestures' })).toBeVisible()
+  await intro.getByRole('button', { name: 'Next' }).click()
   await intro.getByRole('button', { name: 'Get started' }).click()
   await expect(intro).toHaveCount(0)
   await page.reload()
