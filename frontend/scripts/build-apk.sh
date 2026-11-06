@@ -19,7 +19,8 @@ REPO="$(cd "$FRONTEND/.." && pwd)"
 SIGNING_DIR="${OPENMACRO_SIGNING_DIR:-$HOME/openmacro-signing}"
 SDK_IMAGE="${OPENMACRO_SDK_IMAGE:-ghcr.io/cirruslabs/android-sdk:36}"
 VERSION_CODE="$(git -C "$REPO" rev-list --count HEAD)"
-VERSION_NAME="$(node -p "require('$FRONTEND/package.json').version" 2>/dev/null || echo 0.1.0)"
+# versionName from package.json (no Node needed on the host).
+VERSION_NAME="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$FRONTEND/package.json" | head -1)"
 # Docker on Windows needs Windows paths for bind mounts.
 winpath() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
 

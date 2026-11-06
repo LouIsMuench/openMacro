@@ -1,6 +1,7 @@
 import { del, get, set } from 'idb-keyval'
 import { autoBackupDue, writeBackupToFolder, type BackupFolder } from '../lib/autoBackup'
 import { todayISO } from '../lib/dates'
+import { isNative, NATIVE_BACKUP_DIR, nativeBackupFolder } from '../platform'
 import { useStore } from './useStore'
 import { useUI } from './useUI'
 
@@ -12,8 +13,11 @@ type FolderHandle = BackupFolder & {
   requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState>
 }
 
-/** File System Access API (desktop Chrome/Edge). Phones and Firefox/Safari fall back to the reminder. */
-export const isAutoBackupSupported = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window
+/**
+ * Android app: Documents/openMacro on the phone. Browser: File System Access API (desktop Chrome/Edge);
+ * phone browsers, Firefox and Safari fall back to the reminder.
+ */
+export const isAutoBackupSupported = () => isNative() || (typeof window !== 'undefined' && 'showDirectoryPicker' in window)
 
 export type AutoBackupResult = 'written' | 'not-due' | 'off' | 'unsupported' | 'needs-permission' | 'error'
 
@@ -27,15 +31,20 @@ export async function runAutoBackup({ interactive = false, force = false } = {})
   if (!settings.autoBackupFolder || !initialized) return 'off'
   if (!force && !autoBackupDue(settings.autoBackupLastAt, Date.now())) return 'not-due'
   try {
-    const dir = await get<FolderHandle>(FOLDER_KEY)
-    if (!dir) return 'off'
-    let perm = await dir.queryPermission({ mode: 'readwrite' })
-    if (perm !== 'granted' && interactive) perm = await dir.requestPermission({ mode: 'readwrite' })
-    if (perm !== 'granted') {
-      useUI.getState().set({ autoBackupStatus: 'needs-permission' })
-      return 'needs-permission'
+    let folder: BackupFolder
+    if (isNative()) folder = await nativeBackupFolder() // the app's own files need no permission
+    else {
+      const dir = await get<FolderHandle>(FOLDER_KEY)
+      if (!dir) return 'off'
+      let perm = await dir.queryPermission({ mode: 'readwrite' })
+      if (perm !== 'granted' && interactive) perm = await dir.requestPermission({ mode: 'readwrite' })
+      if (perm !== 'granted') {
+        useUI.getState().set({ autoBackupStatus: 'needs-permission' })
+        return 'needs-permission'
+      }
+      folder = dir
     }
-    await writeBackupToFolder(dir, JSON.stringify(exportBackup()), todayISO())
+    await writeBackupToFolder(folder, JSON.stringify(exportBackup()), todayISO())
     const now = Date.now()
     updateSettings({ autoBackupLastAt: now, lastBackupAt: now, backupReminderSnoozedUntil: undefined })
     useUI.getState().set({ autoBackupStatus: null })
@@ -48,6 +57,10 @@ export async function runAutoBackup({ interactive = false, force = false } = {})
 
 /** Lets the user pick a folder (needs a click) and writes the first backup right away. */
 export async function chooseBackupFolder(): Promise<AutoBackupResult | 'cancelled'> {
+  if (isNative()) {
+    useStore.getState().updateSettings({ autoBackupFolder: `Documents/${NATIVE_BACKUP_DIR}`, autoBackupLastAt: undefined })
+    return runAutoBackup({ force: true })
+  }
   try {
     const picker = (window as unknown as { showDirectoryPicker(o: object): Promise<FolderHandle> }).showDirectoryPicker
     const dir = await picker({ mode: 'readwrite', id: 'openmacro-backups' })

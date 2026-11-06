@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import type { BackupFolder } from '../lib/autoBackup'
 
 /**
  * Thin platform layer: the same app runs as a PWA in the browser and as the Android app (Capacitor).
@@ -67,6 +68,33 @@ export async function installNativeBackButton(hasOpenLayer: () => boolean) {
     if (hasOpenLayer()) history.back()
     else void App.minimizeApp()
   })
+}
+
+/** Public folder for automatic backups in the app: Documents/openMacro (survives uninstalling the app). */
+export const NATIVE_BACKUP_DIR = 'openMacro'
+
+/** The app's backup folder as a `BackupFolder` (see lib/autoBackup) on top of Capacitor Filesystem. */
+export async function nativeBackupFolder(): Promise<BackupFolder> {
+  const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+  const dir = { directory: Directory.Documents }
+  await Filesystem.mkdir({ ...dir, path: NATIVE_BACKUP_DIR, recursive: true }).catch(() => {}) // exists already
+  return {
+    name: `Documents/${NATIVE_BACKUP_DIR}`,
+    getFileHandle: async (name) => ({
+      createWritable: async () => {
+        let buf = ''
+        return {
+          write: async (d: string) => { buf += d },
+          close: async () => { await Filesystem.writeFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}`, data: buf, encoding: Encoding.UTF8 }) },
+        }
+      },
+    }),
+    removeEntry: async (name) => { await Filesystem.deleteFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}` }) },
+    async *keys() {
+      const { files } = await Filesystem.readdir({ ...dir, path: NATIVE_BACKUP_DIR })
+      for (const f of files) yield f.name
+    },
+  }
 }
 
 /**

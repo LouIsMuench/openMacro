@@ -7,6 +7,7 @@ import { fmt0, parseNum } from '../lib/format'
 import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBackup } from '../store/autoBackup'
 import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
+import { isNative } from '../platform'
 import { exportBackupFile } from '../store/backup'
 import { undoable } from '../store/undo'
 import { syncNow } from '../store/boot'
@@ -155,9 +156,13 @@ function AutoBackupSettings() {
         </>
       ) : (
         <>
-          <p className="text-xs text-muted">Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.</p>
+          <p className="text-xs text-muted">
+            {isNative()
+              ? 'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled.'
+              : 'Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.'}
+          </p>
           <button className="btn mt-2 w-full !py-1.5 text-sm" onClick={async () => { const r = await chooseBackupFolder(); if (r !== 'cancelled') report(r) }}>
-            Choose folder
+            {isNative() ? 'Turn on' : 'Choose folder'}
           </button>
         </>
       )}
