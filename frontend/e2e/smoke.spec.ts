@@ -13,6 +13,18 @@ test('new user: onboarding and every tab', async ({ page }) => {
   await page.getByLabel('Weight (kg)').fill('80')
   await page.getByRole('button', { name: /Let's go/ }).click()
 
+  // Intro cards, once
+  const intro = page.getByRole('dialog', { name: 'Welcome to openMacro' })
+  await expect(intro.getByRole('heading', { name: 'Trend weight' })).toBeVisible()
+  await intro.getByRole('button', { name: 'Next' }).click()
+  await expect(intro.getByRole('heading', { name: 'Expenditure' })).toBeVisible()
+  await intro.getByRole('button', { name: 'Next' }).click()
+  await intro.getByRole('button', { name: 'Get started' }).click()
+  await expect(intro).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'TODAY', exact: true })).toBeVisible()
+  await expect(intro).toHaveCount(0)
+
   await expect(page.locator('nav')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'TODAY', exact: true })).toBeVisible()
   for (const t of ['Dashboard', 'Strategy', 'More', 'Food Log']) {

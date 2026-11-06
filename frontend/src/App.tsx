@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
+import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { useStore } from './store/useStore'
@@ -87,6 +88,7 @@ export function App() {
       <WeighInSheet />
       <NutritionDaySheet />
       <Toast />
+      <Intro />
     </div>
   )
 }

@@ -39,6 +39,8 @@ export interface Settings {
   /** Device-local: name of the folder for automatic backups (desktop browsers) and the last run. */
   autoBackupFolder?: string
   autoBackupLastAt?: number
+  /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
+  introSeen?: boolean
   /** Monday of the last weekly report the user dismissed (synced). */
   weeklyReportSeen?: string
   /** Device-local: Health Connect import on (Android app) and the last import. */
@@ -149,7 +151,7 @@ export interface OnboardingInput extends Profile {
 export function initFromOnboarding(base: AppData, input: OnboardingInput, now = Date.now()): AppData {
   const { weightKg, goalRatePctPerWeek, date, ...profile } = input
   const initialTdee = initialExpenditure({ ...profile, weightKg })
-  const settings = { ...base.settings, goalRatePctPerWeek }
+  const settings = { ...base.settings, goalRatePctPerWeek, introSeen: false }
   return {
     ...base,
     initialized: true,
