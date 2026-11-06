@@ -180,7 +180,10 @@ export function Onboarding() {
         </div>
       </Card>
 
-      <Card title={t('Import TrackerApp')} subtitle={t('Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.')}>
+      <Card
+        title={t('Import from another app')}
+        subtitle={t('TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal or Lose It (.csv exports). Files are read locally in your browser only.')}
+      >
         <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <IconUpload />
           {busy === 'import' ? t('Importing…') : t('Choose files')}

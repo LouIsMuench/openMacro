@@ -914,4 +914,12 @@ export const de = {
   'For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.': 'Für Tabellen und andere Apps. Datum als JJJJ-MM-TT, Dezimalpunkt.',
   'Daily values': 'Tageswerte',
   'Food entries': 'Lebensmitteleinträge',
+
+  // ---- tracker import
+  'TrackerApp, Cronometer, MyFitnessPal, Lose It': 'TrackerApp, Cronometer, MyFitnessPal, Lose It',
+  'Import from another app': 'Aus einer anderen App importieren',
+  'TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal or Lose It (.csv exports). Files are read locally in your browser only.':
+    'TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal oder Lose It (.csv-Exporte). Die Dateien werden nur lokal in deinem Browser gelesen.',
+  'Please choose .xlsx or .csv export files.': 'Bitte wähle .xlsx- oder .csv-Exportdateien.',
+  'No food or weight data found in the selected files.': 'In den gewählten Dateien wurden keine Ernährungs- oder Gewichtsdaten gefunden.',
 } as const satisfies Record<string, string>

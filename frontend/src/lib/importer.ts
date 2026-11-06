@@ -3,6 +3,7 @@ import { detectTrackingStart, isPartialDay, sanitizeSteps } from './cleaning'
 import { dateRange, todayISO } from './dates'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Nutrients } from './types'
 import { t } from '../i18n'
+import { isTrackerAppCsv, mergeIntoWorkbook, parseTrackerRows, type TrackerData } from './trackerImport'
 
 /**
  * Client-side TrackerApp importer. Mirrors scripts/prepare_seed.py so that the browser
@@ -132,7 +133,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
     ...[...wbd.macros].filter(([, m]) => m.calories).map(([d]) => d),
     ...foodLogCsv.map((r) => toISODate(r.Date)).filter((d): d is ISODate => !!d),
   ]
-  if (!activity.length) throw new Error(t('No TrackerApp data found in the selected files.'))
+  if (!activity.length) throw new Error(t('No food or weight data found in the selected files.'))
 
   const cutoff = keepEarlyData ? null : detectTrackingStart(activity)
   const sorted = [...activity].sort()
@@ -250,19 +251,32 @@ function parseEmptyWorkbook(): WorkbookData {
   return { weights: new Map(), macros: new Map(), steps: new Map(), mfTrend: new Map(), mfExpenditure: new Map() }
 }
 
-/** Browser entry point: accepts any mix of TrackerApp `.xlsx` and `.csv` exports. */
+/**
+ * Browser entry point: accepts any mix of TrackerApp `.xlsx` / `.csv` exports and CSV exports of
+ * Cronometer, MyFitnessPal and Lose It (translated in lib/trackerImport).
+ */
 export async function importTrackerAppFiles(files: Iterable<File>): Promise<ImportedDataset> {
   let workbook: WorkbookData | undefined
   const csvRows: CsvRow[] = []
   const sources: string[] = []
+  const others: TrackerData[] = []
   for (const file of files) {
     const name = file.name.toLowerCase()
     if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
       workbook = parseTrackerAppWorkbook(new Uint8Array(await file.arrayBuffer()))
     } else if (name.endsWith('.csv')) {
-      csvRows.push(...parseTrackerAppCsv(await file.text()))
+      const rows = parseTrackerAppCsv(await file.text())
+      if (!rows.length || isTrackerAppCsv(Object.keys(rows[0]))) csvRows.push(...rows)
+      else others.push(parseTrackerRows(rows))
     } else continue
     sources.push(file.name)
+  }
+  if (others.length) {
+    workbook ??= parseEmptyWorkbook()
+    for (const o of others) {
+      mergeIntoWorkbook(workbook, o)
+      csvRows.push(...o.foodRows)
+    }
   }
   return buildDataset({ workbook, foodLogCsv: csvRows, sources })
 }

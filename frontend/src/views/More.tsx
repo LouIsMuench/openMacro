@@ -12,7 +12,7 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
 const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon: Icon; render(): ReactNode; data?: true }[] = [
   { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager />, data: true },
-  { page: 'import', title: 'Import Data', subtitle: 'TrackerApp .xlsx / .csv', Icon: IconUpload, render: () => <TrackerAppImport /> },
+  { page: 'import', title: 'Import Data', subtitle: 'TrackerApp, Cronometer, MyFitnessPal, Lose It', Icon: IconUpload, render: () => <TrackerAppImport /> },
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
   { page: 'health', title: 'Health Connect', subtitle: 'Steps, weight, body fat', Icon: IconHeart, render: () => <HealthSettings /> },
   { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconCalendar, render: () => <ReminderSettingsPage /> },

@@ -45,7 +45,7 @@ export function TrackerAppImport() {
   /** Read first, then let the user choose: merge into the existing data or replace it. */
   async function handle(files: File[]) {
     const relevant = files.filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name))
-    if (!relevant.length) return setResult(t('Please choose .xlsx or .csv files from your TrackerApp export.'))
+    if (!relevant.length) return setResult(t('Please choose .xlsx or .csv export files.'))
     setBusy(true)
     setResult(null)
     try {
@@ -90,7 +90,10 @@ export function TrackerAppImport() {
   }
 
   return (
-    <Section title={t('Import TrackerApp')} subtitle={t('Export files (.xlsx and/or .csv) are read locally in your browser only.')}>
+    <Section
+      title={t('Import from another app')}
+      subtitle={t('TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal or Lose It (.csv exports). Files are read locally in your browser only.')}
+    >
       <label
         onDragOver={(e) => {
           e.preventDefault()
