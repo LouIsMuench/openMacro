@@ -455,3 +455,19 @@ test('first start: restore a backup file (moving from the browser to the app)', 
   await expect(page.locator('nav')).toBeVisible()
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible()
 })
+
+test('health data CSV import (browser fallback for Health Connect) keeps manual values', async ({ page }) => {
+  await seed(page)
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const csv = ['date,steps,weight', `${day(-1)},9100,77.7`, `${day(-200)},8000,90.0`].join('\n')
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Health Connect/ }).click()
+  await expect(page.getByText('Health Connect is available in the Android app.')).toBeVisible()
+  await page.locator('input[type=file][accept=".csv,text/csv"]').setInputFiles({ name: 'health.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  // Yesterday already has your own weigh-in and steps in the seed → kept; the old day is new → imported.
+  await expect(page.getByText('Imported 1 weigh-in, 1 step day · 2 of your own values kept')).toBeVisible()
+  await back(page)
+  await page.getByRole('button', { name: /^Scale Weight/ }).click()
+  await page.getByRole('button', { name: /^Show more/ }).click() // the old weigh-in is beyond the first 60
+  await expect(page.getByText(/· imported/)).toHaveCount(1)
+})

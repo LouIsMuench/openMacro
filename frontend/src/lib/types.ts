@@ -19,7 +19,15 @@ export interface DayLog {
   /** Reference values from a TrackerApp export (only present for imported data). */
   mfTrendWeight?: number | null
   mfExpenditure?: number | null
+  /**
+   * Values imported from a health store (Health Connect / CSV). Absent = entered by hand (or imported
+   * from TrackerApp); a manual edit removes the marker, so imports never overwrite your own values.
+   */
+  sources?: Partial<Record<HealthField, 'health'>>
 }
+
+/** Day fields a health store can fill. */
+export type HealthField = 'scaleWeight' | 'fatPercent' | 'steps'
 
 export interface Nutrients {
   calories: number | null

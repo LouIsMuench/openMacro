@@ -1,0 +1,118 @@
+import { emptyDay, type AppData } from './appState'
+import { MIN_VALID_STEPS } from './cleaning'
+import { todayISO } from './dates'
+import type { DayLog, HealthField, ISODate } from './types'
+
+/**
+ * Merges data from a health store (Health Connect in the Android app, or a CSV export) into the days.
+ *
+ * - Steps: one total per local day (Health Connect's daily aggregate already removes phone/watch
+ *   double counting). Totals below 1,000 are sensor dropouts → not imported (CLAUDE.md rule).
+ * - Weight: the day's FIRST measurement (morning weigh-in), timestamps converted to the local date.
+ * - Body fat: only together with a weight on the same day, like a manual weigh-in.
+ * - Your own values are never overwritten: a value counts as yours unless the day marks it as
+ *   health-imported (`sources`); a manual edit removes that mark. Imported values are refreshed.
+ * - Idempotent: importing the same range again changes nothing.
+ */
+
+export interface HealthInput {
+  /** Daily step totals; `date` = local calendar day. */
+  steps?: { date: ISODate; count: number }[]
+  /** Individual measurements with ISO timestamps. */
+  weights?: { time: string; kg: number }[]
+  bodyFat?: { time: string; percent: number }[]
+}
+
+export interface HealthChanges { weights: number; steps: number; bodyFat: number; skippedManual: number }
+
+/** Local calendar date of an ISO timestamp (Health Connect reports UTC instants). */
+export const localDate = (iso: string): ISODate => todayISO(new Date(iso))
+
+/** First value per local day. */
+function firstPerDay<T extends { time: string }>(xs: T[]): Map<ISODate, T> {
+  const out = new Map<ISODate, T>()
+  for (const x of [...xs].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
+    const d = localDate(x.time)
+    if (!out.has(d)) out.set(d, x)
+  }
+  return out
+}
+
+const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits
+
+export function mergeHealthData(data: AppData, input: HealthInput, now = Date.now()): { data: AppData; changes: HealthChanges } {
+  const days = { ...data.days }
+  const changes: HealthChanges = { weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 }
+  let startDate = data.startDate
+
+  const put = (date: ISODate, field: HealthField, value: number) => {
+    const day: DayLog = days[date] ?? emptyDay(date)
+    const current = day[field]
+    const mine = current != null && day.sources?.[field] !== 'health'
+    if (mine) {
+      if (current !== value) changes.skippedManual++
+      return false
+    }
+    if (current === value && day.sources?.[field] === 'health') return false
+    days[date] = { ...day, [field]: value, sources: { ...day.sources, [field]: 'health' } }
+    if (!startDate || date < startDate) startDate = date
+    return true
+  }
+
+  for (const s of input.steps ?? []) {
+    const count = Math.round(s.count)
+    if (count < MIN_VALID_STEPS) continue
+    if (put(s.date, 'steps', count)) changes.steps++
+  }
+  for (const [date, w] of firstPerDay(input.weights ?? [])) {
+    if (!(w.kg > 20 && w.kg < 400)) continue
+    if (put(date, 'scaleWeight', round(w.kg, 2))) changes.weights++
+  }
+  for (const [date, f] of firstPerDay(input.bodyFat ?? [])) {
+    if (!(f.percent > 0 && f.percent < 70) || days[date]?.scaleWeight == null) continue
+    if (put(date, 'fatPercent', round(f.percent, 1))) changes.bodyFat++
+  }
+
+  const changed = changes.steps + changes.weights + changes.bodyFat > 0
+  return { data: changed ? { ...data, days, startDate, updatedAt: now } : data, changes }
+}
+
+/**
+ * Parses a simple CSV export (e.g. from a Health Connect/Google Fit export app) with a date column and
+ * any of: steps, weight (kg), body fat (%). Header names are matched loosely; `;` or `,` separated.
+ */
+export function parseHealthCsv(text: string): HealthInput {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim())
+  if (lines.length < 2) return {}
+  const sep = (lines[0].match(/;/g)?.length ?? 0) > (lines[0].match(/,/g)?.length ?? 0) ? ';' : ','
+  const cells = (l: string) => l.split(sep).map((c) => c.trim().replace(/^"|"$/g, ''))
+  const head = cells(lines[0]).map((h) => h.toLowerCase())
+  const col = (re: RegExp) => head.findIndex((h) => re.test(h))
+  const iDate = col(/^(date|day|datum|time|timestamp)/)
+  const iSteps = col(/step|schritt/)
+  const iWeight = col(/weight|gewicht/)
+  const iFat = col(/fat|fett/)
+  if (iDate < 0) throw new Error('No date column found (expected a header like "date").')
+  const num = (s: string | undefined) => {
+    if (!s) return null
+    const n = Number(s.replace(',', '.'))
+    return Number.isFinite(n) ? n : null
+  }
+  const out: Required<HealthInput> = { steps: [], weights: [], bodyFat: [] }
+  for (const line of lines.slice(1)) {
+    const c = cells(line)
+    const raw = c[iDate]
+    if (!raw) continue
+    // Plain dates are local days; give them a midday time so the local date can't shift.
+    const time = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00` : raw
+    if (Number.isNaN(Date.parse(time))) continue
+    const date = localDate(time)
+    const steps = iSteps >= 0 ? num(c[iSteps]) : null
+    const kg = iWeight >= 0 ? num(c[iWeight]) : null
+    const fat = iFat >= 0 ? num(c[iFat]) : null
+    if (steps != null) out.steps.push({ date, count: steps })
+    if (kg != null) out.weights.push({ time, kg })
+    if (fat != null) out.bodyFat.push({ time, percent: fat })
+  }
+  return out
+}

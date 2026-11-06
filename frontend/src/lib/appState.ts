@@ -39,6 +39,9 @@ export interface Settings {
   /** Device-local: name of the folder for automatic backups (desktop browsers) and the last run. */
   autoBackupFolder?: string
   autoBackupLastAt?: number
+  /** Device-local: Health Connect import on (Android app) and the last import. */
+  healthEnabled?: boolean
+  healthLastSyncAt?: number
 }
 
 /** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
@@ -82,7 +85,7 @@ export interface AppData {
 }
 
 /** Device-local settings that must never travel to the sync server. */
-export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt'] as const satisfies readonly (keyof Settings)[]
+export const DEVICE_LOCAL_SETTINGS = ['syncMode', 'serverUrl', 'syncToken', 'lastBackupAt', 'backupReminderSnoozedUntil', 'autoBackupFolder', 'autoBackupLastAt', 'healthEnabled', 'healthLastSyncAt'] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {
   syncMode: 'local',
@@ -187,7 +190,14 @@ export function initFromDataset(base: AppData, ds: ImportedDataset, source: Data
 // ---------------------------------------------------------------- mutations
 
 export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayLog, 'date'>>, now = Date.now()): AppData {
-  const day = { ...(data.days[date] ?? emptyDay(date)), ...patch, date }
+  const day: DayLog = { ...(data.days[date] ?? emptyDay(date)), ...patch, date }
+  // A manual change of a health-imported value makes it yours (later imports leave it alone).
+  if (day.sources && !('sources' in patch)) {
+    const sources = { ...day.sources }
+    for (const k of ['scaleWeight', 'fatPercent', 'steps'] as const) if (k in patch) delete sources[k]
+    if (Object.keys(sources).length) day.sources = sources
+    else delete day.sources
+  }
   const startDate = !data.startDate || date < data.startDate ? date : data.startDate
   return { ...data, startDate, days: { ...data.days, [date]: day }, updatedAt: now }
 }

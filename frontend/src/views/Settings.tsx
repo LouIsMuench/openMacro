@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { IconUpload } from '../components/icons'
 import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
@@ -9,6 +9,7 @@ import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
 import { isNative } from '../platform'
 import { exportBackupFile } from '../store/backup'
+import { connectHealth, describeChanges, disconnectHealth, healthAvailability, importHealthCsv, syncHealth } from '../store/health'
 import { undoable } from '../store/undo'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
@@ -167,6 +168,66 @@ function AutoBackupSettings() {
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * Health Connect (Android app): read steps, weight and body fat. In the browser: CSV import as fallback.
+ * Nothing is written to Health Connect, and your own values are never overwritten.
+ */
+export function HealthSettings() {
+  const enabled = useStore((s) => s.settings.healthEnabled)
+  const lastAt = useStore((s) => s.settings.healthLastSyncAt)
+  const { showToast } = useUI.getState()
+  const [availability, setAvailability] = useState<{ available: boolean; reason?: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => { void healthAvailability().then(setAvailability) }, [])
+
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true)
+    try { setMsg(await fn()) } catch (e) { setMsg(`Error: ${e instanceof Error ? e.message : String(e)}`) } finally { setBusy(false) }
+  }
+
+  return (
+    <>
+      <Section title="Health Connect" subtitle="Imports steps, weigh-ins and body fat from Health Connect (e.g. a smart scale or your watch). Read only – openMacro writes nothing back.">
+        {!isNative() ? (
+          <p className="text-sm text-muted">Health Connect is available in the Android app. In the browser, import a CSV file below.</p>
+        ) : availability && !availability.available ? (
+          <>
+            <p className="text-sm text-muted">Health Connect is not available on this phone{availability.reason ? ` (${availability.reason})` : ''}. On Android 13 and older, install the Health Connect app first.</p>
+            <button className="btn mt-3 w-full" onClick={() => void import('@capgo/capacitor-health').then((m) => m.Health.openHealthConnectSettings())}>Open Health Connect</button>
+          </>
+        ) : enabled ? (
+          <>
+            <p className="text-sm">Connected · {lastAt ? `last import ${new Date(lastAt).toLocaleString('en-US')}` : 'not imported yet'}</p>
+            <p className="mt-1 text-xs text-muted">Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button className="btn" disabled={busy} onClick={() => void run(async () => { const c = await syncHealth({ days: 30 }); return c ? describeChanges(c) : 'Not connected' })}>Import now</button>
+              <button className="btn" onClick={() => { disconnectHealth(); showToast('Health Connect disconnected') }}>Disconnect</button>
+            </div>
+            <button className="mt-2 w-full text-xs text-muted underline underline-offset-4" onClick={() => void import('@capgo/capacitor-health').then((m) => m.Health.openHealthConnectSettings())}>Manage permissions in Health Connect</button>
+          </>
+        ) : (
+          <button className="btn btn-primary w-full" disabled={busy || !availability} onClick={() => void run(async () => {
+            const r = await connectHealth()
+            return r.granted.length ? `Connected (${r.granted.join(', ')}). ${r.changes ? describeChanges(r.changes) : ''}` : 'No access granted. You can allow it in Health Connect at any time.'
+          })}>Connect Health Connect</button>
+        )}
+        {msg && <p className="mt-2 text-xs text-muted">{msg}</p>}
+      </Section>
+      <Section title="Import from a CSV file" subtitle="A CSV with a date column and any of steps, weight (kg), body fat (%) – e.g. exported from a health app.">
+        <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+          <IconUpload />Choose CSV file
+          <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void run(async () => describeChanges(await importHealthCsv(file)))
+          }} />
+        </label>
+      </Section>
+    </>
   )
 }
 

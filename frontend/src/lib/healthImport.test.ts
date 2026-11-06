@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
+import { setWeighIn } from './dataManager'
+import { localDate, mergeHealthData, parseHealthCsv } from './healthImport'
+
+const base = () => initFromOnboarding(createEmptyData(), {
+  sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01',
+}, 1)
+
+describe('health data import', () => {
+  it('imports steps, first weigh-in per day and body fat with a weight', () => {
+    const { data, changes } = mergeHealthData(base(), {
+      steps: [{ date: '2026-11-02', count: 8423.6 }, { date: '2026-11-03', count: 640 }],
+      weights: [
+        { time: '2026-11-02T18:00:00', kg: 80.4 },
+        { time: '2026-11-02T06:30:00', kg: 79.81 }, // morning → wins
+        { time: '2026-11-03T07:00:00', kg: 79.7 },
+      ],
+      bodyFat: [{ time: '2026-11-02T06:30:00', percent: 18.25 }, { time: '2026-11-04T07:00:00', percent: 18 }],
+    }, 5)
+    expect(data.days['2026-11-02']).toMatchObject({ steps: 8424, scaleWeight: 79.81, fatPercent: 18.3, sources: { steps: 'health', scaleWeight: 'health', fatPercent: 'health' } })
+    expect(data.days['2026-11-03']).toMatchObject({ scaleWeight: 79.7, steps: null }) // < 1,000 steps = dropout
+    expect(data.days['2026-11-04']).toBeUndefined() // body fat without a weigh-in is not imported
+    expect(changes).toEqual({ weights: 2, steps: 1, bodyFat: 1, skippedManual: 0 })
+    expect(data.updatedAt).toBe(5)
+  })
+
+  it('never overwrites your own values, but refreshes imported ones', () => {
+    const d = upsertDay(base(), '2026-11-02', { scaleWeight: 79.5 }, 2) // entered by hand
+    const first = mergeHealthData(d, { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }], steps: [{ date: '2026-11-02', count: 5000 }] }, 3)
+    expect(first.data.days['2026-11-02'].scaleWeight).toBe(79.5)
+    expect(first.changes).toMatchObject({ weights: 0, steps: 1, skippedManual: 1 })
+    expect(first.data.days['2026-11-01'].scaleWeight).toBe(80) // onboarding weight is yours too
+
+    const later = mergeHealthData(first.data, { steps: [{ date: '2026-11-02', count: 9000 }] }, 4)
+    expect(later.data.days['2026-11-02'].steps).toBe(9000) // imported value refreshed
+  })
+
+  it('a manual edit makes an imported value yours', () => {
+    const imported = mergeHealthData(base(), { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }, 3).data
+    const edited = setWeighIn(imported, '2026-11-02', 79.6, null, 4)
+    expect(edited.days['2026-11-02'].sources).toBeUndefined()
+    const again = mergeHealthData(edited, { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }, 5)
+    expect(again.data.days['2026-11-02'].scaleWeight).toBe(79.6)
+  })
+
+  it('is idempotent and leaves data untouched when nothing changes', () => {
+    const input = { steps: [{ date: '2026-11-02', count: 7000 }], weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }
+    const once = mergeHealthData(base(), input, 3).data
+    const twice = mergeHealthData(once, input, 9)
+    expect(twice.data).toBe(once)
+    expect(twice.changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
+  })
+
+  it('extends the start date for older history', () => {
+    const { data } = mergeHealthData(base(), { weights: [{ time: '2026-10-20T07:00:00', kg: 81 }] }, 3)
+    expect(data.startDate).toBe('2026-10-20')
+  })
+
+  it('uses the local calendar day of a timestamp', () => {
+    expect(localDate('2026-11-02T12:00:00')).toBe('2026-11-02')
+  })
+})
+
+describe('health CSV import', () => {
+  it('reads date + steps/weight/body fat with loose headers and separators', () => {
+    const csv = ['Date;Steps;Weight (kg);Body fat (%)', '2026-11-02;8 000;79,8;18,2', '2026-11-03;6500;;', 'bad;1;2;3'].join('\n').replace('8 000', '8000')
+    expect(parseHealthCsv(csv)).toEqual({
+      steps: [{ date: '2026-11-02', count: 8000 }, { date: '2026-11-03', count: 6500 }],
+      weights: [{ time: '2026-11-02T12:00:00', kg: 79.8 }],
+      bodyFat: [{ time: '2026-11-02T12:00:00', percent: 18.2 }],
+    })
+    expect(() => parseHealthCsv('steps,weight\n1,2')).toThrow(/date column/)
+  })
+})

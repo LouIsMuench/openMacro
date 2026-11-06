@@ -162,7 +162,7 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] 3.7 Datenübernahme: Erststart-Bildschirm „Restore a backup“ (auch in der PWA), alternativ derselbe Sync-Server.
 - [ ] 3.8 Auf dem Handy testen: Installation, Start offline, Loggen, Scanner, Zurück-Taste, Backup teilen, Sync. Danach Feinschliff.
 - [ ] 3.9 Optional später: Google Play (AAB, Play App Signing mit dem bestehenden Schlüssel, Datenschutzerklärung).
-- [ ] Nachtrag zu 2.2: automatisches Backup in der App (Documents) mit `@capacitor/filesystem`.
+- [x] Nachtrag zu 2.2: automatisches Backup in der App (Documents) mit `@capacitor/filesystem` (siehe 3.5 A7).
 
 ---
 
@@ -171,28 +171,28 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ### Daten & Sync
-- [ ] A1 Undo nach „Replace everything“ (Import) und „Restore backup“ (über `checkpoint`).
-- [ ] A2 Backup wiederherstellen wahlweise per Merge (Dreiwege-Merge ohne Basis) statt nur Ersetzen.
-- [ ] A3 Erster Sync ohne gemerkten Stand: Hinweis in den Sync-Einstellungen (einmalige Vereinigung, gelöschte Einträge können zurückkommen).
-- [ ] A4 Sync-Konflikte anzeigen („2 changes from another device replaced yours“).
-- [ ] A5 Warnung bei `http://`-Sync-URL (außer localhost): Token und Daten nur über HTTPS.
+- [x] A1 Undo nach „Replace everything“ (Import) und „Restore backup“ (über `checkpoint`).
+- [x] A2 Backup wiederherstellen wahlweise per Merge (Dreiwege-Merge ohne Basis) statt nur Ersetzen.
+- [x] A3 Erster Sync ohne gemerkten Stand: Hinweis in den Sync-Einstellungen (einmalige Vereinigung, gelöschte Einträge können zurückkommen).
+- [x] A4 Sync-Konflikte anzeigen („2 changes from another device replaced yours“).
+- [x] A5 Warnung bei `http://`-Sync-URL (außer localhost): Token und Daten nur über HTTPS.
 - [ ] B1 Gemerkter Sync-Stand ist eine volle Kopie der Daten (doppelter Speicher) – bei Bedarf komprimieren.
 
 ### Android-App
-- [ ] A6 APK verkleinern: R8-Shrinking + Ressourcen-Kürzung (danach Gerätetest).
-- [ ] A7 Automatisches Backup in der App (Documents/openMacro, wöchentlich) – Nachtrag zu 2.2.
-- [ ] A8 Versionsnummer aus `package.json` + Release-Ablauf (Version hochzählen, Tag, Changelog); GitHub-Secrets für den Android-Workflow hinterlegen (Nutzer).
+- [x] A6 APK verkleinern: R8-Shrinking + Ressourcen-Kürzung (Gerätetest offen).
+- [x] A7 Automatisches Backup in der App (Documents/openMacro, wöchentlich; Gerätetest offen) – Nachtrag zu 2.2.
+- [x] A8 Versionsnummer aus `package.json` + Release-Ablauf (Version hochzählen, Tag, Changelog); GitHub-Secrets für den Android-Workflow hinterlegen (Nutzer).
 - [ ] B2 Build-Skript ohne laufenden Dev-Container (eigenes Build-Image).
 - [ ] B3 Automatische App-Tests (Android-Emulator in CI oder Maestro).
 - [ ] B4 Gradle-Deprecations vor Gradle 9 aufräumen.
 - [ ] B5 App-Shortcuts am Icon („Gewicht eintragen“, „Barcode scannen“), später Widget „kcal übrig“.
 
 ### Bedienung
-- [ ] A9 Zwischenablage endet nach dem ersten Einfügen (statt „Paste“ an allen Stunden bis „Cancel“).
-- [ ] A10 Mahlzeiten direkt bearbeiten (Mengen ändern, Zutaten entfernen) auf der Mahlzeit-Seite.
-- [ ] A11 Mahlzeiten nach Tageszeit vorschlagen (Uhrzeit der letzten Verwendung merken).
-- [ ] A12 „Ganze Stunde / ganzen Tag auswählen“ für die Mehrfachauswahl.
-- [ ] A13 Vorgeschlagene Lebensmittel in der Liste darunter nicht doppelt zeigen.
+- [x] A9 Zwischenablage endet nach dem ersten Einfügen (statt „Paste“ an allen Stunden bis „Cancel“).
+- [x] A10 Mahlzeiten direkt bearbeiten (Mengen ändern, Zutaten entfernen) auf der Mahlzeit-Seite.
+- [x] A11 Mahlzeiten nach Tageszeit vorschlagen (Uhrzeit der letzten Verwendung merken).
+- [x] A12 „Ganze Stunde / ganzen Tag auswählen“ für die Mehrfachauswahl.
+- [x] A13 Vorgeschlagene Lebensmittel in der Liste darunter nicht doppelt zeigen.
 - [ ] B6 Gesten erklären (langes Drücken, Wischen, rundes Symbol) – gehört zu 7.5.
 - [ ] B7 Sheets: Ausfahr-Animation auch bei der Zurück-Taste; Ziehen aus dem Inhalt, wenn er oben steht.
 - [ ] B8 Toast verdeckt oben kurz die Tagesleiste – Position prüfen (Gerätetest).
@@ -205,48 +205,17 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 4 – Health Connect
+## Phase 4 – Health Connect ✅ (umgesetzt, Gerätetest offen)
 
-**Ziel:** Schritte, Gewicht und Körperfett automatisch aus Health Connect übernehmen; optional Ernährung zurückschreiben. Hintergrund: Anhang B.
+**Ziel:** Schritte, Gewicht und Körperfett automatisch aus Health Connect übernehmen. Hintergrund: Anhang B.
 
-### 4.1 Spike: Machbarkeit auf echtem Gerät · S
-- [ ] Mit Test-APK prüfen: Schritte als Tagessumme (Aggregation), Gewicht, Körperfett lesen; Ernährung schreiben.
-- [ ] Plugin-Wahl entscheiden: vorhandenes Capacitor-Health-Plugin (Lizenz und Datentypen prüfen) **oder** eigenes kleines Capacitor-Plugin in Kotlin direkt gegen das Health-Connect-SDK (volle Kontrolle, v. a. für `NutritionRecord`).
-- [ ] Prüfen: Android 14+ (Health Connect im System) und Android ≤ 13 (Health-Connect-App nötig).
-
-### 4.2 Berechtigungen und Manifest · S
-- [ ] Nur benötigte Berechtigungen deklarieren: `READ_STEPS`, `READ_WEIGHT`, `READ_BODY_FAT`, optional `WRITE_NUTRITION`.
-- [ ] Pflicht-Activity für die Berechtigungs-Begründung/Datenschutzerklärung (Health Connect zeigt sie im Berechtigungsdialog an).
-- [ ] Verfügbarkeit prüfen; falls Health Connect fehlt → Link zur Installation.
-
-### 4.3 Daten übernehmen – reine Logik · M
-- [ ] `src/lib/healthImport.ts`: `mergeHealthData(days, { steps, weights, bodyFat }, options)`.
-- [ ] Regeln:
-  - Schritte: Tagessumme aus der Health-Connect-Aggregation (vermeidet Doppelzählung Uhr + Handy). Werte < 1.000 → `null` (Regel aus `CLAUDE.md`).
-  - Gewicht: pro Tag die **erste** Messung (einstellbar: erste / Durchschnitt), Zeitstempel → lokales Datum.
-  - Körperfett: nur zusammen mit einer Wiegung desselben Tages.
-  - Manuelle Werte werden **nie** überschrieben: Herkunft pro Wert speichern (`days[date].sources = { weight: 'manual' | 'health', steps: … }`, Migration).
-  - Idempotent: erneuter Import desselben Zeitraums ändert nichts.
-- [ ] Tests: Zeitzonen/Zeitumstellung, mehrere Messungen pro Tag, manuelle Werte vorhanden, leere Antworten.
-
-### 4.4 Sync-Ablauf · M
-- [ ] Beim App-Start und beim Zurückkehren in die App: letzte 30 Tage lesen (Erstimport: Zeitraum wählbar, z. B. 1 Jahr).
-- [ ] „Last synced …“ und „Sync now“ in den Einstellungen.
-- [ ] Datenmanager zeigt die Herkunft („from Health Connect“).
-- [ ] Prüfen, dass die Expenditure-Benchmarks unverändert grün sind (Schritte speisen nur die Step-Informed-Anzeige).
-
-### 4.5 Ernährung zurückschreiben (optional) · M
-- [ ] Lib: `toNutritionRecord(entry)` – Abbildung von Kalorien, Protein, Kohlenhydraten, Fett, Ballaststoffen, Zucker, gesättigten Fettsäuren, Natrium … auf Health-Connect-Felder. Tests.
-- [ ] Schreiben mit `clientRecordId = entry.id` (Upsert), Löschen beim Löschen des Eintrags; nur Einträge ab Aktivierung.
-- [ ] Mahlzeit-Typ aus der Uhrzeit ableiten (Frühstück/Mittag/Abend/Snack).
-
-### 4.6 Einstellungsseite „Health Connect“ · S
-- [ ] Status, erteilte Berechtigungen, Schalter pro Datentyp, letzter Sync, „Disconnect“.
-- [ ] E2E im Browser: Seite ist in der PWA ausgeblendet; Logik über Unit-Tests abgedeckt.
-
-### 4.7 Ausweichweg für die PWA · S
-- [ ] CSV-Import für Schritte/Gewicht (z. B. Exporte aus Health-Sync-Apps oder Google Takeout).
-- [ ] Lib `parseHealthCsv()` mit Tests; nutzt dieselbe Zusammenführung wie 4.3.
+- [x] 4.1 Plugin-Wahl: `@capgo/capacitor-health` 8.11.14 (Capacitor 8, MPL-2.0, aktiv gepflegt): liest Schritte als Tagessumme (Health Connect entfernt Doppelzählung Uhr/Handy), Gewicht, Körperfett; Verlauf über 30 Tage per `READ_HEALTH_DATA_HISTORY`. **Gerätetest steht noch aus.**
+- [x] 4.2 Manifest: nur `READ_STEPS`, `READ_WEIGHT`, `READ_BODY_FAT`, `READ_HEALTH_DATA_HISTORY`; die übrigen 44 Berechtigungen des Plugins werden per `tools:node="remove"` entfernt. minSdk 26 (Android 8.0). Datenschutzerklärung `public/privacypolicy.html` (Health Connect zeigt sie im Berechtigungsdialog).
+- [x] 4.3 Lib `src/lib/healthImport.ts`: Schritte < 1.000 → nicht übernommen; Gewicht = erste Messung des lokalen Tages; Körperfett nur mit Wiegung; **eigene Werte werden nie überschrieben** (`days[date].sources`, ein manueller Eintrag entfernt die Markierung); idempotent; erweitert das Startdatum bei älterer Historie. Tests.
+- [x] 4.4 Ablauf (`src/store/health.ts`): beim Verbinden ein Jahr, danach beim Start und bei jeder Rückkehr in die App die letzten 30 Tage; Meldung nur, wenn etwas neu ist; „Import now“, „Disconnect“, Berechtigungen in Health Connect verwalten. Datenmanager zeigt „imported“.
+- [ ] 4.5 Ernährung zurückschreiben: mit dem Plugin nur Kalorien (`dietaryEnergyConsumed`), keine Makros → zurückgestellt (eigenes kleines Kotlin-Plugin nötig, wenn gewünscht).
+- [x] 4.6 Einstellungsseite More → Health Connect (Status, Verbinden, Import, Trennen; Hinweis, wenn Health Connect fehlt).
+- [x] 4.7 Ausweichweg für Browser: CSV-Import (Datum + Schritte/Gewicht/Körperfett, `,`/`;`, lockere Spaltennamen) mit derselben Zusammenführung. E2E-Test.
 
 ---
 

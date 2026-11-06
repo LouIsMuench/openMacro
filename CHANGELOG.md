@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## 0.2.0 – 2026-11-06
 
+- Health Connect (Android app): reads steps, weigh-ins and body fat; never overwrites your own values; CSV import as browser fallback. Android 8.0 or newer.
 - Android app (Capacitor): offline start, ML Kit barcode scanner, native share sheet, hardware back button, edge-to-edge, own icon; signed APK via `frontend/scripts/build-apk.sh` or the `v*` tag workflow.
 - Data safety: backup reminder, weekly automatic backups (desktop folder / Documents/openMacro in the app), TrackerApp import and backup restore by merge, undo for imports and restores.
 - Sync between devices merges per record (three-way); merges and conflicts are reported; warning for http:// sync URLs.

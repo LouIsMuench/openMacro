@@ -42,7 +42,7 @@ export function WeighInsManager() {
       <MonthList rows={rows} empty="No weigh-ins yet." render={(r) => (
         <Row key={r.date} onClick={() => set({ editWeighIn: r.date })}
           title={`${fmt1(r.kg)} kg`}
-          sub={formatDate(r.date, 'weekdayYear')}
+          sub={`${formatDate(r.date, 'weekdayYear')}${days[r.date]?.sources?.scaleWeight === 'health' ? ' · imported' : ''}`}
           right={r.fatPercent != null ? <span className="text-sm text-muted tabular-nums">{fmt1(r.fatPercent)} % BF</span> : undefined} />
       )} />
     </Screen>
