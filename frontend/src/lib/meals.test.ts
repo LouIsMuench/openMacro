@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData } from './appState'
 import { entryFromFood, GRAMS, quickAddEntry } from './foodLog'
-import { defaultMealName, markMealLogged, mealFromEntries, mealFromParts, mealToParts, mealTotals, removeMeal, searchMeals, upsertMeal } from './meals'
+import { defaultMealName, withItemQty, markMealLogged, mealFromEntries, mealFromParts, mealToParts, mealTotals, removeMeal, searchMeals, upsertMeal } from './meals'
 import { migrateAppData } from './migrations'
 import type { FoodItem } from './types'
 
@@ -64,6 +64,17 @@ describe('saved meals', () => {
     d = markMealLogged(d, 'a', '2026-11-03', 4)
     expect(d.meals[0]).toMatchObject({ logCount: 2, lastLogged: '2026-11-05' })
     expect(removeMeal(d, 'a', 5).meals).toEqual([])
+  })
+
+  it('ranks meals usually eaten around the hour first, and edits amounts', () => {
+    const breakfast = { ...mealFromParts('b', 'Breakfast', [{ food: oats, qty: 80, portion: GRAMS }, { food: toast, qty: 2, portion: GRAMS }]), logCount: 1, lastHour: 8 }
+    const dinner = { ...mealFromParts('d', 'Dinner', [{ food: oats, qty: 30, portion: GRAMS }]), logCount: 9, lastHour: 19 }
+    expect(searchMeals([breakfast, dinner], '', 8).map((m) => m.id)).toEqual(['b', 'd'])
+    expect(searchMeals([breakfast, dinner], '').map((m) => m.id)).toEqual(['d', 'b'])
+    expect(withItemQty(breakfast, 'oats', 100).items[0].qty).toBe(100)
+    expect(withItemQty(breakfast, 'oats', 0).items.map((i) => i.foodId)).toEqual(['toast'])
+    const d = markMealLogged(upsertMeal(createEmptyData(), breakfast, 1), 'b', '2026-11-05', 2, 7)
+    expect(d.meals[0].lastHour).toBe(7)
   })
 
   it('suggests a name by time of day', () => {

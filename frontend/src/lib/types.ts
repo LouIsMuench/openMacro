@@ -90,6 +90,8 @@ export interface SavedMeal {
   items: MealItem[]
   logCount: number
   lastLogged: ISODate | null
+  /** Hour it was last logged at (for suggestions by time of day). */
+  lastHour?: number
   favorite?: boolean
 }
 

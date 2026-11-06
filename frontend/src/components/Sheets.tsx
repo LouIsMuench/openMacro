@@ -171,6 +171,7 @@ export function HourSheet() {
             <button type="submit" className="btn" disabled={!name.trim()}>Save</button>
           </form>
         )}
+        <ListRow Icon={IconCheck} label="Select these entries" onClick={() => { useUI.getState().set({ selection: entries.map((l) => l.id) }); close() }} />
         <ListRow Icon={IconCopy} label="Copy hour" onClick={() => {
           setClipboard({ ids: entries.map((l) => l.id), mode: 'copy', label })
           showToast('Copied – paste at another hour or day')
@@ -214,12 +215,14 @@ export function DaySheet() {
         }} />
         {clipboard && (
           <ListRow Icon={IconPaste} label={clipboard.mode === 'move' ? 'Move here' : 'Paste (same times)'} hint={clipboard.label} onClick={() => {
-            if (clipboard.mode === 'move') { moveFoodLogs(clipboard.ids, date); setClipboard(null) } else copyFoodLogs(clipboard.ids, date)
-            showToast('Pasted')
+            const { ids, mode } = clipboard
+            undoable(mode === 'move' ? 'Moved here' : 'Pasted', () => (mode === 'move' ? moveFoodLogs(ids, date) : copyFoodLogs(ids, date)))
+            setClipboard(null)
             close()
           }} />
         )}
         <ListRow Icon={IconCheck} label="Select entries" onClick={() => { useUI.getState().set({ selection: [] }); close() }} />
+        <ListRow Icon={IconCheck} label="Select all entries" hint={String(logs.length)} onClick={() => { useUI.getState().set({ selection: logs.map((l) => l.id) }); close() }} />
         <ListRow Icon={IconMove} label="Copy to tomorrow" onClick={() => { copyFoodLogs(logs.map((l) => l.id), addDays(date, 1)); showToast('Copied to the next day'); close() }} />
         <ListRow Icon={IconTrash} label="Delete all entries" onClick={() => {
           if (!logs.length) return

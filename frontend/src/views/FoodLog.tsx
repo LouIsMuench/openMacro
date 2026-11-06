@@ -208,7 +208,7 @@ function useWeekSwipe() {
 export function FoodLog() {
   const date = useUI((s) => s.selectedDate)
   const clipboard = useUI((s) => s.clipboard)
-  const { selectDate, openDrawer, openSheet, setClipboard, showToast } = useUI.getState()
+  const { selectDate, openDrawer, openSheet, setClipboard } = useUI.getState()
   const { copyFoodLogs, moveFoodLogs } = useStore.getState()
   const days = useStore((s) => s.days)
   const logs = useDayLogs(date)
@@ -231,9 +231,11 @@ export function FoodLog() {
 
   const paste = (hour: number) => {
     if (!clipboard) return
-    if (clipboard.mode === 'move') { moveFoodLogs(clipboard.ids, date, hourToTime(hour)); setClipboard(null) }
-    else copyFoodLogs(clipboard.ids, date, hourToTime(hour))
-    showToast(clipboard.mode === 'move' ? 'Moved' : 'Pasted')
+    const { ids, mode } = clipboard
+    // One paste ends the clipboard (no lingering "Paste" buttons); undo is offered instead.
+    undoable(mode === 'move' ? `Moved to ${hourToTime(hour)}` : `Pasted at ${hourToTime(hour)}`, () =>
+      mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour)))
+    setClipboard(null)
   }
 
   const title = date === today ? 'TODAY' : date === addDays(today, -1) ? 'YESTERDAY' : formatDate(date, 'weekday').replace(/[.,]/g, '').toUpperCase()

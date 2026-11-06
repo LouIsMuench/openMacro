@@ -57,7 +57,7 @@ export interface StoreActions {
   saveMeal(meal: SavedMeal): void
   deleteMeal(id: string): void
   /** Counts a use of a saved meal (sorting, suggestions). */
-  markMealLogged(id: string, date: ISODate): void
+  markMealLogged(id: string, date: ISODate, hour?: number): void
   /**
    * Snapshot of the logged data (days, entries, catalog, goals, targets) for "Undo": calling the returned
    * function restores it. Meant for a few seconds after a destructive action, not as a history.
@@ -145,7 +145,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         deleteFood: (id) => set((s) => removeFood(selectData(s), id)),
         saveMeal: (meal) => set((s) => upsertMeal(selectData(s), meal)),
         deleteMeal: (id) => set((s) => removeMeal(selectData(s), id)),
-        markMealLogged: (id, date) => set((s) => markMealLogged(selectData(s), id, date)),
+        markMealLogged: (id, date, hour) => set((s) => markMealLogged(selectData(s), id, date, Date.now(), hour)),
         // Full snapshot of the synced data (imports and restores also change start date, profile …);
         // device-local settings are kept as they are now.
         checkpoint: () => {

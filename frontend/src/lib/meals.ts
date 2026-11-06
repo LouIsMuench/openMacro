@@ -64,12 +64,20 @@ export function mealTotals(meal: SavedMeal, catalog: FoodItem[]): MacroTotals {
   return sumNutrients(parts.map((p) => nutrientsForGrams(p.food.per100g!, p.qty * p.portion.grams)))
 }
 
-/** Name search; favorites first, then most used, then most recent. */
-export function searchMeals(meals: SavedMeal[], query: string): SavedMeal[] {
+/** Name search; favorites first, then (with `hour`) meals usually eaten around that time, then most used. */
+export function searchMeals(meals: SavedMeal[], query: string, hour?: number): SavedMeal[] {
   const tokens = norm(query).split(/\s+/).filter(Boolean)
+  const nearHour = (m: SavedMeal) => (hour != null && m.lastHour != null && Math.abs(m.lastHour - hour) <= 1 ? 1 : 0)
   return meals
     .filter((m) => tokens.every((t) => norm(m.name).includes(t) || m.items.some((i) => norm(i.name).includes(t))))
-    .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.logCount - a.logCount || (b.lastLogged ?? '').localeCompare(a.lastLogged ?? '') || a.name.localeCompare(b.name))
+    .sort((a, b) =>
+      Number(!!b.favorite) - Number(!!a.favorite) || nearHour(b) - nearHour(a) || b.logCount - a.logCount ||
+      (b.lastLogged ?? '').localeCompare(a.lastLogged ?? '') || a.name.localeCompare(b.name))
+}
+
+/** Changes the amount of one food in a meal (amount ≤ 0 removes it). */
+export function withItemQty(meal: SavedMeal, foodId: string, qty: number): SavedMeal {
+  return { ...meal, items: qty > 0 ? meal.items.map((i) => (i.foodId === foodId ? { ...i, qty } : i)) : meal.items.filter((i) => i.foodId !== foodId) }
 }
 
 // ---------------------------------------------------------------- AppData mutations
@@ -84,10 +92,12 @@ export function removeMeal(data: AppData, id: string, now = Date.now()): AppData
 }
 
 /** Counts a use of the meal (for sorting and suggestions). */
-export function markMealLogged(data: AppData, id: string, date: ISODate, now = Date.now()): AppData {
+export function markMealLogged(data: AppData, id: string, date: ISODate, now = Date.now(), hour?: number): AppData {
   return {
     ...data,
-    meals: data.meals.map((m) => (m.id === id ? { ...m, logCount: m.logCount + 1, lastLogged: !m.lastLogged || date > m.lastLogged ? date : m.lastLogged } : m)),
+    meals: data.meals.map((m) => (m.id === id
+      ? { ...m, logCount: m.logCount + 1, lastLogged: !m.lastLogged || date > m.lastLogged ? date : m.lastLogged, ...(hour != null ? { lastHour: hour } : {}) }
+      : m)),
     updatedAt: now,
   }
 }

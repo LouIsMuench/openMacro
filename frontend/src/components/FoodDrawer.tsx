@@ -141,14 +141,14 @@ export function FoodDrawer() {
   const addMeal = (m: SavedMeal) => {
     const { parts, missing } = mealToParts(m, useStore.getState().foods)
     for (const p of parts) addToPlate(p.food, { amount: p.qty, portion: p.portion })
-    markMealLogged(m.id, date)
+    markMealLogged(m.id, date, hour ?? undefined)
     setUI({ drawerMealId: null })
     showToast(`${m.name} added to plate${missing.length ? ` (${missing.length} no longer in your foods)` : ''}`)
   }
 
   const logMeal = (m: SavedMeal) => {
     const { parts } = mealToParts(m, useStore.getState().foods)
-    markMealLogged(m.id, date)
+    markMealLogged(m.id, date, hour ?? undefined)
     logPlate(parts.map((p) => ({ key: newId(), food: p.food, amount: String(p.qty), portion: p.portion })))
   }
 
@@ -288,6 +288,7 @@ export function FoodDrawer() {
               onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
               onAddMeal={addMeal}
               suggestions={suggestions}
+              hour={hour}
               suggestLabel={`Suggested for ${time}`}
               onPickSuggestion={(sg) => addToPlate(sg.food, { amount: sg.qty, portion: sg.portion })}
               yesterday={{

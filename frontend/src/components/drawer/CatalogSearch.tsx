@@ -51,7 +51,7 @@ function FoodRow({ food: f, picked, onPick, onOpen, badge, amount: chosen }: {
  * Instant search over the local catalog (most-logged first) plus an explicit Open Food Facts
  * full-text search. Picked online products are cached into the local catalog (IndexedDB).
  */
-export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestions = [], suggestLabel, onPickSuggestion, yesterday, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
+export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestions = [], suggestLabel, onPickSuggestion, hour, yesterday, inPlate, onCreateFood, onCreateRecipe, autoFocus = true, recipesOnly = false }: {
   onPick(food: FoodItem): void
   /** Optional: saved meals are listed above the foods (tap → meal page, "+" → onto the plate). */
   onOpenMeal?(meal: SavedMeal): void
@@ -61,6 +61,8 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
   suggestLabel?: string
   onPickSuggestion?(s: Suggestion): void
   yesterday?: { label: string; count: number; kcal: number; onCopy(): void }
+  /** Hour being logged: meals usually eaten then come first. */
+  hour?: number | null
   /** Optional: tapping a row opens the food's detail page ("+" still adds directly). */
   onOpen?(food: FoodItem): void
   inPlate?: Set<string>
@@ -74,7 +76,7 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
   const meals = useStore((s) => s.meals)
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query)
-  const mealHits = useMemo(() => (onOpenMeal && !recipesOnly ? searchMeals(meals, q).slice(0, q.trim() ? 20 : 5) : []), [meals, q, onOpenMeal, recipesOnly])
+  const mealHits = useMemo(() => (onOpenMeal && !recipesOnly ? searchMeals(meals, q, hour ?? undefined).slice(0, q.trim() ? 20 : 5) : []), [meals, q, onOpenMeal, recipesOnly, hour])
   const results = useMemo(
     () => searchFoods(recipesOnly ? foods.filter((f) => f.source === 'recipe') : foods, q, 60),
     [foods, q, recipesOnly],
@@ -180,7 +182,7 @@ export function CatalogSearch({ onPick, onOpen, onOpenMeal, onAddMeal, suggestio
         <>
           {(canSearchOnline || mealHits.length > 0) && <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">Your Catalog</h3>}
           <ul className="px-2">
-            {results.map((f) => <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => onPick(f)} onOpen={onOpen && (() => onOpen(f))} />)}
+            {(query.trim() ? results : results.filter((f) => !suggestions.some((sg) => sg.food.id === f.id))).map((f) => <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => onPick(f)} onOpen={onOpen && (() => onOpen(f))} />)}
           </ul>
         </>
       )}

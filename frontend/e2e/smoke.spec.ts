@@ -355,6 +355,7 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   const evening = page.locator('[data-hour="18"]')
   await expect(evening.getByText('Toast')).toBeVisible()
   await expect(evening.getByText('Haferflocken')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Paste' })).toHaveCount(0) // one paste ends the clipboard
 
   await evening.getByRole('button', { name: 'Select Toast' }).click()
   await evening.getByRole('button', { name: 'Select Haferflocken' }).click()

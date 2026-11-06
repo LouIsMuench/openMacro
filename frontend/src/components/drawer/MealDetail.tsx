@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { portionLabel } from '../../lib/foodLog'
-import { fmt0, fmt1, formatDate } from '../../lib/format'
-import { mealToParts, mealTotals } from '../../lib/meals'
+import { fmt0, fmt1, formatDate, parseNum } from '../../lib/format'
+import { mealToParts, mealTotals, withItemQty } from '../../lib/meals'
 import type { SavedMeal } from '../../lib/types'
 import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { IconBack, IconHeart, IconPencil, IconTrash } from '../icons'
+import { IconBack, IconHeart, IconList, IconPencil, IconTrash } from '../icons'
 import { MacroHeader } from './FoodDetail'
 
 const amountText = (qty: number, unit: string, unitGrams: number) =>
@@ -17,12 +17,14 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
   const catalog = useStore((s) => s.foods)
   const { saveMeal, deleteMeal } = useStore.getState()
   const [renaming, setRenaming] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [name, setName] = useState(meal.name)
   const totals = mealTotals(meal, catalog)
   const { parts, missing } = mealToParts(meal, catalog)
 
   const actions = [
     { label: 'Rename', Icon: IconPencil, pressed: renaming, run: () => setRenaming((r) => !r) },
+    { label: 'Edit foods', Icon: IconList, pressed: editing, run: () => setEditing((v) => !v) },
     {
       label: 'Favorite', Icon: IconHeart, pressed: !!meal.favorite,
       run: () => saveMeal({ ...meal, favorite: !meal.favorite }),
@@ -69,9 +71,18 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
         <h4 className="mb-1 text-[17px] font-semibold">{meal.items.length} {meal.items.length === 1 ? 'food' : 'foods'}</h4>
         <ul className="divide-y divide-line text-[14px]">
           {parts.map((p) => (
-            <li key={p.food.id} className="flex justify-between gap-3 py-2">
-              <span className="truncate">{p.food.name}</span>
-              <span className="shrink-0 tabular-nums text-muted">{amountText(p.qty, p.portion.label, p.portion.grams)}</span>
+            <li key={p.food.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0 flex-1 truncate">{p.food.name}</span>
+              {editing ? (
+                <>
+                  <input className="field !w-20 !py-1 text-right tabular-nums" inputMode="decimal" defaultValue={String(p.qty)} aria-label={`Amount ${p.food.name}`}
+                    onBlur={(e) => { const q = parseNum(e.target.value); if (q != null && q > 0 && q !== p.qty) saveMeal(withItemQty(meal, p.food.id, q)) }} />
+                  <span className="w-14 shrink-0 truncate text-xs text-muted">{p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}</span>
+                  <button className="p-1 text-muted" aria-label={`Remove ${p.food.name}`} onClick={() => saveMeal(withItemQty(meal, p.food.id, 0))}><IconTrash width={16} height={16} /></button>
+                </>
+              ) : (
+                <span className="shrink-0 tabular-nums text-muted">{amountText(p.qty, p.portion.label, p.portion.grams)}</span>
+              )}
             </li>
           ))}
           {missing.map((n) => (
