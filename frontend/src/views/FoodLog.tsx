@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { collapseEmptyHours, type TimelineRow } from '../lib/timeline'
+import { logSuggestion, logUsualMeal, mealTitle, useUsualMeal } from '../store/usualMeal'
 import { RollingNumber } from '../components/RollingNumber'
 import {
   IconBarcode,
@@ -15,11 +17,12 @@ import {
   IconScale,
   IconSearch,
   IconSliders,
+  IconClose,
   IconTrash,
 } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
-import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, sumNutrients, type MacroTotals } from '../lib/foodLog'
-import { fmt0, fmtE, formatDate, isoToLocalDate, toEnergy } from '../lib/format'
+import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, portionLabel, sumNutrients, type MacroTotals } from '../lib/foodLog'
+import { eu, fmt0, fmt1, fmtE, formatDate, isoToLocalDate, toEnergy } from '../lib/format'
 import { addWater, DEFAULT_WATER_GOAL_ML, WATER_STEP_ML, waterFraction } from '../lib/water'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
@@ -316,6 +319,49 @@ function Badge({ v, l }: { v: number; l: ReactNode }) {
   )
 }
 
+/** "Now · usual at this time": the meal you usually have this hour, logged with one tap; alternatives as chips. */
+function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
+  const meal = useUsualMeal(date, [hour])
+  const dismissed = useUI((s) => s.nextMealDismissed === `${date}-${hour}`)
+  if (!meal || dismissed) return null
+  const time = hourToTime(hour)
+  return (
+    <section className="mx-4 mb-3 mt-1 rounded-2xl bg-surface-2 p-4" aria-label={t('Usual at this time')} data-testid="next-meal">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Now {time} · usual at this time', { time })}</span>
+        <button
+          className="hit-44 -mr-1 grid h-7 w-7 place-items-center rounded-full text-muted"
+          aria-label={t('Hide for now')}
+          onClick={() => useUI.getState().set({ nextMealDismissed: `${date}-${hour}` })}
+        >
+          <IconClose width={16} height={16} />
+        </button>
+      </div>
+      <div className="mt-1 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[16px] font-semibold">{mealTitle(meal)}</div>
+          <div className="truncate text-[13px] text-muted tabular-nums">
+            {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')} ·{' '}
+            {t('{n}× in 7 days', { n: meal.days })}
+          </div>
+        </div>
+        <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => logUsualMeal(meal, date)}>
+          {t('Log')}
+        </button>
+      </div>
+      {meal.alternatives.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {meal.alternatives.map((s) => (
+            <button key={s.food.id} className="rounded-full bg-surface-3 px-3 py-2 text-[13px]" onClick={() => logSuggestion(s, date, hour)}>
+              {s.food.name} {fmt1(s.qty)} {s.portion.label === 'g' ? 'g' : portionLabel(s.portion.label)}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function FoodLog() {
   const date = useUI((s) => s.selectedDate)
   const clipboard = useUI((s) => s.clipboard)
@@ -349,6 +395,20 @@ export function FoodLog() {
 
   const byHour = useMemo(() => groupByHour(logs), [logs])
   const hours = useMemo(() => [...[...byHour.keys()].filter((h) => h < 6).sort((a, b) => a - b), ...DAY_HOURS], [byHour])
+  // Runs of empty hours fold into one row: past hours only (today: before now; future days: none).
+  const showAll = useStore((s) => !!s.settings.showAllHours)
+  const [opened, setOpened] = useState<{ date: ISODate; hours: number[] }>({ date, hours: [] })
+  const nowHour = new Date().getHours()
+  const foldBefore = date < today ? 24 : date === today ? nowHour : 0
+  const openHours = opened.date === date ? opened.hours : []
+  const rows: TimelineRow[] = useMemo(
+    () =>
+      showAll
+        ? hours.map((hour) => ({ kind: 'hour' as const, hour }))
+        : collapseEmptyHours(hours, new Set(byHour.keys()), { before: foldBefore, open: new Set(openHours) }),
+    [showAll, hours, byHour, foldBefore, openHours],
+  )
+  const unfold = (more: number[]) => setOpened({ date, hours: [...openHours, ...more] })
 
   const paste = (hour: number) => {
     if (!clipboard) return
@@ -432,6 +492,7 @@ export function FoodLog() {
               </button>
             </div>
           )}
+          {date === today && !clipboard && selection == null && <NextMealCard date={date} hour={nowHour} />}
           {logs.length === 0 && !clipboard && (
             <div className="mx-4 mb-2 mt-1 rounded-2xl bg-surface px-4 py-3 text-sm">
               <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
@@ -440,7 +501,43 @@ export function FoodLog() {
           )}
           <ol className="relative pl-4 pr-3">
             <span className="absolute bottom-0 left-[46px] top-0 w-px bg-line" aria-hidden />
-            {hours.map((h) => {
+            {rows.map((r) => {
+              if (r.kind === 'gap') {
+                // A folded run acts as its first hour for "+", paste and drop.
+                const isTarget = drag?.hour === r.from
+                return (
+                  <li
+                    key={`gap-${r.from}`}
+                    data-hour={r.from}
+                    className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <button
+                        className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums opacity-70"
+                        aria-label={t('{from} to {to}, empty – show hours', { from: hourToTime(r.from), to: hourToTime(r.to) })}
+                        onClick={() => unfold(r.hours)}
+                      >
+                        {hourToTime(r.from)} – {hourToTime(r.to)}
+                      </button>
+                      <button
+                        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2"
+                        onClick={() => openDrawer(r.from)}
+                        aria-label={t('Log food at {time}', { time: hourToTime(r.from) })}
+                      >
+                        <IconPlus width={16} height={16} />
+                      </button>
+                      {clipboard && (
+                        <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(r.from)}>
+                          <IconPaste width={14} height={14} />
+                          {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
+                        </button>
+                      )}
+                      <span className="ml-auto text-[13px] text-muted">{t('empty')}</span>
+                    </div>
+                  </li>
+                )
+              }
+              const h = r.hour
               const entries = byHour.get(h) ?? []
               const sum = entries.length ? sumNutrients(entries) : null
               const isTarget = drag?.hour === h && drag.fromHour !== h

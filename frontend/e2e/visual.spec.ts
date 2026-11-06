@@ -35,7 +35,7 @@ test('food detail', async ({ page }) => {
     .getByRole('button', { name: /^Toast/ })
     .first()
     .click()
-  await expect(dlg.getByText('Impact on Targets')).toBeVisible()
+  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
   await expect(page).toHaveScreenshot('food-detail.png', shot)
 })
 

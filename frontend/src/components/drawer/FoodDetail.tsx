@@ -1,6 +1,8 @@
-import { useRef, useState, type ComponentType, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, portionLabel, portionsFor, quickAmounts } from '../../lib/foodLog'
-import { eu, fmt1, fmtE, parseNum } from '../../lib/format'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type SVGProps } from 'react'
+import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts } from '../../lib/foodLog'
+import { dayAfter, type DayAfterRow } from '../../lib/progress'
+import { useStore } from '../../store/useStore'
+import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
 import { useUI } from '../../store/useUI'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
@@ -10,30 +12,75 @@ import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
 import { ExpressionResult, OperatorKeys, resolveExpression } from './OperatorKeys'
 
-/** Small progress ring: share of a daily target this food uses (neutral colours, may exceed 100 %). */
-function ImpactRing({ label, fraction, color }: { label: string; fraction: number; color: string }) {
-  const r = 26,
-    c = 2 * Math.PI * r
+/** One macro of "Your day afterwards": eaten so far (solid) and this food (lighter), neutral above the target. */
+function DayAfterBar({ label, row, color, format, unit }: { label: string; row: DayAfterRow; color: string; format(n: number): string; unit: string }) {
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="relative h-16 w-16">
-        <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90" aria-hidden>
-          <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-surface-3)" strokeWidth="5" />
-          <circle
-            cx="32"
-            cy="32"
-            r={r}
-            fill="none"
-            stroke={color}
-            strokeWidth="5"
-            strokeLinecap="round"
-            strokeDasharray={`${c * Math.min(1, fraction)} ${c}`}
-          />
-        </svg>
-        <span className="absolute inset-0 grid place-items-center text-sm font-semibold tabular-nums">{Math.round(fraction * 100)}%</span>
+    <div>
+      <div className="mb-1 flex items-baseline justify-between text-sm tabular-nums">
+        <span>{label}</span>
+        <span>
+          <strong>{format(row.after)}</strong>
+          <span className="text-muted">
+            {' '}
+            / {format(row.target)} {unit}
+          </span>
+          {row.added > 0 && <span style={{ color }}> +{format(row.added)}</span>}
+        </span>
       </div>
-      <span className="text-xs text-muted">{label}</span>
+      <div className="relative h-2 overflow-hidden rounded-full bg-surface-3">
+        <div className="absolute inset-y-0 left-0" style={{ width: `${row.fracBefore * 100}%`, background: color }} />
+        <div
+          className="absolute inset-y-0"
+          style={{ left: `${row.fracBefore * 100}%`, width: `${Math.max(0, row.fracAfter - row.fracBefore) * 100}%`, background: color, opacity: 0.45 }}
+        />
+      </div>
     </div>
+  )
+}
+
+/** − / + that repeats while held (faster after a moment). */
+function StepButton({ label, onStep, children }: { label: string; onStep(times: number): void; children: string }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const count = useRef(0)
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+    },
+    [],
+  )
+  const start = (e: ReactPointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    count.current = 0
+    onStep(1)
+    const tick = () => {
+      count.current++
+      onStep(count.current > 12 ? 5 : 1)
+      timer.current = setTimeout(tick, 80)
+    }
+    timer.current = setTimeout(tick, 400)
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="pressable grid h-12 w-12 shrink-0 select-none place-items-center rounded-full bg-surface-2 text-2xl"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onStep(1)
+        }
+      }}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -91,6 +138,8 @@ export function FoodDetail({
   onLog(amount: number, portion: Portion): void
 }) {
   const selectedDate = useUI((s) => s.selectedDate)
+  const hour = useUI((s) => s.drawerHour)
+  const foodLogs = useStore((s) => s.foodLogs)
   const targets = useDayTargets(selectedDate)
   const eaten = useDayTotals(selectedDate)
   const [amount, setAmount] = useState(String(initial.amount))
@@ -101,6 +150,26 @@ export function FoodDetail({
   const { core, micros } = foodAtGrams(food, grams)
   const valid = grams > 0
   const units = portionsFor(food)
+  const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
+  const step = portion.label === 'g' || portion.label === 'ml' ? 10 : 0.5
+  const bump = (times: number, dir: 1 | -1) =>
+    setAmount((a) => {
+      const now = parseNum(resolveExpression(a)) ?? 0
+      const next = Math.max(0, Math.round((now + dir * step * times) * 10) / 10)
+      return String(next)
+    })
+  // "As last time": the most recent amount of this food (only when it differs from what is shown).
+  const lastTime = useMemo(() => {
+    let best: (typeof foodLogs)[number] | null = null
+    for (const e of foodLogs) {
+      if (e.foodId !== food.id && e.foodName !== food.name) continue
+      if (!best || e.date > best.date || (e.date === best.date && (e.time ?? '') > (best.time ?? ''))) best = e
+    }
+    if (!best?.servingQty) return null
+    const p = units.find((u) => u.label === (best.servingSize ?? 'g'))
+    return p ? { qty: best.servingQty, portion: p } : null
+  }, [foodLogs, food.id, food.name, units])
+  const after = targets ? dayAfter(eaten, core, targets) : null
   const [panel, setPanel] = useState<'unit' | 'nutrition' | null>(null)
   // Own units for every food; nutrition corrections where there is no full editor (Open Food Facts, imports).
   const all: FoodAction[] = [
@@ -149,25 +218,6 @@ export function FoodDetail({
       {panel === 'unit' && <UnitPanel food={food} onDone={() => setPanel(null)} />}
       {panel === 'nutrition' && <NutritionPanel key={JSON.stringify(food.per100g)} food={food} onDone={() => setPanel(null)} />}
 
-      {targets && (
-        <section className="mt-4 border-t border-line px-5 pt-4">
-          <h4 className="text-lg font-semibold">{t('Impact on Targets')}</h4>
-          <p className="mb-3 text-sm text-muted tabular-nums" data-testid="day-total">
-            {t('Day total with this: {total} / {target} {unit} (+{n})', {
-              total: fmtE(eaten.calories + (core.calories ?? 0)),
-              target: fmtE(targets.kcal),
-              n: fmtE(core.calories),
-            })}
-          </p>
-          <div className="grid grid-cols-4">
-            <ImpactRing label={t('Calories')} fraction={(core.calories ?? 0) / targets.kcal} color="var(--color-kcal)" />
-            <ImpactRing label={t('Protein')} fraction={(core.protein ?? 0) / targets.proteinG} color="var(--color-protein)" />
-            <ImpactRing label={t('Fat')} fraction={(core.fat ?? 0) / targets.fatG} color="var(--color-fat)" />
-            <ImpactRing label={t('Carbs')} fraction={(core.carbs ?? 0) / targets.carbsG} color="var(--color-carbs)" />
-          </div>
-        </section>
-      )}
-
       <div className="mt-5 space-y-4 px-5 pb-6">
         {food.source === 'recipe' && food.ingredients?.length ? <RecipeSection food={food} /> : null}
         <NutrientBreakdown core={core} micros={micros} />
@@ -175,24 +225,68 @@ export function FoodDetail({
       </div>
 
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
-        <label className="flex items-center rounded-xl border border-text/80 bg-surface-2 px-3">
-          <input
-            ref={amountInput}
-            className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
-            inputMode="decimal"
-            value={amount}
-            aria-label={t('Amount')}
-            onChange={(e) => setAmount(e.target.value)}
-            onFocus={(e) => e.target.select()}
-            onBlur={() => setAmount(resolveExpression(amount))}
-          />
-          <ExpressionResult value={amount} />
-          <span className="ml-2 text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
-          <span className="ml-2">
-            <OperatorKeys value={amount} onChange={setAmount} input={amountInput} />
-          </span>
-        </label>
+        {after && targets && (
+          <section className="space-y-2 rounded-2xl bg-surface-2 p-3" aria-label={t('Your day afterwards')}>
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Your day afterwards')}</h4>
+              {/* Same as the calories bar below, as one sentence for screen readers. */}
+              <p className="sr-only" data-testid="day-total">
+                {t('Day total with this: {total} / {target} {unit} (+{n})', {
+                  total: fmtE(after.calories.after),
+                  target: fmtE(targets.kcal),
+                  n: fmtE(core.calories),
+                })}
+              </p>
+            </div>
+            <DayAfterBar label={t('Calories')} row={after.calories} color="var(--color-kcal)" format={(n) => fmtE(n)} unit={eu()} />
+            <DayAfterBar label={t('Protein')} row={after.protein} color="var(--color-protein)" format={(n) => fmt0(n)} unit="g" />
+            <p className="flex justify-between text-xs text-muted tabular-nums">
+              <span>
+                {t('Fat')} {fmt0(after.fat.after)} / {fmt0(after.fat.target)} g
+              </span>
+              <span>
+                {t('Carbs')} {fmt0(after.carbs.after)} / {fmt0(after.carbs.target)} g
+              </span>
+            </p>
+          </section>
+        )}
+        <div className="flex items-center gap-2">
+          <StepButton label={t('Less')} onStep={(n) => bump(n, -1)}>
+            −
+          </StepButton>
+          <label className="flex min-w-0 flex-1 items-center rounded-xl border border-text/80 bg-surface-2 px-3">
+            <input
+              ref={amountInput}
+              className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
+              inputMode="decimal"
+              value={amount}
+              aria-label={t('Amount')}
+              onChange={(e) => setAmount(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onBlur={() => setAmount(resolveExpression(amount))}
+            />
+            <ExpressionResult value={amount} />
+            <span className="ml-2 text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
+            <span className="ml-2">
+              <OperatorKeys value={amount} onChange={setAmount} input={amountInput} />
+            </span>
+          </label>
+          <StepButton label={t('More')} onStep={(n) => bump(n, 1)}>
+            +
+          </StepButton>
+        </div>
         <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Common sizes')}>
+          {lastTime && (lastTime.qty !== qty || lastTime.portion.label !== portion.label) && (
+            <button
+              onClick={() => {
+                setPortion(lastTime.portion)
+                setAmount(String(lastTime.qty))
+              }}
+              className="shrink-0 rounded-full bg-surface-2 px-3.5 py-1.5 text-sm tabular-nums"
+            >
+              {t('As last time · {amount}', { amount: `${fmt1(lastTime.qty)} ${unitText(lastTime.portion.label)}` })}
+            </button>
+          )}
           {quickAmounts(portion.label).map((q) => (
             <button
               key={q}
@@ -226,12 +320,12 @@ export function FoodDetail({
             ))}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[2fr_3fr] gap-2">
           <button className="btn !rounded-xl !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>
             {t('Add to Plate')}
           </button>
           <button className="btn btn-primary !rounded-xl !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>
-            {t('Log')}
+            {hour == null || !valid ? t('Log') : t('Log {amount} at {time}', { amount: `${fmt1(qty)} ${unitText(portion.label)}`, time: hourToTime(hour) })}
           </button>
         </div>
       </div>

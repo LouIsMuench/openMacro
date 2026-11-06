@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
-import { eu, fmt0, fmtE, formatDate, formatDayLabel, parseNum } from '../lib/format'
+import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed } from '../lib/format'
+import { previewTrend } from '../lib/preview'
 import { useDayLogs } from '../store/selectors'
 import { undoable } from '../store/undo'
-import { newId, useStore } from '../store/useStore'
+import { newId, selectData, useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import {
   IconBarcode,
@@ -104,6 +105,28 @@ export function WeightSheet() {
   const [w, setW] = useState('')
   const [steps, setSteps] = useState('')
   const [fat, setFat] = useState('')
+  const days = useStore((s) => s.days)
+  // The last weigh-in before this day: a suggestion (placeholder), never copied in by itself.
+  const last = useMemo(() => {
+    for (let i = 1; i <= 60; i++) {
+      const d = addDays(date, -i)
+      const kg = days[d]?.scaleWeight
+      if (kg != null) return { date: d, kg }
+    }
+    return null
+  }, [days, date])
+  const typed = parseNum(w)
+  const kgNow = typed != null && typed > 20 ? typed : null
+  const nudge = (delta: number) => {
+    const base = kgNow ?? last?.kg
+    if (base == null) return
+    setW(kg1(Math.round((base + delta) * 10) / 10))
+  }
+  const preview = useMemo(() => {
+    if (kgNow == null) return null
+    const { before, after } = previewTrend(selectData(useStore.getState()), date, kgNow, todayISO())
+    return after == null ? null : { after, change: before == null ? null : after - before }
+  }, [kgNow, date])
 
   useEffect(() => {
     if (!open) return
@@ -164,20 +187,54 @@ export function WeightSheet() {
             data-testid="weight-date"
           />
         </div>
-        <label className="block rounded-2xl bg-surface-2 p-4">
-          <span className="text-sm text-muted">{t('Scale weight')}</span>
-          <div className="flex items-baseline gap-2">
-            <input
-              className="w-full bg-transparent text-4xl font-semibold tabular-nums outline-none"
-              inputMode="decimal"
-              placeholder="–"
-              value={w}
-              onChange={(e) => setW(e.target.value)}
-              autoFocus
-            />
-            <span className="text-lg text-muted">kg</span>
+        <div className="rounded-2xl bg-surface-2 p-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-2xl"
+              aria-label={t('0.1 kg less')}
+              onClick={() => nudge(-0.1)}
+            >
+              −
+            </button>
+            <label className="flex min-w-0 flex-1 flex-col items-center">
+              <span className="text-sm text-muted">{t('Scale weight')}</span>
+              <span className="flex items-baseline gap-1">
+                <input
+                  className="w-32 bg-transparent text-center text-4xl font-semibold tabular-nums outline-none placeholder:text-muted/60"
+                  inputMode="decimal"
+                  placeholder={last ? kg1(last.kg) : '–'}
+                  value={w}
+                  onChange={(e) => setW(e.target.value)}
+                  aria-label={t('Scale weight')}
+                  autoFocus
+                />
+                <span className="text-lg text-muted">kg</span>
+              </span>
+            </label>
+            <button
+              type="button"
+              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-2xl"
+              aria-label={t('0.1 kg more')}
+              onClick={() => nudge(0.1)}
+            >
+              +
+            </button>
           </div>
-        </label>
+          <p className="mt-2 text-center text-xs text-muted" data-testid="weight-hint">
+            {preview
+              ? t('Trend afterwards {kg} kg · {change} kg', {
+                  kg: kg1(preview.after),
+                  change: preview.change == null ? '–' : signed(Math.round(preview.change * 10) / 10, kg1),
+                })
+              : last
+                ? t('Suggestion from your last value ({day}, {kg} kg) – − / + start there', {
+                    day: formatDayLabel(last.date, today),
+                    kg: kg1(last.kg),
+                  })
+                : ''}
+          </p>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block rounded-2xl bg-surface-2 p-4">
             <span className="text-sm text-muted">{t('Body fat (%)')}</span>
@@ -190,7 +247,10 @@ export function WeightSheet() {
             />
           </label>
           <label className="block rounded-2xl bg-surface-2 p-4">
-            <span className="text-sm text-muted">{t('Steps')}</span>
+            <span className="text-sm text-muted">
+              {t('Steps')}
+              {day?.sources?.steps === 'health' ? ` · ${t('Health Connect')}` : ''}
+            </span>
             <input
               className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
               inputMode="numeric"
@@ -313,6 +373,7 @@ export function DaySheet() {
   const date = useUI((s) => s.selectedDate)
   const clipboard = useUI((s) => s.clipboard)
   const logs = useDayLogs(date)
+  const showAll = useStore((s) => !!s.settings.showAllHours)
   const { copyFoodLogs, moveFoodLogs, deleteFoodLogs } = useStore.getState()
   const { openSheet, setClipboard, showToast } = useUI.getState()
   const close = () => openSheet(null)
@@ -346,6 +407,14 @@ export function DaySheet() {
             }}
           />
         )}
+        <ListRow
+          Icon={IconCalendar}
+          label={showAll ? t('Fold empty hours') : t('Show all hours')}
+          onClick={() => {
+            useStore.getState().updateSettings({ showAllHours: !showAll })
+            close()
+          }}
+        />
         <ListRow
           Icon={IconCheck}
           label={t('Select entries')}

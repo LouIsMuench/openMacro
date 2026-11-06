@@ -45,7 +45,7 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
     .getByRole('button', { name: /^Toast/ })
     .first()
     .click()
-  await expect(dlg.getByText('Impact on Targets')).toBeVisible()
+  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
   await audit(page, 'food detail')
 })
 

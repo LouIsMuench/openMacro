@@ -47,6 +47,8 @@ export interface Settings {
   introSeen?: boolean
   /** Device-local: last page of the dashboard's top carousel (0–2). */
   dashboardPage?: number
+  /** Device-local: show every hour in the food log (no folding of empty runs). */
+  showAllHours?: boolean
   /** Energy unit for display and input (data stays in kcal). */
   energyUnit?: 'kcal' | 'kJ'
   /** Optional water tracking and its daily goal (ml). */
@@ -144,6 +146,7 @@ export const DEVICE_LOCAL_SETTINGS = [
   'healthWriteNutrition',
   'healthWrittenMemo',
   'dashboardPage',
+  'showAllHours',
 ] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {

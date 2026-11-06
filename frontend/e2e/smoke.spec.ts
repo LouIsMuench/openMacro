@@ -111,7 +111,10 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await page.getByLabel('Log food at 18:00').click()
   await page.getByRole('dialog').locator('input[type=search]').fill('milch')
   await page.getByRole('dialog').locator('ul li button').first().click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Log', exact: true }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Log .+ at \d\d:00$/ })
+    .click()
 
   // Strategy: check-in and goal
   await tab(page, 'Strategy')
@@ -160,7 +163,7 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
     .getByRole('button', { name: /^Toast/ })
     .first()
     .click() // row → detail page
-  await expect(dlg.getByText('Impact on Targets')).toBeVisible()
+  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
   await expect(dlg.getByRole('heading', { name: 'Carb Breakdown', exact: true })).toBeVisible()
   await dlg.getByRole('radio', { name: /^g$/ }).click()
   await expect(dlg.getByLabel('Amount')).toHaveValue('75') // 2 servings of 37.5 g → 75 g
@@ -173,7 +176,7 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await dlg.getByRole('button', { name: 'Log', exact: true }).click() // logs plate + this food
+  await dlg.getByRole('button', { name: /^Log .+ at \d\d:00$/ }).click() // logs plate + this food
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const evening = page.locator('[data-hour="18"]')
   await expect(evening.getByText('Toast')).toBeVisible()
@@ -306,10 +309,10 @@ test('food drawer: back steps through its pages and an accidental close keeps th
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await expect(dlg.getByText('Impact on Targets')).toBeVisible()
+  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
 
   await page.goBack() // food page → search, drawer stays open
-  await expect(dlg.getByText('Impact on Targets')).toHaveCount(0)
+  await expect(dlg.getByText('Your day afterwards', { exact: true })).toHaveCount(0)
   await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
   await page.goBack() // closes the drawer, the plate is kept
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -927,4 +930,62 @@ test.describe('motion', () => {
     await expect(page.getByTestId('detail-layer')).toHaveCount(0)
     await expect(page.locator('header h1')).toHaveText('DASHBOARD')
   })
+})
+
+test('phase 10: usual meal, today card, up next, day afterwards, weight stepper, folded hours', async ({ page }) => {
+  const now = new Date()
+  now.setHours(8, 30, 0, 0)
+  await page.clock.setFixedTime(now)
+  await seed(page, new Date(now.getTime() - 86_400_000)) // history up to yesterday: oats + milk at 08:00, toast at 12:00
+
+  // Food log: the usual breakfast in one tap (undo in the toast)
+  const card = page.getByTestId('next-meal')
+  await expect(card).toContainText('Haferflocken')
+  await card.getByRole('button', { name: 'Log', exact: true }).click()
+  await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(1)
+  await expect(page.getByTestId('next-meal')).toHaveCount(0) // the hour is used now
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByTestId('next-meal')).toBeVisible()
+
+  // Dashboard: what is left today, and the usual meal under "Up next"
+  await tab(page, 'Dashboard')
+  await expect(page.getByTestId('today-card')).toContainText('Left today')
+  await expect(page.getByTestId('next-actions')).toContainText('As usual at 08:00')
+
+  // Food page: − / + and "Your day afterwards"; the button names amount and time
+  await tab(page, 'Food Log')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('haferflocken')
+  await dlg
+    .getByRole('button', { name: /^Haferflocken/ })
+    .first()
+    .click()
+  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
+  const amount = dlg.getByLabel('Amount', { exact: true })
+  const before = Number(await amount.inputValue())
+  await dlg.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(amount).toHaveValue(String(before + 10))
+  await expect(dlg.getByRole('button', { name: `Log ${before + 10} g at 18:00` })).toBeVisible()
+  await closeSheet(page)
+
+  // Weight sheet: + starts at the last weigh-in, with the trend afterwards
+  await page.locator('nav button[aria-label="Log"]').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Weight' }).click()
+  const w = page.getByRole('dialog').getByLabel('Scale weight')
+  const last = await w.getAttribute('placeholder')
+  await page.getByRole('dialog').getByRole('button', { name: '0.1 kg more' }).click()
+  await expect(w).not.toHaveValue('')
+  expect(Number((await w.inputValue()).replace(',', '.'))).toBeCloseTo(Number(last!.replace(',', '.')) + 0.1, 5)
+  await expect(page.getByTestId('weight-hint')).toContainText('Trend afterwards')
+  await closeSheet(page)
+
+  // Folded empty hours (yesterday: entries at 08 and 12) – tap to show them
+  await page.getByLabel('Edit day').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Fold empty hours' }).click()
+  const yesterday = new Date(now.getTime() - 86_400_000)
+  const iso = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
+  await page.locator(`[data-date="${iso}"]`).click()
+  await page.getByRole('button', { name: /^09:00 to 11:00, empty/ }).click()
+  await expect(page.getByLabel('Log food at 10:00')).toBeVisible()
 })

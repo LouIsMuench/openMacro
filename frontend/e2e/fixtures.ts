@@ -136,6 +136,7 @@ export function syntheticState(today: Date = new Date(), { backedUp = true }: { 
       targets: null,
       goals: [{ start, end: null, startWeight: 90, rate: -0.5, goalWeight: 84 }],
       settings: {
+        showAllHours: true,
         syncMode: 'local',
         serverUrl: '/api',
         syncToken: '',

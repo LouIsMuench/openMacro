@@ -1,5 +1,5 @@
 import { addDays } from './dates'
-import { GRAMS, hourOf, portionsFor } from './foodLog'
+import { entryFromFood, GRAMS, hourOf, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
 import type { FoodItem, FoodLogEntry, ISODate, Portion } from './types'
 
 /** A food you often eat around this time, with the amount you usually take. */
@@ -66,4 +66,62 @@ function usualAmount(food: FoodItem, e: FoodLogEntry): { qty: number; portion: P
 export function sameHourYesterday(logs: FoodLogEntry[], date: ISODate, hour: number): FoodLogEntry[] {
   const y = addDays(date, -1)
   return logs.filter((e) => e.date === y && hourOf(e.time) === hour)
+}
+
+/** "What you usually eat now": yesterday's entries at this hour (a habit), or the foods you usually take then. */
+export interface UsualMeal {
+  hour: number
+  source: 'yesterday' | 'foods'
+  /** Short name: the foods, the first two by name and "+n". */
+  names: string[]
+  /** Yesterday's entries to copy (source 'yesterday'). */
+  copyIds: string[]
+  /** Foods with their usual amount (source 'foods'). */
+  foods: Suggestion[]
+  totals: MacroTotals
+  /** Days in the last week with something at this hour. */
+  days: number
+  /** Further single-food suggestions, for one-tap alternatives. */
+  alternatives: Suggestion[]
+}
+
+/**
+ * The usual meal at `hour` on `date`, or null when the hour already has entries or there is no habit yet.
+ * Yesterday's entries win when the hour was used on at least 2 of the last 7 days; otherwise the top
+ * suggestion counts if it was eaten then on at least 2 days.
+ */
+export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISODate, hour: number): UsualMeal | null {
+  if (logs.some((e) => e.date === date && hourOf(e.time) === hour)) return null
+  const week = new Set<ISODate>()
+  const from = addDays(date, -7)
+  for (const e of logs) if (e.date >= from && e.date < date && hourOf(e.time) === hour) week.add(e.date)
+  const yesterday = sameHourYesterday(logs, date, hour)
+  const suggestions = suggestFoods(logs, catalog, hour, date, { window: 0, limit: 4 })
+  if (yesterday.length && week.size >= 2) {
+    const names = [...new Set(yesterday.map((e) => e.foodName))]
+    const ids = new Set(yesterday.map((e) => e.foodId).filter(Boolean))
+    return {
+      hour,
+      source: 'yesterday',
+      names,
+      copyIds: yesterday.map((e) => e.id),
+      foods: [],
+      totals: sumNutrients(yesterday),
+      days: week.size,
+      alternatives: suggestions.filter((s) => !ids.has(s.food.id)).slice(0, 2),
+    }
+  }
+  const top = suggestions[0]
+  if (!top || top.days < 2) return null
+  const entry = entryFromFood(top.food, top.qty, date, hourToTime(hour), 'preview', top.portion)
+  return {
+    hour,
+    source: 'foods',
+    names: [top.food.name],
+    copyIds: [],
+    foods: [top],
+    totals: sumNutrients([entry]),
+    days: top.days,
+    alternatives: suggestions.slice(1, 3),
+  }
 }

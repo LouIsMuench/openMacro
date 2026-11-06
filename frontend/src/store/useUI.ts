@@ -64,6 +64,8 @@ export interface UIState {
   detailKey: string | null
   /** Day the weight sheet opens on (`null` = today). */
   weightDate: ISODate | null
+  /** "date-hour" whose usual-meal card was hidden. */
+  nextMealDismissed: string | null
   /** Data manager edit sheets: weigh-in date (or 'new') / nutrition day. */
   editWeighIn: ISODate | 'new' | null
   editNutritionDay: ISODate | null
@@ -122,6 +124,7 @@ export const useUI = create<UIState>()((set) => ({
   prevDetail: null,
   detailKey: null,
   weightDate: null,
+  nextMealDismissed: null,
   editWeighIn: null,
   editNutritionDay: null,
   morePage: null,

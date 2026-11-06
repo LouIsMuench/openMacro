@@ -311,6 +311,96 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
+## Phase 9.5 – Design, Detailseiten, Feinschliff ✅ (6.11.2026)
+
+- [x] Tages-Swipe im Food Log folgt dem Finger (Feder, Schwung, unterbrechbar), Wochenleiste ebenso.
+- [x] Import der neuen TrackerApp-Exporte („Quick Export“ + „Food Log“, auch als .csv getarnte xlsx), mehrere Exporte zusammen; fehlende Tagessummen aus Einträgen.
+- [x] Ziel bearbeiten (Lineal, Tempo, kg/% pro Woche und Monat, Budget, Enddatum), Programm-Update (Balken, „Was ändert sich?“, Ablehnen/Übernehmen).
+- [x] Detailseiten: Nährstoff, Makros, Schritte, Waagengewicht, Zielfortschritt (Wasserfall), Gewohnheiten (Kalender, Jahres-Heatmap).
+- [x] DM Sans, Material Symbols, Themes Navy/Sand, neue Makrofarben der Dark-Themes, keine Schatten/Glow.
+- [x] Apple-Design: Detailseiten schieben herein und lassen sich zurückwischen, Vorladen, 44-px-Tippflächen, Laufweite kleiner Schrift, gleitende Zahlen.
+
+---
+
+## Phase 10 – UX-Konzept aus dem Design-Review (Canvas „openMacro UI/UX Review“) ✅ (Web, APK auf Ansage)
+
+**Ziel:** Weniger Suchen, weniger Tippen. Jeder der vier Screens beantwortet sofort „Was ist jetzt zu tun?“ und zeigt die Folge einer Eingabe, *bevor* man speichert.
+
+**Leitplanken (gelten für alle Schritte):**
+- Rechenlogik als reine Funktionen in `frontend/src/lib/` mit Vitest-Tests (Regel aus CLAUDE.md).
+- Neutral bei Überschreitung (nie rot, „über“ statt Warnung), keine Schatten/Glow, Navy/Sand/Dunkel/Hell gleichermaßen.
+- Alle Texte englischer Schlüssel + Deutsch (`i18n/de.ts`); `i18n.test` muss grün bleiben.
+- Bewegung mit den vorhandenen Bausteinen (`SpringValue`, `RollingNumber`), „Bewegung reduzieren“ respektiert; Tippflächen ≥ 44 px (`hit-44`).
+- Jeder Schritt ein eigener Commit + Push (Web). **APK nur auf ausdrückliche Ansage.**
+- Prüfung pro Schritt: `npm run check`, komplette E2E-Suite, betroffene Screenshot-Referenzen aktualisieren.
+
+### 10.0 Grundlagen (reine Logik) · S ✅
+
+Damit die vier Screens dieselben Antworten geben, zuerst die gemeinsamen Funktionen:
+
+| Funktion | Datei | Zweck |
+|---|---|---|
+| `usualMealAt(logs, catalog, date, hour)` | `lib/suggestions.ts` | „Das isst du üblicherweise jetzt“: bevorzugt die Einträge von gestern zur selben Stunde (wenn die Stunde in ≥ 2 der letzten 7 Tage ähnlich belegt war), sonst die Top-Vorschläge aus `suggestFoods` mit üblicher Menge. Ergebnis: Titel, Einträge, Summe kcal/P/F/C, „n× in 7 Tagen“. Nichts, wenn die Stunde heute schon Einträge hat. |
+| `dayAfter(eaten, add, targets)` | `lib/progress.ts` | Tag *mit* diesem Lebensmittel: je Makro bisher / neu / Ziel / Anteil, neutral über 100 %. |
+| `collapseEmptyHours(hours, byHour, { now?, minRun })` | `lib/timeline.ts` (neu) | Läufe von ≥ 3 leeren Stunden zu einer Zeile zusammenfassen (heute nur vor der aktuellen Stunde, vergangene Tage ganz). |
+| `previewTrend(data, date, kg)` | `lib/preview.ts` (wegen Import-Reihenfolge nicht in `weightTrend.ts`) | Trendgewicht an `date`, *wenn* dieses Gewicht gespeichert würde (Grid mit geändertem Tag, gleiche EWMA). |
+| `nextActions(state, now)` | `lib/nextActions.ts` (neu) | Priorisierte Liste für „Als Nächstes“ (max. 3), Regeln siehe 10.1. |
+
+Tests: je Funktion Normalfall, Randfälle (keine Daten, Mitternacht, Stunde schon belegt, Überschreitung, leere Woche).
+
+### 10.1 Dashboard: „Heute“ zuerst · M ✅
+
+Oben auf dem Dashboard, vor Wochenbericht und Karussell:
+
+- **Heute-Karte** (`components/TodayCard.tsx`): große Zahl „Noch übrig 1.403 kcal“ (`RollingNumber`, kJ-fähig), Fortschrittsbalken gegessen/Ziel, darunter Protein/Fett/KH „x g offen“ bzw. neutral „x g über“ mit dünnen Balken. Tippen → Food Log heute.
+- **„Als Nächstes“** (`components/NextActions.tsx`, aus `nextActions`), höchstens 3 Zeilen, nur wenn etwas ansteht, Reihenfolge:
+  1. *Nicht gewogen*: heute kein Gewicht und in den letzten 14 Tagen mindestens 1× gewogen → „Heute noch nicht gewogen · zuletzt 86,5 kg · gestern“, Knopf **Eintragen** (öffnet das Gewicht-Sheet auf heute).
+  2. *Übliche Mahlzeit*: `usualMealAt` für die aktuelle oder nächste Stunde (bis +2 h) → „Abendessen wie üblich · 18:00 · Hähnchen & Reis · 640 kcal“, **+** trägt direkt ein (Toast mit Rückgängig).
+  3. *Check-in*: fällig → „Check-in fällig“ mit Knopf (öffnet das Programm-Update); sonst „Check-in in 2 Tagen · 5 von 7 Tagen erfasst“ (aus `daysUntilCheckIn` und den erfassten Tagen der Woche).
+- Wochenbericht, Karussell, Insights bleiben darunter in der heutigen Reihenfolge; Überschrift „DASHBOARD“ bleibt (Tab-Name = Seitenname).
+- **Fertig, wenn:** Heute-Karte und Liste stimmen mit Food Log und Strategy überein; jede Aktion ein Tipp; E2E: Gewicht eintragen aus der Liste, übliche Mahlzeit eintragen + Rückgängig, Check-in-Zeile.
+
+### 10.2 Food Log: nächste Mahlzeit in einem Tipp · M–L ✅
+
+- **Karte „Jetzt 18:00 · üblich um diese Zeit“** oben in der Liste (nur heute, nur wenn die aktuelle Stunde leer ist, mit „×“ für heute ausblendbar): Titel und Summe aus `usualMealAt`, Knopf **Eintragen** (alle Einträge zur aktuellen Stunde, Toast mit Rückgängig), darunter bis zu 2 Chips mit Alternativen (einzelnes Lebensmittel mit üblicher Menge oder „Wie gestern 18:00“) – ein Tipp trägt ein.
+- **Leere Stunden zusammenfassen** (`collapseEmptyHours`): z. B. eine Zeile „13:00 – 17:00 · leer“; Tippen klappt den Lauf auf, „+“ daneben öffnet die Suche zur ersten Stunde. *Umgesetzt anders als geplant:* Statt beim Ziehen alles aufzuklappen (Layout würde unter dem Finger springen), gilt ein zusammengefasster Lauf beim Ziehen und Einfügen als seine erste Stunde. Im Tagesmenü „Alle Stunden zeigen“ / „Leere Stunden zusammenfassen“ (gerätelokal `showAllHours`).
+- Wochenleiste: siehe Entscheidung E10 (Ring behalten oder Balken unter dem Tag wie im Entwurf).
+- **Fertig, wenn:** Ziehen in eine vorher zusammengefasste Stunde funktioniert; Screenreader liest „13:00 bis 17:00, leer, aufklappen“; bestehende E2E (Stunden-+, Drag & Drop, Einfügen) laufen, ggf. mit „Alle Stunden zeigen“ angepasst.
+
+### 10.3 Menge: Wirkung auf den Tag sofort · M ✅
+
+In der Lebensmittelseite (`components/drawer/FoodDetail.tsx`), unterer fester Bereich:
+
+- **Große Menge mit − / +** (44 px): Schritt je Einheit (g/ml 10, Stück/Portion 0,5), Gedrückthalten wiederholt und beschleunigt; Feld bleibt tippbar inkl. × ÷.
+- **Chips in einer Reihe:** Einheiten (g, Becher 500 g …), Schnellmengen und **„wie zuletzt“** (zuletzt geloggte Menge dieses Lebensmittels).
+- **„Dein Tag danach“** (aus `dayAfter`) direkt über dem Mengenfeld, aktualisiert beim Tippen: Kalorien und Protein als Balken (bisher + dieses Lebensmittel heller), „782 / 2.017 +168“; Fett/KH in einer kompakten Zeile. Ersetzt die vier „Impact on Targets“-Ringe weiter oben (keine doppelte Anzeige) – siehe E12.
+- **Knopf nennt die Folge:** „250 g um 18:00 eintragen“ (Menge, Einheit, Stunde); „Zum Teller“ bleibt daneben.
+- **Fertig, wenn:** − / + und Chips ändern Menge und „Tag danach“ sofort; kJ richtig; E2E für Stepper, „wie zuletzt“ und Knopftext; bestehender ÷-Test bleibt grün.
+
+### 10.4 Gewicht: Vorwert und Stepper · S ✅
+
+Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
+
+- **Start beim letzten Wert:** großes Feld, daneben − / + (0,1 kg). Ist der Tag leer, steht der letzte Wert als Vorschlag im Feld (siehe E11) mit Hinweis „Vorschlag aus deinem letzten Wert (gestern 86,5 kg)“.
+- **Trend danach:** „Trend danach 86,7 kg · −0,1 kg“ aus `previewTrend`, ändert sich beim Tippen.
+- **Schritte:** zeigt die Quelle („Health Connect“), bleibt änderbar; Körperfett optional wie bisher. Datum oben als Knopf und „Wiegen löschen“ gibt es schon.
+- **Fertig, wenn:** − / + startet beim Vorschlag; kein unbeabsichtigtes Speichern eines kopierten Werts (E11); Trend-Vorschau stimmt mit dem Wert nach dem Speichern überein (Unit-Test); E2E.
+
+### 10.5 Abschluss · S ✅
+
+- Screenshot-Referenzen, CHANGELOG, diese Planung abhaken; Canvas-Entwürfe bei Abweichungen nachziehen.
+- APK erst, wenn du es sagst.
+- Tests: 309 Unit, 39 E2E (neu: `phase 10`-Test mit fester Uhrzeit). Die E2E-Ausgangsdaten zeigen alle Stunden (`showAllHours: true`), das Zusammenfassen prüft der eigene Test.
+- **Gerätetest offen.**
+
+**Reihenfolge und Aufwand:** 10.0 → 10.4 (klein, wenig Risiko) → 10.3 → 10.1 → 10.2 (größter Eingriff, berührt Ziehen/Einfügen) → 10.5. Gesamt etwa M–L.
+
+**Risiken:** Zusammengefasste Stunden vs. Drag & Drop und E2E-Selektoren („Log food at 13:00“) → während Interaktionen alles offen, Tests ggf. mit „Alle Stunden zeigen“. Vorgeschlagenes Gewicht könnte versehentlich gespeichert werden → E11. „Übliche Mahlzeit“ ohne Verlauf (neue Nutzer) → Karte und Zeile erscheinen dann nicht.
+
+**Nicht Teil dieser Phase:** Tab-Leiste, Strategy, Detailseiten, neue Datenfelder (Schema bleibt v3).
+
+---
+
 ## Offene Entscheidungen
 
 | # | Frage | Empfehlung |
@@ -322,6 +412,11 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 | E5 | Health Connect nur lesen oder auch Ernährung schreiben? | Erst lesen (4.1–4.4), Schreiben danach |
 | E6 | Eigene Programme trotz „Pure Coached Mode“? | Optional, erst nach Phase 5.1–5.3 |
 | E7 | Deutsch/Englisch umschaltbar? | Ja, Phase 7.1 |
+| E8 | KH-Braun `#6A331C` ist auf Navy als Balken/Ring kaum sichtbar – exakt lassen oder für Balken/Ringe einen helleren Ton derselben Farbe? | Für Balken/Ringe heller (z. B. `#B06A4C`), Chips/Legende exakt – **noch offen, Farbe bisher exakt** |
+| E9 | Leere Stunden zusammenfassen: nur vergangene (heute vor jetzt, frühere Tage ganz) oder alle? | Nur vergangene; kommende Stunden bleiben sichtbar zum Planen |
+| E10 | Wochenleiste: heutigen Ring um den Tag behalten oder Balken unter dem Tag wie im Entwurf? | Ring behalten (bekannt, zeigt mehr) – Balken nur, wenn dir der Entwurf besser gefällt |
+| E11 | Gewicht-Sheet: letzten Wert direkt ins Feld schreiben oder nur als Platzhalter (± übernimmt ihn)? | Platzhalter + ± startet dort – verhindert versehentlich kopierte Werte |
+| E12 | „Dein Tag danach“ ersetzt die vier „Impact on Targets“-Ringe? | Ja, ersetzen (eine Anzeige statt zwei) |
 
 ---
 

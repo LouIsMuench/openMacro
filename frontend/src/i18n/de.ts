@@ -1028,4 +1028,43 @@ export const de = {
     'Kohlenhydrate sind der bevorzugte Treibstoff für intensive Belastung. Im Coach-Programm füllen sie die Kalorien, die nach Protein und Fett übrig bleiben.',
   'Fiber is the part of plant foods you can’t digest. It slows digestion, adds to satiety and feeds the bacteria in your gut; most people eat less than recommended.':
     'Ballaststoffe sind der unverdauliche Teil pflanzlicher Lebensmittel. Sie verlangsamen die Verdauung, machen satt und ernähren deine Darmbakterien; die meisten essen weniger als empfohlen.',
+
+  // ---- phase 10: weight sheet
+  '0.1 kg less': '0,1 kg weniger',
+  '0.1 kg more': '0,1 kg mehr',
+  'Suggestion from your last value ({day}, {kg} kg) – − / + start there': 'Vorschlag aus deinem letzten Wert ({day}, {kg} kg) – − / + starten dort',
+  'Trend afterwards {kg} kg · {change} kg': 'Trend danach {kg} kg · {change} kg',
+
+  // ---- phase 10: food page
+  'Your day afterwards': 'Dein Tag danach',
+  Less: 'Weniger',
+  'As last time · {amount}': 'Wie zuletzt · {amount}',
+  'Log {amount} at {time}': '{amount} um {time} eintragen',
+
+  // ---- phase 10: dashboard
+  'Left today': 'Heute noch übrig',
+  'Over today': 'Heute darüber',
+  '{n} g over': '{n} g darüber',
+  'Up next': 'Als Nächstes',
+  'Not weighed in today': 'Heute noch nicht gewogen',
+  'Last {kg} kg · {day}': 'Zuletzt {kg} kg · {day}',
+  'Log weight': 'Eintragen',
+  'As usual at {time}': 'Wie üblich um {time}',
+  'Log {name} at {time}': '{name} um {time} eintragen',
+  'Logged at {time}': 'Um {time} eingetragen',
+  'Check-in in {n} day': 'Check-in in {n} Tag',
+  'Check-in in {n} days': 'Check-in in {n} Tagen',
+  'Check-in is due': 'Check-in ist fällig',
+  '{n} of 7 days logged': '{n} von 7 Tagen erfasst',
+  'Check in': 'Check-in starten',
+
+  // ---- phase 10: food log
+  'Usual at this time': 'Üblich um diese Zeit',
+  'Now {time} · usual at this time': 'Jetzt {time} · üblich um diese Zeit',
+  'Hide for now': 'Vorerst ausblenden',
+  '{n}× in 7 days': '{n}× in 7 Tagen',
+  '{from} to {to}, empty – show hours': '{from} bis {to}, leer – Stunden zeigen',
+  empty: 'leer',
+  'Show all hours': 'Alle Stunden zeigen',
+  'Fold empty hours': 'Leere Stunden zusammenfassen',
 } as const satisfies Record<string, string>

@@ -59,3 +59,16 @@ describe('manual targets mode', () => {
     expect(currentTargets(d, '2026-11-02')!.kcal).not.toBe(2100)
   })
 })
+
+describe('the day after logging a food', () => {
+  it('adds the food to what was eaten, neutral above the target', async () => {
+    const { dayAfter } = await import('./progress')
+    const r = dayAfter({ calories: 614, protein: 26, fat: 11, carbs: 94 }, { calories: 168, protein: 30 }, { kcal: 2017, proteinG: 191, fatG: 61, carbsG: 176 })
+    expect(r.calories).toMatchObject({ before: 614, added: 168, after: 782, target: 2017 })
+    expect(r.protein.after).toBe(56)
+    expect(r.fat.added).toBe(0)
+    expect(
+      dayAfter({ calories: 2000, protein: 0, fat: 0, carbs: 0 }, { calories: 500 }, { kcal: 2017, proteinG: 1, fatG: 1, carbsG: 1 }).calories.fracAfter,
+    ).toBe(1)
+  })
+})

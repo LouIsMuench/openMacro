@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { BackupReminder } from '../components/BackupReminder'
+import { NextActions, TodayCard } from '../components/TodayCard'
 import { WeeklyReportCard } from '../components/WeeklyReport'
 import { MiniBars, Sparkline } from '../components/charts'
 import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../components/icons'
@@ -297,6 +298,8 @@ export function Dashboard() {
       </header>
       <main className="mx-auto max-w-xl px-4">
         <BackupReminder className="mt-2" />
+        <TodayCard />
+        <NextActions />
         <WeeklyReportCard className="mt-3" />
         <TopCarousel />
 

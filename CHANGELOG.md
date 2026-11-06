@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Phase 10 (UX concept): dashboard starts with "Left today" and "Up next" (weigh in, the usual meal now, check-in); the food log offers the usual meal at this hour in one tap and folds runs of empty past hours (day menu: show all hours); the food page has − / + (repeat when held), "as last time", "Your day afterwards" bars and a log button that names amount and time; the weight sheet starts at your last weigh-in (− / + 0.1 kg) and shows the trend afterwards.
 - Design (fluid interfaces): detail pages slide in from the right and can be swiped back from anywhere outside charts, sliders and scrollers (1:1, flick decides, interruptible); screens are preloaded when the app is idle and a loading screen only appears after 400 ms (and is translated); compact buttons get a 44 px tap area; small text has slightly open tracking; calories eaten / remaining glide to new values instead of jumping.
 - No shadows or glows for now: removed the calorie-ring glow, card and tab-bar shadows (Navy), the shadows of the + button, sheets, toast, chart tooltip and dragged entry, and the focus glow (focus keeps its highlight border).
 - New macro colours in both dark themes (classic dark and Navy): protein #A7B4BA, fat #AA8BAF, kcal #72A783, carbs #6A331C; small text in the carbs brown is lifted for contrast.

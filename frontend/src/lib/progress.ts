@@ -50,3 +50,32 @@ export function currentTargets(data: AppData, today: ISODate, series: DerivedSer
     fatCalorieShare: data.settings.fatCalorieShare,
   })
 }
+
+export interface DayAfterRow {
+  before: number
+  added: number
+  after: number
+  target: number
+  /** Bar fills 0..1 for what was eaten and for the day including the new food (neutral above 1). */
+  fracBefore: number
+  fracAfter: number
+}
+
+/** The day if this food is logged: per macro eaten so far, added, total and target. */
+export function dayAfter(
+  eaten: Record<'calories' | 'protein' | 'fat' | 'carbs', number>,
+  add: Partial<Record<'calories' | 'protein' | 'fat' | 'carbs', number | null>>,
+  targets: { kcal: number; proteinG: number; fatG: number; carbsG: number },
+): Record<'calories' | 'protein' | 'fat' | 'carbs', DayAfterRow> {
+  const row = (before: number, added: number, target: number): DayAfterRow => {
+    const after = before + added
+    const t = Math.max(0, target)
+    return { before, added, after, target: t, fracBefore: t ? Math.min(1, before / t) : 0, fracAfter: t ? Math.min(1, after / t) : 0 }
+  }
+  return {
+    calories: row(eaten.calories, add.calories ?? 0, targets.kcal),
+    protein: row(eaten.protein, add.protein ?? 0, targets.proteinG),
+    fat: row(eaten.fat, add.fat ?? 0, targets.fatG),
+    carbs: row(eaten.carbs, add.carbs ?? 0, targets.carbsG),
+  }
+}

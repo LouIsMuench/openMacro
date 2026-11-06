@@ -53,3 +53,33 @@ describe('suggestions for the current hour', () => {
     expect(sameHourYesterday(logs, '2026-11-05', 8).map((e) => e.id)).toEqual(['oats-2026-11-04-08:00', 'oats-second-portion', 'q'])
   })
 })
+
+describe('usual meal at an hour', () => {
+  it("prefers yesterday's entries when the hour is a habit, with other foods as alternatives", async () => {
+    const { usualMealAt } = await import('./suggestions')
+    const logs = [
+      at(oats, '2026-11-05', '08:00', 80, GRAMS, 'y1'),
+      at(milk, '2026-11-05', '08:10', 250, { label: 'ml', grams: 1.03 }, 'y2'),
+      at(oats, '2026-11-04', '08:00', 80),
+      at(pasta, '2026-11-03', '08:00', 100),
+      at(pasta, '2026-11-02', '08:00', 100),
+    ]
+    const m = usualMealAt(logs, catalog, '2026-11-06', 8)!
+    expect(m.source).toBe('yesterday')
+    expect(m.copyIds).toEqual(['y1', 'y2'])
+    expect(m.names).toEqual(['Oats', 'Milk'])
+    expect(m.days).toBe(4)
+    expect(m.alternatives.map((s) => s.food.id)).toEqual(['pasta'])
+  })
+
+  it('falls back to the usual food, and gives nothing for a used hour or without a habit', async () => {
+    const { usualMealAt } = await import('./suggestions')
+    const logs = [at(oats, '2026-11-04', '07:00', 70), at(oats, '2026-11-03', '07:00', 60)]
+    const m = usualMealAt(logs, catalog, '2026-11-06', 7)!
+    expect(m.source).toBe('foods')
+    expect(m.foods[0]).toMatchObject({ qty: 70 })
+    expect(m.totals.calories).toBe(70)
+    expect(usualMealAt([...logs, at(pasta, '2026-11-06', '07:30')], catalog, '2026-11-06', 7)).toBeNull()
+    expect(usualMealAt([at(oats, '2026-11-04', '07:00')], catalog, '2026-11-06', 7)).toBeNull() // once is no habit
+  })
+})
