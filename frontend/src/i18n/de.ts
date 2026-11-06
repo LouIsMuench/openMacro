@@ -888,7 +888,7 @@ export const de = {
 
   // ---- quick amounts
   'Day total with this: {total} / {target} kcal (+{n})': 'Tag gesamt damit: {total} / {target} kcal (+{n})',
-  'Quick amounts': 'Schnellmengen',
+  'Common sizes': 'Übliche Mengen',
 
   // ---- manual targets
   Coached: 'Coaching',

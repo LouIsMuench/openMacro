@@ -184,7 +184,7 @@ export function FoodDetail({
           />
           <span className="text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
         </label>
-        <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Quick amounts')}>
+        <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Common sizes')}>
           {quickAmounts(portion.label).map((q) => (
             <button
               key={q}

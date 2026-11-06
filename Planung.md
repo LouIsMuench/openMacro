@@ -297,6 +297,20 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
+## Phase 9 – Aus der Repo-Analyse (OpenNutriTracker, Fud AI, MacroTrackr, MacroMate) ✅
+
+- [x] Lebensmittelseite: Schnellmengen (50–250 g/ml, ½–3 Portionen) und „Tag gesamt damit“.
+- [x] Manuelle Ziele in kcal und Gramm (Strategy → Edit Program → Manual; KH füllen den Rest, Check-in ändert sie nicht).
+- [x] Wasser, optional (More → Wasser erfassen; Tagesziel; +250/−250 im Tagebuch).
+- [x] CSV-Export (Tageswerte inkl. Trendgewicht/Verbrauch, alle Einträge).
+- [x] Import aus Cronometer, MyFitnessPal und Lose It (`lib/trackerImport.ts`, nutzt Vorschau/Zusammenführen des TrackerApp-Imports).
+- [x] Android-Widget „kcal übrig“ (Startbildschirm, Tippen öffnet die Suche). **Gerätetest offen.**
+- [ ] kJ als Energieeinheit: zurückgestellt – braucht Umrechnung an allen kcal-Zahlen, Diagrammen und Eingaben (eigener Schritt).
+- [ ] Deutsche Grundlebensmittel (BLS 4.0, CC BY 4.0) offline: zurückgestellt (Entscheidung 6.11.2026).
+- [ ] F-Droid: nur mit freiem Scanner (ohne ML Kit) möglich.
+
+---
+
 ## Offene Entscheidungen
 
 | # | Frage | Empfehlung |

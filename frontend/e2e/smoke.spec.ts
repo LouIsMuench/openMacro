@@ -637,3 +637,54 @@ test.describe('German', () => {
     await expect(page.getByRole('heading', { name: 'MEHR', exact: true })).toBeVisible()
   })
 })
+
+test('repo-analysis features: quick amounts, manual targets, water, Cronometer import, CSV export', async ({ page }) => {
+  await seed(page)
+  // Quick amounts + day total on the food page
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('haferflocken')
+  await dlg.getByRole('button', { name: /^Haferflocken/ }).first().click()
+  await dlg.getByRole('group', { name: 'Common sizes' }).getByRole('button', { name: '50', exact: true }).click()
+  await expect(dlg.getByLabel('Amount')).toHaveValue('50')
+  await expect(dlg.getByTestId('day-total')).toContainText('(+186)')
+  await dlg.getByRole('button', { name: 'Close' }).click()
+
+  // Manual targets
+  await tab(page, 'Strategy')
+  await page.getByRole('button', { name: 'Edit Program' }).click()
+  await page.getByRole('dialog').getByRole('radio', { name: 'Manual' }).click()
+  const manual = page.getByRole('region', { name: 'Manual targets' })
+  await manual.getByLabel('Calories').fill('2000')
+  await manual.getByLabel('Protein').fill('160')
+  await manual.getByLabel('Fat').fill('60')
+  await manual.getByLabel('Fat').blur()
+  await expect(page.getByTestId('manual-carbs')).toContainText('Carbs: 205 g')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await tab(page, 'Food Log')
+  await expect(page.getByText('/ 2000').first()).toBeVisible()
+
+  // Water
+  await tab(page, 'More')
+  await page.getByRole('switch', { name: 'Water tracking' }).check()
+  await tab(page, 'Food Log')
+  await page.getByRole('button', { name: 'Add 250 ml water' }).click()
+  await page.getByRole('button', { name: 'Add 250 ml water' }).click()
+  await expect(page.getByTestId('water-row')).toContainText('Water 500')
+
+  // Cronometer import (servings.csv)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Import Data/ }).click()
+  const csv = 'Day,Time,Group,Food Name,Amount,Energy (kcal),Protein (g),Carbs (g),Fat (g)\n2026-01-05,,Lunch,Lentil soup,300.00 g,330,21,48,4\n'
+  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'servings.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await expect(page.getByRole('group', { name: 'Import preview' }).getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
+  await page.getByRole('button', { name: 'Merge (recommended)' }).click()
+  await expect(page.getByText(/^Merged 1 days/)).toBeVisible()
+
+  // CSV export (download in the browser)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: /^Backup/ }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Daily values' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^openmacro-days-\d{4}-\d{2}-\d{2}\.csv$/)
+})
