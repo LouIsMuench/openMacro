@@ -5,8 +5,9 @@ import { fmt0, parseNum } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconUpload } from '../components/icons'
+import { I18N_READY, LANGS, t, type TKey } from '../i18n'
 
-const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
+const ACTIVITY_LABELS: Record<ActivityLevel, TKey> = {
   sedentary: 'Sedentary (little exercise)',
   light: 'Lightly active (1–3× exercise/week)',
   moderate: 'Moderately active (3–5×/week)',
@@ -14,7 +15,7 @@ const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
   extra: 'Extremely active (physical job + exercise)',
 }
 
-const GOALS = [
+const GOALS: { value: number; label: TKey; hint: TKey }[] = [
   { value: -0.5, label: 'Lose', hint: '−0.5 %/week' },
   { value: 0, label: 'Maintain', hint: '±0' },
   { value: 0.25, label: 'Gain', hint: '+0.25 %/week' },
@@ -47,6 +48,7 @@ export function Onboarding() {
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const restoreBackup = useStore((s) => s.restoreBackup)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
+  const language = useStore((s) => s.settings.language)
 
   const [sex, setSex] = useState<Sex>('male')
   const [age, setAge] = useState('')
@@ -88,43 +90,60 @@ export function Onboarding() {
   return (
     <main className="pt-safe pb-safe mx-auto max-w-xl space-y-4 px-4 py-6">
       <header className="mb-2">
-        <h1 className="text-2xl font-semibold">openMacro</h1>
-        <p className="text-sm text-muted">Your data stays on this device. Choose how you want to start.</p>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold">openMacro</h1>
+          {I18N_READY && (
+            <select
+              className="field !w-auto !py-1 text-sm"
+              aria-label={t('Language')}
+              value={language ?? ''}
+              onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
+            >
+              <option value="">{t('Automatic')}</option>
+              {LANGS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <p className="text-sm text-muted">{t('Your data stays on this device. Choose how you want to start.')}</p>
       </header>
 
       {error && <p className="rounded-xl border border-line bg-surface-2 p-3 text-sm">⚠️ {error}</p>}
 
-      <Card title="Start fresh" subtitle="Initial expenditure via Mifflin-St Jeor – it then adapts to your data.">
-        <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Sex">
+      <Card title={t('Start fresh')} subtitle={t('Initial expenditure via Mifflin-St Jeor – it then adapts to your data.')}>
+        <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Sex')}>
           {(['male', 'female'] as const).map((s) => (
             <button key={s} role="radio" aria-checked={sex === s} onClick={() => setSex(s)} className={`btn ${sex === s ? 'border-accent text-accent' : ''}`}>
-              {s === 'male' ? 'Male' : 'Female'}
+              {s === 'male' ? t('Male') : t('Female')}
             </button>
           ))}
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <Labeled label="Age">
+          <Labeled label={t('Age')}>
             <input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="30" />
           </Labeled>
-          <Labeled label="Height (cm)">
+          <Labeled label={t('Height (cm)')}>
             <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="180" />
           </Labeled>
-          <Labeled label="Weight (kg)">
+          <Labeled label={t('Weight (kg)')}>
             <input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="80" />
           </Labeled>
         </div>
         <div className="mt-2">
-          <Labeled label="Activity">
+          <Labeled label={t('Activity')}>
             <select className="field" value={activity} onChange={(e) => setActivity(e.target.value as ActivityLevel)}>
               {(Object.keys(ACTIVITY_FACTORS) as ActivityLevel[]).map((a) => (
                 <option key={a} value={a}>
-                  {ACTIVITY_LABELS[a]}
+                  {t(ACTIVITY_LABELS[a])}
                 </option>
               ))}
             </select>
           </Labeled>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Goal">
+        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Goal')}>
           {GOALS.map((g) => (
             <button
               key={g.value}
@@ -133,14 +152,15 @@ export function Onboarding() {
               onClick={() => setGoal(g.value)}
               className={`btn flex-col !gap-0 ${goal === g.value ? 'border-accent text-accent' : ''}`}
             >
-              <span>{g.label}</span>
-              <span className="text-[11px] text-muted">{g.hint}</span>
+              <span>{t(g.label)}</span>
+              <span className="text-[11px] text-muted">{t(g.hint)}</span>
             </button>
           ))}
         </div>
         <div className="mt-4 flex items-center justify-between gap-3">
           <div className="text-sm text-muted">
-            Initial expenditure<div className="text-lg font-semibold text-text tabular-nums">{tdee ? `${fmt0(tdee)} kcal` : '–'}</div>
+            {t('Initial expenditure')}
+            <div className="text-lg font-semibold text-text tabular-nums">{tdee ? `${fmt0(tdee)} kcal` : '–'}</div>
           </div>
           <button
             className="btn btn-primary"
@@ -155,15 +175,15 @@ export function Onboarding() {
               })
             }
           >
-            Let's go
+            {t("Let's go")}
           </button>
         </div>
       </Card>
 
-      <Card title="Import TrackerApp" subtitle="Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.">
+      <Card title={t('Import TrackerApp')} subtitle={t('Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.')}>
         <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <IconUpload />
-          {busy === 'import' ? 'Importing…' : 'Choose files'}
+          {busy === 'import' ? t('Importing…') : t('Choose files')}
           <input
             type="file"
             multiple
@@ -178,10 +198,10 @@ export function Onboarding() {
         </label>
       </Card>
 
-      <Card title="Restore a backup" subtitle="Moving from the browser version or another device? Choose an openMacro backup file (.json).">
+      <Card title={t('Restore a backup')} subtitle={t('Moving from the browser version or another device? Choose an openMacro backup file (.json).')}>
         <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <IconUpload />
-          {busy === 'restore' ? 'Restoring…' : 'Choose backup file'}
+          {busy === 'restore' ? t('Restoring…') : t('Choose backup file')}
           <input
             type="file"
             accept="application/json,.json"
@@ -196,9 +216,9 @@ export function Onboarding() {
       </Card>
 
       {devSeedAvailable && (
-        <Card title="Local dev seed" subtitle="/local_seed.json found (visible in local development only).">
+        <Card title={t('Local dev seed')} subtitle={t('/local_seed.json found (visible in local development only).')}>
           <button className="btn w-full" disabled={!!busy} onClick={() => void run('seed', () => loadDevSeed())}>
-            {busy === 'seed' ? 'Loading…' : 'Load Local Dev Seed'}
+            {busy === 'seed' ? t('Loading…') : t('Load Local Dev Seed')}
           </button>
         </Card>
       )}

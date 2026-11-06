@@ -666,4 +666,39 @@ export const de = {
     'Deine Daten sind auf diesem Gerät sicher. Lade die App neu; passiert das öfter, kopiere das Fehlerprotokoll unter Mehr → Gerät & Daten und hänge es an eine Fehlermeldung an.',
   Reload: 'Neu laden',
   'No data yet': 'Noch keine Daten',
+
+  // ---- onboarding (module constants)
+  'Sedentary (little exercise)': 'Sitzend (wenig Bewegung)',
+  'Lightly active (1–3× exercise/week)': 'Leicht aktiv (1–3× Sport/Woche)',
+  'Moderately active (3–5×/week)': 'Mäßig aktiv (3–5×/Woche)',
+  'Very active (6–7×/week)': 'Sehr aktiv (6–7×/Woche)',
+  'Extremely active (physical job + exercise)': 'Extrem aktiv (körperliche Arbeit + Sport)',
+  '−0.5 %/week': '−0,5 %/Woche',
+  '±0': '±0',
+  '+0.25 %/week': '+0,25 %/Woche',
+  'Initial expenditure': 'Startverbrauch',
+
+  // ---- onboarding
+  'Your data stays on this device. Choose how you want to start.': 'Deine Daten bleiben auf diesem Gerät. Wähle, wie du starten möchtest.',
+  'Start fresh': 'Neu starten',
+  'Initial expenditure via Mifflin-St Jeor – it then adapts to your data.': 'Startverbrauch nach Mifflin-St Jeor – danach passt er sich deinen Daten an.',
+  Sex: 'Geschlecht',
+  Male: 'Männlich',
+  Female: 'Weiblich',
+  Age: 'Alter',
+  'Height (cm)': 'Größe (cm)',
+  'Weight (kg)': 'Gewicht (kg)',
+  Activity: 'Aktivität',
+  "Let's go": 'Los geht’s',
+  'Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.':
+    'Wähle deinen Export (.xlsx und/oder .csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
+  'Choose files': 'Dateien wählen',
+  'Restore a backup': 'Backup wiederherstellen',
+  'Moving from the browser version or another device? Choose an openMacro backup file (.json).':
+    'Umzug aus der Browser-Version oder von einem anderen Gerät? Wähle eine openMacro-Backupdatei (.json).',
+  'Restoring…': 'Stelle wieder her…',
+  'Choose backup file': 'Backupdatei wählen',
+  'Local dev seed': 'Lokaler Dev-Seed',
+  '/local_seed.json found (visible in local development only).': '/local_seed.json gefunden (nur in der lokalen Entwicklung sichtbar).',
+  'Load Local Dev Seed': 'Lokalen Dev-Seed laden',
 } as const satisfies Record<string, string>
