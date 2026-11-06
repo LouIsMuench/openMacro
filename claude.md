@@ -107,6 +107,8 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
    - `targetProteinG = Math.round(proteinGPerKg * currentTrendWeight)`.
    - `targetFatG = Math.round(Math.max(0.7 * currentTrendWeight, (fatCalorieShare * targetKcal) / 9))`.
    - `targetCarbsG = Math.round(Math.max(0, (targetKcal - 4 * targetProteinG - 9 * targetFatG) / 4))`.
+   - **Optional custom program (`src/lib/program.ts`, user-approved extension):** uniform targets stay the default. A program can give chosen weekdays `+extraKcal`; the same total is taken evenly from the other days (weekly sum unchanged). Protein and fat stay fixed per day; carbs absorb the difference (never < 0). Stored as `settings.program = { highDays, extraKcal }`.
+   - **Diet break:** `settings.dietBreak = { until, resumeRate }` – check-ins before `until` use rate `0` (maintenance); the first check-in on/after `until` restores `resumeRate` and clears the break.
 
 ### 3. State Management, Offline Persistence & Optional Sync (`frontend/src/store/`)
 - **`useStore.ts`**: Single Zustand store persisted asynchronously to IndexedDB via `idb-keyval` (`openmacro_state_v1`) and requesting `navigator.storage.persist()` on boot.
