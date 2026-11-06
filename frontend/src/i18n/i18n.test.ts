@@ -24,7 +24,10 @@ describe('i18n', () => {
   afterEach(() => setLang('en'))
 
   it('every text used in the code has a German translation', () => {
-    const missing = usedKeys().filter(({ key }) => !(key in de)).map(({ key, file }) => `${file}: ${key}`)
+    const used = usedKeys()
+    expect(used.length).toBeGreaterThan(40) // the scan itself works
+    expect(used.some((u) => u.key === '{n} entries')).toBe(true) // plural forms are found too
+    const missing = used.filter(({ key }) => !(key in de)).map(({ key, file }) => `${file}: ${key}`)
     expect(missing).toEqual([])
   })
 

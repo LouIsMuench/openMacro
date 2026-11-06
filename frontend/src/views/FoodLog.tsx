@@ -15,6 +15,7 @@ import { useDayLogs, useDayTotals, useTargets } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
+import { t, tn } from '../i18n'
 
 const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
 /** Compact numbers without thousands separator, like the reference header ("1722 / 1514"). */
@@ -36,7 +37,7 @@ function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate
       <span className="relative mt-1 text-[11px] text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
       {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
       {/* Full date for screen readers; the visible day number stays part of the name. */}
-      <span className="sr-only">{formatDate(date, 'weekdayYear')}{isToday ? ', today' : ''}</span>
+      <span className="sr-only">{formatDate(date, 'weekdayYear')}{isToday ? `, ${t('Today')}` : ''}</span>
     </button>
   )
 }
@@ -45,9 +46,9 @@ function MacroSummary({ totals, mode }: { totals: MacroTotals; mode: 'eaten' | '
   const targets = useTargets()
   const items = [
     { key: 'calories', label: <IconFlame width={14} height={14} />, target: targets?.kcal, color: 'bg-kcal' },
-    { key: 'protein', label: 'P', target: targets?.proteinG, color: 'bg-protein' },
-    { key: 'fat', label: 'F', target: targets?.fatG, color: 'bg-fat' },
-    { key: 'carbs', label: 'C', target: targets?.carbsG, color: 'bg-carbs' },
+    { key: 'protein', label: t('P'), target: targets?.proteinG, color: 'bg-protein' },
+    { key: 'fat', label: t('F'), target: targets?.fatG, color: 'bg-fat' },
+    { key: 'carbs', label: t('C'), target: targets?.carbsG, color: 'bg-carbs' },
   ] as const
   return (
     <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-3 px-4 pb-3">
@@ -60,7 +61,7 @@ function MacroSummary({ totals, mode }: { totals: MacroTotals; mode: 'eaten' | '
               {mode === 'eaten' ? (
                 <span className="truncate">{plain(totals[key])}<span className="font-normal text-muted"> / {plain(target)}</span></span>
               ) : (
-                <span className="truncate">{plain(p.over > 0 ? -p.over : p.remaining)}<span className="font-normal text-muted"> left</span></span>
+                <span className="truncate">{plain(p.over > 0 ? -p.over : p.remaining)}<span className="font-normal text-muted"> {t('left')}</span></span>
               )}
             </div>
             <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-surface-3">
@@ -85,10 +86,10 @@ function EntryAvatar({ e }: { e: FoodLogEntry }) {
   )
 }
 
-function MacroLine({ t }: { t: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
+function MacroLine({ n }: { n: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
   return (
     <span className="tabular-nums">
-      {fmt0(t.calories)}<IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(t.protein)}P {fmt0(t.fat)}F {fmt0(t.carbs)}C
+      {fmt0(n.calories)}<IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(n.protein)}{t('P')} {fmt0(n.fat)}{t('F')} {fmt0(n.carbs)}{t('C')}
     </span>
   )
 }
@@ -107,10 +108,10 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
   const { toggleSelected, setClipboard, showToast } = useUI.getState()
   // Swipe left → delete (undo), right → copy to the clipboard (then paste at an hour or another day).
   const swipe = useSwipe((action) => {
-    if (action === 'delete') undoable(`${e.foodName} deleted`, () => useStore.getState().deleteFoodLogs([e.id]))
+    if (action === 'delete') undoable(t('{name} deleted', { name: e.foodName }), () => useStore.getState().deleteFoodLogs([e.id]))
     else {
       setClipboard({ ids: [e.id], mode: 'copy', label: e.foodName })
-      showToast('Copied – tap Paste at an hour')
+      showToast(t('Copied – tap Paste at an hour'))
     }
   }, swipeEnabled)
   const open = () => {
@@ -123,7 +124,7 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
     <li className="relative overflow-hidden rounded-2xl">
       {swipe.direction && (
         <div aria-hidden className={`absolute inset-0 flex items-center rounded-2xl bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}>
-          {swipe.direction === 'left' ? <span className="flex items-center gap-2"><IconTrash width={18} height={18} />Delete</span> : <span className="flex items-center gap-2"><IconCopy width={18} height={18} />Copy</span>}
+          {swipe.direction === 'left' ? <span className="flex items-center gap-2"><IconTrash width={18} height={18} />{t('Delete')}</span> : <span className="flex items-center gap-2"><IconCopy width={18} height={18} />{t('Copy')}</span>}
         </div>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
@@ -132,7 +133,7 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
         ref={swipe.ref}
         className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}>
         {/* The avatar starts multi-select (and toggles while selecting). */}
-        <button className="shrink-0 rounded-full" aria-label={`Select ${e.foodName}`} aria-pressed={selected}
+        <button className="shrink-0 rounded-full" aria-label={t('Select {name}', { name: e.foodName })} aria-pressed={selected}
           onClick={(ev) => { ev.stopPropagation(); toggleSelected(e.id) }}>
           {selecting ? (
             <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-text bg-text text-bg' : 'border-line'}`}>
@@ -143,11 +144,11 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold">{e.foodName}</div>
           <div className="truncate text-[13px] text-muted">
-            <MacroLine t={e} />{isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
+            <MacroLine n={e} />{isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
           </div>
         </div>
         {!selecting && (
-          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3" aria-label={`Edit ${e.foodName}`}
+          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3" aria-label={t('Edit {name}', { name: e.foodName })}
             onClick={(ev) => { ev.stopPropagation(); open() }}>
             <IconPencil width={16} height={16} />
           </button>
@@ -161,23 +162,23 @@ function EntryCard({ e, dragging, dragProps, consumeClick, selecting, selected, 
 function SelectionBar({ ids }: { ids: string[] }) {
   const { set, setClipboard, showToast } = useUI.getState()
   const n = ids.length
-  const label = `${n} ${n === 1 ? 'entry' : 'entries'}`
+  const label = tn(n, '{n} entry', '{n} entries')
   const toClipboard = (mode: 'copy' | 'move') => {
     setClipboard({ ids, mode, label })
     set({ selection: null })
-    showToast(mode === 'copy' ? 'Copied – tap Paste at an hour (Edit Day → Paste for another day)' : 'Tap Move here at an hour (or another day)')
+    showToast(mode === 'copy' ? t('Copied – tap Paste at an hour (Edit Day → Paste for another day)') : t('Tap Move here at an hour (or another day)'))
   }
   return (
-    <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 material-thick material-edge-top" role="toolbar" aria-label="Selected entries">
+    <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 material-thick material-edge-top" role="toolbar" aria-label={t('Selected entries')}>
       <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
-        <span className="flex-1 text-sm font-medium tabular-nums">{n ? `${label} selected` : 'Tap entries to select'}</span>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}><IconCopy width={16} height={16} />Copy</button>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('move')}><IconMove width={16} height={16} />Move</button>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} aria-label="Delete selected" onClick={() => {
-          undoable(`${label} deleted`, () => useStore.getState().deleteFoodLogs(ids))
+        <span className="flex-1 text-sm font-medium tabular-nums">{n ? t('{label} selected', { label }) : t('Tap entries to select')}</span>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}><IconCopy width={16} height={16} />{t('Copy')}</button>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('move')}><IconMove width={16} height={16} />{t('Move')}</button>
+        <button className="btn !px-3 !py-2 text-sm" disabled={!n} aria-label={t('Delete selected')} onClick={() => {
+          undoable(t('{name} deleted', { name: label }), () => useStore.getState().deleteFoodLogs(ids))
           set({ selection: null })
         }}><IconTrash width={16} height={16} /></button>
-        <button className="btn !px-3 !py-2 text-sm" onClick={() => set({ selection: null })}>Done</button>
+        <button className="btn !px-3 !py-2 text-sm" onClick={() => set({ selection: null })}>{t('Done')}</button>
       </div>
     </div>
   )
@@ -224,7 +225,7 @@ export function FoodLog() {
 
   const selection = useUI((s) => s.selection)
   const { drag, handlers, consumeClick } = useEntryDrag((id, hour) => {
-    undoable(`Moved to ${hourToTime(hour)}`, () => moveFoodLogs([id], date, hourToTime(hour)))
+    undoable(t('Moved to {time}', { time: hourToTime(hour) }), () => moveFoodLogs([id], date, hourToTime(hour)))
   })
   const dragged = drag ? logs.find((l) => l.id === drag.id) : undefined
 
@@ -235,12 +236,12 @@ export function FoodLog() {
     if (!clipboard) return
     const { ids, mode } = clipboard
     // One paste ends the clipboard (no lingering "Paste" buttons); undo is offered instead.
-    undoable(mode === 'move' ? `Moved to ${hourToTime(hour)}` : `Pasted at ${hourToTime(hour)}`, () =>
+    undoable(mode === 'move' ? t('Moved to {time}', { time: hourToTime(hour) }) : t('Pasted at {time}', { time: hourToTime(hour) }), () =>
       mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour)))
     setClipboard(null)
   }
 
-  const title = date === today ? 'TODAY' : date === addDays(today, -1) ? 'YESTERDAY' : formatDate(date, 'weekday').replace(/[.,]/g, '').toUpperCase()
+  const title = date === today ? t('TODAY') : date === addDays(today, -1) ? t('YESTERDAY') : formatDate(date, 'weekday').replace(/[.,]/g, '').toUpperCase()
 
   return (
     <div className="min-h-dvh">
@@ -250,17 +251,17 @@ export function FoodLog() {
             <h1 className="flex-1 text-[28px] font-black tracking-tight">{title}</h1>
             {/* The hidden date input sits next to the button (not inside it: no nested controls). */}
             <span className="relative">
-              <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Pick date" onClick={() => picker.current?.showPicker?.()}>
+              <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label={t('Pick date')} onClick={() => picker.current?.showPicker?.()}>
                 <IconCalendar />
               </button>
               <input ref={picker} type="date" value={date} onChange={(e) => e.target.value && selectDate(e.target.value)}
                 className="pointer-events-none absolute inset-0 opacity-0" tabIndex={-1} aria-hidden />
             </span>
             <button className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-text text-bg' : 'bg-surface-2'}`}
-              aria-label={mode === 'eaten' ? 'Show remaining' : 'Show eaten'} onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}>
+              aria-label={mode === 'eaten' ? t('Show remaining') : t('Show eaten')} onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}>
               <IconSliders />
             </button>
-            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Edit day" onClick={() => openSheet('day')}>
+            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label={t('Edit day')} onClick={() => openSheet('day')}>
               <IconDots />
             </button>
           </div>
@@ -277,44 +278,44 @@ export function FoodLog() {
       <main className="mx-auto max-w-xl pb-44">
         {clipboard && (
           <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
-            <span className="truncate">{clipboard.mode === 'move' ? 'Moving' : 'Clipboard'}: {clipboard.label}</span>
-            <button className="text-text" onClick={() => setClipboard(null)}>Cancel</button>
+            <span className="truncate">{clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}</span>
+            <button className="text-text" onClick={() => setClipboard(null)}>{t('Cancel')}</button>
           </div>
         )}
         {logs.length === 0 && !clipboard && (
           <div className="mx-4 mb-2 mt-1 rounded-2xl bg-surface px-4 py-3 text-sm">
-            <div className="font-medium">Nothing logged {date === today ? 'yet today' : 'on this day'}</div>
-            <div className="text-muted">Tap + next to an hour, or search, scan or add a recipe with the buttons below.</div>
+            <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
+            <div className="text-muted">{t('Tap + next to an hour, or search, scan or add a recipe with the buttons below.')}</div>
           </div>
         )}
         <ol className="relative pl-4 pr-3">
           <span className="absolute bottom-0 left-[46px] top-0 w-px bg-line" aria-hidden />
           {hours.map((h) => {
             const entries = byHour.get(h) ?? []
-            const t = entries.length ? sumNutrients(entries) : null
+            const sum = entries.length ? sumNutrients(entries) : null
             const isTarget = drag?.hour === h && drag.fromHour !== h
             return (
               <li key={h} data-hour={h} className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}>
                 <div className="flex items-center gap-2">
                   <button className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
-                    aria-label={entries.length ? `Hour menu ${hourToTime(h)}` : undefined}
+                    aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
                     onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}>
                     {hourToTime(h)}
                   </button>
-                  <button className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" onClick={() => openDrawer(h)} aria-label={`Log food at ${hourToTime(h)}`}>
+                  <button className="grid h-8 w-8 place-items-center rounded-full bg-surface-2" onClick={() => openDrawer(h)} aria-label={t('Log food at {time}', { time: hourToTime(h) })}>
                     <IconPlus width={16} height={16} />
                   </button>
                   {clipboard && (
                     <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(h)}>
-                      <IconPaste width={14} height={14} />{clipboard.mode === 'move' ? 'Move here' : 'Paste'}
+                      <IconPaste width={14} height={14} />{clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                     </button>
                   )}
-                  {t && (
+                  {sum && (
                     <span className="ml-auto flex gap-3 text-[13px] font-semibold">
-                      <Badge v={t.calories} l={<IconFlame width={11} height={11} />} />
-                      <Badge v={t.protein} l="P" />
-                      <Badge v={t.fat} l="F" />
-                      <Badge v={t.carbs} l="C" />
+                      <Badge v={sum.calories} l={<IconFlame width={11} height={11} />} />
+                      <Badge v={sum.protein} l={t('P')} />
+                      <Badge v={sum.fat} l={t('F')} />
+                      <Badge v={sum.carbs} l={t('C')} />
                     </span>
                   )}
                 </div>
@@ -331,7 +332,7 @@ export function FoodLog() {
             )
           })}
         </ol>
-        {!drag && logs.length > 0 && <p className="px-6 pt-4 text-center text-xs text-muted">Tip: press and hold an entry, then drag it to another hour.</p>}
+        {!drag && logs.length > 0 && <p className="px-6 pt-4 text-center text-xs text-muted">{t('Tip: press and hold an entry, then drag it to another hour.')}</p>}
       </main>
 
       {/* Floating copy of the dragged entry, following the finger. */}
@@ -341,7 +342,7 @@ export function FoodLog() {
             <EntryAvatar e={dragged} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-semibold">{dragged.foodName}</div>
-              <div className="text-[13px] text-muted">{drag.hour != null && drag.hour !== drag.fromHour ? `→ ${hourToTime(drag.hour)}` : 'Drag to an hour'}</div>
+              <div className="text-[13px] text-muted">{drag.hour != null && drag.hour !== drag.fromHour ? `→ ${hourToTime(drag.hour)}` : t('Drag to an hour')}</div>
             </div>
           </div>
         </div>
@@ -351,10 +352,10 @@ export function FoodLog() {
       <div className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}>
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
           {([
-            [IconChef, 'Recipes', () => openDrawer(defaultLogHour(), 'recipes')],
-            [IconBarcode, 'Barcode', () => openDrawer(defaultLogHour(), 'scan')],
-            [IconScale, 'Weight', () => openSheet('weight')],
-            [IconSearch, 'Search', () => openDrawer(defaultLogHour(), 'search')],
+            [IconChef, t('Recipes'), () => openDrawer(defaultLogHour(), 'recipes')],
+            [IconBarcode, t('Barcode'), () => openDrawer(defaultLogHour(), 'scan')],
+            [IconScale, t('Weight'), () => openSheet('weight')],
+            [IconSearch, t('Search'), () => openDrawer(defaultLogHour(), 'search')],
           ] as const).map(([Icon, label, onClick]) => (
             <button key={label} onClick={onClick} aria-label={label} className="pressable grid h-12 place-items-center rounded-full bg-surface-2">
               <Icon />
