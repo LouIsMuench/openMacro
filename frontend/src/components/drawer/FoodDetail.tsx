@@ -7,6 +7,7 @@ import { useDayTargets } from '../../store/selectors'
 import { IconBack, IconPencil, IconRuler } from '../icons'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
+import { t } from '../../i18n'
 
 /** Small progress ring: share of a daily target this food uses (neutral colours, may exceed 100 %). */
 function ImpactRing({ label, fraction, color }: { label: string; fraction: number; color: string }) {
@@ -42,13 +43,13 @@ export function MacroHeader({ core }: { core: Nutrients }) {
     <div className="grid grid-cols-4 items-end gap-2">
       <div>
         <div className="text-[38px] font-bold leading-none tabular-nums">{fmt0(core.calories)}</div>
-        <div className="text-sm text-muted">Calories</div>
+        <div className="text-sm text-muted">{t('Calories')}</div>
       </div>
       {(
         [
-          ['protein', 'Protein', 'bg-protein/30 text-text'],
-          ['fat', 'Fat', 'bg-fat/30 text-text'],
-          ['carbs', 'Carbs', 'bg-carbs/30 text-text'],
+          ['protein', t('Protein'), 'bg-protein/30 text-text'],
+          ['fat', t('Fat'), 'bg-fat/30 text-text'],
+          ['carbs', t('Carbs'), 'bg-carbs/30 text-text'],
         ] as const
       ).map(([k, label, pill]) => (
         <div key={k} className="text-center">
@@ -100,21 +101,21 @@ export function FoodDetail({
   // Own units for every food; nutrition corrections where there is no full editor (Open Food Facts, imports).
   const all: FoodAction[] = [
     ...actions,
-    { label: 'Add Unit', Icon: IconRuler, onClick: () => setPanel(panel === 'unit' ? null : 'unit'), pressed: panel === 'unit' },
+    { label: t('Add Unit'), Icon: IconRuler, onClick: () => setPanel(panel === 'unit' ? null : 'unit'), pressed: panel === 'unit' },
     ...(food.source !== 'custom' && food.source !== 'recipe'
-      ? [{ label: 'Edit Nutrition', Icon: IconPencil, onClick: () => setPanel(panel === 'nutrition' ? null : 'nutrition'), pressed: panel === 'nutrition' }]
+      ? [{ label: t('Edit Nutrition'), Icon: IconPencil, onClick: () => setPanel(panel === 'nutrition' ? null : 'nutrition'), pressed: panel === 'nutrition' }]
       : []),
   ]
 
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onBack} aria-label="Back to search">
+        <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
           <IconBack />
         </button>
         <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">
           {food.name}
-          {food.brand ? <span className="font-normal text-muted"> by {food.brand}</span> : ''}
+          {food.brand ? <span className="font-normal text-muted"> {t('by {brand}', { brand: food.brand })}</span> : ''}
         </h3>
       </div>
 
@@ -146,12 +147,12 @@ export function FoodDetail({
 
       {targets && (
         <section className="mt-4 border-t border-line px-5 pt-4">
-          <h4 className="mb-3 text-lg font-semibold">Impact on Targets</h4>
+          <h4 className="mb-3 text-lg font-semibold">{t('Impact on Targets')}</h4>
           <div className="grid grid-cols-4">
-            <ImpactRing label="Calories" fraction={(core.calories ?? 0) / targets.kcal} color="var(--color-kcal)" />
-            <ImpactRing label="Protein" fraction={(core.protein ?? 0) / targets.proteinG} color="var(--color-protein)" />
-            <ImpactRing label="Fat" fraction={(core.fat ?? 0) / targets.fatG} color="var(--color-fat)" />
-            <ImpactRing label="Carbs" fraction={(core.carbs ?? 0) / targets.carbsG} color="var(--color-carbs)" />
+            <ImpactRing label={t('Calories')} fraction={(core.calories ?? 0) / targets.kcal} color="var(--color-kcal)" />
+            <ImpactRing label={t('Protein')} fraction={(core.protein ?? 0) / targets.proteinG} color="var(--color-protein)" />
+            <ImpactRing label={t('Fat')} fraction={(core.fat ?? 0) / targets.fatG} color="var(--color-fat)" />
+            <ImpactRing label={t('Carbs')} fraction={(core.carbs ?? 0) / targets.carbsG} color="var(--color-carbs)" />
           </div>
         </section>
       )}
@@ -159,7 +160,7 @@ export function FoodDetail({
       <div className="mt-5 space-y-4 px-5 pb-6">
         {food.source === 'recipe' && food.ingredients?.length ? <RecipeSection food={food} /> : null}
         <NutrientBreakdown core={core} micros={micros} />
-        {food.source === 'openfoodfacts' && <p className="text-center text-xs text-muted">Data from Open Food Facts (community contributions)</p>}
+        {food.source === 'openfoodfacts' && <p className="text-center text-xs text-muted">{t('Data from Open Food Facts (community contributions)')}</p>}
       </div>
 
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
@@ -168,14 +169,14 @@ export function FoodDetail({
             className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
             inputMode="decimal"
             value={amount}
-            aria-label="Amount"
+            aria-label={t('Amount')}
             onChange={(e) => setAmount(e.target.value)}
             onFocus={(e) => e.target.select()}
           />
           <span className="text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
         </label>
         {units.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label="Unit">
+          <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t('Unit')}>
             {units.map((u) => (
               <button
                 key={u.label}
@@ -198,10 +199,10 @@ export function FoodDetail({
         )}
         <div className="grid grid-cols-2 gap-2">
           <button className="btn !rounded-xl !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>
-            Add to Plate
+            {t('Add to Plate')}
           </button>
           <button className="btn btn-primary !rounded-xl !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>
-            Log
+            {t('Log')}
           </button>
         </div>
       </div>

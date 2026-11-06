@@ -377,4 +377,59 @@ export const de = {
   '{n} weeks': '{n} Wochen',
   'Diet break planned – run the check-in to switch to maintenance': 'Diätpause geplant – mit dem Check-in auf Erhaltung umstellen',
   Start: 'Starten',
+
+  // ---- food detail
+  'Add Unit': 'Einheit hinzufügen',
+  'Edit Nutrition': 'Nährwerte bearbeiten',
+  'Back to search': 'Zurück zur Suche',
+  'Impact on Targets': 'Anteil an deinen Zielen',
+  'Data from Open Food Facts (community contributions)': 'Daten von Open Food Facts (Beiträge der Community)',
+  'Unit': 'Einheit',
+  'Add to Plate': 'Auf den Teller',
+
+  // ---- meal detail
+  'Rename': 'Umbenennen',
+  'Edit foods': 'Lebensmittel bearbeiten',
+  'Favorite': 'Favorit',
+
+  // ---- nutrient breakdown
+  'Carb Breakdown': 'Kohlenhydrate im Detail',
+  'Net (non-fiber)': 'Netto (ohne Ballaststoffe)',
+  'Fat Breakdown': 'Fette im Detail',
+  'Protein Breakdown': 'Protein im Detail',
+  'Vitamins': 'Vitamine',
+  'Minerals': 'Mineralstoffe',
+  'Other': 'Sonstiges',
+  'Show only nutrients with data': 'Nur Nährstoffe mit Daten anzeigen',
+
+  // ---- food actions
+  'Copied to clipboard': 'In die Zwischenablage kopiert',
+  'Share': 'Teilen',
+  'Removed from favorites': 'Aus den Favoriten entfernt',
+  'Added to favorites': 'Zu den Favoriten hinzugefügt',
+  'Explode': 'Aufteilen',
+  'To Custom': 'Als eigenes',
+  'Saved as custom food': 'Als eigenes Lebensmittel gespeichert',
+  'Duplicate': 'Duplizieren',
+  'Duplicated': 'Dupliziert',
+
+  // ---- barcode scanner
+  'Scanning…': 'Scanne…',
+  'Scan barcode': 'Barcode scannen',
+  'The scanner could not start. Enter the barcode below.': 'Der Scanner konnte nicht starten. Gib den Barcode unten ein.',
+  'Enter barcode manually': 'Barcode von Hand eingeben',
+  'Starting camera…': 'Kamera startet…',
+  'Camera access denied. Allow the camera in your browser settings or enter the barcode below.': 'Kamerazugriff verweigert. Erlaube die Kamera in den Browsereinstellungen oder gib den Barcode unten ein.',
+  'No camera available (or no secure connection/HTTPS). Enter the barcode below.': 'Keine Kamera verfügbar (oder keine sichere Verbindung/HTTPS). Gib den Barcode unten ein.',
+  'The scanner could not be started. Enter the barcode below.': 'Der Scanner konnte nicht gestartet werden. Gib den Barcode unten ein.',
+
+  // ---- food detail
+  'by {brand}': 'von {brand}',
+
+  // ---- food actions
+
+  // ---- food actions
+
+  // ---- food actions
+  '{n} ingredients added to plate': '{n} Zutaten auf den Teller gelegt',
 } as const satisfies Record<string, string>

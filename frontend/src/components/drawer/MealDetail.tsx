@@ -8,6 +8,7 @@ import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { IconBack, IconHeart, IconList, IconPencil, IconTrash } from '../icons'
 import { MacroHeader } from './FoodDetail'
+import { t } from '../../i18n'
 
 const amountText = (qty: number, unit: string, unitGrams: number) =>
   unit === 'g' ? `${fmt1(qty)} g` : unit === 'ml' ? `${fmt1(qty)} ml` : `${fmt1(qty)} ${portionLabel(unit)} (${fmt0(qty * unitGrams)} g)`
@@ -23,20 +24,20 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
   const { parts, missing } = mealToParts(meal, catalog)
 
   const actions = [
-    { label: 'Rename', Icon: IconPencil, pressed: renaming, run: () => setRenaming((r) => !r) },
-    { label: 'Edit foods', Icon: IconList, pressed: editing, run: () => setEditing((v) => !v) },
+    { label: t('Rename'), Icon: IconPencil, pressed: renaming, run: () => setRenaming((r) => !r) },
+    { label: t('Edit foods'), Icon: IconList, pressed: editing, run: () => setEditing((v) => !v) },
     {
-      label: 'Favorite',
+      label: t('Favorite'),
       Icon: IconHeart,
       pressed: !!meal.favorite,
       run: () => saveMeal({ ...meal, favorite: !meal.favorite }),
     },
     {
-      label: 'Delete',
+      label: t('Delete'),
       Icon: IconTrash,
       pressed: false,
       run: () => {
-        undoable(`“${meal.name}” deleted`, () => deleteMeal(meal.id))
+        undoable(t('{name} deleted', { name: meal.name }), () => deleteMeal(meal.id))
         useUI.getState().set({ drawerMealId: null })
       },
     },
@@ -45,7 +46,7 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onBack} aria-label="Back to search">
+        <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
           <IconBack />
         </button>
         <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">{meal.name}</h3>
@@ -75,9 +76,9 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
             setRenaming(false)
           }}
         >
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label="Meal name" autoFocus />
+          <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Meal name')} autoFocus />
           <button type="submit" className="btn">
-            Save
+            {t('Save')}
           </button>
         </form>
       )}
@@ -128,10 +129,10 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
 
       <div className="pb-safe sticky bottom-0 mt-auto grid grid-cols-2 gap-2 border-t border-line bg-surface px-4 py-3">
         <button className="btn !rounded-xl !py-3" disabled={!parts.length} onClick={onAdd}>
-          Add to Plate
+          {t('Add to Plate')}
         </button>
         <button className="btn btn-primary !rounded-xl !py-3" disabled={!parts.length} onClick={onLog}>
-          Log
+          {t('Log')}
         </button>
       </div>
     </div>

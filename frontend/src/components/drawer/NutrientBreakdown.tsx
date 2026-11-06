@@ -4,6 +4,7 @@ import type { Nutrients } from '../../lib/types'
 import { useDayTargets, useNutrientContext } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
 import { fmtAmount, GROUP_COLOR } from '../../views/Nutrients'
+import { t } from '../../i18n'
 
 type Row = { key: string; label: string; unit: string; amount: number | null; target: ResolvedTarget | null; color: string; core?: boolean }
 
@@ -65,20 +66,20 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
 
   const sections: { title: string; rows: Row[] }[] = [
     {
-      title: 'Carb Breakdown',
+      title: t('Carb Breakdown'),
       rows: [
-        coreRow('carbs', 'Carbs', 'g', targets?.carbsG, 'var(--color-carbs)'),
+        coreRow('carbs', t('Carbs'), 'g', targets?.carbsG, 'var(--color-carbs)'),
         micro('fiber'),
-        { key: 'net', label: 'Net (non-fiber)', unit: 'g', amount: netCarbs, target: null, color: 'var(--color-carbs)' },
+        { key: 'net', label: t('Net (non-fiber)'), unit: 'g', amount: netCarbs, target: null, color: 'var(--color-carbs)' },
         micro('Starch (g)'),
         micro('Sugars (g)'),
         micro('Sugars Added (g)'),
       ],
     },
     {
-      title: 'Fat Breakdown',
+      title: t('Fat Breakdown'),
       rows: [
-        coreRow('fat', 'Fat', 'g', targets?.fatG, 'var(--color-fat)'),
+        coreRow('fat', t('Fat'), 'g', targets?.fatG, 'var(--color-fat)'),
         ...[
           'Monounsaturated Fat (g)',
           'Polyunsaturated Fat (g)',
@@ -93,15 +94,15 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
       ],
     },
     {
-      title: 'Protein Breakdown',
-      rows: [coreRow('protein', 'Protein', 'g', targets?.proteinG, 'var(--color-protein)'), ...groupKeys('Amino Acids').map(micro)],
+      title: t('Protein Breakdown'),
+      rows: [coreRow('protein', t('Protein'), 'g', targets?.proteinG, 'var(--color-protein)'), ...groupKeys('Amino Acids').map(micro)],
     },
-    { title: 'Vitamins', rows: groupKeys('Vitamins').map(micro) },
-    { title: 'Minerals', rows: groupKeys('Minerals').map(micro) },
+    { title: t('Vitamins'), rows: groupKeys('Vitamins').map(micro) },
+    { title: t('Minerals'), rows: groupKeys('Minerals').map(micro) },
     {
-      title: 'Other',
+      title: t('Other'),
       rows: [
-        coreRow('calories', 'Calories', 'kcal', targets?.kcal, 'var(--color-kcal)'),
+        coreRow('calories', t('Calories'), 'kcal', targets?.kcal, 'var(--color-kcal)'),
         micro('alcohol'),
         micro('Caffeine (mg)'),
         micro('Cholesterol (mg)'),
@@ -126,7 +127,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
       ))}
       {hidden > 0 && (
         <button className="w-full rounded-2xl bg-surface-2 px-4 py-3 text-left text-sm" onClick={() => setAllRows((v) => !v)}>
-          {allRows ? 'Show only nutrients with data' : `${hidden} nutrients without data hidden – show`}
+          {allRows ? t('Show only nutrients with data') : `${hidden} nutrients without data hidden – show`}
         </button>
       )}
     </div>

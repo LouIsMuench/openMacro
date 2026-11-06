@@ -7,9 +7,10 @@ import { useUI } from '../../store/useUI'
 import { IconBox, IconCopy, IconExplode, IconHeart, IconPencil, IconShare, IconTrash } from '../icons'
 import type { FoodAction } from './FoodDetail'
 import { addToPlate } from './plateActions'
+import { t } from '../../i18n'
 
 async function share(food: FoodItem) {
-  if ((await shareText(food.name, foodShareText(food))) === 'copied') useUI.getState().showToast('Copied to clipboard')
+  if ((await shareText(food.name, foodShareText(food))) === 'copied') useUI.getState().showToast(t('Copied to clipboard'))
 }
 
 /**
@@ -25,31 +26,31 @@ export function foodActions(food: FoodItem): FoodAction[] {
 
   if (isRecipe || food.source === 'custom') {
     list.push({
-      label: 'Edit',
+      label: t('Edit'),
       Icon: IconPencil,
       onClick: () => ui.set({ drawerDetailId: null, drawerEditor: { kind: isRecipe ? 'recipe' : 'food', foodId: food.id } }),
     })
   }
-  list.push({ label: 'Share', Icon: IconShare, onClick: () => void share(food) })
+  list.push({ label: t('Share'), Icon: IconShare, onClick: () => void share(food) })
   list.push({
-    label: 'Favorite',
+    label: t('Favorite'),
     Icon: IconHeart,
     pressed: !!food.favorite,
     onClick: () => {
       saveFood({ ...food, favorite: !food.favorite })
-      ui.showToast(food.favorite ? 'Removed from favorites' : 'Added to favorites')
+      ui.showToast(food.favorite ? t('Removed from favorites') : t('Added to favorites'))
     },
   })
   list.push({
-    label: 'Delete',
+    label: t('Delete'),
     Icon: IconTrash,
     onClick: () => {
       const undo = checkpoint()
       const plate = ui.plate
       deleteFood(food.id)
       ui.set({ drawerDetailId: null, plate: plate.filter((i) => i.food.id !== food.id) })
-      ui.showToast(`“${food.name}” deleted`, {
-        label: 'Undo',
+      ui.showToast(t('{name} deleted', { name: food.name }), {
+        label: t('Undo'),
         run: () => {
           undo()
           useUI.getState().set({ plate })
@@ -59,35 +60,35 @@ export function foodActions(food: FoodItem): FoodAction[] {
   })
   if (isRecipe) {
     list.push({
-      label: 'Explode',
+      label: t('Explode'),
       Icon: IconExplode,
       onClick: (grams) => {
         // The ingredients that make up the chosen amount go on the plate instead of the recipe.
         const { items, missing } = explodeRecipe(food, grams, useStore.getState().foods)
         for (const i of items) addToPlate(i.food, { amount: i.grams, portion: GRAMS })
         ui.set({ drawerDetailId: null })
-        ui.showToast(`${items.length} ingredients added to plate${missing.length ? ` (${missing.length} no longer in your foods)` : ''}`)
+        ui.showToast(`${t('{n} ingredients added to plate', { n: items.length })}${missing.length ? ` (${t('{n} no longer in your foods', { n: missing.length })})` : ''}`)
       },
     })
     list.push({
-      label: 'To Custom',
+      label: t('To Custom'),
       Icon: IconBox,
       onClick: () => {
         const custom = recipeToCustom(food, newId(), todayISO())
         saveFood(custom)
         open(custom)
-        ui.showToast('Saved as custom food')
+        ui.showToast(t('Saved as custom food'))
       },
     })
   }
   list.push({
-    label: 'Duplicate',
+    label: t('Duplicate'),
     Icon: IconCopy,
     onClick: () => {
       const copy = duplicateFood(food, newId(), todayISO())
       saveFood(copy)
       open(copy)
-      ui.showToast('Duplicated')
+      ui.showToast(t('Duplicated'))
     },
   })
   return list

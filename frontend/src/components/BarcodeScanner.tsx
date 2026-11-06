@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { isValidGtin } from '../lib/openFoodFacts'
 import { isNative, scanBarcodeNative } from '../platform'
+import { t } from '../i18n'
 
 /** Minimal typing for the Shape Detection API (Chromium/Android); not in TS's DOM lib. */
 interface DetectedBarcode {
@@ -46,9 +47,9 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
   return (
     <div className="space-y-3">
       <button className="btn btn-primary w-full !py-4 text-base" onClick={() => void start()} disabled={state === 'scanning'}>
-        {state === 'scanning' ? 'Scanning…' : 'Scan barcode'}
+        {state === 'scanning' ? t('Scanning…') : t('Scan barcode')}
       </button>
-      {state === 'error' && <p className="text-sm text-muted">The scanner could not start. Enter the barcode below.</p>}
+      {state === 'error' && <p className="text-sm text-muted">{t('The scanner could not start. Enter the barcode below.')}</p>}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -60,13 +61,13 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
         <input
           className="field"
           inputMode="numeric"
-          placeholder="Enter barcode manually"
+          placeholder={t('Enter barcode manually')}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
-          aria-label="Barcode"
+          aria-label={t('Barcode')}
         />
         <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>
-          Search
+          {t('Search')}
         </button>
       </form>
     </div>
@@ -170,10 +171,10 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
         {status === 'scanning' && <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-accent/80" />}
         {status !== 'scanning' && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">
-            {status === 'starting' && 'Starting camera…'}
-            {status === 'denied' && 'Camera access denied. Allow the camera in your browser settings or enter the barcode below.'}
-            {status === 'unsupported' && 'No camera available (or no secure connection/HTTPS). Enter the barcode below.'}
-            {status === 'error' && 'The scanner could not be started. Enter the barcode below.'}
+            {status === 'starting' && t('Starting camera…')}
+            {status === 'denied' && t('Camera access denied. Allow the camera in your browser settings or enter the barcode below.')}
+            {status === 'unsupported' && t('No camera available (or no secure connection/HTTPS). Enter the barcode below.')}
+            {status === 'error' && t('The scanner could not be started. Enter the barcode below.')}
           </div>
         )}
         {engine && status === 'scanning' && (
@@ -192,13 +193,13 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
         <input
           className="field"
           inputMode="numeric"
-          placeholder="Enter barcode manually"
+          placeholder={t('Enter barcode manually')}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
-          aria-label="Barcode"
+          aria-label={t('Barcode')}
         />
         <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>
-          Search
+          {t('Search')}
         </button>
       </form>
     </div>
