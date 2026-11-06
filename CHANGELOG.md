@@ -12,6 +12,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 - Recipes: preparation steps, batch size (×0.5 / ×2 / any) and a step-by-step Prepare mode that keeps the screen on.
 - Open Food Facts search: products sold in Germany first, "Load more".
 - More → Foods & Recipes: search your catalog, merge duplicates, delete (with Undo).
+- Reminders in the Android app (weigh-in, logging, check-in day); short intro after onboarding; accessibility fixes; faster start (screens load on demand).
 - Data version 3 (older backups are upgraded automatically).
 
 ## 0.2.0 – 2026-11-06

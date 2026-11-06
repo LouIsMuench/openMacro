@@ -270,28 +270,30 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 
 ---
 
-## Phase 7 – Sprache, Erinnerungen, Feinschliff
+## Phase 7 – Sprache, Erinnerungen, Feinschliff (7.2–7.5 umgesetzt; 7.1 zur Hälfte, später fortsetzen)
 
 ### 7.1 Sprachumschalter Deutsch/Englisch · M
-- [ ] `src/i18n/en.ts` und `de.ts` mit typisierten Schlüsseln, `t()`-Funktion, Sprache als gerätelokale Einstellung (Standard: Browsersprache).
-- [ ] Zahlen-/Datumsformat folgt der Sprache (`lib/format.ts` bekommt das Locale als Parameter).
-- [ ] Test: beide Wörterbücher haben dieselben Schlüssel.
-- [ ] Ansichten schrittweise umstellen (eine Ansicht pro Commit).
+> **Stand (zurückgestellt auf eine spätere Phase):** Grundlage fertig – `src/i18n` (`t()`/`tn()`, Schlüssel = englischer Text, `de.ts`; Test prüft, dass jeder `t('…')`-Aufruf übersetzt ist und Platzhalter stimmen), Sprache als gerätelokale Einstellung, Zahlen/Datum/Eingabe nach Sprache (`lib/format.ts`). Übersetzt: Tab-Leiste, More, Einführung, Tagebuch, Dashboard (+ Unterseiten, Wochenbericht, Nährstoffnamen), Strategie, Sheets, Essens-Schublade (Suche, Teller, Schnell-Eintrag). **Offen:** Lebensmittelseite, Mahlzeiten, Rezept-Editor, Nährwert-Aufschlüsselung, Scanner, Einstellungen, Onboarding, Details, Datenmanager, Nährstoffe, Körperwerte, Lebensmittelverwaltung, Meldungen aus `store/`. Bis dahin: `I18N_READY = false` → App fest auf Englisch, Sprachwahl ausgeblendet. Zum Abschluss auf `true` setzen.
+
+- [x] `src/i18n` mit typisierten Schlüsseln (englischer Text als Schlüssel, `de.ts`), `t()`-Funktion, Sprache als gerätelokale Einstellung (Standard: Browsersprache).
+- [x] Zahlen-/Datumsformat folgt der Sprache (`lib/format.ts` bekommt das Locale als Parameter).
+- [x] Test: jeder `t('…')`-Aufruf im Code hat eine Übersetzung, Platzhalter gleich.
+- [ ] Ansichten schrittweise umstellen (eine Ansicht pro Commit) – etwa zur Hälfte, siehe Stand.
 
 ### 7.2 Erinnerungen · S (nativ)
-- [ ] Native App: `@capacitor/local-notifications` – Wiegen (morgens), Loggen (abends), Check-in-Tag.
-- [ ] PWA: zuverlässige Erinnerungen sind ohne Push-Server nicht möglich → nur in der App anbieten.
+- [x] Native App: `@capacitor/local-notifications` – Wiegen (morgens), Loggen (abends), Check-in-Tag.
+- [x] PWA: zuverlässige Erinnerungen sind ohne Push-Server nicht möglich → nur in der App anbieten.
 
 ### 7.3 Barrierefreiheit · S
-- [ ] `@axe-core/playwright` in den Browser-Tests für alle Hauptansichten.
-- [ ] Fokus in Sheets, Beschriftungen, Kontraste, Bedienung ohne Drag & Drop (Alternative über das Eintragsmenü existiert).
+- [x] `@axe-core/playwright` in den Browser-Tests für alle Hauptansichten.
+- [x] Fokus in Sheets, Beschriftungen, Kontraste, Bedienung ohne Drag & Drop (Alternative über das Eintragsmenü existiert).
 
 ### 7.4 Performance · S
-- [ ] Bundle-Analyse; selten genutzte Ansichten (Importer, Details) lazy laden.
-- [ ] Lange Listen bei Bedarf virtualisieren.
+- [x] Bundle-Analyse; selten genutzte Ansichten (Importer, Details) lazy laden.
+- [x] Lange Listen bei Bedarf virtualisieren (seitenweise „Show more“ reicht; keine Virtualisierung nötig).
 
 ### 7.5 Einführung nach dem Onboarding · S
-- [ ] Drei kurze Karten: Trendgewicht, Verbrauch, wöchentlicher Check-in.
+- [x] Drei kurze Karten: Trendgewicht, Verbrauch, wöchentlicher Check-in.
 
 ---
 

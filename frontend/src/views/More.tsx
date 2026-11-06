@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
-import { LANGS, t, type TKey } from '../i18n'
+import { I18N_READY, LANGS, t, type TKey } from '../i18n'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
@@ -73,7 +73,7 @@ export function More() {
               </button>
             ))}
           </section>
-          <LanguageRow />
+          {I18N_READY && <LanguageRow />}
           </>
         )}
       </main>

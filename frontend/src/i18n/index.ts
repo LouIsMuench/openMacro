@@ -11,6 +11,12 @@ import { de } from './de'
 export type Lang = 'en' | 'de'
 export type TKey = keyof typeof de
 
+/**
+ * German is only partly translated (Planung.md 7.1, continued in a later phase). Until then the app runs in
+ * English and the language switch is hidden; set to true once every view uses t().
+ */
+export const I18N_READY = false
+
 export const LANGS: { id: Lang; label: string }[] = [{ id: 'en', label: 'English' }, { id: 'de', label: 'Deutsch' }]
 
 /** The first of the browser's preferred languages that the app supports; English otherwise. */

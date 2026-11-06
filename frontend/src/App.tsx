@@ -3,7 +3,7 @@ import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
-import { detectLang, setLang } from './i18n'
+import { detectLang, I18N_READY, setLang } from './i18n'
 import { useStore } from './store/useStore'
 import { useUI } from './store/useUI'
 import { Dashboard } from './views/Dashboard'
@@ -52,7 +52,8 @@ export function App() {
   const detail = useUI((s) => s.detail)
   const initialized = useStore((s) => s.initialized)
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
-  const lang = useStore((s) => s.settings.language) ?? detectLang()
+  const chosen = useStore((s) => s.settings.language)
+  const lang = I18N_READY ? chosen ?? detectLang() : 'en'
   setLang(lang)
 
   // New screen → start at the top.
