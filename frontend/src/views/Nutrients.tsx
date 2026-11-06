@@ -22,6 +22,8 @@ import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { Screen } from './Details'
 import { Segmented } from '../components/Segmented'
+import { nutrientGroupLabel, nutrientLabel } from '../i18n/nutrients'
+import { t, tn } from '../i18n'
 
 export const GROUP_COLOR: Record<NutrientGroup, string> = {
   General: 'var(--color-carbs)',
@@ -41,7 +43,7 @@ export function fmtAmount(v: number, unit: string): string {
 /** Bar with a marker at the reference value; going over a target is shown neutrally (no red). */
 export function TargetBar({ amount, target, color }: { amount: number; target: ResolvedTarget | null; color: string }) {
   // Without a reference value a bar would suggest "almost reached" — show a hint instead.
-  if (!target) return <div className="text-[11px] text-muted">no reference</div>
+  if (!target) return <div className="text-[11px] text-muted">{t('no reference')}</div>
   const scale = Math.max(amount, target.value, 1e-9) * 1.15
   return (
     <div className="relative h-2 rounded-full bg-surface-3">
@@ -68,7 +70,7 @@ function NutrientRow({
   return (
     <button onClick={onClick} className="block w-full px-4 py-3 text-left active:bg-surface-2">
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className={`text-[15px] ${none ? 'text-muted' : ''}`}>{def.label}</span>
+        <span className={`text-[15px] ${none ? 'text-muted' : ''}`}>{nutrientLabel(def)}</span>
         <span className="text-sm tabular-nums">
           {none ? <span className="text-muted">no data</span> : fmtAmount(amount, def.unit)}
           {target && (
@@ -82,7 +84,9 @@ function NutrientRow({
       </div>
       <TargetBar amount={none ? 0 : amount} target={target} color={GROUP_COLOR[def.group]} />
       {!none && coverage < 0.9 && (
-        <div className="mt-1 text-[11px] text-muted">Known for {Math.round(coverage * 100)} % of calories – actual amount is likely higher</div>
+        <div className="mt-1 text-[11px] text-muted">
+          {t('Known for {n} % of calories – actual amount is likely higher', { n: Math.round(coverage * 100) })}
+        </div>
       )}
     </button>
   )
@@ -101,45 +105,45 @@ export function NutrientsPage() {
   const logs = byDate.get(date) ?? []
 
   return (
-    <Screen title="Nutrients">
+    <Screen title={t('Nutrients')}>
       <div className="mx-4 mb-3 flex items-center justify-between rounded-full bg-surface-2 p-1">
-        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
+        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}>
           <IconChevronLeft />
         </button>
         <span className="text-[15px] font-medium">
-          {formatDayLabel(date, today)} · {logs.length} entries
+          {formatDayLabel(date, today)} · {tn(logs.length, '{n} entry', '{n} entries')}
         </span>
-        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, 1))} aria-label="Next day" disabled={date >= today}>
+        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, 1))} aria-label={t('Next day')} disabled={date >= today}>
           <IconChevronRight />
         </button>
       </div>
       <div className="mx-4 mb-4 flex items-center justify-between text-sm">
-        <span className="text-muted">Reference values for</span>
+        <span className="text-muted">{t('Reference values for')}</span>
         <Segmented
-          label="Reference values for"
+          label={t('Reference values for')}
           size="sm"
           value={ctx.sex}
           onChange={(s) => updateSettings({ referenceSex: s })}
           options={[
-            ['male', 'Men'],
-            ['female', 'Women'],
+            ['male', t('Men')],
+            ['female', t('Women')],
           ]}
         />
       </div>
-      {!referenceSex && <p className="mx-5 -mt-2 mb-4 text-xs text-muted">Taken from your profile (or the default) – change it here.</p>}
+      {!referenceSex && <p className="mx-5 -mt-2 mb-4 text-xs text-muted">{t('Taken from your profile (or the default) – change it here.')}</p>}
       <div className="space-y-5">
         {NUTRIENT_GROUPS.map((g) => (
           <section key={g}>
-            <h2 className="mb-2 px-5 text-xl font-semibold">{g}</h2>
+            <h2 className="mb-2 px-5 text-xl font-semibold">{nutrientGroupLabel(g)}</h2>
             <div className="mx-4 divide-y divide-line rounded-2xl bg-surface">
               {NUTRIENTS.filter((n) => n.group === g).map((def) => {
-                const t = sumNutrient(logs, def.key)
+                const total = sumNutrient(logs, def.key)
                 return (
                   <NutrientRow
                     key={def.key}
                     def={def}
-                    amount={t.amount}
-                    coverage={t.coverage}
+                    amount={total.amount}
+                    coverage={total.coverage}
                     target={nutrientTarget(def, ctx)}
                     onClick={() => setOpenKey(def.key)}
                   />
@@ -149,8 +153,9 @@ export function NutrientsPage() {
           </section>
         ))}
         <p className="mx-5 text-xs text-muted">
-          Reference values: NIH values for adults (19–50 y), amino acids per WHO/FAO per kg body weight, added sugars and saturated fat max. 10 % of calories.
-          General guidance, not medical advice.
+          {t(
+            'Reference values: NIH values for adults (19–50 y), amino acids per WHO/FAO per kg body weight, added sugars and saturated fat max. 10 % of calories. General guidance, not medical advice.',
+          )}
         </p>
       </div>
       <NutrientHistorySheet nutrientKey={openKey} endDate={date} ctx={ctx} onClose={() => setOpenKey(null)} />
@@ -185,15 +190,15 @@ export function NutrientHistorySheet({
   const target = nutrientTarget(def, ctx)
 
   return (
-    <Sheet open onClose={onClose} title={def.label} size="auto">
+    <Sheet open onClose={onClose} title={nutrientLabel(def)} size="auto">
       <div className="space-y-4 p-5">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-surface-2 p-3">
-            <div className="text-xs text-muted">Avg. per day (30 days)</div>
+            <div className="text-xs text-muted">{t('Avg. per day (30 days)')}</div>
             <div className="text-2xl font-semibold tabular-nums">{avg == null ? '–' : fmtAmount(avg, def.unit)}</div>
           </div>
           <div className="rounded-2xl bg-surface-2 p-3">
-            <div className="text-xs text-muted">Reference</div>
+            <div className="text-xs text-muted">{t('Reference')}</div>
             <div className="text-2xl font-semibold tabular-nums">
               {target ? `${target.kind === 'max' ? '≤ ' : ''}${fmtAmount(target.value, def.unit)}` : '–'}
             </div>
@@ -201,7 +206,8 @@ export function NutrientHistorySheet({
         </div>
         <MiniBars values={totals.map((t) => (t && t.coverage > 0 ? t.amount : null))} color={GROUP_COLOR[def.group]} height={110} />
         <p className="text-xs text-muted">
-          {withData.length} of 30 days with data{withData.length ? `, known for ${Math.round(avgCoverage * 100)} % of calories on average` : ''}.
+          {t('{n} of 30 days with data', { n: withData.length })}
+          {withData.length ? `, ${t('known for {n} % of calories on average', { n: Math.round(avgCoverage * 100) })}` : ''}.
         </p>
       </div>
     </Sheet>

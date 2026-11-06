@@ -701,4 +701,67 @@ export const de = {
   'Local dev seed': 'Lokaler Dev-Seed',
   '/local_seed.json found (visible in local development only).': '/local_seed.json gefunden (nur in der lokalen Entwicklung sichtbar).',
   'Load Local Dev Seed': 'Lokalen Dev-Seed laden',
+
+  // ---- body (templates)
+  'Last measurement {date}': 'Letzte Messung {date}',
+  'since {date} {change} percentage points': 'seit {date} {change} Prozentpunkte',
+  'Each point is one measurement (spacing is not to time scale). Scale readings fluctuate a lot – watch the trend.':
+    'Jeder Punkt ist eine Messung (Abstände nicht zeitgetreu). Waagenwerte schwanken stark – achte auf den Trend.',
+  '{n} kg lean': '{n} kg fettfrei',
+
+  // ---- body
+  'Body fat': 'Körperfett',
+  'Fat mass': 'Fettmasse',
+  'Lean mass': 'Fettfreie Masse',
+  'No body-fat measurements yet. Enter the value when you weigh in.': 'Noch keine Körperfett-Messungen. Trage den Wert beim Wiegen ein.',
+  Measurements: 'Messungen',
+  Measurement: 'Messung',
+
+  // ---- food manager (templates)
+  TrackerApp: 'TrackerApp',
+  Custom: 'Eigenes',
+  'Open Food Facts': 'Open Food Facts',
+  'Merged {n} × “{name}”': '{n} × „{name}“ zusammengeführt',
+  Foods: 'Lebensmittel',
+  'Search meals…': 'Mahlzeiten suchen…',
+  'Search recipes…': 'Rezepte suchen…',
+  'Search meals': 'Mahlzeiten suchen',
+  'Search recipes': 'Rezepte suchen',
+  'Search foods': 'Lebensmittel suchen',
+  '{n} items · {uses} used': '{n} Einträge · {uses} benutzt',
+  'Delete {name}': '{name} löschen',
+  'logged {n}×': '{n}× geloggt',
+  'No saved meals found.': 'Keine gespeicherten Mahlzeiten gefunden.',
+  'No saved meals yet.': 'Noch keine gespeicherten Mahlzeiten.',
+  'used {n}×': '{n}× benutzt',
+  edited: 'bearbeitet',
+  'Nothing here yet.': 'Hier ist noch nichts.',
+  'Show more ({n} left)': 'Mehr anzeigen ({n} übrig)',
+
+  // ---- food manager
+  'Possible duplicates': 'Mögliche Duplikate',
+  'Same name and brand. Merging keeps the most used one; logged entries, meals and recipes then point to it.':
+    'Gleicher Name und gleiche Marke. Beim Zusammenführen bleibt das meistgenutzte; Einträge, Mahlzeiten und Rezepte zeigen danach darauf.',
+  Merge: 'Zusammenführen',
+  'Deleting removes an item from search; days you already logged keep their values.':
+    'Löschen entfernt es aus der Suche; bereits geloggte Tage behalten ihre Werte.',
+
+  // ---- nutrients (templates)
+  'no reference': 'kein Referenzwert',
+  'Known for {n} % of calories – actual amount is likely higher': 'Bekannt für {n} % der Kalorien – die echte Menge ist wohl höher',
+  Men: 'Männer',
+  Women: 'Frauen',
+  'Reference values: NIH values for adults (19–50 y), amino acids per WHO/FAO per kg body weight, added sugars and saturated fat max. 10 % of calories. General guidance, not medical advice.':
+    'Referenzwerte: NIH-Werte für Erwachsene (19–50 J.), Aminosäuren nach WHO/FAO pro kg Körpergewicht, zugesetzter Zucker und gesättigte Fette max. 10 % der Kalorien. Allgemeine Orientierung, keine medizinische Beratung.',
+  '{n} of 30 days with data': '{n} von 30 Tagen mit Daten',
+  'known for {n} % of calories on average': 'im Schnitt für {n} % der Kalorien bekannt',
+
+  // ---- nutrients
+  Nutrients: 'Nährstoffe',
+  'Previous day': 'Vorheriger Tag',
+  'Next day': 'Nächster Tag',
+  'Reference values for': 'Referenzwerte für',
+  'Taken from your profile (or the default) – change it here.': 'Aus deinem Profil (oder Standard) – hier änderbar.',
+  'Avg. per day (30 days)': 'Ø pro Tag (30 Tage)',
+  Reference: 'Referenz',
 } as const satisfies Record<string, string>
