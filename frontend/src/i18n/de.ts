@@ -934,4 +934,8 @@ export const de = {
   // ---- operators
   Multiply: 'Multiplizieren',
   Divide: 'Teilen',
+
+  // ---- fat share
+  'At least {n} % here: below that, the minimum of 0.7 g/kg ({g} g) applies anyway. Remainder → carbs.':
+    'Hier mindestens {n} %: darunter gilt ohnehin das Minimum von 0,7 g/kg ({g} g). Rest → Kohlenhydrate.',
 } as const satisfies Record<string, string>

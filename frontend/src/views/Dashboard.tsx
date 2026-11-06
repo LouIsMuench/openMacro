@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { BackupReminder } from '../components/BackupReminder'
 import { WeeklyReportCard } from '../components/WeeklyReport'
@@ -200,7 +200,17 @@ function NutrientCard({ nutrientKey, logs, onClick }: { nutrientKey: string; log
 /** Swipeable top section: weekly nutrition, energy balance, daily nutrition (scroll-snap pages with dots). */
 function TopCarousel() {
   const ref = useRef<HTMLDivElement>(null)
-  const [page, setPage] = useState(0)
+  // The last page you looked at, also after a restart (device-local setting).
+  const saved = useStore.getState().settings.dashboardPage ?? 0
+  const [page, setPage] = useState(saved)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once, when the dashboard opens
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && saved > 0) el.scrollTo({ left: saved * el.clientWidth, behavior: 'instant' as ScrollBehavior })
+  }, [])
+  useEffect(() => {
+    if (page !== (useStore.getState().settings.dashboardPage ?? 0)) useStore.getState().updateSettings({ dashboardPage: page })
+  }, [page])
   const pages: [string, ComponentType][] = [
     [t('Weekly Nutrition'), WeeklyNutrition],
     [t('Energy Balance'), EnergyBalance],

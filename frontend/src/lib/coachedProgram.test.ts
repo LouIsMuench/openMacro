@@ -82,3 +82,15 @@ describe('manual targets', () => {
     expect(manualTargets({ kcal: 2000.4, proteinG: 150.6, fatG: 60 }).proteinG).toBe(151)
   })
 })
+
+describe('minimum fat share', () => {
+  it('is the share at which 0.7 g/kg is reached, rounded up, at least 15 %', async () => {
+    const { minFatShare, computeCoachedTargets } = await import('./coachedProgram')
+    expect(minFatShare(80, 2000)).toBe(0.26) // 56 g × 9 = 504 kcal = 25.2 %
+    expect(minFatShare(60, 3000)).toBe(0.15)
+    expect(minFatShare(80, 0)).toBe(0.15)
+    // At the minimum the share really sets the fat, not the floor:
+    const t = computeCoachedTargets({ currentBaseTdee: 2000, currentTrendWeight: 80, goalRatePctPerWeek: 0, fatCalorieShare: 0.26 })
+    expect(t.fatG).toBe(Math.round((0.26 * 2000) / 9))
+  })
+})

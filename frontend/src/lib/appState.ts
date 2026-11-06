@@ -44,6 +44,8 @@ export interface Settings {
   autoBackupLastAt?: number
   /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
   introSeen?: boolean
+  /** Device-local: last page of the dashboard's top carousel (0–2). */
+  dashboardPage?: number
   /** Energy unit for display and input (data stays in kcal). */
   energyUnit?: 'kcal' | 'kJ'
   /** Optional water tracking and its daily goal (ml). */
@@ -140,6 +142,7 @@ export const DEVICE_LOCAL_SETTINGS = [
   'theme',
   'healthWriteNutrition',
   'healthWrittenMemo',
+  'dashboardPage',
 ] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {

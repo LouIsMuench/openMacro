@@ -4,7 +4,7 @@ import { IconCalendar, IconCheck, IconPencil, IconPlus, IconTarget } from '../co
 import { Sheet } from '../components/Sheet'
 import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
-import { computeCoachedTargets, manualTargets } from '../lib/coachedProgram'
+import { computeCoachedTargets, manualTargets, minFatShare } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
 import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, signed } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
@@ -246,6 +246,12 @@ export function ProgramSheet() {
   const open = useUI((s) => s.sheet === 'program')
   const settings = useStore((s) => s.settings)
   const targets = useTargets()
+  const basis = useBasis()
+  // The share below which 0.7 g/kg wins anyway (based on the calories the coach would set now).
+  const coachedKcal = basis
+    ? computeCoachedTargets({ currentBaseTdee: basis.tdee, currentTrendWeight: basis.trendWeight, goalRatePctPerWeek: settings.goalRatePctPerWeek }).kcal
+    : 0
+  const fatMin = basis ? minFatShare(basis.trendWeight, coachedKcal) : 0.15
   const { updateSettings } = useStore.getState()
   const { openSheet } = useUI.getState()
   return (
@@ -291,17 +297,24 @@ export function ProgramSheet() {
             />
             <Slider
               label={t('Fat share')}
-              value={settings.fatCalorieShare}
-              min={0.15}
+              value={Math.max(settings.fatCalorieShare, fatMin)}
+              min={fatMin}
               max={0.45}
               step={0.01}
-              onChange={(v) => updateSettings({ fatCalorieShare: Math.round(v * 100) / 100 })}
+              onChange={(v) => updateSettings({ fatCalorieShare: Math.max(fatMin, Math.round(v * 100) / 100) })}
               display={
                 <>
-                  {Math.round(settings.fatCalorieShare * 100)} <span className="text-xs font-normal text-muted">{t('% of kcal')}</span>
+                  {Math.round(Math.max(settings.fatCalorieShare, fatMin) * 100)} <span className="text-xs font-normal text-muted">{t('% of kcal')}</span>
                 </>
               }
-              hint={t('At least 0.7 g/kg. Remainder → carbs.')}
+              hint={
+                fatMin > 0.15
+                  ? t('At least {n} % here: below that, the minimum of 0.7 g/kg ({g} g) applies anyway. Remainder → carbs.', {
+                      n: Math.round(fatMin * 100),
+                      g: fmt0(0.7 * (basis?.trendWeight ?? 0)),
+                    })
+                  : t('At least 0.7 g/kg. Remainder → carbs.')
+              }
             />
             <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => openSheet('checkin')}>
               {t('Continue to check-in')}

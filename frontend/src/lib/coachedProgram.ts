@@ -81,3 +81,12 @@ export function manualTargets(m: ManualTargets, currentBaseTdee?: number | null)
   const carbsG = Math.round(Math.max(0, (kcal - 4 * proteinG - 9 * fatG) / 4))
   return { kcal, proteinG, fatG, carbsG, deltaKcal: currentBaseTdee != null ? kcal - currentBaseTdee : 0 }
 }
+
+/**
+ * Lowest fat share (of the calorie target) that still means something: below it the 0.7 g/kg floor wins anyway.
+ * Rounded up to whole percent, never below `min`.
+ */
+export function minFatShare(trendWeight: number, kcal: number, floorGPerKg = 0.7, min = 0.15): number {
+  if (!(kcal > 0) || !(trendWeight > 0)) return min
+  return Math.max(min, Math.ceil(((floorGPerKg * trendWeight * 9) / kcal) * 100) / 100)
+}

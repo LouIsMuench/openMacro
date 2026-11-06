@@ -752,3 +752,61 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
   await page.getByRole('dialog').getByRole('radio', { name: 'Manual' }).click()
   await leftover('manual targets')
 })
+
+test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard page remembered', async ({ page }) => {
+  await seed(page)
+  // Swipe left across the hours (not on an entry) → next day; right → back
+  const today = await page.locator('button[aria-pressed="true"][data-date]').getAttribute('data-date')
+  const swipe = async (dx: number) => {
+    const row = page.locator('[data-hour="15"]')
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    const box = (await row.boundingBox())!
+    const y = box.y + box.height / 2
+    const x0 = dx < 0 ? 330 : 40
+    const pt = (x: number) => [{ x, y, id: 1 }]
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0) })
+    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x0 + (dx * i) / 6) })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await swipe(-200)
+  await expect(page.locator('button[aria-pressed="true"][data-date]')).not.toHaveAttribute('data-date', today!)
+  await swipe(200)
+  await expect(page.locator('button[aria-pressed="true"][data-date]')).toHaveAttribute('data-date', today!)
+
+  // 150 ÷ 2 on the food page
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('haferflocken')
+  await dlg
+    .getByRole('button', { name: /^Haferflocken/ })
+    .first()
+    .click()
+  await dlg.getByLabel('Amount', { exact: true }).fill('150')
+  await dlg.getByRole('button', { name: 'Divide' }).click()
+  await expect(dlg.getByLabel('Amount', { exact: true })).toBeFocused()
+  await expect(dlg.getByLabel('Amount', { exact: true })).toHaveValue('150 ÷ ')
+  await page.keyboard.type('2')
+  await expect(dlg.getByTestId('amount-result')).toHaveText('= 75')
+  await expect(dlg.getByTestId('day-total')).toContainText('(+279)') // 75 g × 3.72 kcal/g
+  await dlg.getByRole('button', { name: 'Close' }).click()
+
+  // Fat share cannot go below the 0.7 g/kg minimum
+  await tab(page, 'Strategy')
+  await page.getByRole('button', { name: 'Edit Program' }).click()
+  const fat = page.getByRole('dialog').getByRole('slider', { name: /Fat share/ })
+  const min = Number(await fat.getAttribute('min'))
+  expect(min).toBeGreaterThan(0.15)
+  expect(Number(await fat.inputValue())).toBeGreaterThanOrEqual(min) // the slider can't go lower
+  await expect(page.getByRole('dialog').getByText(new RegExp(`At least ${Math.round(min * 100)} % here`))).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
+  // Dashboard remembers the carousel page after a reload
+  await tab(page, 'Dashboard')
+  await page.getByRole('tab', { name: 'Daily Nutrition' }).click()
+  await expect(page.getByRole('tab', { name: 'Daily Nutrition' })).toHaveAttribute('aria-selected', 'true')
+  await page.waitForTimeout(600)
+  await page.reload()
+  await tab(page, 'Dashboard')
+  await expect(page.getByRole('tab', { name: 'Daily Nutrition' })).toHaveAttribute('aria-selected', 'true')
+})
