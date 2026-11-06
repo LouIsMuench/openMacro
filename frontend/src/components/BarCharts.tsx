@@ -214,7 +214,7 @@ export function WaterfallChart({
       </svg>
       {s && (
         <div
-          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-text px-2.5 py-1.5 text-sm text-bg shadow-lg"
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-text px-2.5 py-1.5 text-sm text-bg"
           style={{ left: Math.min(width - 90, Math.max(90, x(sel!))), top: y(Math.max(s.from, s.to)) - 8 }}
           data-testid="waterfall-tip"
         >

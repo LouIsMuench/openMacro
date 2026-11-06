@@ -92,7 +92,7 @@
   --color-surface-2: #233445; /* Deep Slate Navy: raised controls */
   /* Inactive tracks and empty chart cells: a translucent veil instead of a grey. */
   --color-surface-3: rgb(255 255 255 / 0.08);
-  /* No hairlines in this theme: depth comes from surfaces and shadows (see "Navy depth" below). */
+  /* No hairlines in this theme: depth comes from surfaces (see "Navy depth" below). */
   --color-line: transparent;
   --color-muted: #a69c94; /* Muted Taupe */
   --color-text: #ffffff;
@@ -111,32 +111,26 @@
 }
 
 /*
- * Navy depth: hierarchy only from surface contrast, soft gradients and shadows — no borders, strokes or light edges.
- * Cards float on ambient shadows with a faint radial volume; the tab bar lifts off the content with a shadow.
+ * Navy depth: hierarchy from surface contrast and a faint radial volume on cards — no borders, strokes, light edges
+ * or shadows (shadows and glows only where explicitly asked for).
  */
 :root[data-theme="navy"] .bg-surface {
   background-image: radial-gradient(130% 110% at 50% 35%, #233445 0%, #1b2a39 55%, #182635 100%);
-  box-shadow:
-    0 16px 36px -8px rgb(0 0 0 / 0.5),
-    0 6px 16px -4px rgb(0 0 0 / 0.3);
 }
 /* The timeline's hour axis stays as a faint guide, not a line around anything. */
 :root[data-theme="navy"] .bg-line {
   background-color: rgb(255 255 255 / 0.07);
 }
 :root[data-theme="navy"] .material-edge-top {
-  box-shadow: 0 -12px 28px rgb(0 0 0 / 0.45);
+  box-shadow: none;
 }
 /* Segmented controls: the active segment is a white pill with Midnight text, the track a light veil. */
 :root[data-theme="navy"] .segmented {
   background-color: rgb(255 255 255 / 0.06);
 }
-/* Selection and focus glow in Vibrant Rust instead of an outline. */
+/* Selection and focus in Vibrant Rust. */
 :root[data-theme="navy"] .ring-text {
   --tw-ring-color: var(--color-highlight);
-}
-:root[data-theme="navy"] .kcal-glow {
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-kcal) 70%, transparent));
 }
 @media (prefers-contrast: more) {
   :root[data-theme="navy"] {
@@ -230,7 +224,6 @@
   outline: none;
   &:focus {
     border-color: var(--color-highlight);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-highlight) 35%, transparent);
   }
 }
 
@@ -300,10 +293,10 @@
   box-shadow: inset 0 1px 0 var(--color-edge);
 }
 
-/* Sheets are a thicker, solid surface (they hold content), lifted by a deep shadow. */
+/* Sheets are a thicker, solid surface (they hold content); the dimmed backdrop separates them, no shadow. */
 @utility sheet-material {
   background: var(--color-surface);
-  box-shadow: 0 -18px 50px rgb(0 0 0 / 0.45), inset 0 1px 0 var(--color-edge);
+  box-shadow: inset 0 1px 0 var(--color-edge);
 }
 
 /* Scroll edge effect instead of a hard divider: content fades out under the floating header. */

@@ -49,7 +49,7 @@ export function TabBar() {
         <div className="flex flex-1 justify-center">
           <button
             onClick={() => openSheet('shortcuts')}
-            className="pressable grid h-[52px] w-[52px] place-items-center rounded-full bg-accent text-on-accent shadow-[0_6px_20px_rgb(0_0_0/0.45)]"
+            className="pressable grid h-[52px] w-[52px] place-items-center rounded-full bg-accent text-on-accent"
             aria-label={t('Log')}
           >
             <IconPlus width={28} height={28} strokeWidth={2.2} />

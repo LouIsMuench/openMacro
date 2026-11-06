@@ -121,7 +121,7 @@ export function DailyNutrition() {
           <div className="text-xs text-muted">{side.l}</div>
         </div>
         <div className="relative h-[170px] w-[180px]">
-          <svg viewBox="0 0 180 180" className="h-[180px] w-[180px] overflow-visible" aria-hidden>
+          <svg viewBox="0 0 180 180" className="h-[180px] w-[180px]" aria-hidden>
             <circle
               cx="90"
               cy="90"
@@ -139,7 +139,6 @@ export function DailyNutrition() {
                 cy="90"
                 r={r}
                 fill="none"
-                className="kcal-glow"
                 stroke="var(--color-kcal)"
                 strokeWidth="9"
                 strokeLinecap="round"

@@ -510,7 +510,7 @@ export function FoodLog() {
       {/* Floating copy of the dragged entry, following the finger. */}
       {drag && dragged && (
         <div className="pointer-events-none fixed inset-x-0 z-50 px-4" style={{ top: drag.y - 32 }}>
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-surface-3 px-3 py-3 shadow-2xl ring-2 ring-kcal">
+          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-surface-3 px-3 py-3 ring-2 ring-kcal">
             <EntryAvatar e={dragged} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-semibold">{dragged.foodName}</div>

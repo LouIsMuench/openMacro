@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- No shadows or glows for now: removed the calorie-ring glow, card and tab-bar shadows (Navy), the shadows of the + button, sheets, toast, chart tooltip and dragged entry, and the focus glow (focus keeps its highlight border).
 - New macro colours in both dark themes (classic dark and Navy): protein #FAE95B, fat #4764E8, kcal #73254C, carbs #37A960; small text in the plum and blue is lifted for contrast.
 - Metric pages from the dashboard: one nutrient (protein, calories, fiber, …) with intake bars, target, reference range, today's top 3 contributors and a daily list; macros as stacked calories; steps; scale weight with every weigh-in to edit or delete; goal progress as a weekly waterfall (scale or trend weight) with target weight, duration and optimistic ETA; weigh-in and food-logging habits with streak, month calendar and a heatmap per year.
 - Import: newer TrackerApp exports ("Quick Export" + "Food Log" sheets, also when saved as .csv) are read; several exports can be imported together (the newer one wins per day). Days with food entries but no daily totals get their totals from the entries, so charts and expenditure count them (also repaired on start for earlier imports).
