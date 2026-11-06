@@ -44,6 +44,9 @@ export interface Settings {
   autoBackupLastAt?: number
   /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
   introSeen?: boolean
+  /** Optional water tracking and its daily goal (ml). */
+  waterEnabled?: boolean
+  waterGoalMl?: number
   /** Manual targets (instead of the coached program): kcal, protein and fat set by you; carbs fill the rest. */
   manualTargets?: ManualTargets
   /** Custom program: extra kcal on some weekdays, same weekly total (Phase 5.4; absent = uniform). */

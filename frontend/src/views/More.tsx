@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from 'react'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
 import { I18N_READY, LANGS, t, type TKey } from '../i18n'
+import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
@@ -110,6 +111,7 @@ export function More() {
               ))}
             </section>
             <ThemeRow />
+            <WaterSettingsRow />
             {I18N_READY && <LanguageRow />}
           </>
         )}
@@ -157,6 +159,42 @@ function ThemeRow() {
         <option value="dark">{t('Dark')}</option>
         <option value="light">{t('Light')}</option>
       </select>
+    </section>
+  )
+}
+
+/** Optional water tracking: on/off and daily goal (synced setting). */
+function WaterSettingsRow() {
+  const enabled = useStore((s) => !!s.settings.waterEnabled)
+  const goal = useStore((s) => s.settings.waterGoalMl) ?? DEFAULT_WATER_GOAL_ML
+  const { updateSettings } = useStore.getState()
+  return (
+    <section className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
+      <span className="flex-1 text-base">{t('Water tracking')}</span>
+      {enabled && (
+        <label className="flex items-center gap-1 text-sm text-muted">
+          <input
+            className="field !w-20 !py-1 text-right tabular-nums"
+            inputMode="numeric"
+            aria-label={t('Daily water goal (ml)')}
+            defaultValue={String(goal)}
+            onBlur={(e) => {
+              const v = Number(e.target.value.replace(/\D/g, ''))
+              if (v >= 250 && v <= 10000) updateSettings({ waterGoalMl: v })
+            }}
+          />
+          ml
+        </label>
+      )}
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={enabled}
+        checked={enabled}
+        aria-label={t('Water tracking')}
+        className="h-5 w-5 accent-[var(--color-kcal)]"
+        onChange={(e) => updateSettings({ waterEnabled: e.target.checked })}
+      />
     </section>
   )
 }

@@ -900,4 +900,11 @@ export const de = {
     'Deine eigenen Tagesziele. Kohlenhydrate füllen die restlichen Kalorien. Der Check-in ändert sie nicht.',
   'Carbs: {n} g': 'Kohlenhydrate: {n} g',
   '{n} kcal vs. expenditure': '{n} kcal ggü. Verbrauch',
+
+  // ---- water
+  Water: 'Wasser',
+  'Remove {n} ml water': '{n} ml Wasser entfernen',
+  'Add {n} ml water': '{n} ml Wasser hinzufügen',
+  'Water tracking': 'Wasser erfassen',
+  'Daily water goal (ml)': 'Tagesziel Wasser (ml)',
 } as const satisfies Record<string, string>

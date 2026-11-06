@@ -19,6 +19,7 @@ import {
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, sumNutrients, type MacroTotals } from '../lib/foodLog'
 import { fmt0, formatDate, isoToLocalDate } from '../lib/format'
+import { addWater, DEFAULT_WATER_GOAL_ML, WATER_STEP_ML, waterFraction } from '../lib/water'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
 import { useSwipe } from '../components/useSwipe'
@@ -417,6 +418,7 @@ export function FoodLog() {
             })}
           </div>
           <MacroSummary totals={totals} mode={mode} date={date} />
+          <WaterRow date={date} />
         </div>
       </header>
 
@@ -540,6 +542,41 @@ export function FoodLog() {
           ))}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Water (optional, More → Water): the day's ml against the goal, +250 / −250. Neutral colours. */
+function WaterRow({ date }: { date: ISODate }) {
+  const enabled = useStore((s) => s.settings.waterEnabled)
+  const goal = useStore((s) => s.settings.waterGoalMl) ?? DEFAULT_WATER_GOAL_ML
+  const ml = useStore((s) => s.days[date]?.waterMl)
+  if (!enabled) return null
+  const change = (delta: number) => useStore.getState().logDay(date, { waterMl: addWater(ml, delta) })
+  return (
+    <div className="flex items-center gap-2 px-4 pb-3" data-testid="water-row">
+      <span className="text-[13px] font-semibold tabular-nums">
+        {t('Water')} {fmt0(ml ?? 0)}
+        <span className="font-normal text-muted"> / {fmt0(goal)} ml</span>
+      </span>
+      <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-surface-3">
+        <div className="h-full rounded-full bg-tdee" style={{ width: `${waterFraction(ml, goal) * 100}%` }} />
+      </div>
+      <button
+        className="rounded-full bg-surface-2 px-2.5 py-1 text-xs"
+        disabled={!ml}
+        onClick={() => change(-WATER_STEP_ML)}
+        aria-label={t('Remove {n} ml water', { n: WATER_STEP_ML })}
+      >
+        −
+      </button>
+      <button
+        className="rounded-full bg-surface-2 px-2.5 py-1 text-xs"
+        onClick={() => change(WATER_STEP_ML)}
+        aria-label={t('Add {n} ml water', { n: WATER_STEP_ML })}
+      >
+        +{WATER_STEP_ML}
+      </button>
     </div>
   )
 }

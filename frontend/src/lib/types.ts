@@ -16,6 +16,8 @@ export interface DayLog {
   markedComplete?: boolean
   /** User says the day is incomplete (e.g. unlogged meal): never feeds the expenditure model. */
   markedIncomplete?: boolean
+  /** Water in ml (optional tracking, More → Water). */
+  waterMl?: number | null
   /** Reference values from a TrackerApp export (only present for imported data). */
   mfTrendWeight?: number | null
   mfExpenditure?: number | null
