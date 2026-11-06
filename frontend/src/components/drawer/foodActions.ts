@@ -67,7 +67,9 @@ export function foodActions(food: FoodItem): FoodAction[] {
         const { items, missing } = explodeRecipe(food, grams, useStore.getState().foods)
         for (const i of items) addToPlate(i.food, { amount: i.grams, portion: GRAMS })
         ui.set({ drawerDetailId: null })
-        ui.showToast(`${t('{n} ingredients added to plate', { n: items.length })}${missing.length ? ` (${t('{n} no longer in your foods', { n: missing.length })})` : ''}`)
+        ui.showToast(
+          `${t('{n} ingredients added to plate', { n: items.length })}${missing.length ? ` (${t('{n} no longer in your foods', { n: missing.length })})` : ''}`,
+        )
       },
     })
     list.push({

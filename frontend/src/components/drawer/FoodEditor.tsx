@@ -5,6 +5,7 @@ import { parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import { IconPlus, IconTrash } from '../icons'
+import { t } from '../../i18n'
 
 const numField = (label: string, value: string, set: (v: string) => void, extra = '') => (
   <label className="block">
@@ -75,17 +76,17 @@ export function CustomFoodEditor({
         })
       }}
     >
-      <h3 className="font-semibold">{initial ? 'Edit Food' : 'Custom Food'}</h3>
-      <input className="field" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      <h3 className="font-semibold">{initial ? t('Edit Food') : t('Custom Food')}</h3>
+      <input className="field" placeholder={t('Name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       <div className="grid grid-cols-2 gap-2">
-        <input className="field" placeholder="Brand (optional)" value={brand} onChange={(e) => setBrand(e.target.value)} />
-        <input className="field" placeholder="Barcode (optional)" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
+        <input className="field" placeholder={t('Brand (optional)')} value={brand} onChange={(e) => setBrand(e.target.value)} />
+        <input className="field" placeholder={t('Barcode (optional)')} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
       </div>
-      <p className="text-xs text-muted">Nutrition per 100 g</p>
+      <p className="text-xs text-muted">{t('Nutrition per 100 g')}</p>
       <div className="grid grid-cols-4 gap-2">
-        {numField('Protein', p, setP, '!text-protein')}
-        {numField('Carbs', c, setC, '!text-carbs')}
-        {numField('Fat', f, setF, '!text-fat')}
+        {numField(t('Protein'), p, setP, '!text-protein')}
+        {numField(t('Carbs'), c, setC, '!text-carbs')}
+        {numField(t('Fat'), f, setF, '!text-fat')}
         <label className="block">
           <span className="mb-1 block text-xs text-muted">kcal</span>
           <input
@@ -99,14 +100,14 @@ export function CustomFoodEditor({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-xs text-muted">Units (weight of one unit) – grams are always available</p>
+        <p className="text-xs text-muted">{t('Units (weight of one unit) – grams are always available')}</p>
         {units.map((u, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
               className="field !py-1.5"
-              placeholder="e.g. slice"
+              placeholder={t('e.g. slice')}
               value={u.label}
-              aria-label="Unit"
+              aria-label={t('Unit')}
               onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
             />
             <span className="text-sm text-muted">=</span>
@@ -114,22 +115,22 @@ export function CustomFoodEditor({
               className="field !w-20 !py-1.5 text-right tabular-nums"
               inputMode="decimal"
               value={u.grams}
-              aria-label={`Grams per ${u.label || 'unit'}`}
+              aria-label={t('Grams per {name}', { name: u.label || t('unit') })}
               onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: e.target.value } : x)))}
             />
             <span className="text-sm text-muted">g</span>
-            <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label="Remove unit">
+            <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label={t('Remove unit')}>
               <IconTrash width={16} height={16} />
             </button>
           </div>
         ))}
         <button type="button" className="flex items-center gap-1 text-sm text-muted" onClick={() => setUnits([...units, { label: '', grams: '' }])}>
           <IconPlus width={14} height={14} />
-          Add unit
+          {t('Add unit')}
         </button>
         <label className="flex items-center gap-2 pt-1 text-sm">
           <input type="checkbox" checked={liquid} onChange={(e) => setLiquid(e.target.checked)} className="h-4 w-4 accent-[var(--color-kcal)]" />
-          Liquid – log in ml
+          {t('Liquid – log in ml')}
           {liquid && (
             <span className="ml-auto flex items-center gap-1 text-xs text-muted">
               1 ml =
@@ -138,7 +139,7 @@ export function CustomFoodEditor({
                 inputMode="decimal"
                 value={density}
                 onChange={(e) => setDensity(e.target.value)}
-                aria-label="Grams per ml"
+                aria-label={t('Grams per ml')}
               />
               g
             </span>
@@ -148,10 +149,10 @@ export function CustomFoodEditor({
 
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className="btn" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button type="submit" className="btn btn-primary" disabled={!valid}>
-          {initial ? 'Save' : 'Save & add to plate'}
+          {initial ? t('Save') : t('Save & add to plate')}
         </button>
       </div>
     </form>

@@ -11,6 +11,7 @@ import { CatalogSearch } from './CatalogSearch'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { AmountInput } from './Plate'
 import { Segmented } from '../Segmented'
+import { t } from '../../i18n'
 
 type Item = { key: string; food: FoodItem; amount: string; portion: Portion }
 
@@ -40,7 +41,7 @@ function Field({ label, required, children, hint }: { label: string; required?: 
     <label className="block">
       <span className="mb-1.5 flex justify-between text-[15px] font-medium">
         {label}
-        {required && <span className="text-sm font-normal text-muted">Required</span>}
+        {required && <span className="text-sm font-normal text-muted">{t('Required')}</span>}
       </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
@@ -105,20 +106,20 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
   const n = parseNum(servings)
   const w = parseNum(weight)
   const opts = { cookedWeightG: w ?? undefined, servings: n && n > 0 ? n : 1, today: todayISO() }
-  const preview = ingredients.length ? buildRecipe(initial?.id ?? 'preview', name || 'Recipe', ingredients, opts) : null
+  const preview = ingredients.length ? buildRecipe(initial?.id ?? 'preview', name || t('Recipe'), ingredients, opts) : null
   const valid = name.trim().length > 0 && ingredients.length > 0 && n != null && n > 0
   const shown = preview ? foodAtGrams(preview, view === 'serving' ? preview.defaultServing!.grams : preview.recipeWeightG!) : null
-  const per = view === 'serving' ? 'per serving' : 'per recipe'
-  const t = (v: number | undefined) => (v == null ? undefined : view === 'serving' ? v : undefined)
+  const per = view === 'serving' ? t('per serving') : t('per recipe')
+  const perServing = (v: number | undefined) => (v == null ? undefined : view === 'serving' ? v : undefined)
 
   if (picking) {
     return (
       <div>
         <div className="flex items-center gap-2 px-2 pt-2">
-          <button className="rounded-full p-2" onClick={() => setPicking(false)} aria-label="Back to recipe">
+          <button className="rounded-full p-2" onClick={() => setPicking(false)} aria-label={t('Back to recipe')}>
             <IconBack />
           </button>
-          <h3 className="flex-1 pr-10 text-center text-[17px] font-semibold">Add Ingredient</h3>
+          <h3 className="flex-1 pr-10 text-center text-[17px] font-semibold">{t('Add Ingredient')}</h3>
         </div>
         <CatalogSearch
           onPick={(food) => {
@@ -135,32 +136,32 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onCancel} aria-label="Cancel recipe">
+        <button className="rounded-full p-2" onClick={onCancel} aria-label={t('Cancel recipe')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 pr-10 text-center text-[17px] font-semibold">{initial ? 'Edit Recipe' : 'Create Recipe'}</h3>
+        <h3 className="flex-1 pr-10 text-center text-[17px] font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
       </div>
 
       <div className="space-y-5 px-5 pb-6 pt-3">
-        <Field label="Recipe Name" required>
-          <input className="field" placeholder="Enter recipe name" value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initial} />
+        <Field label={t('Recipe Name')} required>
+          <input className="field" placeholder={t('Enter recipe name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initial} />
         </Field>
-        <Field label="Serving Quantity" required>
+        <Field label={t('Serving Quantity')} required>
           <input className="field tabular-nums" inputMode="decimal" value={servings} onChange={(e) => setServings(e.target.value)} />
         </Field>
         <Field
-          label="Total Weight"
+          label={t('Total Weight')}
           hint={
             preview && n && n > 0
-              ? `Per serving weight will be ${fmt1(preview.defaultServing!.grams)} g${w ? '' : ' (sum of ingredients)'}`
-              : 'Weight for all servings this recipe makes combined'
+              ? `${t('Per serving weight will be {n} g', { n: fmt1(preview.defaultServing!.grams) })}${w ? '' : ` ${t('(sum of ingredients)')}`}`
+              : t('Weight for all servings this recipe makes combined')
           }
         >
           <div className="relative">
             <input
               className="field !pr-8 tabular-nums"
               inputMode="decimal"
-              placeholder="Enter weight after preparation"
+              placeholder={t('Enter weight after preparation')}
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
             />
@@ -171,10 +172,10 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         <section>
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[15px] font-medium">Ingredients</div>
-              <div className="text-xs text-muted tabular-nums">Weight of ingredients is {fmt0(rawWeight)} g</div>
+              <div className="text-[15px] font-medium">{t('Ingredients')}</div>
+              <div className="text-xs text-muted tabular-nums">{t('Weight of ingredients is {n} g', { n: fmt0(rawWeight) })}</div>
             </div>
-            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" onClick={() => setPicking(true)} aria-label="Add ingredient">
+            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" onClick={() => setPicking(true)} aria-label={t('Add ingredient')}>
               <IconPlus />
             </button>
           </div>
@@ -213,13 +214,13 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
 
         <section>
           <h4 className="mb-1.5 text-lg font-semibold">
-            Steps <span className="text-sm font-normal text-muted">optional · one per line</span>
+            {t('Steps')} <span className="text-sm font-normal text-muted">{t('optional · one per line')}</span>
           </h4>
           <textarea
             className="field min-h-24 text-[15px]"
             value={steps}
             onChange={(e) => setSteps(e.target.value)}
-            aria-label="Preparation steps"
+            aria-label={t('Preparation steps')}
             placeholder={'Bring water to a boil\nAdd oats, stir 3 min'}
           />
         </section>
@@ -227,23 +228,30 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         {shown && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-lg font-semibold">Nutrition</h4>
+              <h4 className="text-lg font-semibold">{t('Nutrition')}</h4>
               <Segmented
-                label="Nutrition for"
+                label={t('Nutrition for')}
                 size="sm"
                 value={view}
                 onChange={setView}
                 options={[
-                  ['serving', 'Serving'],
-                  ['recipe', 'Recipe'],
+                  ['serving', t('Serving')],
+                  ['recipe', t('Recipe')],
                 ]}
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <MacroCard label="Calories" value={shown.core.calories} unit="kcal" per={per} target={t(targets?.kcal)} color="var(--color-kcal)" />
-              <MacroCard label="Protein" value={shown.core.protein} unit="g" per={per} target={t(targets?.proteinG)} color="var(--color-protein)" />
-              <MacroCard label="Fat" value={shown.core.fat} unit="g" per={per} target={t(targets?.fatG)} color="var(--color-fat)" />
-              <MacroCard label="Carbs" value={shown.core.carbs} unit="g" per={per} target={t(targets?.carbsG)} color="var(--color-carbs)" />
+              <MacroCard label={t('Calories')} value={shown.core.calories} unit="kcal" per={per} target={perServing(targets?.kcal)} color="var(--color-kcal)" />
+              <MacroCard
+                label={t('Protein')}
+                value={shown.core.protein}
+                unit="g"
+                per={per}
+                target={perServing(targets?.proteinG)}
+                color="var(--color-protein)"
+              />
+              <MacroCard label={t('Fat')} value={shown.core.fat} unit="g" per={per} target={perServing(targets?.fatG)} color="var(--color-fat)" />
+              <MacroCard label={t('Carbs')} value={shown.core.carbs} unit="g" per={per} target={perServing(targets?.carbsG)} color="var(--color-carbs)" />
             </div>
             <NutrientBreakdown core={shown.core} micros={shown.micros} />
           </section>
@@ -262,7 +270,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
             onSave({ ...buildRecipe(initial?.id ?? newId(), name, ingredients, opts), recipeSteps: lines.length ? lines : undefined })
           }}
         >
-          {initial ? 'Save Recipe' : 'Create Recipe'}
+          {initial ? t('Save Recipe') : t('Create Recipe')}
         </button>
       </div>
     </div>

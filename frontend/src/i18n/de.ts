@@ -384,34 +384,34 @@ export const de = {
   'Back to search': 'Zurück zur Suche',
   'Impact on Targets': 'Anteil an deinen Zielen',
   'Data from Open Food Facts (community contributions)': 'Daten von Open Food Facts (Beiträge der Community)',
-  'Unit': 'Einheit',
+  Unit: 'Einheit',
   'Add to Plate': 'Auf den Teller',
 
   // ---- meal detail
-  'Rename': 'Umbenennen',
+  Rename: 'Umbenennen',
   'Edit foods': 'Lebensmittel bearbeiten',
-  'Favorite': 'Favorit',
+  Favorite: 'Favorit',
 
   // ---- nutrient breakdown
   'Carb Breakdown': 'Kohlenhydrate im Detail',
   'Net (non-fiber)': 'Netto (ohne Ballaststoffe)',
   'Fat Breakdown': 'Fette im Detail',
   'Protein Breakdown': 'Protein im Detail',
-  'Vitamins': 'Vitamine',
-  'Minerals': 'Mineralstoffe',
-  'Other': 'Sonstiges',
+  Vitamins: 'Vitamine',
+  Minerals: 'Mineralstoffe',
+  Other: 'Sonstiges',
   'Show only nutrients with data': 'Nur Nährstoffe mit Daten anzeigen',
 
   // ---- food actions
   'Copied to clipboard': 'In die Zwischenablage kopiert',
-  'Share': 'Teilen',
+  Share: 'Teilen',
   'Removed from favorites': 'Aus den Favoriten entfernt',
   'Added to favorites': 'Zu den Favoriten hinzugefügt',
-  'Explode': 'Aufteilen',
+  Explode: 'Aufteilen',
   'To Custom': 'Als eigenes',
   'Saved as custom food': 'Als eigenes Lebensmittel gespeichert',
-  'Duplicate': 'Duplizieren',
-  'Duplicated': 'Dupliziert',
+  Duplicate: 'Duplizieren',
+  Duplicated: 'Dupliziert',
 
   // ---- barcode scanner
   'Scanning…': 'Scanne…',
@@ -419,8 +419,10 @@ export const de = {
   'The scanner could not start. Enter the barcode below.': 'Der Scanner konnte nicht starten. Gib den Barcode unten ein.',
   'Enter barcode manually': 'Barcode von Hand eingeben',
   'Starting camera…': 'Kamera startet…',
-  'Camera access denied. Allow the camera in your browser settings or enter the barcode below.': 'Kamerazugriff verweigert. Erlaube die Kamera in den Browsereinstellungen oder gib den Barcode unten ein.',
-  'No camera available (or no secure connection/HTTPS). Enter the barcode below.': 'Keine Kamera verfügbar (oder keine sichere Verbindung/HTTPS). Gib den Barcode unten ein.',
+  'Camera access denied. Allow the camera in your browser settings or enter the barcode below.':
+    'Kamerazugriff verweigert. Erlaube die Kamera in den Browsereinstellungen oder gib den Barcode unten ein.',
+  'No camera available (or no secure connection/HTTPS). Enter the barcode below.':
+    'Keine Kamera verfügbar (oder keine sichere Verbindung/HTTPS). Gib den Barcode unten ein.',
   'The scanner could not be started. Enter the barcode below.': 'Der Scanner konnte nicht gestartet werden. Gib den Barcode unten ein.',
 
   // ---- food detail
@@ -432,4 +434,78 @@ export const de = {
 
   // ---- food actions
   '{n} ingredients added to plate': '{n} Zutaten auf den Teller gelegt',
+
+  // ---- food editor
+  'Edit Food': 'Lebensmittel bearbeiten',
+  'Custom Food': 'Eigenes Lebensmittel',
+  Name: 'Name',
+  'Brand (optional)': 'Marke (optional)',
+  'Barcode (optional)': 'Barcode (optional)',
+  'Nutrition per 100 g': 'Nährwerte pro 100 g',
+  'Units (weight of one unit) – grams are always available': 'Einheiten (Gewicht einer Einheit) – Gramm gibt es immer',
+  'e.g. slice': 'z. B. Scheibe',
+  'Remove unit': 'Einheit entfernen',
+  'Grams per ml': 'Gramm pro ml',
+  'Save & add to plate': 'Speichern & auf den Teller',
+  'Add unit': 'Einheit hinzufügen',
+  'Liquid – log in ml': 'Flüssig – in ml loggen',
+
+  // ---- recipe builder
+  Required: 'Pflichtfeld',
+  'Back to recipe': 'Zurück zum Rezept',
+  'Add Ingredient': 'Zutat hinzufügen',
+  'Cancel recipe': 'Rezept abbrechen',
+  'Edit Recipe': 'Rezept bearbeiten',
+  'Create Recipe': 'Rezept anlegen',
+  'Recipe Name': 'Name des Rezepts',
+  'Enter recipe name': 'Name des Rezepts eingeben',
+  'Serving Quantity': 'Anzahl Portionen',
+  'Total Weight': 'Gesamtgewicht',
+  'Weight for all servings this recipe makes combined': 'Gewicht aller Portionen zusammen',
+  'Enter weight after preparation': 'Gewicht nach der Zubereitung',
+  Ingredients: 'Zutaten',
+  'Add ingredient': 'Zutat hinzufügen',
+  'Preparation steps': 'Zubereitungsschritte',
+  'Nutrition for': 'Nährwerte für',
+  Serving: 'Portion',
+  'Save Recipe': 'Rezept speichern',
+
+  // ---- food customize
+  'Your units': 'Deine Einheiten',
+  'Unit name': 'Name der Einheit',
+  'Grams per unit': 'Gramm pro Einheit',
+  'Your units stay when the product is loaded again from Open Food Facts.':
+    'Deine Einheiten bleiben, wenn das Produkt erneut von Open Food Facts geladen wird.',
+  'Edit nutrition': 'Nährwerte bearbeiten',
+  'Nutrition saved': 'Nährwerte gespeichert',
+  'Original nutrition restored': 'Original-Nährwerte wiederhergestellt',
+  'Batch size': 'Menge',
+  'Custom batch size': 'Eigene Menge',
+  'Close prepare mode': 'Zubereitung schließen',
+  'No steps yet – add them in the recipe editor.': 'Noch keine Schritte – füge sie im Rezept-Editor hinzu.',
+  Reset: 'Zurücksetzen',
+
+  // ---- editors
+  'per serving': 'pro Portion',
+  'per recipe': 'pro Rezept',
+  'Per serving weight will be {n} g': 'Gewicht pro Portion: {n} g',
+  '(sum of ingredients)': '(Summe der Zutaten)',
+  'Weight of ingredients is {n} g': 'Gewicht der Zutaten: {n} g',
+  'optional · one per line': 'optional · einer pro Zeile',
+  'Unit “{name}” added': 'Einheit „{name}“ hinzugefügt',
+  'Remove unit {name}': 'Einheit {name} entfernen',
+  'Unit “{name}” removed': 'Einheit „{name}“ entfernt',
+  '{name} per 100 g': '{name} pro 100 g',
+  'Original:': 'Original:',
+  'Nutrition edited by you': 'Nährwerte von dir geändert',
+  'Makes {n} serving': 'Ergibt {n} Portion',
+  'Makes {n} servings': 'Ergibt {n} Portionen',
+  Makes: 'Ergibt',
+  Prepare: 'Zubereiten',
+  'Step {n} of {total}': 'Schritt {n} von {total}',
+  'Prepare {name}': '{name} zubereiten',
+
+  // ---- food editor
+  'Grams per {name}': 'Gramm pro {name}',
+  unit: 'Einheit',
 } as const satisfies Record<string, string>
