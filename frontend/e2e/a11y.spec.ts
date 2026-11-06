@@ -1,0 +1,50 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page } from '@playwright/test'
+import { expect, seed, tab, test } from './fixtures'
+
+/**
+ * Automated accessibility checks (axe-core, WCAG 2.1 A/AA) on the main screens and the most used sheets.
+ * A failure lists the rule, the element and how to fix it.
+ */
+async function audit(page: Page, name: string) {
+  await page.waitForTimeout(350) // sheet / page transitions settle
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  const report = violations.map((v) => `[${name}] ${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n  ')}`).join('\n')
+  expect(violations, report).toEqual([])
+}
+
+test('main screens have no axe violations', async ({ page }) => {
+  await seed(page)
+  await audit(page, 'food log')
+  await tab(page, 'Dashboard')
+  await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+  await audit(page, 'dashboard')
+  await tab(page, 'Strategy')
+  await audit(page, 'strategy')
+  await tab(page, 'More')
+  await audit(page, 'more')
+  await page.getByRole('button', { name: /^Foods & Recipes/ }).click()
+  await audit(page, 'food manager')
+})
+
+test('food drawer and detail page have no axe violations', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await audit(page, 'food drawer')
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg.getByRole('button', { name: /^Toast/ }).first().click()
+  await expect(dlg.getByText('Impact on Targets')).toBeVisible()
+  await audit(page, 'food detail')
+})
+
+test('detail screens have no axe violations', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Dashboard')
+  await page.getByRole('button', { name: /^Expenditure/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
+  await audit(page, 'expenditure')
+  await page.goBack()
+  await page.getByRole('button', { name: /^Weight Trend/ }).first().click()
+  await audit(page, 'weight trend')
+})

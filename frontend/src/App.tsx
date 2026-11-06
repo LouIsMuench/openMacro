@@ -1,18 +1,23 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { useStore } from './store/useStore'
 import { useUI } from './store/useUI'
 import { Dashboard } from './views/Dashboard'
-import { BodyPage } from './views/Body'
 import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } from './views/DataManager'
 import { NutrientsPage } from './views/Nutrients'
-import { ExpenditureDetail, WeightDetail } from './views/Details'
 import { FoodLog } from './views/FoodLog'
-import { More } from './views/More'
-import { Onboarding } from './views/Onboarding'
 import { CheckInSheet, GoalSheet, ProgramSheet, Strategy } from './views/Strategy'
+
+// Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs).
+const ExpenditureDetail = lazy(() => import('./views/Details').then((m) => ({ default: m.ExpenditureDetail })))
+const WeightDetail = lazy(() => import('./views/Details').then((m) => ({ default: m.WeightDetail })))
+const BodyPage = lazy(() => import('./views/Body').then((m) => ({ default: m.BodyPage })))
+const More = lazy(() => import('./views/More').then((m) => ({ default: m.More })))
+const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
+
+const Loading = () => <div className="grid min-h-dvh place-items-center text-muted">Loading…</div>
 
 /** Short status message; with an action (e.g. "Undo") it stays longer and the button is tappable. */
 function Toast() {
@@ -52,11 +57,12 @@ export function App() {
     window.scrollTo(0, 0)
   }, [view, detail])
 
-  if (!hydrated) return <div className="grid min-h-dvh place-items-center text-muted">Loading…</div>
-  if (!initialized) return <Onboarding />
+  if (!hydrated) return <Loading />
+  if (!initialized) return <Suspense fallback={<Loading />}><Onboarding /></Suspense>
 
   return (
     <div className="min-h-dvh">
+      <Suspense fallback={<Loading />}>
       {detail === 'expenditure' ? <ExpenditureDetail /> : detail === 'weight' ? <WeightDetail />
         : detail === 'weights' ? <WeighInsManager /> : detail === 'nutrition' ? <NutritionManager />
         : detail === 'nutrients' ? <NutrientsPage /> : detail === 'body' ? <BodyPage /> : (
@@ -67,6 +73,7 @@ export function App() {
           {view === 'more' && <More />}
         </>
       )}
+      </Suspense>
       <TabBar />
       <FoodDrawer />
       <ShortcutsSheet />

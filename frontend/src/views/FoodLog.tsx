@@ -24,7 +24,7 @@ const plain = (n: number | null | undefined) => (n == null ? '–' : String(Math
 function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate; selected: boolean; fraction: number; isToday: boolean; onClick(): void }) {
   const d = isoToLocalDate(date)
   return (
-    <button onClick={onClick} className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center" aria-pressed={selected} aria-label={date}>
+    <button onClick={onClick} className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center" aria-pressed={selected} data-date={date}>
       <svg className="absolute inset-0" width="42" height="66" viewBox="0 0 42 66" aria-hidden>
         <rect x="2" y="2" width="38" height="62" rx="19" fill={selected ? 'var(--color-surface-3)' : 'none'} stroke="var(--color-surface-3)" strokeWidth="2.5" />
         {fraction > 0 && (
@@ -35,6 +35,8 @@ function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate
       <span className="relative text-lg font-semibold leading-none">{d.getDate()}</span>
       <span className="relative mt-1 text-[11px] text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
       {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
+      {/* Full date for screen readers; the visible day number stays part of the name. */}
+      <span className="sr-only">{formatDate(date, 'weekdayYear')}{isToday ? ', today' : ''}</span>
     </button>
   )
 }
@@ -246,11 +248,14 @@ export function FoodLog() {
         <div className="mx-auto max-w-xl">
           <div className="flex items-center gap-2 px-4 pb-2 pt-4">
             <h1 className="flex-1 text-[28px] font-black tracking-tight">{title}</h1>
-            <button className="relative grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Pick date" onClick={() => picker.current?.showPicker?.()}>
-              <IconCalendar />
+            {/* The hidden date input sits next to the button (not inside it: no nested controls). */}
+            <span className="relative">
+              <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label="Pick date" onClick={() => picker.current?.showPicker?.()}>
+                <IconCalendar />
+              </button>
               <input ref={picker} type="date" value={date} onChange={(e) => e.target.value && selectDate(e.target.value)}
                 className="pointer-events-none absolute inset-0 opacity-0" tabIndex={-1} aria-hidden />
-            </button>
+            </span>
             <button className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-text text-bg' : 'bg-surface-2'}`}
               aria-label={mode === 'eaten' ? 'Show remaining' : 'Show eaten'} onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}>
               <IconSliders />

@@ -465,7 +465,7 @@ test('TrackerApp import: preview, then merge keeps your other days', async ({ pa
 
   await tab(page, 'Food Log')
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible() // today: untouched
-  await page.getByRole('button', { name: day(-1) }).click()
+  await page.locator(`button[data-date="${day(-1)}"]`).click()
   await expect(page.locator('[data-hour="9"]').getByText('Kiwi')).toBeVisible() // yesterday: from the export
   await expect(page.getByText('Haferflocken')).toHaveCount(0)
 })

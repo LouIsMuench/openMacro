@@ -22,6 +22,8 @@ export function FoodManager() {
   const meals = useStore((s) => s.meals)
   const [kind, setKind] = useState<Kind>('foods')
   const [query, setQuery] = useState('')
+  // Large imported catalogs: render in pages.
+  const [limit, setLimit] = useState(100)
   const { deleteFood, deleteMeal, mergeFoods } = useStore.getState()
 
   const pool = useMemo(() => foods.filter((f) => !f.isQuickAdd && (kind === 'recipes' ? f.source === 'recipe' : f.source !== 'recipe')), [foods, kind])
@@ -36,7 +38,7 @@ export function FoodManager() {
 
   return (
     <>
-      <Segmented label="Show" className="mx-auto" value={kind} onChange={(k) => { setKind(k); setQuery('') }}
+      <Segmented label="Show" className="mx-auto" value={kind} onChange={(k) => { setKind(k); setQuery(''); setLimit(100) }}
         options={[['foods', `Foods ${foods.filter((f) => !f.isQuickAdd && f.source !== 'recipe').length}`], ['recipes', `Recipes ${foods.filter((f) => f.source === 'recipe').length}`], ['meals', `Meals ${meals.length}`]]} />
       <input className="field" type="search" placeholder={`Search ${kind}…`} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${kind}`} />
 
@@ -69,7 +71,7 @@ export function FoodManager() {
               <button className="p-2 text-muted" aria-label={`Delete ${m.name}`} onClick={() => undoable(`“${m.name}” deleted`, () => deleteMeal(m.id))}><IconTrash width={18} height={18} /></button>
             </div>
           )) : <p className="p-4 text-sm text-muted">No saved meals{query ? ' found' : ' yet'}.</p>
-        ) : list.length ? list.map((f) => (
+        ) : list.length ? list.slice(0, limit).map((f) => (
           <div key={f.id} className="flex items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px]">{f.name}{f.brand ? <span className="text-muted"> · {f.brand}</span> : ''}</div>
@@ -81,6 +83,9 @@ export function FoodManager() {
           </div>
         )) : <p className="p-4 text-sm text-muted">Nothing {query ? 'found' : 'here yet'}.</p>}
       </section>
+      {kind !== 'meals' && list.length > limit && (
+        <button className="btn w-full" onClick={() => setLimit(limit + 100)}>Show more ({list.length - limit} left)</button>
+      )}
       <p className="px-1 text-xs text-muted">Deleting removes an item from search; days you already logged keep their values.</p>
     </>
   )

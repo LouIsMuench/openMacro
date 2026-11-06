@@ -33,7 +33,7 @@ export function MacroHeader({ core }: { core: Nutrients }) {
         <div className="text-[38px] font-bold leading-none tabular-nums">{fmt0(core.calories)}</div>
         <div className="text-sm text-muted">Calories</div>
       </div>
-      {([['protein', 'Protein', 'bg-protein/30 text-protein'], ['fat', 'Fat', 'bg-fat/30 text-fat'], ['carbs', 'Carbs', 'bg-carbs/30 text-carbs']] as const).map(([k, label, pill]) => (
+      {([['protein', 'Protein', 'bg-protein/30 text-text'], ['fat', 'Fat', 'bg-fat/30 text-text'], ['carbs', 'Carbs', 'bg-carbs/30 text-text']] as const).map(([k, label, pill]) => (
         <div key={k} className="text-center">
           <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs tabular-nums ${pill}`}>{shares[k]}%</span>
           <div className="text-xl font-semibold tabular-nums">{fmt1(core[k])}</div>
