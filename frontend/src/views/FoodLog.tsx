@@ -531,7 +531,7 @@ export function FoodLog() {
             [
               [IconChef, t('Recipes'), () => openDrawer(defaultLogHour(), 'recipes')],
               [IconBarcode, t('Barcode'), () => openDrawer(defaultLogHour(), 'scan')],
-              [IconScale, t('Weight'), () => openSheet('weight')],
+              [IconScale, t('Weight'), () => useUI.getState().openWeight()],
               [IconSearch, t('Search'), () => openDrawer(defaultLogHour(), 'search')],
             ] as const
           ).map(([Icon, label, onClick]) => (

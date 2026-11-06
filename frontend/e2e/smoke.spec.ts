@@ -850,3 +850,59 @@ test('weight sheet starts today with a date picker; goal editor; program update'
   await upd.getByRole('button', { name: 'Accept Program Changes' }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
 })
+
+test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Dashboard')
+  const open = async (name: RegExp | string) => {
+    await page.getByRole('button', { name }).first().click()
+  }
+  // Protein: today with contributors, daily list
+  await open(/^Protein Today/)
+  await expect(page.locator('header h1')).toHaveText('Protein')
+  await expect(page.getByTestId('nutrient-today')).toContainText('g')
+  await expect(page.getByText('Top 3 Contributors')).toBeVisible()
+  await back(page)
+  // Macros
+  await open(/^Macros Last 7 days/)
+  await expect(page.locator('header h1')).toHaveText('Macros')
+  await back(page)
+  // Steps
+  await open(/^Steps Last 7 days/)
+  await expect(page.locator('header h1')).toHaveText('Steps')
+  await back(page)
+  // Scale weight: edit a weigh-in opens the weight sheet on that day
+  await open(/^Scale Weight Last 7 entries/)
+  await expect(page.locator('header h1')).toHaveText('Scale Weight')
+  await page
+    .getByRole('button', { name: /^Edit weigh-in/ })
+    .first()
+    .click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Date:/ })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete weigh-in' })).toBeVisible()
+  await closeSheet(page)
+  await back(page)
+  // Weigh-in habit: calendar and streak
+  await open(/^Weigh-ins/)
+  await expect(page.locator('header h1')).toHaveText('Weigh-In')
+  await expect(page.getByTestId('habit-month').getByRole('img')).not.toHaveCount(0)
+  await back(page)
+  await open(/^Food Logging/)
+  await expect(page.getByTestId('habit-streak')).toBeVisible()
+  await back(page)
+
+  // Goal progress: the typed goal weight is saved exactly (the ruler's glide must not change it)
+  await tab(page, 'Strategy')
+  await page.getByRole('button', { name: 'Goal', exact: true }).click()
+  const g = page.getByRole('dialog')
+  await g.getByRole('button', { name: 'Lose', exact: true }).click()
+  await g.getByLabel('Goal weight').fill('80')
+  await g.getByLabel('Goal weight').press('Enter')
+  await g.getByRole('button', { name: 'Save' }).click()
+  await tab(page, 'Dashboard')
+  await open(/^Goal Progress/)
+  await expect(page.getByTestId('goal-distance')).not.toHaveText(/–/)
+  await expect(page.getByText('Target Weight', { exact: true }).locator('xpath=../..')).toContainText('80')
+  await page.locator('svg[aria-label="Goal progress by week"]').click({ position: { x: 120, y: 200 } })
+  await expect(page.getByTestId('waterfall-tip')).toContainText(/Week \d+/)
+})

@@ -4,7 +4,21 @@ import { todayISO } from '../lib/dates'
 import type { FoodItem, ISODate, Portion } from '../lib/types'
 
 export type View = 'dashboard' | 'foodlog' | 'strategy' | 'more'
-export type Detail = 'expenditure' | 'weight' | 'weights' | 'nutrition' | 'nutrients' | 'body' | null
+export type Detail =
+  | 'expenditure'
+  | 'weight'
+  | 'weights'
+  | 'nutrition'
+  | 'nutrients'
+  | 'body'
+  | 'nutrient'
+  | 'macros'
+  | 'steps'
+  | 'scale'
+  | 'goal'
+  | 'weighins'
+  | 'logging'
+  | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
 export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | null
 export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | null
@@ -46,6 +60,10 @@ export interface UIState {
   detail: Detail
   /** Detail page to return to (e.g. Expenditure → Nutrition Data → back). */
   prevDetail: Detail
+  /** Which nutrient the 'nutrient' detail shows (protein, fat, carbs, calories or a micronutrient key). */
+  detailKey: string | null
+  /** Day the weight sheet opens on (`null` = today). */
+  weightDate: ISODate | null
   /** Data manager edit sheets: weigh-in date (or 'new') / nutrition day. */
   editWeighIn: ISODate | 'new' | null
   editNutritionDay: ISODate | null
@@ -77,7 +95,9 @@ export interface UIState {
   autoBackupStatus: 'needs-permission' | 'error' | null
   set(patch: Partial<Omit<UIState, 'set'>>): void
   setView(view: View): void
-  openDetail(detail: Exclude<Detail, null>): void
+  openDetail(detail: Exclude<Detail, null>, key?: string): void
+  /** Weight sheet for a day (default today). */
+  openWeight(date?: ISODate): void
   closeDetail(): void
   selectDate(date: ISODate): void
   openDrawer(hour?: number, tab?: DrawerTab): void
@@ -100,6 +120,8 @@ export const useUI = create<UIState>()((set) => ({
   view: 'foodlog',
   detail: null,
   prevDetail: null,
+  detailKey: null,
+  weightDate: null,
   editWeighIn: null,
   editNutritionDay: null,
   morePage: null,
@@ -121,7 +143,8 @@ export const useUI = create<UIState>()((set) => ({
   autoBackupStatus: null,
   set: (patch) => set(patch),
   setView: (view) => set({ view, detail: null, prevDetail: null, morePage: null, selection: null }),
-  openDetail: (detail) => set((s) => ({ detail, prevDetail: s.detail })),
+  openDetail: (detail, key) => set((s) => ({ detail, prevDetail: s.detail, ...(key != null ? { detailKey: key } : {}) })),
+  openWeight: (date) => set({ sheet: 'weight', weightDate: date ?? null }),
   closeDetail: () => set((s) => ({ detail: s.prevDetail, prevDetail: null })),
   selectDate: (selectedDate) => set({ selectedDate, selection: null }),
   openDrawer: (hour, tab = 'search') =>

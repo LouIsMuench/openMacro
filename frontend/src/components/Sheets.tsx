@@ -68,7 +68,7 @@ export function ShortcutsSheet() {
       <div className="grid grid-cols-4 gap-2 px-4 py-5">
         <RoundAction Icon={IconChef} label={t('Recipes')} onClick={() => log('recipes')} />
         <RoundAction Icon={IconBarcode} label={t('Barcode')} onClick={() => log('scan')} />
-        <RoundAction Icon={IconScale} label={t('Weight')} onClick={() => openSheet('weight')} />
+        <RoundAction Icon={IconScale} label={t('Weight')} onClick={() => useUI.getState().openWeight()} />
         <RoundAction Icon={IconSearch} label={t('Search')} onClick={() => log('search')} />
       </div>
       <div className="px-5 pb-4">
@@ -88,15 +88,16 @@ export function ShortcutsSheet() {
   )
 }
 
-/** Scale weight + steps. Always opens on today; the date can be changed (not into the future). */
+/** Scale weight + steps. Opens on today (or the day it was opened for); the date can be changed (not into the future). */
 export function WeightSheet() {
   const open = useUI((s) => s.sheet === 'weight')
   const today = todayISO()
   const [date, setDate] = useState(today)
   const picker = useRef<HTMLInputElement>(null)
+  const presetDate = useUI((s) => s.weightDate)
   useEffect(() => {
-    if (open) setDate(todayISO())
-  }, [open])
+    if (open) setDate(presetDate ?? todayISO())
+  }, [open, presetDate])
   const day = useStore((s) => s.days[date])
   const { logDay } = useStore.getState()
   const { openSheet, showToast } = useUI.getState()
@@ -123,6 +124,11 @@ export function WeightSheet() {
       steps: st != null && st >= 1000 ? Math.round(st) : null,
     })
     showToast(t('Saved'))
+    openSheet(null)
+  }
+  // Removes the weigh-in of this day (scale weight and body fat); steps stay.
+  const remove = () => {
+    undoable(t('Weigh-in deleted'), () => logDay(date, { scaleWeight: null, fatPercent: null }))
     openSheet(null)
   }
 
@@ -197,6 +203,12 @@ export function WeightSheet() {
         <button type="submit" className="btn btn-primary w-full !rounded-full !py-3 text-base">
           {t('Save')}
         </button>
+        {day?.scaleWeight != null && (
+          <button type="button" className="btn w-full !rounded-full !py-3 text-base" onClick={remove}>
+            <IconTrash width={18} height={18} />
+            {t('Delete weigh-in')}
+          </button>
+        )}
       </form>
     </Sheet>
   )

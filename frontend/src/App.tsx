@@ -18,6 +18,13 @@ import { setEnergyUnit } from './lib/format'
 // Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs).
 const ExpenditureDetail = lazy(() => import('./views/Details').then((m) => ({ default: m.ExpenditureDetail })))
 const WeightDetail = lazy(() => import('./views/Details').then((m) => ({ default: m.WeightDetail })))
+const NutrientDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.NutrientDetail })))
+const MacrosDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.MacrosDetail })))
+const StepsDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.StepsDetail })))
+const ScaleDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.ScaleDetail })))
+const GoalDetail = lazy(() => import('./views/Metrics').then((m) => ({ default: m.GoalDetail })))
+const WeighInHabit = lazy(() => import('./views/Metrics').then((m) => ({ default: m.WeighInHabit })))
+const LoggingHabit = lazy(() => import('./views/Metrics').then((m) => ({ default: m.LoggingHabit })))
 const BodyPage = lazy(() => import('./views/Body').then((m) => ({ default: m.BodyPage })))
 const More = lazy(() => import('./views/More').then((m) => ({ default: m.More })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
@@ -126,6 +133,20 @@ export function App() {
           <NutrientsPage />
         ) : detail === 'body' ? (
           <BodyPage />
+        ) : detail === 'nutrient' ? (
+          <NutrientDetail />
+        ) : detail === 'macros' ? (
+          <MacrosDetail />
+        ) : detail === 'steps' ? (
+          <StepsDetail />
+        ) : detail === 'scale' ? (
+          <ScaleDetail />
+        ) : detail === 'goal' ? (
+          <GoalDetail />
+        ) : detail === 'weighins' ? (
+          <WeighInHabit />
+        ) : detail === 'logging' ? (
+          <LoggingHabit />
         ) : (
           <>
             {view === 'foodlog' && <FoodLog />}

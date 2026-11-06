@@ -18,6 +18,8 @@ export function WeightRuler({ value, current, onChange, label }: { value: number
   /** The value this scroller last reported (scroll-driven changes must not scroll it again). */
   const reported = useRef<number | null>(null)
   const lastKg = useRef(Math.floor(value))
+  /** Target of a scroll the ruler started itself (typed value): its intermediate positions are not user input. */
+  const gliding = useRef<number | null>(null)
 
   const leftFor = (v: number) => (clamp(v) - MIN) * PX_PER_KG
 
@@ -28,6 +30,7 @@ export function WeightRuler({ value, current, onChange, label }: { value: number
     if (!el || reported.current === value) return
     const first = reported.current == null
     reported.current = value
+    gliding.current = first ? null : leftFor(value)
     el.scrollTo({ left: leftFor(value), behavior: first ? 'instant' : 'smooth' })
   }, [value])
 
@@ -38,6 +41,11 @@ export function WeightRuler({ value, current, onChange, label }: { value: number
   const onScroll = () => {
     const el = scroller.current
     if (!el) return
+    if (gliding.current != null) {
+      if (Math.abs(el.scrollLeft - gliding.current) > 1) return
+      gliding.current = null
+      return
+    }
     const v = round1(clamp(MIN + el.scrollLeft / PX_PER_KG))
     if (v === reported.current) return
     reported.current = v
@@ -72,6 +80,9 @@ export function WeightRuler({ value, current, onChange, label }: { value: number
         aria-valuenow={value}
         aria-valuetext={`${value} kg`}
         onScroll={onScroll}
+        onPointerDown={() => {
+          gliding.current = null
+        }}
         onKeyDown={onKeyDown}
         className="no-scrollbar flex overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-carbs"
         style={{ maskImage: 'linear-gradient(to right, transparent, #000 15%, #000 85%, transparent)' }}

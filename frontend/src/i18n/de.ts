@@ -981,4 +981,51 @@ export const de = {
   'Brand · automatic': 'Marke · automatisch',
   'Navy (dark)': 'Navy (dunkel)',
   'Sand (light)': 'Sand (hell)',
+
+  // ---- metric pages
+  'About {name}': 'Über {name}',
+  '{name} Today': '{name} heute',
+  Intake: 'Aufnahme',
+  'Top {n} Contributors': 'Top {n} Lieferanten',
+  'Manual / import': 'Manuell / Import',
+  'Edit weigh-in {date}': 'Wiegen am {date} bearbeiten',
+  Distance: 'Abstand',
+  Away: 'Weg vom Ziel',
+  Towards: 'Zum Ziel',
+  Duration: 'Dauer',
+  days: 'Tage',
+  'Target Weight': 'Zielgewicht',
+  'The target you selected for this goal.': 'Das Ziel, das du für diese Phase gewählt hast.',
+  'The number of days you have been pursuing your current goal.': 'So viele Tage verfolgst du dein aktuelles Ziel schon.',
+  'Optimistic ETA': 'Optimistische Ankunft',
+  'When you would reach your goal if you achieve and keep your planned rate, based on scale weight.':
+    'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Waagengewichts.',
+  'When you would reach your goal if you achieve and keep your planned rate, based on trend weight.':
+    'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Trendgewichts.',
+  'Set a goal weight to see your progress week by week.': 'Lege ein Zielgewicht fest, um deinen Fortschritt Woche für Woche zu sehen.',
+  'Goal progress by week': 'Zielfortschritt pro Woche',
+  'Week 0': 'Woche 0',
+  'Week {n}': 'Woche {n}',
+  'This Week': 'Diese Woche',
+  '{kg} kg loss': '{kg} kg abgenommen',
+  '{kg} kg gain': '{kg} kg zugenommen',
+  '{kg} kg to go': 'noch {kg} kg',
+  'Trend Weight': 'Trendgewicht',
+  'Weigh-In': 'Wiegen',
+  Streak: 'Serie',
+  Tracked: 'Erfasst',
+  Untracked: 'Nicht erfasst',
+  'Previous month': 'Vorheriger Monat',
+  'Next month': 'Nächster Monat',
+  Year: 'Jahr',
+  'Calories measure the energy in food. Over weeks, eating more than you expend adds weight and eating less loses it; the coach sets your target from your measured expenditure.':
+    'Kalorien messen die Energie im Essen. Über Wochen führt mehr Essen als Verbrauch zu Zunahme, weniger zu Abnahme; der Coach setzt dein Ziel anhand deines gemessenen Verbrauchs.',
+  'Protein supplies the building blocks your body uses to repair and build tissue, including muscle. A high intake helps keep muscle while losing weight and keeps you full.':
+    'Protein liefert die Bausteine, mit denen dein Körper Gewebe repariert und aufbaut, auch Muskeln. Viel Protein hilft, beim Abnehmen Muskeln zu halten, und macht satt.',
+  'Fat provides energy, essential fatty acids and helps absorb vitamins A, D, E and K. A minimum amount supports hormone health.':
+    'Fett liefert Energie und essenzielle Fettsäuren und hilft, die Vitamine A, D, E und K aufzunehmen. Eine Mindestmenge unterstützt den Hormonhaushalt.',
+  'Carbohydrates are the body’s preferred fuel for intense activity. In the coached program they make up the calories left after protein and fat.':
+    'Kohlenhydrate sind der bevorzugte Treibstoff für intensive Belastung. Im Coach-Programm füllen sie die Kalorien, die nach Protein und Fett übrig bleiben.',
+  'Fiber is the part of plant foods you can’t digest. It slows digestion, adds to satiety and feeds the bacteria in your gut; most people eat less than recommended.':
+    'Ballaststoffe sind der unverdauliche Teil pflanzlicher Lebensmittel. Sie verlangsamen die Verdauung, machen satt und ernähren deine Darmbakterien; die meisten essen weniger als empfohlen.',
 } as const satisfies Record<string, string>

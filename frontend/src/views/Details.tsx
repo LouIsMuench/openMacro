@@ -12,7 +12,7 @@ import { projectionText, useGoalProjection, useSeries } from '../store/selectors
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
+export function Screen({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   const closeDetail = useUI((s) => s.closeDetail)
   return (
     <div className="min-h-dvh pb-28">
@@ -21,7 +21,8 @@ export function Screen({ title, children }: { title: string; children: ReactNode
           <button className="rounded-full p-2" onClick={closeDetail} aria-label={t('Back')}>
             <IconBack width={26} height={26} />
           </button>
-          <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{title}</h1>
+          <h1 className={`flex-1 text-center text-xl font-semibold ${action ? '' : 'pr-10'}`}>{title}</h1>
+          {action}
         </div>
       </header>
       <main className="mx-auto max-w-xl">{children}</main>
@@ -29,7 +30,7 @@ export function Screen({ title, children }: { title: string; children: ReactNode
   )
 }
 
-function Header({
+export function Header({
   label,
   value,
   unit,
@@ -58,7 +59,7 @@ function Header({
           <div className="text-[15px] text-muted">{label[1]}</div>
           <div className="text-[34px] font-semibold leading-tight tabular-nums">
             {diff}
-            <span className="ml-1 text-base font-normal">{unit}</span>
+            {diff && <span className="ml-1 text-base font-normal">{unit}</span>}
           </div>
         </div>
         {right}
@@ -75,7 +76,7 @@ const GRANULARITY: { key: Granularity; short: string; label: TKey }[] = [
 ]
 
 /** Range chips + day/week/month menu (native select: works well on touch devices). */
-function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
+export function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
   return (
     <div className="mx-4 mt-3 flex gap-2">
       <div className="segmented flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label={t('Range')}>
@@ -111,7 +112,7 @@ function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
   )
 }
 
-function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
+export function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
   return (
     <button
       onClick={() => c.setAxis(c.axis === 'fit' ? 'expanded' : 'fit')}
@@ -125,13 +126,13 @@ function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
 }
 
 /** Label of a chart point for the hover header. */
-function bucketLabel(date: ISODate, g: Granularity): string {
+export function bucketLabel(date: ISODate, g: Granularity): string {
   if (g === 'M') return formatDate(date, 'month')
   if (g === 'W') return t('Week of {date}', { date: formatDate(date, 'medium') })
   return formatDate(date, 'medium')
 }
 
-function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="mx-4 rounded-2xl bg-surface p-4">
       {title && <h3 className="mb-2 text-lg font-semibold">{title}</h3>}
@@ -188,7 +189,7 @@ function ChangesCard({
 }
 
 /** "Data Sources" card linking to the data managers. */
-function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] }) {
+export function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] }) {
   const openDetail = useUI((s) => s.openDetail)
   const rows = { nutrition: [IconBurger, t('Nutrition Data')], weights: [IconScale, t('Scale Weight')] } as const
   return (
@@ -213,7 +214,7 @@ function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] }) {
   )
 }
 
-function Tile({ value, unit, title, text }: { value: string; unit?: string; title: string; text: string }) {
+export function Tile({ value, unit, title, text }: { value: string; unit?: string; title: string; text: string }) {
   return (
     <div className="flex gap-4 py-3">
       <div className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-xl bg-surface-2 text-center">
@@ -231,7 +232,7 @@ function Tile({ value, unit, title, text }: { value: string; unit?: string; titl
 }
 
 /** Daily values, newest first, under month headings. */
-function DailyList({ rows }: { rows: { date: ISODate; value: string; right: ReactNode }[] }) {
+export function DailyList({ rows }: { rows: { date: ISODate; value: string; right: ReactNode }[] }) {
   return (
     <MonthList
       rows={rows}
@@ -248,7 +249,7 @@ function DailyList({ rows }: { rows: { date: ISODate; value: string; right: Reac
   )
 }
 
-function useChartControls(length: number) {
+export function useChartControls(length: number) {
   const [range, setRange] = useState<RangeKey>('1M')
   const [granularity, setGranularity] = useState<Granularity>('D')
   const [axis, setAxis] = useState<'fit' | 'expanded'>('fit')
@@ -256,7 +257,7 @@ function useChartControls(length: number) {
   return { range, setRange, start, granularity, setGranularity, axis, setAxis }
 }
 
-const useBuckets = (dates: ISODate[], g: Granularity): Buckets => useMemo(() => bucketDates(dates, g), [dates, g])
+export const useBuckets = (dates: ISODate[], g: Granularity): Buckets => useMemo(() => bucketDates(dates, g), [dates, g])
 
 export function ExpenditureDetail() {
   const s = useSeries()

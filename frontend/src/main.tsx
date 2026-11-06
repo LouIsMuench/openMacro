@@ -38,7 +38,7 @@ void whenHydrated(useStore).then(() => {
     ui.set({ detail: null, prevDetail: null, morePage: null, sheet: null })
     ui.selectDate(todayISO())
     ui.setView('foodlog')
-    if (action === 'weight') ui.openSheet('weight')
+    if (action === 'weight') ui.openWeight()
     else ui.openDrawer(defaultLogHour(), action)
   })
 })

@@ -156,9 +156,9 @@ function WeeklyNutrition() {
   )
 }
 
-function HabitCard({ title, days, color, thisWeek }: { title: string; days: boolean[]; color: string; thisWeek: number }) {
+function HabitCard({ title, days, color, thisWeek, onClick }: { title: string; days: boolean[]; color: string; thisWeek: number; onClick(): void }) {
   return (
-    <div className="rounded-2xl bg-surface p-3.5">
+    <button onClick={onClick} className="block w-full rounded-2xl bg-surface p-3.5 text-left active:bg-surface-2">
       <div className="text-[15px] font-semibold">{title}</div>
       <div className="text-xs text-muted">{t('Last 30 days')}</div>
       <div className="my-3 grid grid-cols-10 gap-1">
@@ -169,7 +169,7 @@ function HabitCard({ title, days, color, thisWeek }: { title: string; days: bool
       <div className="text-[15px] font-semibold">
         {thisWeek}/7 <span className="font-normal text-muted">{t('this week')}</span>
       </div>
-    </div>
+    </button>
   )
 }
 
@@ -252,7 +252,7 @@ export function Dashboard() {
   const targets = useDayTargets(todayISO())
   const goals = useStore((st) => st.goals)
   const daysMap = useStore((st) => st.days)
-  const openDetail = (detail: Exclude<Detail, null>) => useUI.getState().openDetail(detail)
+  const openDetail = (detail: Exclude<Detail, null>, key?: string) => useUI.getState().openDetail(detail, key)
   const today = todayISO()
   const logsToday = useDayLogs(today)
   const totals = sumNutrients(logsToday)
@@ -329,8 +329,8 @@ export function Dashboard() {
             title={t('Goal Progress')}
             subtitle={goal ? t('Since {n} days', { n: daysBetween(goal.start, today) }) : t('No goal')}
             value={progress != null ? `${Math.round(progress * 100)} %` : needsGoalWeight ? t('Set goal weight') : '–'}
-            // Without a goal weight the card leads straight to setting one; otherwise to the strategy page.
-            onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : useUI.getState().setView('strategy'))}
+            // Without a goal weight the card leads straight to setting one; otherwise to the progress page.
+            onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : openDetail('goal'))}
           >
             <div className="flex h-11 flex-col justify-center gap-1.5">
               <Bar fraction={progress ?? 0} color="var(--color-carbs)" />
@@ -355,29 +355,51 @@ export function Dashboard() {
 
         <SectionTitle>{t('Habits')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <HabitCard title={t('Weigh-ins')} days={weighIns} color="var(--color-carbs)" thisWeek={countThisWeek(daysMap, today, (d) => d.scaleWeight != null)} />
-          <HabitCard title={t('Food Logging')} days={loggedDays} color="var(--color-kcal)" thisWeek={countThisWeek(daysMap, today, hasValidCalories)} />
+          <HabitCard
+            title={t('Weigh-ins')}
+            days={weighIns}
+            color="var(--color-carbs)"
+            thisWeek={countThisWeek(daysMap, today, (d) => d.scaleWeight != null)}
+            onClick={() => openDetail('weighins')}
+          />
+          <HabitCard
+            title={t('Food Logging')}
+            days={loggedDays}
+            color="var(--color-kcal)"
+            thisWeek={countThisWeek(daysMap, today, hasValidCalories)}
+            onClick={() => openDetail('logging')}
+          />
         </div>
 
         <SectionTitle right={<SeeAll onClick={() => openDetail('nutrients')} />}>{t('Nutrition')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <InsightCard title={t('Protein')} subtitle={t('Today')} value={`${fmt1(totals.protein)} g`}>
+          <InsightCard title={t('Protein')} subtitle={t('Today')} value={`${fmt1(totals.protein)} g`} onClick={() => openDetail('nutrient', 'protein')}>
             <div className="flex h-11 items-center">
               <div className="w-full">
                 <Bar fraction={targets ? totals.protein / targets.proteinG : 0} color="var(--color-protein)" />
               </div>
             </div>
           </InsightCard>
-          <NutrientCard nutrientKey="fiber" logs={logsToday} onClick={() => openDetail('nutrients')} />
-          <NutrientCard nutrientKey="Sugars (g)" logs={logsToday} onClick={() => openDetail('nutrients')} />
-          <InsightCard title={t('Calories')} subtitle={t('Today')} value={`${fmtE(totals.calories)} ${eu()}`}>
+          <NutrientCard nutrientKey="fiber" logs={logsToday} onClick={() => openDetail('nutrient', 'fiber')} />
+          <NutrientCard nutrientKey="Sugars (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Sugars (g)')} />
+          <InsightCard
+            title={t('Calories')}
+            subtitle={t('Today')}
+            value={`${fmtE(totals.calories)} ${eu()}`}
+            onClick={() => openDetail('nutrient', 'calories')}
+          >
             <div className="flex h-11 items-center">
               <div className="w-full">
                 <Bar fraction={targets ? totals.calories / targets.kcal : 0} color="var(--color-kcal)" />
               </div>
             </div>
           </InsightCard>
-          <InsightCard title={t('Macros')} subtitle={t('Last 7 days')} value={`${fmtE(macros7.at(-1)?.calories ?? 0)} ${eu()}`}>
+          <InsightCard
+            title={t('Macros')}
+            subtitle={t('Last 7 days')}
+            value={`${fmtE(macros7.at(-1)?.calories ?? 0)} ${eu()}`}
+            onClick={() => openDetail('macros')}
+          >
             <div className="flex h-11 items-end gap-1">
               {macros7.map((d) => {
                 const p = 4 * (d.protein ?? 0),
@@ -394,9 +416,9 @@ export function Dashboard() {
               })}
             </div>
           </InsightCard>
-          <NutrientCard nutrientKey="Sugars Added (g)" logs={logsToday} onClick={() => openDetail('nutrients')} />
-          <NutrientCard nutrientKey="Saturated Fat (g)" logs={logsToday} onClick={() => openDetail('nutrients')} />
-          <NutrientCard nutrientKey="Leucine (g)" logs={logsToday} onClick={() => openDetail('nutrients')} />
+          <NutrientCard nutrientKey="Sugars Added (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Sugars Added (g)')} />
+          <NutrientCard nutrientKey="Saturated Fat (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Saturated Fat (g)')} />
+          <NutrientCard nutrientKey="Leucine (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Leucine (g)')} />
         </div>
 
         <SectionTitle right={<SeeAll onClick={() => openDetail('body')} />}>{t('Body Metrics')}</SectionTitle>
@@ -405,7 +427,7 @@ export function Dashboard() {
             title={t('Scale Weight')}
             subtitle={t('Last 7 entries')}
             value={lastScale.length ? `${fmt1(lastScale.at(-1))} kg` : '–'}
-            onClick={() => openDetail('weight')}
+            onClick={() => openDetail('scale')}
           >
             <Sparkline values={lastScale} color="var(--color-carbs)" dots />
           </InsightCard>
@@ -425,7 +447,7 @@ export function Dashboard() {
 
         <SectionTitle>{t('General')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <InsightCard title={t('Steps')} subtitle={t('Last 7 days')} value={`${fmt0(steps.at(-1) ?? 0)} ${t('steps')}`}>
+          <InsightCard title={t('Steps')} subtitle={t('Last 7 days')} value={`${fmt0(steps.at(-1) ?? 0)} ${t('steps')}`} onClick={() => openDetail('steps')}>
             <MiniBars values={steps} color="var(--color-tdee)" />
           </InsightCard>
         </div>
