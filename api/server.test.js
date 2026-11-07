@@ -1,6 +1,6 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { atomicWrite, createServer } from './server.js'
@@ -134,6 +134,32 @@ describe('sync server (secure defaults)', () => {
     assert.equal(res.headers.get('access-control-allow-origin'), null)
     const pre = await s.req('/api/state', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } })
     assert.equal(pre.headers.get('access-control-allow-origin'), null)
+  })
+})
+
+describe('sync server (corrupt state.json)', () => {
+  let s
+  before(async () => (s = await start({ syncToken: 't', corsOrigin: '' })))
+  after(() => s.close())
+  const auth = { Authorization: 'Bearer t' }
+
+  it('answers GET with 500 corrupt_state instead of serving garbage', async () => {
+    await writeFile(join(s.dataDir, 'state.json'), '{kaputt')
+    const res = await s.req('/api/state', { headers: auth })
+    assert.equal(res.status, 500)
+    assert.deepEqual(await res.json(), { error: 'corrupt_state' })
+  })
+
+  it('accepts a POST, sets the broken file aside and writes valid JSON', async () => {
+    const state = { schemaVersion: 1, updatedAt: 7, days: {} }
+    const res = await s.req('/api/state', post(state, auth))
+    assert.equal(res.status, 200)
+    assert.deepEqual(JSON.parse(await readFile(join(s.dataDir, 'state.json'), 'utf8')), state)
+    const files = await readdir(s.dataDir)
+    const aside = files.find((f) => f.startsWith('state.json.corrupt-'))
+    assert.ok(aside, `no .corrupt- file in ${files}`)
+    assert.equal(await readFile(join(s.dataDir, aside), 'utf8'), '{kaputt')
+    assert.equal((await s.req('/api/state', { headers: auth })).status, 200)
   })
 })
 

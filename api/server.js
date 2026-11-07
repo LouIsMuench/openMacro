@@ -1,7 +1,7 @@
 // openMacro optional sync server — plain node:http, zero dependencies (Node >= 22).
 //
 //   GET    /api/health   → { ok: true }
-//   GET    /api/state    → stored state JSON | 404
+//   GET    /api/state    → stored state JSON | 404 | 500 corrupt_state (POST replaces a corrupt file)
 //   POST   /api/state    → store state (last-writer-wins on `updatedAt`; 409 + server copy if older; ?force=1 overrides)
 //   OPTIONS *            → CORS preflight
 //
@@ -37,6 +37,8 @@ export async function atomicWrite(file, data) {
     throw err
   }
 }
+
+const CORRUPT = Symbol('corrupt')
 
 const sha256 = (s) => createHash('sha256').update(s).digest()
 const tokenMatches = (given, expected) => timingSafeEqual(sha256(given), sha256(expected))
@@ -86,6 +88,16 @@ export function createServer({
     }
   }
 
+  /** Parsed state, or CORRUPT when the file is not a JSON object (e.g. truncated by a full disk). */
+  function parseStored(stored) {
+    try {
+      const v = JSON.parse(stored)
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : CORRUPT
+    } catch {
+      return CORRUPT
+    }
+  }
+
   function cors(req, res) {
     const origin = req.headers.origin
     if (allowed.includes('*')) res.setHeader('Access-Control-Allow-Origin', '*')
@@ -127,7 +139,9 @@ export function createServer({
 
     if (req.method === 'GET') {
       const stored = await readState()
-      return stored == null ? send(res, 404, { error: 'not_found' }) : send(res, 200, stored)
+      if (stored == null) return send(res, 404, { error: 'not_found' })
+      if (parseStored(stored) === CORRUPT) return send(res, 500, { error: 'corrupt_state' })
+      return send(res, 200, stored)
     }
 
     if (req.method === 'POST' || req.method === 'PUT') {
@@ -144,7 +158,14 @@ export function createServer({
       const force = url.searchParams.get('force') === '1'
       return exclusive(async () => {
         const stored = await readState()
-        const current = stored ? JSON.parse(stored) : null
+        let current = stored ? parseStored(stored) : null
+        if (current === CORRUPT) {
+          // A damaged file must not block every future upload: keep it for inspection, accept the new state.
+          const aside = `${stateFile}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`
+          await rename(stateFile, aside)
+          console.error(`state.json was not valid JSON — moved to ${aside}`)
+          current = null
+        }
         if (!force && current && current.updatedAt > incoming.updatedAt) {
           return send(res, 409, { error: 'conflict', state: current })
         }
