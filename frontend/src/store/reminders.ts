@@ -1,5 +1,6 @@
 import { todayISO } from '../lib/dates'
 import { DEFAULT_REMINDERS, nextCheckInDate, planReminders, REMINDER_IDS, type ReminderSettings } from '../lib/reminders'
+import { onLangChange } from '../i18n'
 import { isNative } from '../platform'
 import { useStore } from './useStore'
 
@@ -49,16 +50,27 @@ export async function setReminders(patch: Partial<ReminderSettings>): Promise<bo
   return true
 }
 
-/** At start and after every check-in (the check-in weekday may move). */
-export function installReminders() {
-  if (!isNative()) return
-  void applyReminders().catch(() => {
-    /* permission revoked – the settings page shows the state */
-  })
+/**
+ * At start, after every check-in (the check-in weekday may move) and when the app language changes
+ * (titles and texts are translated when they are scheduled). Returns a function that stops listening.
+ */
+export function installReminders(): () => void {
+  if (!isNative()) return () => {}
+  const reapply = () =>
+    void applyReminders().catch(() => {
+      /* permission revoked – the settings page shows the state */
+    })
+  reapply()
   let setOn = useStore.getState().targets?.setOn
-  useStore.subscribe((s) => {
+  const unsubStore = useStore.subscribe((s) => {
     if (s.targets?.setOn === setOn) return
     setOn = s.targets?.setOn
-    void applyReminders().catch(() => {})
+    reapply()
   })
+  // Fires once the new language is active (dictionary loaded), so t() already returns the new texts.
+  const unsubLang = onLangChange(reapply)
+  return () => {
+    unsubStore()
+    unsubLang()
+  }
 }
