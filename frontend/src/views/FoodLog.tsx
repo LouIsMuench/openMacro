@@ -3,271 +3,40 @@ import { collapseEmptyHours, type TimelineRow } from '../lib/timeline'
 import { useCurrentHour } from '../store/clock'
 
 const NO_HOURS: number[] = []
-import { logSuggestion, logUsualMeal, mealTitle, useUsualMeal } from '../store/usualMeal'
-import { RollingNumber } from '../components/RollingNumber'
 import {
   IconBarcode,
   IconCalendar,
-  IconCheck,
   IconChef,
   IconCopy,
   IconDots,
   IconFlame,
   IconMove,
   IconPaste,
-  IconPencil,
   IconPlus,
   IconScale,
   IconSearch,
   IconSliders,
-  IconClose,
   IconTrash,
 } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
-import { entryGrams, formatEntryAmount, groupByHour, hourToTime, isGramEditable, portionLabel, sumNutrients, type MacroTotals } from '../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, formatDate, isoToLocalDate, toEnergy } from '../lib/format'
+import { groupByHour, hourToTime, sumNutrients } from '../lib/foodLog'
+import { fmt0, formatDate, toEnergy } from '../lib/format'
 import { addWater, DEFAULT_WATER_GOAL_ML, WATER_STEP_ML, waterFraction } from '../lib/water'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
-import { useSwipe } from '../components/useSwipe'
-import { macroProgress } from '../lib/progress'
-import type { FoodLogEntry, ISODate } from '../lib/types'
-import { useDayLogs, useDayTargets, useDayTotals, useTargetsFor } from '../store/selectors'
+import type { ISODate } from '../lib/types'
+import { useDayLogs, useDayTotals, useTargetsFor } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { defaultLogHour, useUI } from '../store/useUI'
 import { t, tn } from '../i18n'
 import { usePageSwipe } from '../components/usePageSwipe'
+import { DayPill } from './foodlog/DayPill'
+import { EntryAvatar, EntryCard } from './foodlog/EntryCard'
+import { MacroSummary } from './foodlog/MacroSummary'
+import { NextMealCard } from './foodlog/NextMealCard'
 
 const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
-/** Compact numbers without thousands separator, like the reference header ("1722 / 1514"). */
-const plain = (n: number | null | undefined) => (n == null ? '–' : String(Math.round(n)))
-/** Same, for energy in the chosen unit (kcal / kJ). */
-const plainE = (kcal: number | null | undefined) => plain(toEnergy(kcal))
-
-/** Pill outline that fills clockwise with the day's calorie progress (neutral colour, also when over). */
-function DayPill({ date, selected, fraction, isToday, onClick }: { date: ISODate; selected: boolean; fraction: number; isToday: boolean; onClick(): void }) {
-  const d = isoToLocalDate(date)
-  return (
-    <button
-      onClick={onClick}
-      className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center"
-      aria-pressed={selected}
-      data-date={date}
-    >
-      <svg className="absolute inset-0" width="42" height="66" viewBox="0 0 42 66" aria-hidden>
-        <rect
-          x="2"
-          y="2"
-          width="38"
-          height="62"
-          rx="19"
-          fill={selected ? 'var(--color-surface-3)' : 'none'}
-          stroke="var(--color-surface-3)"
-          strokeWidth="2.5"
-        />
-        {fraction > 0 && (
-          <rect
-            x="2"
-            y="2"
-            width="38"
-            height="62"
-            rx="19"
-            fill="none"
-            stroke="var(--color-kcal)"
-            strokeWidth="2.5"
-            pathLength={100}
-            strokeDasharray={`${Math.min(1, fraction) * 100} 100`}
-            strokeLinecap="round"
-          />
-        )}
-      </svg>
-      <span className="relative text-lg font-semibold leading-none">{d.getDate()}</span>
-      <span className="relative mt-1 text-[11px] text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
-      {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
-      {/* Full date for screen readers; the visible day number stays part of the name. */}
-      <span className="sr-only">
-        {formatDate(date, 'weekdayYear')}
-        {isToday ? `, ${t('Today')}` : ''}
-      </span>
-    </button>
-  )
-}
-
-function MacroSummary({ totals, mode, date }: { totals: MacroTotals; mode: 'eaten' | 'remaining'; date: ISODate }) {
-  const targets = useDayTargets(date)
-  const items = [
-    { key: 'calories', label: <IconFlame width={14} height={14} />, target: targets?.kcal, color: 'bg-kcal' },
-    { key: 'protein', label: t('P'), target: targets?.proteinG, color: 'bg-protein' },
-    { key: 'fat', label: t('F'), target: targets?.fatG, color: 'bg-fat' },
-    { key: 'carbs', label: t('C'), target: targets?.carbsG, color: 'bg-carbs' },
-  ] as const
-  return (
-    <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr] gap-3 px-4 pb-3">
-      {items.map(({ key, label, target, color }) => {
-        const p = macroProgress(totals[key], target ?? 0)
-        return (
-          <div key={key} className="min-w-0">
-            <div className="flex items-center gap-1 text-[13px] font-semibold tabular-nums">
-              <span className="text-muted">{label}</span>
-              {mode === 'eaten' ? (
-                <span className="truncate">
-                  <RollingNumber value={totals[key]} format={key === 'calories' ? plainE : plain} />
-                  <span className="font-normal text-muted"> / {key === 'calories' ? plainE(target) : plain(target)}</span>
-                </span>
-              ) : (
-                <span className="truncate">
-                  <RollingNumber value={p.over > 0 ? -p.over : p.remaining} format={key === 'calories' ? plainE : plain} />
-                  <span className="font-normal text-muted"> {t('left')}</span>
-                </span>
-              )}
-            </div>
-            <div className="mt-1.5 h-[3px] overflow-hidden rounded-full bg-surface-3">
-              <div className={`h-full rounded-full ${color}`} style={{ width: `${p.fraction * 100}%` }} />
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-/** Avatar tinted by the entry's dominant macro (by calories). */
-function EntryAvatar({ e }: { e: FoodLogEntry }) {
-  const p = 4 * (e.protein ?? 0),
-    c = 4 * (e.carbs ?? 0),
-    f = 9 * (e.fat ?? 0)
-  const color = p >= c && p >= f ? 'var(--color-protein)' : c >= f ? 'var(--color-carbs)' : 'var(--color-fat)'
-  return (
-    <span
-      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
-      style={{ background: `color-mix(in srgb, ${color} 22%, transparent)`, color }}
-    >
-      {e.foodName.trim().charAt(0).toUpperCase() || '?'}
-    </span>
-  )
-}
-
-function MacroLine({ n }: { n: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
-  return (
-    <span className="tabular-nums">
-      {fmtE(n.calories)}
-      <IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(n.protein)}
-      {t('P')} {fmt0(n.fat)}
-      {t('F')} {fmt0(n.carbs)}
-      {t('C')}
-    </span>
-  )
-}
-
-function EntryCard({
-  e,
-  dragging,
-  dragProps,
-  consumeClick,
-  selecting,
-  selected,
-  swipeEnabled,
-}: {
-  e: FoodLogEntry
-  dragging: boolean
-  dragProps: ReturnType<ReturnType<typeof useEntryDrag>['handlers']> | Record<string, never>
-  consumeClick(): boolean
-  /** Multi-select mode: a tap toggles the entry instead of opening it. */
-  selecting: boolean
-  selected: boolean
-  /** Off while selecting or while another entry is being dragged. */
-  swipeEnabled: boolean
-}) {
-  const { toggleSelected, setClipboard, showToast } = useUI.getState()
-  // Swipe left → delete (undo), right → copy to the clipboard (then paste at an hour or another day).
-  const swipe = useSwipe((action) => {
-    if (action === 'delete') undoable(t('{name} deleted', { name: e.foodName }), () => useStore.getState().deleteFoodLogs([e.id]))
-    else {
-      setClipboard({ ids: [e.id], mode: 'copy', label: e.foodName })
-      showToast(t('Copied – tap Paste at an hour'))
-    }
-  }, swipeEnabled)
-  const open = () => {
-    if (consumeClick() || swipe.consumeSwipe()) return // release after a drag or swipe, not a tap
-    if (selecting) toggleSelected(e.id)
-    else useUI.getState().set({ editEntryId: e.id })
-  }
-  const g = entryGrams(e)
-  return (
-    <li className="relative overflow-hidden rounded-2xl" data-entry>
-      {swipe.direction && (
-        <div
-          aria-hidden
-          className={`absolute inset-0 flex items-center rounded-2xl bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
-        >
-          {swipe.direction === 'left' ? (
-            <span className="flex items-center gap-2">
-              <IconTrash width={18} height={18} />
-              {t('Delete')}
-            </span>
-          ) : (
-            <span className="flex items-center gap-2">
-              <IconCopy width={18} height={18} />
-              {t('Copy')}
-            </span>
-          )}
-        </div>
-      )}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
-      <div
-        {...dragProps}
-        {...swipe.handlers}
-        onClick={open}
-        onPointerDown={(ev) => {
-          dragProps.onPointerDown?.(ev)
-          swipe.handlers.onPointerDown(ev)
-        }}
-        ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
-      >
-        {/* The avatar starts multi-select (and toggles while selecting). */}
-        <button
-          className="shrink-0 rounded-full"
-          aria-label={t('Select {name}', { name: e.foodName })}
-          aria-pressed={selected}
-          onClick={(ev) => {
-            ev.stopPropagation()
-            toggleSelected(e.id)
-          }}
-        >
-          {selecting ? (
-            <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-text bg-text text-bg' : 'border-line'}`}>
-              {selected && <IconCheck width={18} height={18} />}
-            </span>
-          ) : (
-            <EntryAvatar e={e} />
-          )}
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold">{e.foodName}</div>
-          <div className="truncate text-[13px] text-muted">
-            <MacroLine n={e} />
-            {isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
-          </div>
-        </div>
-        {!selecting && (
-          <button
-            className="hit-44 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"
-            aria-label={t('Edit {name}', { name: e.foodName })}
-            onClick={(ev) => {
-              ev.stopPropagation()
-              open()
-            }}
-          >
-            <IconPencil width={16} height={16} />
-          </button>
-        )}
-      </div>
-    </li>
-  )
-}
-
 /** Action bar while entries are selected: copy / move (then paste at an hour or another day), delete. */
 function SelectionBar({ ids }: { ids: string[] }) {
   const { set, setClipboard, showToast } = useUI.getState()
@@ -319,49 +88,6 @@ function Badge({ v, l }: { v: number; l: ReactNode }) {
       {fmt0(v)}
       <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-[10px] font-bold">{l}</span>
     </span>
-  )
-}
-
-/** "Now · usual at this time": the meal you usually have this hour, logged with one tap; alternatives as chips. */
-function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
-  const meal = useUsualMeal(date, [hour])
-  const dismissed = useUI((s) => s.nextMealDismissed === `${date}-${hour}`)
-  if (!meal || dismissed) return null
-  const time = hourToTime(hour)
-  return (
-    <section className="mx-4 mb-3 mt-1 rounded-2xl bg-surface-2 p-4" aria-label={t('Usual at this time')} data-testid="next-meal">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Now {time} · usual at this time', { time })}</span>
-        <button
-          className="hit-44 -mr-1 grid h-7 w-7 place-items-center rounded-full text-muted"
-          aria-label={t('Hide for now')}
-          onClick={() => useUI.getState().set({ nextMealDismissed: `${date}-${hour}` })}
-        >
-          <IconClose width={16} height={16} />
-        </button>
-      </div>
-      <div className="mt-1 flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[16px] font-semibold">{mealTitle(meal)}</div>
-          <div className="truncate text-[13px] text-muted tabular-nums">
-            {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')} ·{' '}
-            {t('{n}× in {d} days', { n: meal.days, d: meal.window })}
-          </div>
-        </div>
-        <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => logUsualMeal(meal, date)}>
-          {t('Log')}
-        </button>
-      </div>
-      {meal.alternatives.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {meal.alternatives.map((s) => (
-            <button key={s.food.id} className="rounded-full bg-surface-3 px-3 py-2 text-[13px]" onClick={() => logSuggestion(s, date, hour)}>
-              {s.food.name} {fmt1(s.qty)} {s.portion.label === 'g' ? 'g' : portionLabel(s.portion.label)}
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
   )
 }
 

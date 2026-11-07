@@ -1,0 +1,98 @@
+import { useMemo, useState } from 'react'
+import { t } from '../../i18n'
+import { WaterfallChart } from '../../components/BarCharts'
+import { Segmented } from '../../components/Segmented'
+import { daysBetween, todayISO } from '../../lib/dates'
+import { fmt1, formatDate } from '../../lib/format'
+import { projectedEndDate } from '../../lib/goalPlan'
+import { goalWaterfall } from '../../lib/metrics'
+import { useSeries } from '../../store/selectors'
+import { useStore } from '../../store/useStore'
+import { useUI } from '../../store/useUI'
+import { Card, Screen, Tile } from '../Details'
+import { Legend, swatch } from './shared'
+
+export function GoalDetail() {
+  const s = useSeries()
+  const goals = useStore((st) => st.goals)
+  const goal = goals.at(-1)
+  const [mode, setMode] = useState<'scale' | 'trend'>('scale')
+  const today = todayISO()
+  const dates = useMemo(() => s.grid.map((d) => d.date), [s.grid])
+  const values = mode === 'scale' ? s.grid.map((d) => d.scaleWeight) : s.trendWeight
+  const color = mode === 'scale' ? 'var(--color-carbs)' : 'var(--color-trend)'
+  const wf = goal?.goalWeight != null ? goalWaterfall(dates, values, goal.start, goal.goalWeight) : null
+  const latest = [...values].reverse().find((v) => v != null) ?? null
+  const eta = goal?.goalWeight != null && latest != null ? projectedEndDate(latest, goal.goalWeight, goal.rate, today) : null
+
+  return (
+    <Screen title={t('Goal Progress')}>
+      <div className="mx-4 mb-3">
+        <Segmented
+          label={t('Weight')}
+          stretch
+          value={mode}
+          onChange={setMode}
+          options={[
+            ['scale', t('Scale Weight')],
+            ['trend', t('Trend Weight')],
+          ]}
+        />
+      </div>
+      {!goal || goal.goalWeight == null ? (
+        <div className="mx-4 rounded-2xl bg-surface p-4 text-[15px]">
+          <p className="mb-3">{t('Set a goal weight to see your progress week by week.')}</p>
+          <button className="btn btn-primary w-full !rounded-full" onClick={() => useUI.getState().openSheet('goal')}>
+            {t('Set goal weight')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="px-5 pb-2">
+            <div className="text-[15px] text-muted">{t('Distance')}</div>
+            <div className="text-[34px] font-semibold leading-tight tabular-nums" data-testid="goal-distance">
+              {wf ? fmt1(wf.current) : '–'}
+              <span className="ml-1 text-base font-normal">kg</span>
+            </div>
+            <div className="text-[15px] text-muted">
+              {formatDate(goal.start, 'medium')} – {t('Today')}
+            </div>
+          </div>
+          {wf ? (
+            <WaterfallChart wf={wf} color={color} direction={goal.goalWeight < goal.startWeight ? 'lose' : 'gain'} />
+          ) : (
+            <p className="mx-5 py-10 text-center text-sm text-muted">{t('No data yet')}</p>
+          )}
+          <Legend
+            items={[
+              [swatch(color), t('Away')],
+              [swatch(`color-mix(in srgb, ${color} 45%, #000)`), t('Towards')],
+            ]}
+          />
+          <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
+          <Card>
+            <Tile value={fmt1(goal.goalWeight)} unit="kg" title={t('Target Weight')} text={t('The target you selected for this goal.')} />
+            <Tile
+              value={String(daysBetween(goal.start, today))}
+              unit={daysBetween(goal.start, today) === 1 ? t('day') : t('days')}
+              title={t('Duration')}
+              text={t('The number of days you have been pursuing your current goal.')}
+            />
+            <Tile
+              value={eta ? formatDate(eta, 'short') : '–'}
+              unit={eta ? eta.slice(0, 4) : ''}
+              title={t('Optimistic ETA')}
+              text={
+                mode === 'scale'
+                  ? t('When you would reach your goal if you achieve and keep your planned rate, based on scale weight.')
+                  : t('When you would reach your goal if you achieve and keep your planned rate, based on trend weight.')
+              }
+            />
+          </Card>
+        </>
+      )}
+    </Screen>
+  )
+}
+
+// ---------------------------------------------------------------- habits

@@ -14,24 +14,35 @@ import { Dashboard } from './views/Dashboard'
 import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } from './views/DataManager'
 import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
-import { CheckInSheet, GoalSheet, ProgramSheet, Strategy } from './views/Strategy'
+import { Strategy } from './views/Strategy'
+import { CheckInSheet } from './views/strategy/CheckInSheet'
+import { GoalSheet } from './views/strategy/GoalSheet'
+import { ProgramSheet } from './views/strategy/ProgramSheet'
 import { setEnergyUnit } from './lib/format'
 
 // Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs) and are
 // preloaded once the app is idle, so opening one does not wait for the network or disk.
 const loadDetails = () => import('./views/Details')
-const loadMetrics = () => import('./views/Metrics')
+const metricPages = {
+  nutrient: () => import('./views/metrics/NutrientDetail'),
+  macros: () => import('./views/metrics/MacrosDetail'),
+  steps: () => import('./views/metrics/StepsDetail'),
+  scale: () => import('./views/metrics/ScaleDetail'),
+  goal: () => import('./views/metrics/GoalDetail'),
+  habit: () => import('./views/metrics/HabitDetail'),
+}
+const loadMetrics = () => Promise.all(Object.values(metricPages).map((load) => load()))
 const loadBody = () => import('./views/Body')
 const loadMore = () => import('./views/More')
 const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
 const WeightDetail = lazy(() => loadDetails().then((m) => ({ default: m.WeightDetail })))
-const NutrientDetail = lazy(() => loadMetrics().then((m) => ({ default: m.NutrientDetail })))
-const MacrosDetail = lazy(() => loadMetrics().then((m) => ({ default: m.MacrosDetail })))
-const StepsDetail = lazy(() => loadMetrics().then((m) => ({ default: m.StepsDetail })))
-const ScaleDetail = lazy(() => loadMetrics().then((m) => ({ default: m.ScaleDetail })))
-const GoalDetail = lazy(() => loadMetrics().then((m) => ({ default: m.GoalDetail })))
-const WeighInHabit = lazy(() => loadMetrics().then((m) => ({ default: m.WeighInHabit })))
-const LoggingHabit = lazy(() => loadMetrics().then((m) => ({ default: m.LoggingHabit })))
+const NutrientDetail = lazy(() => metricPages.nutrient().then((m) => ({ default: m.NutrientDetail })))
+const MacrosDetail = lazy(() => metricPages.macros().then((m) => ({ default: m.MacrosDetail })))
+const StepsDetail = lazy(() => metricPages.steps().then((m) => ({ default: m.StepsDetail })))
+const ScaleDetail = lazy(() => metricPages.scale().then((m) => ({ default: m.ScaleDetail })))
+const GoalDetail = lazy(() => metricPages.goal().then((m) => ({ default: m.GoalDetail })))
+const WeighInHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.WeighInHabit })))
+const LoggingHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.LoggingHabit })))
 const BodyPage = lazy(() => loadBody().then((m) => ({ default: m.BodyPage })))
 const More = lazy(() => loadMore().then((m) => ({ default: m.More })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
