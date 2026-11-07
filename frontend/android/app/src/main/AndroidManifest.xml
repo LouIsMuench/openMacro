@@ -98,7 +98,8 @@
     <uses-permission android:name="android.permission.health.READ_NUTRITION" tools:node="remove" />
     <!-- Optional (More → Health Connect → "Write nutrition"): daily kcal / protein / fat / carbs totals. -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
-    <uses-permission android:name="android.permission.health.READ_EXERCISE" tools:node="remove" />
+    <!-- Workouts (e.g. openGym trainings) are read; nothing is written. -->
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <!-- Reminders use inexact alarms: the notifications plugin's exact-alarm permission is not needed. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
     <!-- Automatic backups to Documents/openMacro: only Android 10 and older need storage permission. -->

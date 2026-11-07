@@ -28,6 +28,8 @@ export interface HealthChanges {
   steps: number
   bodyFat: number
   skippedManual: number
+  /** Days with new or changed workouts (Health Connect only, lib/healthWorkouts). */
+  workouts?: number
 }
 
 /** Local calendar date of an ISO timestamp (Health Connect reports UTC instants). */

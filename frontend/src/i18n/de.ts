@@ -597,8 +597,8 @@ export const de = {
     'Wähle einen Ordner (z. B. einen, den Google Drive oder OneDrive synchronisiert), und openMacro speichert dort jede Woche ein Backup.',
   'Turn on': 'Einschalten',
   'Choose folder': 'Ordner wählen',
-  'Imports steps, weigh-ins and body fat from Health Connect (e.g. a smart scale or your watch). Read only – openMacro writes nothing back.':
-    'Importiert Schritte, Wiegungen und Körperfett aus Health Connect (z. B. von einer smarten Waage oder deiner Uhr). Nur lesen – openMacro schreibt nichts zurück.',
+  'Imports steps, weigh-ins, body fat and workouts from Health Connect (e.g. a smart scale, your watch or openGym).':
+    'Importiert Schritte, Wiegungen, Körperfett und Trainings aus Health Connect (z. B. von einer smarten Waage, deiner Uhr oder openGym).',
   'Health Connect is available in the Android app. In the browser, import a CSV file below.':
     'Health Connect gibt es in der Android-App. Im Browser kannst du unten eine CSV-Datei importieren.',
   'Open Health Connect': 'Health Connect öffnen',
@@ -1126,4 +1126,11 @@ export const de = {
   'Height (ft, in)': 'Größe (ft, in)',
   'Height: feet': 'Größe: Fuß',
   'Height: inches': 'Größe: Zoll',
+  // Workouts from Health Connect
+  '{n} workout day': '{n} Trainingstag',
+  '{n} workout days': '{n} Trainingstage',
+  'Workouts are not imported yet – for example your openGym trainings.': 'Trainings werden noch nicht importiert – zum Beispiel deine openGym-Trainings.',
+  'Workouts are imported from now on.': 'Trainings werden ab jetzt importiert.',
+  'Health Connect did not allow reading workouts.': 'Health Connect hat das Lesen von Trainings nicht erlaubt.',
+  'Import workouts too': 'Trainings auch importieren',
 } as const satisfies Record<string, string>

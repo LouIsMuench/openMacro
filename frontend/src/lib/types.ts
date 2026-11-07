@@ -35,12 +35,17 @@ export type ImportSource = 'health' | 'opengym'
 
 export interface WorkoutSummary {
   sessions: number
-  /** Total weight × reps in kg (null when the export had no volume). */
+  /** Total weight × reps in kg (null when the source has no volume, e.g. Health Connect). */
   volumeKg: number | null
   durationSeconds: number | null
   exercisesCount: number | null
   muscleGroups: string[]
-  source: 'opengym'
+  /** Kinds of training as the health store names them ("strengthTraining", "running", …); health only. */
+  kinds?: string[]
+  /** Energy burned as recorded by the source (kcal), when it has one; health only. */
+  energyKcal?: number | null
+  /** 'opengym': the openGym backup file (has volume); 'health': Health Connect / Apple Health. */
+  source: 'opengym' | 'health'
 }
 
 /** Day fields a health store can fill. */

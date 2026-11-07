@@ -12,7 +12,16 @@ import { todayISO } from '../lib/dates'
 import { exportBackupFile } from '../store/backup'
 import { remindersOf, setReminders } from '../store/reminders'
 import { SUGGESTED_TIMES, type ReminderSettings } from '../lib/reminders'
-import { connectHealth, describeChanges, disconnectHealth, healthAvailability, importHealthCsv, syncHealth } from '../store/health'
+import {
+  connectHealth,
+  describeChanges,
+  disconnectHealth,
+  healthAvailability,
+  importHealthCsv,
+  syncHealth,
+  allowWorkouts,
+  workoutsAllowed,
+} from '../store/health'
 import { undoable } from '../store/undo'
 import { syncNow } from '../store/boot'
 import { useSeries } from '../store/selectors'
@@ -265,6 +274,35 @@ function AutoBackupSettings() {
  * Health Connect (Android app): read steps, weight and body fat. In the browser: CSV import as fallback.
  * Nothing is written to Health Connect, and your own values are never overwritten.
  */
+/** Connections made before workouts were imported lack that permission: offer it once. */
+function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+  useEffect(() => {
+    void workoutsAllowed()
+      .then(setAllowed)
+      .catch(() => setAllowed(null))
+  }, [])
+  if (allowed !== false) return null
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+      <p>{t('Workouts are not imported yet – for example your openGym trainings.')}</p>
+      <button
+        className="btn hit-44 mt-2 w-full"
+        onClick={() =>
+          void allowWorkouts()
+            .then((ok) => {
+              setAllowed(ok)
+              onMessage(ok ? t('Workouts are imported from now on.') : t('Health Connect did not allow reading workouts.'))
+            })
+            .catch((e) => onMessage(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) })))
+        }
+      >
+        {t('Import workouts too')}
+      </button>
+    </div>
+  )
+}
+
 export function HealthSettings() {
   const enabled = useStore((s) => s.settings.healthEnabled)
   const lastAt = useStore((s) => s.settings.healthLastSyncAt)
@@ -291,7 +329,7 @@ export function HealthSettings() {
     <>
       <Section
         title={t('Health Connect')}
-        subtitle={t('Imports steps, weigh-ins and body fat from Health Connect (e.g. a smart scale or your watch). Read only – openMacro writes nothing back.')}
+        subtitle={t('Imports steps, weigh-ins, body fat and workouts from Health Connect (e.g. a smart scale, your watch or openGym).')}
       >
         {!isNative() ? (
           <p className="text-sm text-muted">{t('Health Connect is available in the Android app. In the browser, import a CSV file below.')}</p>
@@ -337,6 +375,7 @@ export function HealthSettings() {
                 {t('Disconnect')}
               </button>
             </div>
+            <WorkoutsPermission onMessage={setMsg} />
             <NutritionWriteToggle onMessage={setMsg} />
             <button
               className="mt-2 w-full text-xs text-muted underline underline-offset-4"
