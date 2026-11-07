@@ -6,7 +6,8 @@ import { useUI } from './useUI'
 import { t, tn } from '../i18n'
 
 /**
- * Health Connect (Android app only): reads steps, weight and body fat — nothing is written back.
+ * Health Connect (Android app only): reads steps, weight and body fat. This module only reads;
+ * writing daily nutrition totals back is a separate opt-in (More → Health Connect, store/healthWrite.ts).
  * Runs at start and whenever the app comes back to the foreground; your own values are never
  * overwritten (see lib/healthImport).
  */
