@@ -11,6 +11,7 @@ import { Sheet } from '../Sheet'
 const ERRORS: Record<OpenGymError, TKey> = {
   empty: 'The file is empty.',
   'invalid-json': 'This is not a valid JSON file.',
+  zip: 'This is the backup with photos & videos (.zip). In openGym, choose “Export backup (JSON)” instead.',
   'not-opengym': 'No OpenGym data found in this file.',
   'no-data': 'The file has no weigh-ins or workouts.',
 }

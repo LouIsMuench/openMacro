@@ -1042,13 +1042,25 @@ test('goal card names the goal once; body metrics header follows the selected me
 test('OpenGym import: preview keeps your own weights, merge can be undone, back closes the sheet', async ({ page }) => {
   await seed(page) // weights on most days; none today
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  // The shape openGym writes ("Export backup (JSON)": its app state), made-up values.
   const backup = JSON.stringify({
-    app: 'openGym',
-    weights: [
-      { date: day(-1), weight: 99 }, // yesterday has your own weight → kept
-      { date: day(0), weight: 85.5 },
+    unit: 'kg',
+    bodyweight: [
+      { d: day(-1), w: 99, t: 1 }, // yesterday has your own weight → kept
+      { d: day(0), w: 85.5, t: 2 },
     ],
-    workouts: [{ id: 'a', date: day(0), totalVolume: 5200, durationSeconds: 3600, exercisesCount: 5, muscleGroups: ['chest'] }],
+    workouts: [
+      {
+        id: 'a',
+        d: day(0),
+        start: Date.now() - 3_600_000,
+        end: Date.now(),
+        name: 'Push',
+        vol: 5200,
+        entries: [{ id: 'bench', sets: [{ w: 80, r: 8, done: true }] }],
+      },
+    ],
+    routines: [],
   })
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Import Data/ }).click()

@@ -49,3 +49,8 @@ lighthouse-report/
 
 # Built Android apps (attach to releases, never commit)
 dist-android/
+
+# Third-party checkouts used as reference (e.g. openGym, AGPL) — keep them outside the repo
+openGym-main/
+openGym/
+openGym*.zip

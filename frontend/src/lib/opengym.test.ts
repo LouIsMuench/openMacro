@@ -186,3 +186,106 @@ describe('dates and time zones', () => {
     expect(ok(parseOpenGymExport(late, { timeZone: 'Europe/Berlin' })).workouts[0].date).toBe('2026-11-08')
   })
 })
+
+/** The shape openGym writes ("Export backup (JSON)": its whole app state), with made-up values. */
+const openGymBackup = (unit: 'kg' | 'lb' = 'kg') => ({
+  _ts: 1762500000000,
+  unit,
+  bwDaily: 'first',
+  bodyweight: [
+    { d: '2026-11-02', w: 82.4, t: 1762065000000 },
+    {
+      d: '2026-11-03',
+      w: 82.1,
+      t: 1762200000000,
+      ins: [
+        { id: 'a1', at: '07:12', w: 82.1, t: 1762150000000 },
+        { id: 'b2', at: '21:40', w: 83.0, t: 1762200000000, src: 'health', sid: 'x' },
+      ],
+    },
+  ],
+  workouts: [
+    {
+      id: 'w1',
+      d: '2026-11-02',
+      start: Date.UTC(2026, 10, 2, 17, 5),
+      end: Date.UTC(2026, 10, 2, 18, 10),
+      routineId: 'r-push',
+      name: 'Push',
+      bw: 82.4,
+      vol: 4210,
+      prs: ['bench'],
+      entries: [
+        {
+          id: 'bench',
+          sets: [
+            { w: 40, r: 10, done: true, phase: 'warmup' },
+            { w: 80, r: 8, done: true },
+            { w: 80, r: 7, done: true },
+          ],
+          topW: 80,
+        },
+        { id: 'ohp', sets: [{ w: 45, r: 8, done: true }] },
+      ],
+    },
+    {
+      id: 'w2',
+      d: '2026-11-04',
+      start: Date.UTC(2026, 10, 4, 17, 0),
+      end: Date.UTC(2026, 10, 4, 17, 50),
+      name: 'Pull',
+      entries: [
+        {
+          id: 'row',
+          sets: [
+            { w: 60, r: 10, done: true },
+            { w: 60, r: 10, done: false },
+            { w: 30, r: 12, warmup: true },
+          ],
+        },
+        { id: 'curl', sets: [{ w: 12, r: 12, done: false }] },
+        { id: 'plank', sets: [{ s: 60, done: true }] },
+      ],
+    },
+  ],
+  routines: [],
+  customEx: [],
+  deleted: { workouts: { old: 1761000000000 } },
+})
+
+describe('parseOpenGymExport: real openGym backups', () => {
+  it('reads bodyweight (the day value) and workouts with volume, duration and exercises', () => {
+    const v = ok(parseOpenGymExport(JSON.stringify(openGymBackup())))
+    expect(v.weights).toEqual([
+      { date: '2026-11-02', kg: 82.4 },
+      { date: '2026-11-03', kg: 82.1 },
+    ])
+    expect(v.workouts).toEqual([
+      // vol from the file (openGym leaves warm-ups out), 65 min, two exercises
+      { date: '2026-11-02', volumeKg: 4210, durationSeconds: 3900, exercisesCount: 2, muscleGroups: [] },
+      // no vol: only the done work set counts (60 × 10); curl was not done, plank has no load
+      { date: '2026-11-04', volumeKg: 600, durationSeconds: 3000, exercisesCount: 2, muscleGroups: [] },
+    ])
+    expect(v.skipped).toEqual({ invalidDate: 0, invalidValue: 0, unknownUnit: 0, duplicateWeights: 0, duplicateWorkouts: 0 })
+  })
+
+  it('converts a pound profile to kg', () => {
+    const v = ok(parseOpenGymExport(openGymBackup('lb')))
+    expect(v.weights[0]).toEqual({ date: '2026-11-02', kg: 37.38 }) // 82.4 lb
+    expect(v.workouts[0].volumeKg).toBe(1910) // 4210 lb
+  })
+
+  it('takes the first reading when a day has no day value', () => {
+    const v = ok(parseOpenGymExport({ unit: 'kg', bodyweight: [{ d: '2026-11-05', ins: [{ id: 'a', at: '07:00', w: 81.7, t: 1 }] }] }))
+    expect(v.weights).toEqual([{ date: '2026-11-05', kg: 81.7 }])
+  })
+
+  it('keeps openGym’s day even for a workout that ran past midnight UTC', () => {
+    const late = { unit: 'kg', workouts: [{ id: 'n', d: '2026-11-07', start: Date.UTC(2026, 10, 7, 22, 30), end: Date.UTC(2026, 10, 7, 23, 45), entries: [] }] }
+    for (const tz of ['Asia/Tokyo', 'America/Los_Angeles']) expect(ok(parseOpenGymExport(late, { timeZone: tz })).workouts[0].date).toBe('2026-11-07')
+  })
+
+  it('recognizes the zip backup and says so', () => {
+    expect(parseOpenGymExport('PK\u0003\u0004\u0014\u0000\u0000\u0000opengym-backup.json')).toEqual({ ok: false, error: 'zip' })
+  })
+})

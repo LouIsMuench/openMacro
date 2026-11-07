@@ -1,47 +1,70 @@
 import type { ISODate } from './types'
 
 /**
- * OpenGym JSON export (backup) → weigh-ins and workout sessions. Pure and offline: the file is read in
- * the browser, nothing is sent anywhere. Never throws — bad input gives `{ ok: false, error }`, bad
- * entries are skipped and counted.
+ * openGym backup → weigh-ins and workout sessions. Pure and offline: the file is read in the browser,
+ * nothing is sent anywhere. Never throws — bad input gives `{ ok: false, error }`, bad entries are
+ * skipped and counted.
  *
- * Accepted shape (field names in brackets are tolerated alternatives):
+ * openGym (github.com/DuarteSantos8/openGym, AGPL — only its file format is read here, no code is used) writes its
+ * whole app state as the backup ("Export backup (JSON)", `opengym-backup[-YYYY-MM-DD].json`):
+ *
+ *   { unit: 'kg' | 'lb',                       ← every weight in the state is in this unit
+ *     bodyweight: [{ d: 'YYYY-MM-DD', w, t, src?, ins?: [{ id, at: 'HH:MM', w, t }] }],
+ *                                              ← one entry per day; `w` is the day's value
+ *     workouts: [{ id, d: 'YYYY-MM-DD', start?: ms, end?: ms, name, vol?,
+ *                  entries: [{ id: exerciseId, sets: [{ w, r, done?, phase? | warmup? }] }] }],
+ *     customEx, routines, deleted, … }         ← not needed here
+ *
+ * The zip variant ("with photos & videos") is not read: it holds the same JSON plus media.
+ * Muscle groups are not part of the backup (only exercise ids, resolved through openGym's own catalogue),
+ * so they stay empty unless a session carries `muscleGroups` itself.
+ *
+ * A simpler, generic shape is accepted too (field names in brackets are alternatives):
  *   { weights [weightLogs, weighIns, bodyWeights]: [{ date [day, timestamp, time], weight [kg, weightKg, value], unit? }],
- *     workouts [sessions, workoutSessions, workoutLogs]: [{ id?, date [startedAt, start, timestamp], totalVolume?,
- *       durationSeconds? [durationMinutes, endedAt − start], exercisesCount?, muscleGroups?, exercises?, unit? }],
- *     exercises?: [...] }   ← the exercise catalog is not needed and ignored
+ *     workouts [sessions, …]: [{ id?, date [startedAt, start], totalVolume?, durationSeconds? [durationMinutes],
+ *       exercisesCount?, muscleGroups?, exercises?, unit? }] }
  *
- * Dates: a plain "YYYY-MM-DD" is taken as the calendar day it names (no time-zone shift). A timestamp
- * (ISO string with time, or epoch milliseconds) becomes the calendar day in `timeZone` (default: this device),
- * so a workout at 23:30 local time stays on that day even though it is already the next day in UTC.
+ * Dates: a plain "YYYY-MM-DD" is taken as the calendar day it names (no time-zone shift); openGym's `d`
+ * already is the local day. A timestamp (ISO string with zone, or epoch seconds/milliseconds) becomes the
+ * calendar day in `timeZone` (default: this device), so a workout at 23:30 stays on that day.
  */
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E }
 
+/** One day of openGym's `bodyweight` list. */
 export interface OpenGymWeightLog {
-  date: string | number
-  weight: number
-  /** 'kg' (default) or 'lb'. */
-  unit?: string
+  d: string
+  /** The day's value, in the profile unit. */
+  w: number
+  t?: number
+  src?: string
+  ins?: { id: string; at: string | null; w: number; t: number; src?: string }[]
 }
 
+export interface OpenGymSet {
+  w?: number
+  r?: number
+  done?: boolean
+  phase?: string
+  warmup?: boolean
+}
+
+/** One logged workout of openGym's `workouts` list. */
 export interface OpenGymWorkoutSession {
-  id?: string | number
-  date: string | number
-  /** Sum of weight × reps over all sets, in `unit` (default kg). */
-  totalVolume?: number
-  durationSeconds?: number
-  exercisesCount?: number
-  muscleGroups?: string[]
-  unit?: string
+  id: string
+  d: string
+  start?: number
+  end?: number
+  name?: string
+  /** Volume without warm-up sets, in the profile unit. */
+  vol?: number
+  entries: { id: string; sets: OpenGymSet[] }[]
 }
 
 export interface OpenGymExportPayload {
-  app?: string
-  version?: number
-  weights?: OpenGymWeightLog[]
+  unit?: 'kg' | 'lb'
+  bodyweight?: OpenGymWeightLog[]
   workouts?: OpenGymWorkoutSession[]
-  exercises?: unknown[]
 }
 
 export interface OpenGymWeight {
@@ -59,7 +82,7 @@ export interface OpenGymWorkout {
 }
 
 export interface OpenGymParsedData {
-  /** One per day (the first weigh-in of the day), sorted by date. */
+  /** One per day, sorted by date. */
   weights: OpenGymWeight[]
   /** Sessions sorted by date (several per day possible). */
   workouts: OpenGymWorkout[]
@@ -68,7 +91,7 @@ export interface OpenGymParsedData {
 }
 
 /** Machine-readable reasons; the UI translates them. */
-export type OpenGymError = 'empty' | 'invalid-json' | 'not-opengym' | 'no-data'
+export type OpenGymError = 'empty' | 'invalid-json' | 'zip' | 'not-opengym' | 'no-data'
 
 export interface ParseOptions {
   /** IANA time zone for timestamps (default: the device's). */
@@ -78,6 +101,8 @@ export interface ParseOptions {
 const LB_TO_KG = 0.45359237
 const MIN_KG = 20
 const MAX_KG = 400
+const WEIGHT_KEYS = ['bodyweight', 'weights', 'weightLogs', 'weighIns', 'bodyWeights']
+const WORKOUT_KEYS = ['workouts', 'sessions', 'workoutSessions', 'workoutLogs']
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const num = (v: unknown): number | null => {
@@ -143,13 +168,20 @@ export function toDay(value: unknown, timeZone?: string): { date: ISODate; at: n
   return date ? { date, at: ms } : null
 }
 
+/** An instant in ms from epoch seconds/ms or an ISO timestamp (null for a plain date or junk). */
+const instant = (v: unknown): number | null => (v == null ? null : (toDay(v, 'UTC')?.at ?? null))
+
+const isWarmup = (set: Record<string, unknown>) => set.phase === 'warmup' || set.warmup === true
+/** A set that counts: not a warm-up, and not explicitly left undone. */
+const counts = (set: unknown): set is Record<string, unknown> => isObj(set) && !isWarmup(set) && set.done !== false
+
 function setVolume(sets: unknown[], factor: number): number | null {
   let total = 0
   let any = false
   for (const set of sets) {
-    if (!isObj(set)) continue
-    const w = num(pick(set, ['weight', 'kg', 'load']))
-    const reps = num(set.reps)
+    if (!counts(set)) continue
+    const w = num(pick(set, ['w', 'weight', 'kg', 'load']))
+    const reps = num(pick(set, ['r', 'reps']))
     if (w != null && reps != null && w >= 0 && reps >= 0) {
       total += w * factor * reps
       any = true
@@ -163,6 +195,7 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
   if (raw == null) return { ok: false, error: 'empty' }
   if (typeof raw === 'string') {
     if (!raw.trim()) return { ok: false, error: 'empty' }
+    if (raw.startsWith('PK\u0003\u0004')) return { ok: false, error: 'zip' }
     try {
       root = JSON.parse(raw.replace(/^﻿/, ''))
     } catch {
@@ -182,14 +215,15 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
   const skipped = { invalidDate: 0, invalidValue: 0, unknownUnit: 0, duplicateWeights: 0, duplicateWorkouts: 0 }
   const rootUnit = root.unit ?? root.weightUnit
 
-  // Weigh-ins: first of the day (earliest timestamp when known, else first in the file).
+  // Weigh-ins: one per day. openGym already keeps one entry per day (its `w` is the day's value as the
+  // profile chose: first, average or last reading); for other files the earliest timed one wins.
   const byDay = new Map<ISODate, { kg: number; at: number | null }>()
   for (const item of weightList ?? []) {
     if (!isObj(item)) {
       skipped.invalidValue++
       continue
     }
-    const day = toDay(pick(item, ['date', 'day', 'timestamp', 'time', 'loggedAt']), timeZone)
+    const day = toDay(pick(item, ['d', 'date', 'day', 'timestamp', 'time', 'loggedAt']), timeZone)
     if (!day) {
       skipped.invalidDate++
       continue
@@ -199,7 +233,8 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
       skipped.unknownUnit++
       continue
     }
-    const value = num(pick(item, ['weight', 'kg', 'weightKg', 'value']))
+    let value = num(pick(item, ['w', 'weight', 'kg', 'weightKg', 'value']))
+    if (value == null && Array.isArray(item.ins)) value = num(item.ins.find(isObj)?.w)
     const kg = value == null ? null : round(value * factor, 2)
     if (kg == null || kg < MIN_KG || kg > MAX_KG) {
       skipped.invalidValue++
@@ -220,8 +255,8 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
       skipped.invalidValue++
       continue
     }
-    const start = toDay(pick(item, ['date', 'startedAt', 'start', 'startTime', 'timestamp']), timeZone)
-    if (!start) {
+    const day = toDay(pick(item, ['d', 'date', 'startedAt', 'start', 'startTime', 'timestamp']), timeZone)
+    if (!day) {
       skipped.invalidDate++
       continue
     }
@@ -238,28 +273,31 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
       skipped.unknownUnit++
       continue
     }
-    const exercises = Array.isArray(item.exercises) ? item.exercises.filter(isObj) : []
+    const exercises = (Array.isArray(item.entries) ? item.entries : Array.isArray(item.exercises) ? item.exercises : []).filter(isObj)
+    const setsOf = (e: Record<string, unknown>) => (Array.isArray(e.sets) ? e.sets : [])
 
-    let volumeKg = num(pick(item, ['totalVolume', 'volume', 'volumeKg']))
+    let volumeKg = num(pick(item, ['vol', 'totalVolume', 'volume', 'volumeKg']))
     if (volumeKg != null) volumeKg = volumeKg >= 0 ? volumeKg * factor : null
-    if (volumeKg == null && exercises.length) {
-      const sets = exercises.flatMap((e) => (Array.isArray(e.sets) ? e.sets : []))
-      volumeKg = setVolume(sets, factor)
-    }
+    if (volumeKg == null && exercises.length) volumeKg = setVolume(exercises.flatMap(setsOf), factor)
 
     let durationSeconds = num(item.durationSeconds)
     if (durationSeconds == null) {
       const minutes = num(item.durationMinutes)
       if (minutes != null) durationSeconds = minutes * 60
     }
-    if (durationSeconds == null && start.at != null) {
-      const end = toDay(pick(item, ['endedAt', 'end', 'endTime']), timeZone)
-      if (end?.at != null) durationSeconds = (end.at - start.at) / 1000
+    if (durationSeconds == null) {
+      const start = instant(pick(item, ['start', 'startedAt', 'startTime'])) ?? day.at
+      const end = instant(pick(item, ['end', 'endedAt', 'endTime']))
+      if (start != null && end != null) durationSeconds = (end - start) / 1000
     }
-    if (durationSeconds != null && (durationSeconds < 0 || durationSeconds > 24 * 3600)) durationSeconds = null
+    if (durationSeconds != null && (durationSeconds <= 0 || durationSeconds > 24 * 3600)) durationSeconds = null
 
     let exercisesCount = num(item.exercisesCount)
-    if (exercisesCount == null && exercises.length) exercisesCount = exercises.length
+    if (exercisesCount == null && exercises.length) {
+      // Exercises with at least one set that counts; files without sets count every exercise.
+      const withSets = exercises.filter((e) => setsOf(e).length > 0)
+      exercisesCount = withSets.length ? withSets.filter((e) => setsOf(e).some(counts)).length : exercises.length
+    }
     if (exercisesCount != null && exercisesCount < 0) exercisesCount = null
 
     const groups = Array.isArray(item.muscleGroups)
@@ -268,7 +306,7 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
     const muscleGroups = [...new Set(groups.filter((g): g is string => typeof g === 'string' && g.trim() !== '').map((g) => g.trim()))]
 
     workouts.push({
-      date: start.date,
+      date: day.date,
       volumeKg: volumeKg == null ? null : Math.round(volumeKg),
       durationSeconds: durationSeconds == null ? null : Math.round(durationSeconds),
       exercisesCount: exercisesCount == null ? null : Math.round(exercisesCount),
@@ -281,6 +319,3 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
   if (!weights.length && !workouts.length) return { ok: false, error: 'no-data' }
   return { ok: true, value: { weights, workouts, skipped } }
 }
-
-const WEIGHT_KEYS = ['weights', 'weightLogs', 'weighIns', 'bodyWeights']
-const WORKOUT_KEYS = ['workouts', 'sessions', 'workoutSessions', 'workoutLogs']

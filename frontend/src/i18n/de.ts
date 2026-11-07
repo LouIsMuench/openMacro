@@ -1105,6 +1105,8 @@ export const de = {
   'Merge data': 'Zusammenführen',
   'The file is empty.': 'Die Datei ist leer.',
   'This is not a valid JSON file.': 'Das ist keine gültige JSON-Datei.',
+  'This is the backup with photos & videos (.zip). In openGym, choose “Export backup (JSON)” instead.':
+    'Das ist das Backup mit Fotos & Videos (.zip). Wähle in openGym stattdessen „Backup exportieren (JSON)“.',
   'No OpenGym data found in this file.': 'In dieser Datei wurden keine OpenGym-Daten gefunden.',
   'The file has no weigh-ins or workouts.': 'Die Datei enthält keine Wiegungen oder Trainings.',
   'Found {weights} and {workouts}.': 'Gefunden: {weights} und {workouts}.',
