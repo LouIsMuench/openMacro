@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { interpolateGaps } from '../lib/analytics'
+import { dateRange } from '../lib/dates'
 import { DetailChart } from '../components/charts'
 import { IconChevron, IconPlus } from '../components/icons'
 import { fmt1, formatDate, kg1 } from '../lib/format'
@@ -27,50 +29,73 @@ export function BodyPage() {
   )
   const last = rows.at(-1)
   const first = rows[0]
+  // A real time axis: one point per day between the first and the last measurement, the line drawn through the
+  // measurements (markers only where one was taken).
+  const grid = useMemo(() => (first && last ? dateRange(first.date, last.date) : []), [first, last])
+  const raw = useMemo(() => {
+    const byDate = new Map(rows.map((r) => [r.date, r.pct]))
+    return grid.map((d) => byDate.get(d) ?? null)
+  }, [grid, rows])
+  const line = useMemo(() => interpolateGaps(raw), [raw])
+  const [hover, setHover] = useState<number | null>(null)
+  // The header shows the selected measurement (the latest one at or before the touched day), otherwise the latest.
+  const shown = useMemo(() => {
+    if (hover == null || !grid[hover]) return last
+    const day = grid[hover]
+    let pick = first
+    for (const r of rows) if (r.date <= day) pick = r
+    return pick
+  }, [hover, grid, rows, first, last])
 
   return (
     <Screen title={t('Body Metrics')}>
-      {last ? (
+      {last && shown ? (
         <>
           <div className="grid grid-cols-3 gap-2 px-5 pb-3">
             <div>
               <div className="text-[13px] text-muted">{t('Body fat')}</div>
               <div className="text-[28px] font-semibold tabular-nums">
-                {kg1(last.pct)}
+                {kg1(shown.pct)}
                 <span className="text-sm font-normal"> %</span>
               </div>
             </div>
             <div>
               <div className="text-[13px] text-muted">{t('Fat mass')}</div>
               <div className="text-[28px] font-semibold tabular-nums">
-                {last.fatMass != null ? kg1(last.fatMass) : '–'}
+                {shown.fatMass != null ? kg1(shown.fatMass) : '–'}
                 <span className="text-sm font-normal"> kg</span>
               </div>
             </div>
             <div>
               <div className="text-[13px] text-muted">{t('Lean mass')}</div>
               <div className="text-[28px] font-semibold tabular-nums">
-                {last.leanMass != null ? kg1(last.leanMass) : '–'}
+                {shown.leanMass != null ? kg1(shown.leanMass) : '–'}
                 <span className="text-sm font-normal"> kg</span>
               </div>
             </div>
           </div>
           <p className="px-5 pb-2 text-sm text-muted">
-            {t('Last measurement {date}', { date: formatDate(last.date, 'weekdayYear') })}
-            {first && first !== last
+            {hover != null && shown !== last ? (
+              <>
+                {formatDate(shown.date, 'weekdayYear')}
+                {shown.weight != null ? ` · ${kg1(shown.weight)} kg` : ''}
+              </>
+            ) : (
+              t('Last measurement {date}', { date: formatDate(last.date, 'weekdayYear') })
+            )}
+            {hover == null && first && first !== last
               ? ` · ${t('since {date} {change} percentage points', { date: formatDate(first.date, 'weekdayYear'), change: `${last.pct - first.pct >= 0 ? '+' : '−'}${kg1(Math.abs(last.pct - first.pct))}` })}`
               : ''}
           </p>
           <DetailChart
-            dates={rows.map((r) => r.date)}
+            dates={grid}
             format={(v) => fmt1(v)}
             minSpan={2}
-            granularity="M"
-            main={{ values: rows.map((r) => r.pct), color: 'var(--color-fat)', marker: () => 'hollow', width: 2 }}
+            granularity={grid.length > 120 ? 'M' : 'D'}
+            onHover={setHover}
+            main={{ values: line, color: 'var(--color-fat)', marker: (i) => (raw[i] != null ? 'hollow' : null), width: 2 }}
           />
-          <p className="mx-5 mt-1 text-xs text-muted">
-            {t('Each point is one measurement (spacing is not to time scale). Scale readings fluctuate a lot – watch the trend.')}
-          </p>
+          <p className="mx-5 mt-1 text-xs text-muted">{t('Scale readings fluctuate a lot – watch the trend.')}</p>
         </>
       ) : (
         <p className="mx-5 py-8 text-center text-sm text-muted">{t('No body-fat measurements yet. Enter the value when you weigh in.')}</p>

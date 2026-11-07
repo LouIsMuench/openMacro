@@ -506,7 +506,7 @@ export function GoalDetail() {
             <Tile value={fmt1(goal.goalWeight)} unit="kg" title={t('Target Weight')} text={t('The target you selected for this goal.')} />
             <Tile
               value={String(daysBetween(goal.start, today))}
-              unit={t('days')}
+              unit={daysBetween(goal.start, today) === 1 ? t('day') : t('days')}
               title={t('Duration')}
               text={t('The number of days you have been pursuing your current goal.')}
             />

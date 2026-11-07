@@ -1072,4 +1072,18 @@ export const de = {
   'Log {n} food at {time}': '{n} Lebensmittel um {time} eintragen',
   'Log {n} foods at {time}': '{n} Lebensmittel um {time} eintragen',
   '{n}× in {d} days': '{n}× in {d} Tagen',
+
+  // ---- wording fixes
+  'Started today': 'Heute gestartet',
+  'Since {n} day': 'Seit {n} Tag',
+  '{done} / {total} kg → {goal} kg': '{done} / {total} kg → {goal} kg',
+  '≈ {date}': '≈ {date}',
+  '{n} week at this rate': '{n} Woche bei diesem Tempo',
+  'Last backup today': 'Letztes Backup heute',
+  'Last backup {n} day ago': 'Letztes Backup vor {n} Tag',
+  'Search {n} food…': '{n} Lebensmittel durchsuchen…',
+  day: 'Tag',
+  '{n} {unit}/day deficit': '{n} {unit}/Tag Defizit',
+  '{n} {unit}/day surplus': '{n} {unit}/Tag Überschuss',
+  'Scale readings fluctuate a lot – watch the trend.': 'Waagenwerte schwanken stark – achte auf den Trend.',
 } as const satisfies Record<string, string>

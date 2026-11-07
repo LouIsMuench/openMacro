@@ -674,7 +674,9 @@ export function Strategy() {
             {goalDate && (
               <p className="mt-3 text-sm" data-testid="goal-date">
                 {goalDate}
-                {projection?.projection.status === 'on-track' ? ` · ${t('{n} weeks at this rate', { n: Math.ceil(projection.projection.weeks) })}` : ''}
+                {projection?.projection.status === 'on-track'
+                  ? ` · ${tn(Math.ceil(projection.projection.weeks), '{n} week at this rate', '{n} weeks at this rate')}`
+                  : ''}
               </p>
             )}
             <DietBreakRow />

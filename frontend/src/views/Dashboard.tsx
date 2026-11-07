@@ -20,7 +20,7 @@ import { fmtAmount, GROUP_COLOR, TargetBar } from './Nutrients'
 import { useStore } from '../store/useStore'
 import { useUI, type Detail } from '../store/useUI'
 import { Segmented } from '../components/Segmented'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 
 function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
@@ -272,7 +272,7 @@ export function Dashboard() {
   const progress = goal && trendNow != null ? goalProgress(goal.startWeight, goal.goalWeight, trendNow) : null
   const needsGoalWeight = !goal || (goal.goalWeight == null && goal.rate !== 0)
   const projection = useGoalProjection()
-  const goalDate = projection ? projectionText(projection.projection) : null
+  const goalEta = projection ? projectionText(projection.projection) : null
   const weighIns = habitDays(s.grid, (d) => d.scaleWeight != null)
   const loggedDays = habitDays(s.grid, hasValidCalories)
   const lastScale = s.grid
@@ -324,13 +324,19 @@ export function Dashboard() {
           <InsightCard
             title={t('Energy Balance')}
             subtitle={t('Last 7 days')}
-            value={avgBalance == null ? '–' : `${fmtE(Math.abs(avgBalance))} ${eu()} ${avgBalance < 0 ? t('deficit') : t('surplus')}`}
+            value={avgBalance == null ? '–' : t(avgBalance < 0 ? '{n} {unit}/day deficit' : '{n} {unit}/day surplus', { n: fmtE(Math.abs(avgBalance)) })}
           >
             <MiniBars values={balance.map((b) => b.balance)} color="var(--color-kcal)" zeroLine />
           </InsightCard>
           <InsightCard
             title={t('Goal Progress')}
-            subtitle={goal ? t('Since {n} days', { n: daysBetween(goal.start, today) }) : t('No goal')}
+            subtitle={
+              !goal
+                ? t('No goal')
+                : daysBetween(goal.start, today) === 0
+                  ? t('Started today')
+                  : tn(daysBetween(goal.start, today), 'Since {n} day', 'Since {n} days')
+            }
             value={progress != null ? `${Math.round(progress * 100)} %` : needsGoalWeight ? t('Set goal weight') : '–'}
             // Without a goal weight the card leads straight to setting one; otherwise to the progress page.
             onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : openDetail('goal'))}
@@ -339,15 +345,16 @@ export function Dashboard() {
               <Bar fraction={progress ?? 0} color="var(--color-carbs)" />
               {goal?.goalWeight != null && trendNow != null && (
                 <span className="text-[11px] tabular-nums text-muted">
-                  {t('{done} of {total} kg · goal {goal} kg', {
-                    done: fmt1(Math.abs(goal.startWeight - trendNow)),
+                  {/* Progress only counts towards the goal (a move the other way is 0, as in the bar). */}
+                  {t('{done} / {total} kg → {goal} kg', {
+                    done: fmt1((progress ?? 0) * Math.abs(goal.startWeight - goal.goalWeight)),
                     total: fmt1(Math.abs(goal.startWeight - goal.goalWeight)),
                     goal: fmt1(goal.goalWeight),
                   })}
-                  {goalDate && (
+                  {goalEta && (
                     <>
                       <br />
-                      {goalDate}
+                      {goalEta}
                     </>
                   )}
                 </span>

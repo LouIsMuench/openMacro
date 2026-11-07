@@ -3,7 +3,7 @@ import { todayISO } from '../lib/dates'
 import { exportBackupFile } from '../store/backup'
 import { useStore } from '../store/useStore'
 import { IconUpload } from './icons'
-import { t } from '../i18n'
+import { t, tn } from '../i18n'
 
 /** Gentle nudge to export a backup — the data only lives in this browser. Hidden with server sync. */
 export function BackupReminder({ className = '' }: { className?: string }) {
@@ -22,7 +22,13 @@ export function BackupReminder({ className = '' }: { className?: string }) {
           <IconUpload width={20} height={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold">{r.daysSince == null ? t('Back up your data') : t('Last backup {n} days ago', { n: r.daysSince })}</div>
+          <div className="text-[15px] font-semibold">
+            {r.daysSince == null
+              ? t('Back up your data')
+              : r.daysSince === 0
+                ? t('Last backup today')
+                : tn(r.daysSince, 'Last backup {n} day ago', 'Last backup {n} days ago')}
+          </div>
           <p className="text-sm text-muted">{t('Your data lives only in this browser. Save a copy to Drive, mail or Files.')}</p>
         </div>
       </div>

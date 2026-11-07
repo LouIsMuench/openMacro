@@ -1007,3 +1007,22 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await page.getByRole('button', { name: /^09:00 to 11:00, empty/ }).click()
   await expect(page.getByLabel('Log food at 10:00')).toBeVisible()
 })
+
+test('goal card names the goal once; body metrics header follows the selected measurement', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Dashboard')
+  const card = page.getByRole('button', { name: /^Goal Progress/ })
+  await expect(card).toContainText('→ 84 kg')
+  expect(((await card.innerText()).match(/goal/gi) ?? []).length).toBe(1) // only the title
+  await expect(card).not.toContainText(/Since 1 days|Since 0 days/)
+
+  await page.getByRole('button', { name: /^Body Fat/ }).click()
+  await expect(page.locator('header h1')).toHaveText('Body Metrics')
+  const sub = page.locator('main p').first()
+  await expect(sub).toContainText('Last measurement')
+  const chart = page.locator('main svg').first()
+  const box = (await chart.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2)
+  await expect(sub).not.toContainText('Last measurement') // the selected measurement's date (and weight, if any)
+  await expect(sub).toContainText(/\w{3}, \w{3} \d{1,2}, \d{4}/)
+})

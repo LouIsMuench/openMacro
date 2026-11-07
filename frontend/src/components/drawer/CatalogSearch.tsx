@@ -184,7 +184,7 @@ export function CatalogSearch({
             className="field !pl-9"
             type="search"
             enterKeyHint="search"
-            placeholder={localCount ? t('Search {n} foods…', { n: localCount }) : t('Search foods…')}
+            placeholder={localCount ? tn(localCount, 'Search {n} food…', 'Search {n} foods…') : t('Search foods…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus={autoFocus}

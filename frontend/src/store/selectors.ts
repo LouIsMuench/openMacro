@@ -78,11 +78,12 @@ export function useGoalProjection(): { projection: GoalProjection; goalWeight: n
   }, [basis, goal])
 }
 
-/** Short text for a goal projection, e.g. "Goal ≈ Feb 14, 2027". */
+/** Short text for a goal projection, e.g. "≈ Feb 14, 2027" (or the status when there is no date). */
 export function projectionText(p: GoalProjection): string | null {
   switch (p.status) {
     case 'on-track':
-      return t('Goal ≈ {date}', { date: new Date(`${p.date}T12:00:00`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) })
+      // Date only: every place that shows it already names the goal (card title, "Goal 84 kg" label …).
+      return t('≈ {date}', { date: new Date(`${p.date}T12:00:00`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) })
     case 'reached':
       return t('Goal weight reached')
     case 'wrong-direction':
