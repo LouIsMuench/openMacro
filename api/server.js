@@ -5,8 +5,11 @@
 //   POST   /api/state    → store state (last-writer-wins on `updatedAt`; 409 + server copy if older; ?force=1 overrides)
 //   OPTIONS *            → CORS preflight
 //
-// Env: PORT (8787), HOST (0.0.0.0), DATA_DIR (../data), SYNC_TOKEN (optional Bearer token),
-//      CORS_ORIGIN ("*" or comma-separated origins), MAX_BODY_MB (50).
+// Env: PORT (8787), HOST (0.0.0.0), DATA_DIR (../data),
+//      SYNC_TOKEN (Bearer token — required: without it /api/state answers 503 unless ALLOW_NO_TOKEN=1),
+//      ALLOW_NO_TOKEN ("1" = serve /api/state without a token, e.g. for localhost-only testing),
+//      CORS_ORIGIN (empty = same origin only; "*" or comma-separated origins to allow other sites),
+//      MAX_BODY_MB (50).
 
 import { createServer as createHttpServer } from 'node:http'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
@@ -64,7 +67,8 @@ function readBody(req, limit) {
 export function createServer({
   dataDir = process.env.DATA_DIR ?? resolve(HERE, '..', 'data'),
   syncToken = process.env.SYNC_TOKEN ?? '',
-  corsOrigin = process.env.CORS_ORIGIN ?? '*',
+  allowNoToken = process.env.ALLOW_NO_TOKEN === '1',
+  corsOrigin = process.env.CORS_ORIGIN ?? '',
   maxBodyBytes = Number(process.env.MAX_BODY_MB ?? 50) * 1024 * 1024,
 } = {}) {
   const stateFile = join(dataDir, 'state.json')
@@ -116,6 +120,9 @@ export function createServer({
     if (syncToken) {
       const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')
       if (!m || !tokenMatches(m[1], syncToken)) throw new HttpError(401, 'unauthorized')
+    } else if (!allowNoToken) {
+      // A forgotten token must never leave the health data open to everyone on the network.
+      throw new HttpError(503, 'sync_token_missing')
     }
 
     if (req.method === 'GET') {
@@ -165,7 +172,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const host = process.env.HOST ?? '0.0.0.0'
   const server = createServer()
   server.listen(port, host, () => {
-    console.log(`openMacro sync API on http://${host}:${port}/api (auth: ${process.env.SYNC_TOKEN ? 'bearer token' : 'none'})`)
+    const token = Boolean(process.env.SYNC_TOKEN)
+    const noAuth = process.env.ALLOW_NO_TOKEN === '1'
+    console.log(`openMacro sync API on http://${host}:${port}/api (auth: ${token ? 'bearer token' : noAuth ? 'NONE' : 'not configured'})`)
+    if (!token && !noAuth) {
+      console.warn('WARNING: SYNC_TOKEN is not set — /api/state answers 503 until you set one (ALLOW_NO_TOKEN=1 only for local testing).')
+    } else if (!token) {
+      console.warn('WARNING: ALLOW_NO_TOKEN=1 — anyone who can reach this server can read and overwrite all data.')
+    }
   })
   const shutdown = () => server.close(() => process.exit(0))
   process.on('SIGTERM', shutdown)

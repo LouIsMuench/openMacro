@@ -69,7 +69,9 @@ services:
     environment:
       PORT: "8787"
       DATA_DIR: /app/data
-      # SYNC_TOKEN: change-me     # optional Bearer token
+      # Local development only: no token needed. Never set this on a reachable server.
+      ALLOW_NO_TOKEN: "1"
+      # SYNC_TOKEN: change-me     # Bearer token (then ALLOW_NO_TOKEN is ignored)
       # CORS_ORIGIN: "*"
     ports:
       - "8787:8787"

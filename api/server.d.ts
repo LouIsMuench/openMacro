@@ -5,6 +5,7 @@ export function atomicWrite(file: string, data: string | Uint8Array): Promise<vo
 export function createServer(options?: {
   dataDir?: string
   syncToken?: string
+  allowNoToken?: boolean
   corsOrigin?: string
   maxBodyBytes?: number
 }): Server

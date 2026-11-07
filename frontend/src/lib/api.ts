@@ -55,12 +55,19 @@ function headers(c: SyncConfig, json = false): HeadersInit {
   return h
 }
 
+/** The sync server answers 503 for /state while no SYNC_TOKEN is configured on it. */
+const NO_SERVER_TOKEN = 'The server has no sync token set (SYNC_TOKEN). Set one on the server and enter it here.'
+
+function httpError(op: string, status: number): SyncError {
+  return new SyncError(status === 503 ? t(NO_SERVER_TOKEN) : `${op} /state failed: ${status}`, status)
+}
+
 /** GET {serverUrl}/state. `null` when the server has no state yet — or when in local mode (no request made). */
 export async function fetchRemoteState(c: SyncConfig, fetchImpl: typeof fetch = fetch): Promise<AppData | null> {
   if (!isServerMode(c)) return null
   const res = await fetchImpl(stateEndpoint(c), { method: 'GET', headers: headers(c), cache: 'no-store' })
   if (res.status === 404) return null
-  if (!res.ok) throw new SyncError(`GET /state failed: ${res.status}`, res.status)
+  if (!res.ok) throw httpError('GET', res.status)
   return parseRemote(await res.json())
 }
 
@@ -94,7 +101,7 @@ export async function pushRemoteState(
     if (!body.state) throw new SyncError('409 without a valid server state', 409)
     return { status: 'conflict', remote: parseRemote(body.state) }
   }
-  if (!res.ok) throw new SyncError(`POST /state failed: ${res.status}`, res.status)
+  if (!res.ok) throw httpError('POST', res.status)
   return { status: 'ok' }
 }
 
@@ -112,6 +119,7 @@ export async function checkServer(c: Pick<SyncConfig, 'serverUrl' | 'syncToken'>
     if (!health.ok) return { ok: false, error: t('Server unreachable (HTTP {n})', { n: health.status }) }
     const res = await fetchImpl(stateEndpoint(cfg), { method: 'GET', headers: headers(cfg), cache: 'no-store' })
     if (res.status === 401) return { ok: false, error: t('Token rejected (401)') }
+    if (res.status === 503) return { ok: false, error: t(NO_SERVER_TOKEN) }
     if (res.status === 404) return { ok: true, hasState: false }
     if (!res.ok) return { ok: false, error: `GET /state: HTTP ${res.status}` }
     return { ok: true, hasState: true }

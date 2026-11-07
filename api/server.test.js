@@ -27,9 +27,9 @@ const post = (body, headers = {}) => ({
   body: typeof body === 'string' ? body : JSON.stringify(body),
 })
 
-describe('sync server (no auth)', () => {
+describe('sync server (no auth via ALLOW_NO_TOKEN, CORS *)', () => {
   let s
-  before(async () => (s = await start({ syncToken: '', corsOrigin: '*' })))
+  before(async () => (s = await start({ syncToken: '', allowNoToken: true, corsOrigin: '*' })))
   after(() => s.close())
 
   it('reports health', async () => {
@@ -109,6 +109,31 @@ describe('sync server (bearer token, restricted CORS, body limit)', () => {
     const res = await s.req('/api/state', post(big, { Authorization: 'Bearer s3cret' })).catch(() => null)
     // The server may reset the socket after replying; either a 413 or a reset counts as rejected.
     if (res) assert.equal(res.status, 413)
+  })
+})
+
+describe('sync server (secure defaults)', () => {
+  let s
+  before(async () => (s = await start({ syncToken: '', allowNoToken: false, corsOrigin: '' })))
+  after(() => s.close())
+
+  it('refuses /api/state with 503 when no SYNC_TOKEN is configured', async () => {
+    const get = await s.req('/api/state')
+    assert.equal(get.status, 503)
+    assert.deepEqual(await get.json(), { error: 'sync_token_missing' })
+    assert.equal((await s.req('/api/state', post({ schemaVersion: 1, updatedAt: 1 }))).status, 503)
+    assert.deepEqual(await readdir(s.dataDir), [])
+  })
+
+  it('still answers /api/health', async () => {
+    assert.equal((await s.req('/api/health')).status, 200)
+  })
+
+  it('sends no Access-Control-Allow-Origin for foreign origins', async () => {
+    const res = await s.req('/api/health', { headers: { Origin: 'https://evil.example' } })
+    assert.equal(res.headers.get('access-control-allow-origin'), null)
+    const pre = await s.req('/api/state', { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } })
+    assert.equal(pre.headers.get('access-control-allow-origin'), null)
   })
 })
 

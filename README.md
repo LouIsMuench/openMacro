@@ -62,9 +62,11 @@ Want the same data on phone and laptop? Run the tiny sync server (plain `node:ht
 
 ```bash
 git clone https://github.com/<github-user>/<repo>.git openmacro && cd openmacro
-echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env      # protect the API
+echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env      # required: protects your data
 docker compose up -d --build
 ```
+
+The token is **required**: without `SYNC_TOKEN`, `docker compose up` stops with a hint, and a server started some other way answers `/api/state` with `503 sync_token_missing` (the app shows “The server has no sync token set”). Only for testing on `localhost` can you run the API without a token via `ALLOW_NO_TOKEN=1`.
 
 - `web` → `http://<pi>:8080` serves the PWA and proxies `/api` to the `api` container.
 - State is written atomically to `./data/state.json` (write-temp-then-rename). Back up that file.
@@ -82,12 +84,13 @@ sudo tailscale serve --bg 8080
 
 Open that URL on your phone, install the app, and use `/api` as the sync URL. Alternatively put any reverse proxy with TLS (Caddy, Traefik, nginx) in front of port 8080.
 
-Using the GitHub Pages PWA with your Pi instead? Enter the full `https://…/api` URL; the API sends CORS headers (`CORS_ORIGIN` in `docker-compose.yml`, default `*`).
+Using the GitHub Pages PWA with your Pi instead? Enter the full `https://…/api` URL and allow that site in `.env`, e.g. `CORS_ORIGIN=https://you.github.io` (by default the API allows no other origins).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SYNC_TOKEN` | *(empty = no auth)* | Bearer token required for `/api/state` |
-| `CORS_ORIGIN` | `*` | Allowed origins (comma-separated) |
+| `SYNC_TOKEN` | *(required)* | Bearer token required for `/api/state` |
+| `CORS_ORIGIN` | *(empty = same origin only)* | Other origins allowed to call the API (comma-separated; `*` = any website) |
+| `ALLOW_NO_TOKEN` | *(unset)* | `1` serves `/api/state` without a token — local testing only |
 | `WEB_PORT` | `8080` | Published port of the web container |
 
 ---

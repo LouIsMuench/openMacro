@@ -873,6 +873,8 @@ export const de = {
   'Already up to date': 'Schon aktuell',
   'Server unreachable (HTTP {n})': 'Server nicht erreichbar (HTTP {n})',
   'Token rejected (401)': 'Token abgelehnt (401)',
+  'The server has no sync token set (SYNC_TOKEN). Set one on the server and enter it here.':
+    'Auf dem Server ist kein Sync-Token gesetzt (SYNC_TOKEN). Dort einen festlegen und hier eintragen.',
   'No TrackerApp data found in the selected files.': 'In den gewählten Dateien wurden keine TrackerApp-Daten gefunden.',
   'Save backup': 'Backup speichern',
   'Step on the scale before breakfast – it keeps your trend weight accurate.': 'Vor dem Frühstück auf die Waage – so bleibt dein Trendgewicht genau.',

@@ -99,6 +99,12 @@ describe('server mode HTTP calls', () => {
       .mockResolvedValueOnce(json(200, { ok: true }))
       .mockResolvedValueOnce(json(401, {}))
     expect(await checkServer(SERVER, denied)).toEqual({ ok: false, error: 'Token rejected (401)' })
+    const noServerToken = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(503, { error: 'sync_token_missing' }))
+    expect(await checkServer(SERVER, noServerToken)).toEqual({ ok: false, error: expect.stringContaining('SYNC_TOKEN') })
+    await expect(fetchRemoteState(SERVER, vi.fn<typeof fetch>().mockResolvedValue(json(503, {})))).rejects.toThrow(/SYNC_TOKEN/)
     expect(await checkServer(SERVER, vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))).toEqual({
       ok: false,
       error: 'Failed to fetch',

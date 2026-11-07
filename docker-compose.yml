@@ -8,10 +8,13 @@ services:
     restart: unless-stopped
     environment:
       DATA_DIR: /data
-      # Recommended: protect the API with a bearer token (enter the same token in Settings → Sync).
-      SYNC_TOKEN: ${SYNC_TOKEN:-}
-      # Only needed if a PWA on another origin (e.g. GitHub Pages) syncs with this server.
-      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      # Required: bearer token that protects your data (enter the same token in Settings → Sync).
+      # `compose up` stops with this message if it is missing — create it once with:
+      #   echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env
+      SYNC_TOKEN: ${SYNC_TOKEN:?SYNC_TOKEN is not set - run: echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env}
+      # Empty = same origin only (the PWA served by `web`). Set it only if a PWA on another origin
+      # (e.g. https://you.github.io) syncs with this server; "*" allows every website.
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
     volumes:
       - ./data:/data
 
