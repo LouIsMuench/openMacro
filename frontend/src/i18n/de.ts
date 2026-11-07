@@ -691,6 +691,9 @@ export const de = {
   'Weight (kg)': 'Gewicht (kg)',
   Activity: 'Aktivität',
   "Let's go": 'Los geht’s',
+  'e.g. {n}': 'z. B. {n}',
+  'Enter age, height and weight to start.': 'Alter, Größe und Gewicht eintragen, um zu starten.',
+  'Check the values: age 14–100, height 120–230 cm, weight 30–300 kg.': 'Werte prüfen: Alter 14–100, Größe 120–230 cm, Gewicht 30–300 kg.',
   'Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.':
     'Wähle deinen Export (.xlsx und/oder .csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Choose files': 'Dateien wählen',

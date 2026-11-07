@@ -8,10 +8,19 @@ import { back, closeSheet, expect, seed, syntheticState, tab, test } from './fix
 test('new user: onboarding and every tab', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
+  const start = page.getByRole('button', { name: /Let's go/ })
+  const hint = page.getByTestId('onboarding-hint')
+  await expect(page.getByLabel('Age', { exact: true })).toHaveAttribute('placeholder', 'e.g. 30')
+  await expect(start).toBeDisabled()
+  await expect(hint).toHaveText('Enter age, height and weight to start.')
   await page.getByLabel('Age', { exact: true }).fill('30')
   await page.getByLabel('Height (cm)').fill('180')
+  await page.getByLabel('Weight (kg)').fill('8')
+  await expect(hint).toContainText('Check the values')
   await page.getByLabel('Weight (kg)').fill('80')
-  await page.getByRole('button', { name: /Let's go/ }).click()
+  await expect(hint).toHaveCount(0)
+  await expect(start).toBeEnabled()
+  await start.click()
 
   // Intro cards, once
   const intro = page.getByRole('dialog', { name: 'Welcome to openMacro' })

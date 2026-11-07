@@ -228,6 +228,11 @@
   &:focus {
     border-color: var(--color-highlight);
   }
+  /* Examples, not values: clearly weaker than entered text in every theme. */
+  &::placeholder {
+    color: var(--color-muted);
+    opacity: 0.6;
+  }
 }
 
 @utility btn {

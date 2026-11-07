@@ -70,6 +70,7 @@ export function Onboarding() {
     parsed.weightKg != null &&
     parsed.weightKg >= 30 &&
     parsed.weightKg <= 300
+  const missing = !age.trim() || !height.trim() || !weight.trim()
   const tdee = useMemo(
     () => (valid ? initialExpenditure({ sex, activity, ageYears: parsed.ageYears!, heightCm: parsed.heightCm!, weightKg: parsed.weightKg! }) : null),
     [valid, sex, activity, parsed.ageYears, parsed.heightCm, parsed.weightKg],
@@ -123,13 +124,13 @@ export function Onboarding() {
         </div>
         <div className="grid grid-cols-3 gap-2">
           <Labeled label={t('Age')}>
-            <input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="30" />
+            <input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder={t('e.g. {n}', { n: 30 })} />
           </Labeled>
           <Labeled label={t('Height (cm)')}>
-            <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="180" />
+            <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder={t('e.g. {n}', { n: 180 })} />
           </Labeled>
           <Labeled label={t('Weight (kg)')}>
-            <input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="80" />
+            <input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={t('e.g. {n}', { n: 80 })} />
           </Labeled>
         </div>
         <div className="mt-2">
@@ -178,6 +179,11 @@ export function Onboarding() {
             {t("Let's go")}
           </button>
         </div>
+        {!valid && (
+          <p className="mt-2 text-right text-xs text-muted" data-testid="onboarding-hint">
+            {missing ? t('Enter age, height and weight to start.') : t('Check the values: age 14–100, height 120–230 cm, weight 30–300 kg.')}
+          </p>
+        )}
       </Card>
 
       <Card
