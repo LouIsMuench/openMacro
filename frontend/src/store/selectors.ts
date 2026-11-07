@@ -35,7 +35,11 @@ let memo: { key: unknown[]; value: Derived } | null = null
  * Returns the same object while its inputs are unchanged, so it is safe as a zustand selector.
  */
 export function selectDerived(s: StoreState, today: ISODate = todayISO()): Derived {
-  const key = [s.days, s.settings, s.targets, s.startDate, s.initialTdee, s.initialTrendWeight, today]
+  // Only the settings that deriveSeries / currentTargets read: theme, dashboard page, sync times … must not
+  // trigger a recomputation over the whole history.
+  const { algorithm, goalRatePctPerWeek, proteinGPerKg, fatCalorieShare, dietBreak, manualTargets } = s.settings
+  const settingsKey = [algorithm, goalRatePctPerWeek, proteinGPerKg, fatCalorieShare, dietBreak, manualTargets]
+  const key = [s.days, ...settingsKey, s.targets, s.startDate, s.initialTdee, s.initialTrendWeight, today]
   if (memo && memo.key.length === key.length && memo.key.every((k, i) => k === key[i])) return memo.value
   const data = selectData(s)
   const series = deriveSeries(data, today)

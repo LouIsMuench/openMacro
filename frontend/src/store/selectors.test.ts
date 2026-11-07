@@ -38,4 +38,13 @@ describe('shared derived series', () => {
     expect(b.basis!.trendWeight).toBeLessThan(80)
     expect(selectDerived(withWeight, '2026-11-06').series.grid).toHaveLength(6)
   })
+
+  it('ignores settings the derivation does not read', () => {
+    const s = state()
+    const a = selectDerived(s, '2026-11-05')
+    const ui = { ...s, settings: { ...s.settings, dashboardPage: 2, lastBackupAt: 123, theme: 'light' } } as StoreState
+    expect(selectDerived(ui, '2026-11-05')).toBe(a)
+    const faster = { ...s, settings: { ...s.settings, goalRatePctPerWeek: -1 } } as StoreState
+    expect(selectDerived(faster, '2026-11-05')).not.toBe(a)
+  })
 })
