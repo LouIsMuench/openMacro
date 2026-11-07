@@ -34,7 +34,9 @@ npm-debug.log*
 
 # Playwright
 test-results/
+test-results-android/
 playwright-report/
+playwright-report-android/
 
 # Android signing (Phase 3) — never commit
 *.jks

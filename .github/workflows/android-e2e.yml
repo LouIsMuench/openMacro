@@ -1,0 +1,73 @@
+# Tests the real Android app on an emulator: debug build (package io.github.louismuench.openmacro.test), then
+# Playwright drives its WebView through adb (frontend/e2e-android, playwright.android.config.ts). Catches what the
+# browser tests cannot: native plugin calls (Health Connect, reminders, widget, system bars), the Android back
+# button, app resume and app links.
+name: Android app tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # versionCode = commit count
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+      - run: npm run build:native && npx cap sync android
+
+      - name: Build the test APK (debug, own package)
+        working-directory: frontend/android
+        run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+
+      - name: Enable KVM (hardware-accelerated emulator)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator (Android 14, Google APIs incl. Health Connect) + tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          working-directory: frontend
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            npx playwright test -c playwright.android.config.ts
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: android-e2e-report
+          path: |
+            frontend/playwright-report-android
+            frontend/test-results-android

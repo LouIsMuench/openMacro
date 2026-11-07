@@ -128,6 +128,17 @@ docker run --rm -v "$PWD:/app" -v TrackerApp20_frontend_node_modules:/app/fronte
   mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build && npm run size && npm run test:e2e"
 ```
 
+### Android app tests (emulator or phone)
+
+[`frontend/e2e-android/app.spec.ts`](frontend/e2e-android/app.spec.ts) tests the real app: a debug build with its own package (`io.github.louismuench.openmacro.test`, installs next to the real app and never touches its data) is started on a device, and Playwright drives its WebView through adb. It covers what the browser tests cannot: native plugin calls (Health Connect, reminders, widget, system bars), the Android back button, going to the background and back, and app links. Any JavaScript error or entry in the app's error log fails a test.
+
+- CI: [`.github/workflows/android-e2e.yml`](.github/workflows/android-e2e.yml) runs them on an Android 14 emulator (with Health Connect) on every push to `main`.
+- Locally, with a phone (USB debugging) or an emulator in `adb devices`:
+
+```bash
+cd frontend && bash scripts/test-apk.sh
+```
+
 ### Local dev seed from your own export
 
 Put your exports in `data_raw/` (gitignored) and run:

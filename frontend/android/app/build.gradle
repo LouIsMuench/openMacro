@@ -42,6 +42,12 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Test build (scripts/test-apk.sh, Android e2e in CI): its own package next to the real app, so tests
+            // never touch your data. WebView debugging is on in debug builds (Playwright drives the WebView).
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+        }
         release {
             if (hasSigning) signingConfig = signingConfigs.release
             // R8: drop unused code and resources (Capacitor and the plugins ship their keep rules).

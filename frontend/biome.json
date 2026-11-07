@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["src/**/*.ts", "src/**/*.tsx", "e2e/**/*.ts", "*.ts"]
+    "includes": ["src/**/*.ts", "src/**/*.tsx", "e2e/**/*.ts", "e2e-android/**/*.ts", "*.ts"]
   },
   "formatter": {
     "enabled": true,
