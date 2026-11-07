@@ -14,5 +14,6 @@ RUN rm -f public/local_seed.json && npm run build && test ! -e dist/local_seed.j
 FROM nginx:1.27-alpine
 ENV API_UPSTREAM=http://api:8787
 COPY web/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY web/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 80

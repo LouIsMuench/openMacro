@@ -69,7 +69,8 @@ docker compose up -d --build
 The token is **required**: without `SYNC_TOKEN`, `docker compose up` stops with a hint, and a server started some other way answers `/api/state` with `503 sync_token_missing` (the app shows “The server has no sync token set”). Only for testing on `localhost` can you run the API without a token via `ALLOW_NO_TOKEN=1`.
 
 - `web` → `http://<pi>:8080` serves the PWA and proxies `/api` to the `api` container.
-- State is written atomically to `./data/state.json` (write-temp-then-rename). Back up that file.
+- State is written atomically to `./data/state.json` (write-temp-then-rename). Back up that file. If it is ever damaged, the next upload moves it aside as `state.json.corrupt-<time>`.
+- nginx sends security headers (`web/security-headers.conf`): a Content-Security-Policy that only allows this server and Open Food Facts, `nosniff`, `no-referrer`, camera for this site only.
 - In the app: **Settings → Speicherung & Sync → Self-Hosted Pi Sync**, server URL `/api` (or the full URL), and the token from `.env`. *Verbindung testen* checks reachability and the token.
 - Sync merges per record (three-way, against the state of the last sync): changes from several devices to different days, entries, foods or meals are all kept, deletions included; only when the same record changed on both sides does the newer device win. A fresh, empty device adopts the server state. The server itself stays a simple last-writer-wins store. Sync URL, token and backup settings are device settings and never leave the device.
 
