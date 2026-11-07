@@ -85,3 +85,49 @@ describe('three-way sync merge', () => {
     expect(conflicts).toBe(0)
   })
 })
+
+describe('deletion marks', () => {
+  it('records deleted entries, foods and meals, and clears the mark when one comes back', async () => {
+    const { recordDeletions } = await import('./syncMerge')
+    const b = base()
+    const deleted = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20)
+    expect(deleted.deleted).toEqual({ foodLogs: { e1: 20 } })
+    // Undo brings the entry back: its mark goes.
+    const back = recordDeletions(deleted, { ...b, deleted: deleted.deleted }, 30)
+    expect(back.deleted).toBeUndefined()
+    // Nothing deleted → the very same object.
+    const same = upsertDay(b, '2026-11-04', { steps: 9000 }, 40)
+    expect(recordDeletions(b, same, 40)).toBe(same)
+  })
+
+  it('drops marks after a year', async () => {
+    const { recordDeletions, DELETION_MARK_MS } = await import('./syncMerge')
+    const b = base()
+    const first = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20)
+    const later = recordDeletions(first, deleteLogs(first, ['e2'], 20 + DELETION_MARK_MS), 20 + DELETION_MARK_MS)
+    expect(later.deleted).toEqual({ foodLogs: { e2: 20 + DELETION_MARK_MS } })
+  })
+
+  it('first sync without a base: an entry deleted on one device does not come back from the other', async () => {
+    const { recordDeletions } = await import('./syncMerge')
+    const b = base()
+    const phone = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20) // deleted e1
+    const oldTablet = addLogs(b, [entryFromFood(skyr, 100, '2026-11-05', '09:00', 't1')], 25) // never saw that
+    const { data } = mergeStates(null, phone, oldTablet, 100)
+    expect(data.foodLogs.map((l) => l.id).sort()).toEqual(['e2', 't1'])
+    expect(data.deleted).toEqual({ foodLogs: { e1: 20 } })
+    expect(data.days['2026-11-02'].calories).toBeNull() // the day total follows
+  })
+
+  it('with a base, an undone deletion stays undone on the other device', async () => {
+    const { recordDeletions } = await import('./syncMerge')
+    const b = base()
+    const deleted = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20)
+    const synced = mergeStates(b, deleted, b, 30).data // server now knows the deletion (and the mark)
+    const undone = recordDeletions(synced, { ...b, deleted: synced.deleted, updatedAt: 40 }, 40)
+    expect(undone.deleted).toBeUndefined()
+    const { data } = mergeStates(synced, undone, synced, 50)
+    expect(data.foodLogs.map((l) => l.id).sort()).toEqual(['e1', 'e2'])
+    expect(data.deleted).toBeUndefined()
+  })
+})

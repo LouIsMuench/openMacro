@@ -11,10 +11,6 @@ import { todayISO } from './lib/dates'
 import { countLayers, installBackButton } from './store/backButton'
 import { bootApp } from './store/boot'
 import { installErrorLog } from './store/errorLog'
-import { installHealthSync } from './store/health'
-import { installNutritionWrite } from './store/healthWrite'
-import { installReminders } from './store/reminders'
-import { installWidget } from './store/widget'
 import { useStore, whenHydrated } from './store/useStore'
 import { defaultLogHour, useUI } from './store/useUI'
 
@@ -26,10 +22,14 @@ void installNativeBackButton(() => countLayers(useUI.getState()) > 0)
 if (isNative()) document.documentElement.classList.add('native')
 // Health Connect import at start and on every return to the app (no-op in the browser / when off).
 void whenHydrated(useStore).then(() => {
-  installHealthSync()
-  installReminders()
-  void installNutritionWrite()
-  void installWidget()
+  // App-only features (Health Connect, reminders, nutrition write, widget) do nothing in the browser:
+  // they load only in the app, which keeps the start bundle of the web version small.
+  if (isNative()) {
+    void import('./store/health').then((m) => m.installHealthSync())
+    void import('./store/reminders').then((m) => m.installReminders())
+    void import('./store/healthWrite').then((m) => m.installNutritionWrite())
+    void import('./store/widget').then((m) => m.installWidget())
+  }
   // Long press on the app icon → "Log weight", "Scan barcode", "Search food", "Quick add" (today, food log).
   void installUrlHandler((url) => {
     const action = parseShortcutUrl(url)

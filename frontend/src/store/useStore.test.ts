@@ -238,3 +238,22 @@ describe('requestPersistentStorage', () => {
     expect(s.getState().days['2026-11-03'].calories).toBe(190)
   })
 })
+
+describe('deletion marks in the store', () => {
+  it('deleting an entry records it; undo takes the mark away again', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const food = { id: 'f1', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+    s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'x1')])
+    expect(s.getState().deleted).toBeUndefined()
+    const undo = s.getState().checkpoint()
+    s.getState().deleteFoodLogs(['x1'])
+    expect(Object.keys(s.getState().deleted?.foodLogs ?? {})).toEqual(['x1'])
+    undo()
+    expect(s.getState().foodLogs.map((l) => l.id)).toEqual(['x1'])
+    expect(s.getState().deleted).toBeUndefined()
+    s.getState().deleteFoodLogs(['x1'])
+    s.getState().reset()
+    expect(s.getState().deleted).toBeUndefined() // a reset is not a deletion to sync
+  })
+})

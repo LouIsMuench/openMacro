@@ -131,9 +131,17 @@ export interface AppData {
   /** Goal phases, oldest first. */
   goals: GoalEntry[]
   settings: Settings
+  /**
+   * When entries, foods and meals were deleted (id → ms), so a deletion also holds on a device that syncs
+   * for the first time or lost its last synced state (lib/syncMerge). Kept a year; re-adding (undo) clears it.
+   */
+  deleted?: DeletionMarks
   /** ms epoch of the last local mutation — last-writer-wins key for server sync. */
   updatedAt: number
 }
+
+export type DeletionKind = 'foodLogs' | 'foods' | 'meals'
+export type DeletionMarks = Partial<Record<DeletionKind, Record<string, number>>>
 
 /** Device-local settings that must never travel to the sync server. */
 export const DEVICE_LOCAL_SETTINGS = [

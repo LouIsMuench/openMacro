@@ -5,6 +5,9 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Workouts from Health Connect: trainings (e.g. from openGym, which writes them there) arrive automatically, one summary per day; More → Health Connect offers the permission to existing connections.
+- Several weigh-ins a day with their time (smart scale, Health Connect, openGym): all are kept, the day value is the first of the day, the average or the last (More → Health Connect); a weight you type always counts.
+- Sync: deleted entries, foods and meals carry a deletion mark, so they no longer come back when a device syncs for the first time. App-only features load only in the app (smaller web start bundle).
 - Imperial units: body weight in lb and height in feet + inches, chosen in onboarding or under More → Units. Data stays in kg / cm; weights, goals, rates, charts, the goal ruler and protein (g/lb) follow the choice.
 - Import from openGym (More → Import Data): weigh-ins and workouts from openGym’s “Export backup (JSON)” file (its real format: `bodyweight`, `workouts` with sets, kg or lb profile), read on the device only; the zip backup is recognized and explained. A preview shows what changes first; weights you entered yourself are always kept, workouts are stored per day (volume, duration, exercises, muscle groups) for later use in expenditure; Undo in the toast restores the data from before. Sheets now have an accessible name, and the goal, program and check-in sheets load on first use (startup bundle back under budget).
 - Self-hosted sync is safe by default: the server refuses `/api/state` without a `SYNC_TOKEN` (`docker compose up` stops with a hint; `ALLOW_NO_TOKEN=1` only for local tests), allows no other websites unless `CORS_ORIGIN` is set, and a damaged `state.json` is moved aside instead of blocking every upload. The app explains a server without a token. nginx sends security headers including a Content-Security-Policy.

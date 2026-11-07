@@ -22,7 +22,7 @@ import { mergeFoods } from '../lib/foodEdits'
 import { mergeDataset } from '../lib/importMerge'
 import type { OpenGymParsedData } from '../lib/opengym'
 import { mergeOpenGymDataset } from '../lib/opengymMerge'
-import { mergeStates } from '../lib/syncMerge'
+import { mergeStates, recordDeletions } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
@@ -119,6 +119,7 @@ export function selectData(s: StoreState): AppData {
     goals,
     checkIns,
     settings,
+    deleted,
     updatedAt,
   } = s
   return {
@@ -137,6 +138,7 @@ export function selectData(s: StoreState): AppData {
     goals,
     checkIns,
     settings,
+    ...(deleted ? { deleted } : {}),
     updatedAt,
   }
 }
@@ -148,110 +150,121 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   const writeNow = () => void persistStorage.flush().catch((e) => console.error('Saving to IndexedDB failed', e))
   const store = create<StoreState>()(
     persist(
-      (set, get) => ({
-        ...createEmptyData(),
+      (rawSet, get) => {
+        // Every change records deleted entries, foods and meals (and clears the mark when one comes back),
+        // so a deletion also holds when another device syncs for the first time (lib/syncMerge).
+        const set = ((partial: Partial<StoreState> | ((s: StoreState) => Partial<StoreState>)) =>
+          rawSet((s) => {
+            const patch = typeof partial === 'function' ? partial(s) : partial
+            if ('deleted' in patch) return patch // set on purpose (reset, a pulled server state)
+            const next = recordDeletions(s, { ...selectData(s), ...patch } as AppData)
+            return next.deleted === s.deleted ? patch : { ...patch, deleted: next.deleted }
+          })) as typeof rawSet
+        return {
+          ...createEmptyData(),
 
-        completeOnboarding: (input) => {
-          set((s) => initFromOnboarding(selectData(s), input))
-          writeNow()
-        },
+          completeOnboarding: (input) => {
+            set((s) => initFromOnboarding(selectData(s), input))
+            writeNow()
+          },
 
-        importTrackerApp: async (files) => {
-          // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
-          const { importTrackerAppFiles } = await import('../lib/importer')
-          const ds = await importTrackerAppFiles(files)
-          get().importDataset(ds, 'TrackerApp-import')
-          return ds.meta
-        },
+          importTrackerApp: async (files) => {
+            // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
+            const { importTrackerAppFiles } = await import('../lib/importer')
+            const ds = await importTrackerAppFiles(files)
+            get().importDataset(ds, 'TrackerApp-import')
+            return ds.meta
+          },
 
-        loadDevSeed: async (fetchImpl = fetch) => {
-          const res = await fetchImpl(DEV_SEED_URL)
-          if (!res.ok) throw new Error(`Dev seed not available (${res.status})`)
-          const ds = (await res.json()) as ImportedDataset
-          get().importDataset(ds, 'dev-seed')
-          return ds.meta
-        },
+          loadDevSeed: async (fetchImpl = fetch) => {
+            const res = await fetchImpl(DEV_SEED_URL)
+            if (!res.ok) throw new Error(`Dev seed not available (${res.status})`)
+            const ds = (await res.json()) as ImportedDataset
+            get().importDataset(ds, 'dev-seed')
+            return ds.meta
+          },
 
-        importDataset: (ds, source) => {
-          set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source)))
-          writeNow()
-        },
-        parseTrackerApp: async (files) => {
-          const { importTrackerAppFiles } = await import('../lib/importer')
-          return importTrackerAppFiles(files)
-        },
-        mergeDataset: (ds) => {
-          set((s) => mergeDataset(selectData(s), ds))
-          writeNow()
-        },
+          importDataset: (ds, source) => {
+            set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source)))
+            writeNow()
+          },
+          parseTrackerApp: async (files) => {
+            const { importTrackerAppFiles } = await import('../lib/importer')
+            return importTrackerAppFiles(files)
+          },
+          mergeDataset: (ds) => {
+            set((s) => mergeDataset(selectData(s), ds))
+            writeNow()
+          },
 
-        logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
+          logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
 
-        addFoodLogs: (entries) => set((s) => addLogs(selectData(s), entries)),
-        updateFoodLogGrams: (id, grams) => set((s) => updateLogGrams(selectData(s), id, grams)),
-        setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
-        moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
-        copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
-        deleteFoodLogs: (ids) => set((s) => deleteLogs(selectData(s), ids)),
-        saveFood: (food, opts) => set((s) => upsertFood(selectData(s), food, Date.now(), opts)),
-        deleteFood: (id) => set((s) => removeFood(selectData(s), id)),
-        mergeFoods: (keepId, dropId) => set((s) => mergeFoods(selectData(s), keepId, dropId)),
-        saveMeal: (meal) => set((s) => upsertMeal(selectData(s), meal)),
-        deleteMeal: (id) => set((s) => removeMeal(selectData(s), id)),
-        markMealLogged: (id, date, hour) => set((s) => markMealLogged(selectData(s), id, date, Date.now(), hour)),
-        // Full snapshot of the synced data (imports and restores also change start date, profile …);
-        // device-local settings are kept as they are now.
-        checkpoint: () => {
-          const snap = selectData(get())
-          return () => set((s) => ({ ...fromPortable(selectData(s), snap), updatedAt: Date.now() }))
-        },
-        setWeighIn: (date, kg, fatPercent = null) => set((s) => setWeighIn(selectData(s), date, kg, fatPercent)),
-        setCompletion: (date, choice) => set((s) => setCompletion(selectData(s), date, choice)),
-        setDayTotals: (date, totals) => set((s) => setDayTotals(selectData(s), date, totals)),
-        clearNutrition: (date) => set((s) => clearNutrition(selectData(s), date)),
-        checkIn: (today) => set((s) => performCheckIn(selectData(s), today)),
-        declineCheckIn: (today) => set((s) => declineCheckIn(selectData(s), today)),
-        startGoal: (goal, today) => set((s) => startGoal(selectData(s), goal, today)),
-        editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch)),
-        startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
-        endDietBreak: () => set((s) => endDietBreak(selectData(s))),
+          addFoodLogs: (entries) => set((s) => addLogs(selectData(s), entries)),
+          updateFoodLogGrams: (id, grams) => set((s) => updateLogGrams(selectData(s), id, grams)),
+          setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
+          moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
+          copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
+          deleteFoodLogs: (ids) => set((s) => deleteLogs(selectData(s), ids)),
+          saveFood: (food, opts) => set((s) => upsertFood(selectData(s), food, Date.now(), opts)),
+          deleteFood: (id) => set((s) => removeFood(selectData(s), id)),
+          mergeFoods: (keepId, dropId) => set((s) => mergeFoods(selectData(s), keepId, dropId)),
+          saveMeal: (meal) => set((s) => upsertMeal(selectData(s), meal)),
+          deleteMeal: (id) => set((s) => removeMeal(selectData(s), id)),
+          markMealLogged: (id, date, hour) => set((s) => markMealLogged(selectData(s), id, date, Date.now(), hour)),
+          // Full snapshot of the synced data (imports and restores also change start date, profile …);
+          // device-local settings are kept as they are now.
+          checkpoint: () => {
+            const snap = selectData(get())
+            return () => set((s) => ({ ...fromPortable(selectData(s), snap), updatedAt: Date.now() }))
+          },
+          setWeighIn: (date, kg, fatPercent = null) => set((s) => setWeighIn(selectData(s), date, kg, fatPercent)),
+          setCompletion: (date, choice) => set((s) => setCompletion(selectData(s), date, choice)),
+          setDayTotals: (date, totals) => set((s) => setDayTotals(selectData(s), date, totals)),
+          clearNutrition: (date) => set((s) => clearNutrition(selectData(s), date)),
+          checkIn: (today) => set((s) => performCheckIn(selectData(s), today)),
+          declineCheckIn: (today) => set((s) => declineCheckIn(selectData(s), today)),
+          startGoal: (goal, today) => set((s) => startGoal(selectData(s), goal, today)),
+          editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch)),
+          startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
+          endDietBreak: () => set((s) => endDietBreak(selectData(s))),
 
-        // Device-local keys (sync mode/URL/token) are never synced, so they must not bump `updatedAt`:
-        // otherwise switching a second device to server mode would make it "newer" and overwrite the server.
-        updateSettings: (patch) =>
-          set((s) => {
-            const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
-            // Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
-            const days = patch.weightDaily && patch.weightDaily !== s.settings.weightDaily ? applyDailyWeight(s.days, patch.weightDaily) : s.days
-            return { settings: { ...s.settings, ...patch }, days, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
-          }),
+          // Device-local keys (sync mode/URL/token) are never synced, so they must not bump `updatedAt`:
+          // otherwise switching a second device to server mode would make it "newer" and overwrite the server.
+          updateSettings: (patch) =>
+            set((s) => {
+              const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
+              // Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
+              const days = patch.weightDaily && patch.weightDaily !== s.settings.weightDaily ? applyDailyWeight(s.days, patch.weightDaily) : s.days
+              return { settings: { ...s.settings, ...patch }, days, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
+            }),
 
-        exportBackup: () => toPortable(selectData(get())),
+          exportBackup: () => toPortable(selectData(get())),
 
-        mergeOpenGym: (og) => {
-          set((s) => mergeOpenGymDataset(selectData(s), og).data)
-          writeNow()
-        },
+          mergeOpenGym: (og) => {
+            set((s) => mergeOpenGymDataset(selectData(s), og).data)
+            writeNow()
+          },
 
-        restoreBackup: (payload) => {
-          set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))
-          writeNow()
-        },
-        mergeBackup: (payload) => {
-          set((s) => {
-            const incoming = fromPortable(selectData(s), migrateAppData(payload))
-            return mergeStates(null, selectData(s), incoming).data
-          })
-          writeNow()
-        },
+          restoreBackup: (payload) => {
+            set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))
+            writeNow()
+          },
+          mergeBackup: (payload) => {
+            set((s) => {
+              const incoming = fromPortable(selectData(s), migrateAppData(payload))
+              return mergeStates(null, selectData(s), incoming).data
+            })
+            writeNow()
+          },
 
-        applyRemote: (payload) => set((s) => fromPortable(selectData(s), payload)),
+          applyRemote: (payload) => set((s) => ({ ...fromPortable(selectData(s), payload), deleted: payload.deleted })),
 
-        reset: () => {
-          set((s) => ({ ...createEmptyData(), settings: { ...createEmptyData().settings, ...pickSync(s.settings) } }))
-          writeNow()
-        },
-      }),
+          reset: () => {
+            set((s) => ({ ...createEmptyData(), deleted: undefined, settings: { ...createEmptyData().settings, ...pickSync(s.settings) } }))
+            writeNow()
+          },
+        }
+      },
       {
         name: STORAGE_KEY,
         // The persist envelope version follows the data schema; older stored states are migrated on load.

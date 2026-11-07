@@ -1,4 +1,4 @@
-import { DEVICE_LOCAL_SETTINGS, type AppData, type Settings } from './appState'
+import { DEVICE_LOCAL_SETTINGS, type AppData, type DeletionKind, type DeletionMarks, type Settings } from './appState'
 import { recomputeDays } from './foodLog'
 import type { ISODate } from './types'
 
@@ -6,8 +6,8 @@ import type { ISODate } from './types'
  * Three-way merge for syncing two devices. `base` is the state both sides had at the last successful
  * sync (kept device-local). For every record — day, entry, food, meal, and each top-level value — the
  * side that changed it since `base` wins; if both changed the same record, the newer state wins.
- * Deletions are seen as "changed to absent", so no tombstones are needed. Without a base (first sync)
- * everything from both sides is kept.
+ * Deletions are seen as "changed to absent". Without a base (first sync, lost base) everything from both sides
+ * is kept — except entries, foods and meals with a deletion mark (`deleted`, see recordDeletions).
  */
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
@@ -113,9 +113,79 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
         .map((l) => l.id)
         .sort(),
     )
+  data = mergeDeletions(base, local, remote, data, localWins, now)
   const touched = new Set<ISODate>()
-  for (const l of [...local.foodLogs, ...remote.foodLogs, ...foodLogs]) touched.add(l.date)
-  const recompute = [...touched].filter((d) => logsOf(foodLogs, d) !== logsOf(local.foodLogs, d) || logsOf(foodLogs, d) !== logsOf(remote.foodLogs, d))
+  for (const l of [...local.foodLogs, ...remote.foodLogs, ...data.foodLogs]) touched.add(l.date)
+  const recompute = [...touched].filter(
+    (d) => logsOf(data.foodLogs, d) !== logsOf(local.foodLogs, d) || logsOf(data.foodLogs, d) !== logsOf(remote.foodLogs, d),
+  )
   if (recompute.length) data = { ...recomputeDays(data, recompute), updatedAt: data.updatedAt }
   return { data, conflicts }
+}
+
+// ---------------------------------------------------------------- deletion marks
+
+const KINDS: DeletionKind[] = ['foodLogs', 'foods', 'meals']
+/** Deletion marks older than this are dropped (a device offline for longer may bring such a record back). */
+export const DELETION_MARK_MS = 365 * 86_400_000
+
+const prune = (m: Record<string, number> | undefined, now: number) => {
+  if (!m) return undefined
+  const out = Object.fromEntries(Object.entries(m).filter(([, at]) => now - at < DELETION_MARK_MS))
+  return Object.keys(out).length ? out : undefined
+}
+const clean = (marks: DeletionMarks): DeletionMarks | undefined => {
+  const out: DeletionMarks = {}
+  for (const k of KINDS) if (marks[k] && Object.keys(marks[k]!).length) out[k] = marks[k]
+  return Object.keys(out).length ? out : undefined
+}
+
+/**
+ * Records in `next.deleted` every entry, food or meal that `prev` had and `next` no longer has (at `now`), and
+ * clears the mark of one that is back (undo). Returns `next` itself when no mark changes.
+ */
+export function recordDeletions(prev: Pick<AppData, DeletionKind | 'deleted'>, next: AppData, now = Date.now()): AppData {
+  let changed = false
+  const marks: DeletionMarks = { ...next.deleted }
+  for (const k of KINDS) {
+    const before = prev[k] ?? []
+    const after = next[k] ?? []
+    if (before === after) continue
+    const ids = new Set(after.map((x) => x.id))
+    const m = { ...marks[k] }
+    for (const x of before) {
+      if (ids.has(x.id) || m[x.id] != null) continue
+      m[x.id] = now
+      changed = true
+    }
+    for (const id of ids) {
+      if (m[id] == null) continue
+      delete m[id]
+      changed = true
+    }
+    marks[k] = m
+  }
+  if (!changed) return next
+  for (const k of KINDS) marks[k] = prune(marks[k], now)
+  return { ...next, deleted: clean(marks) }
+}
+
+/** Merges both sides' deletion marks (per id like any record) and, on a first sync, applies them. */
+export function mergeDeletions(base: AppData | null, local: AppData, remote: AppData, merged: AppData, localWins: boolean, now = Date.now()): AppData {
+  if (!local.deleted && !remote.deleted && !base?.deleted) return merged
+  const marks: DeletionMarks = {}
+  for (const k of KINDS) marks[k] = prune(mergeKeyed(base?.deleted?.[k], local.deleted?.[k] ?? {}, remote.deleted?.[k] ?? {}, localWins), now)
+  let data: AppData = { ...merged, deleted: clean(marks) }
+  // With a base the three-way merge already saw the deletion as "changed to absent". Without one (first sync,
+  // lost base) both sides' records are kept — a record either side deleted must not come back.
+  if (!base) {
+    const gone = (k: DeletionKind) => (x: { id: string }) => marks[k]?.[x.id] == null
+    data = {
+      ...data,
+      foodLogs: data.foodLogs.filter(gone('foodLogs')),
+      foods: data.foods.filter(gone('foods')),
+      meals: (data.meals ?? []).filter(gone('meals')),
+    }
+  }
+  return data
 }
