@@ -11,7 +11,7 @@ services:
       # Required: bearer token that protects your data (enter the same token in Settings → Sync).
       # `compose up` stops with this message if it is missing — create it once with:
       #   echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env
-      SYNC_TOKEN: ${SYNC_TOKEN:?SYNC_TOKEN is not set - run: echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env}
+      SYNC_TOKEN: "${SYNC_TOKEN:?SYNC_TOKEN is not set - see README, Self-hosting}"
       # Empty = same origin only (the PWA served by `web`). Set it only if a PWA on another origin
       # (e.g. https://you.github.io) syncs with this server; "*" allows every website.
       CORS_ORIGIN: ${CORS_ORIGIN:-}
