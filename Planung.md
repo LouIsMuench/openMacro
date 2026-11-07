@@ -401,6 +401,16 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
 
 ---
 
+## Qualität – Tests der echten Android-App ✅ (7.11.2026)
+
+- [x] Debug-Build als eigene Test-App (`io.github.louismuench.openmacro.test`), installiert sich neben der echten App.
+- [x] `frontend/e2e-android/app.spec.ts`: Playwright steuert die WebView der App über adb – Start als native App, alle Tabs und Einstellungsseiten mit nativen Plugins (Health Connect, Erinnerungen, Widget, Systemleisten), Android-Zurücktaste, Hintergrund/Rückkehr, `openmacro://`-Links; jeder JS-Fehler oder Eintrag im App-Fehlerprotokoll lässt den Test scheitern.
+- [x] CI: `.github/workflows/android-e2e.yml` (Android-14-Emulator mit Health Connect, bei jedem Push auf `main`) – **erster Lauf grün (7.11.2026)**.
+- [ ] Lokal mit Handy (USB-Debugging) oder MEmu über `scripts/test-apk.sh` – noch nicht ausprobiert.
+- Weitere mögliche Prüfungen: Mutationstests (Stryker) für `lib/`, Zufallstests (fast-check), Abdeckungsgrenze.
+
+---
+
 ## Offene Entscheidungen
 
 | # | Frage | Empfehlung |
