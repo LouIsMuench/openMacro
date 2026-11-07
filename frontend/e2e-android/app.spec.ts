@@ -18,10 +18,14 @@ const test = base.extend<Fixtures, { deviceW: AndroidDevice }>({
       const devices = await android.devices({ host: process.env.ADB_HOST, port: process.env.ADB_PORT ? Number(process.env.ADB_PORT) : undefined })
       if (!devices.length) throw new Error('No Android device: start an emulator or connect a phone with USB debugging.')
       const device = devices[0]
+      // Warm-up: the very first app and WebView start on a cold emulator can take minutes; do it once here so the
+      // tests' own timeouts measure the app, not the emulator.
+      await device.shell(`am start -W -n ${ACTIVITY}`)
+      await (await device.webView({ pkg: PKG })).page()
       await use(device)
       await device.close()
     },
-    { scope: 'worker' },
+    { scope: 'worker', timeout: 300_000 },
   ],
   device: async ({ deviceW }, use) => use(deviceW),
   /** A fresh app (data cleared), started and its WebView page; fails on any JS error or logged app error. */
@@ -83,9 +87,10 @@ async function seed(page: Page) {
 
 /** The synthetic state, with the app language pinned to English (a phone in German would otherwise switch it). */
 function englishState() {
-  const state = syntheticState() as ReturnType<typeof syntheticState> & { settings: Record<string, unknown> }
-  state.settings.language = 'en'
-  return state
+  // The persisted envelope: { state: { …, settings }, version }.
+  const persisted = syntheticState()
+  ;(persisted.state.settings as Record<string, unknown>).language = 'en'
+  return persisted
 }
 
 const tab = (page: Page, name: string) => page.locator('nav button', { hasText: name }).click()
