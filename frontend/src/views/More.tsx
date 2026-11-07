@@ -17,6 +17,7 @@ import {
   OpenGymImport,
   ReminderSettingsPage,
   SyncSettings,
+  DailyWeightSetting,
 } from './Settings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
@@ -36,7 +37,18 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon:
     ),
   },
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
-  { page: 'health', title: 'Health Connect', subtitle: 'Steps, weight, body fat', Icon: IconHeart, render: () => <HealthSettings /> },
+  {
+    page: 'health',
+    title: 'Health Connect',
+    subtitle: 'Steps, weight, body fat, workouts',
+    Icon: IconHeart,
+    render: () => (
+      <>
+        <HealthSettings />
+        <DailyWeightSetting />
+      </>
+    ),
+  },
   { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconCalendar, render: () => <ReminderSettingsPage /> },
   { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSettings, render: () => <SyncSettings /> },
   { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSettings, render: () => <Algorithm /> },

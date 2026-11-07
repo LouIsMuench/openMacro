@@ -1,3 +1,4 @@
+import { readingsOf, replaceSourceReadings, timeOf, type WeighIn } from './weighIns'
 import { emptyDay, type AppData } from './appState'
 import { MIN_VALID_STEPS } from './cleaning'
 import { todayISO } from './dates'
@@ -19,7 +20,8 @@ export interface HealthInput {
   /** Daily step totals; `date` = local calendar day. */
   steps?: { date: ISODate; count: number }[]
   /** Individual measurements with ISO timestamps. */
-  weights?: { time: string; kg: number }[]
+  /** `untimed`: the source only knew the day (CSV with plain dates). */
+  weights?: { time: string; kg: number; untimed?: boolean }[]
   bodyFat?: { time: string; percent: number }[]
 }
 
@@ -72,9 +74,32 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
     if (count < MIN_VALID_STEPS) continue
     if (put(s.date, 'steps', count)) changes.steps++
   }
-  for (const [date, w] of firstPerDay(input.weights ?? [])) {
-    if (!(w.kg > 20 && w.kg < 400)) continue
-    if (put(date, 'scaleWeight', round(w.kg, 2))) changes.weights++
+  // Weigh-ins: every reading of a day with its time; they replace earlier health readings of that day only.
+  // Your own readings stay and keep deciding the day value (lib/weighIns).
+  const mode = data.settings?.weightDaily
+  const perDay = new Map<ISODate, WeighIn[]>()
+  for (const w of [...(input.weights ?? [])].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
+    if (!(w.kg > 20 && w.kg < 400) || Number.isNaN(Date.parse(w.time))) continue
+    const date = localDate(w.time)
+    const list = perDay.get(date) ?? []
+    const at = w.untimed ? null : timeOf(w.time)
+    if (list.some((r) => r.at === at && r.kg === round(w.kg, 2))) continue // the same sample twice
+    perDay.set(date, [...list, { at, kg: round(w.kg, 2) }])
+  }
+  for (const [date, readings] of perDay) {
+    const day: DayLog = days[date] ?? emptyDay(date)
+    const next = replaceSourceReadings(day, 'health', readings, mode)
+    const own = readingsOf(day).some((r) => !r.src)
+    if (own && !readings.some((r) => r.kg === day.scaleWeight)) changes.skippedManual++
+    if (
+      next.scaleWeight === day.scaleWeight &&
+      JSON.stringify(next.weighIns) === JSON.stringify(day.weighIns) &&
+      next.sources?.scaleWeight === day.sources?.scaleWeight
+    )
+      continue
+    days[date] = next
+    if (!own) changes.weights++
+    if (!startDate || date < startDate) startDate = date
   }
   for (const [date, f] of firstPerDay(input.bodyFat ?? [])) {
     if (!(f.percent > 0 && f.percent < 70) || days[date]?.scaleWeight == null) continue
@@ -119,7 +144,7 @@ export function parseHealthCsv(text: string): HealthInput {
     const kg = iWeight >= 0 ? num(c[iWeight]) : null
     const fat = iFat >= 0 ? num(c[iFat]) : null
     if (steps != null) out.steps.push({ date, count: steps })
-    if (kg != null) out.weights.push({ time, kg })
+    if (kg != null) out.weights.push({ time, kg, ...(time !== raw ? { untimed: true } : {}) })
     if (fat != null) out.bodyFat.push({ time, percent: fat })
   }
   return out

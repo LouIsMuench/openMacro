@@ -1143,3 +1143,31 @@ test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch ba
   await tab(page, 'Dashboard')
   await expect(page.getByRole('button', { name: /^Scale Weight Last 7 entries/ })).toContainText('79.5 kg')
 })
+
+test('several weigh-ins a day: both kept with their time, the chosen one counts', async ({ page }) => {
+  await seed(page)
+  const day = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10) // before the seed: no own weight
+  const csv = ['time,weight', `${day}T07:10:00,80.0`, `${day}T21:30:00,81.0`].join('\n')
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Health Connect/ }).click()
+  await page.locator('input[type=file][accept=".csv,text/csv"]').setInputFiles({ name: 'scale.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await expect(page.getByText(/^Imported 1 weigh-in/)).toBeVisible()
+
+  const showDay = async () => {
+    await back(page)
+    await tab(page, 'Dashboard')
+    await page.getByRole('button', { name: /^Scale Weight Last 7 entries/ }).click()
+    await page.getByRole('button', { name: /^Show more/ }).click()
+    return page.getByTestId('weigh-in-readings').locator('xpath=..')
+  }
+  let row = await showDay()
+  await expect(row).toContainText('07:10 80.0 ↓ · 21:30 81.0 ↓')
+  await expect(row).toContainText(/^80\.0 kg/)
+
+  await back(page)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Health Connect/ }).click()
+  await page.getByLabel('Several weigh-ins a day').selectOption('last')
+  row = await showDay()
+  await expect(row).toContainText(/^81\.0 kg/)
+})

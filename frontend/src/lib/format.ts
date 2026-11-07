@@ -137,3 +137,8 @@ export function formatDayLabel(d: ISODate, today: ISODate): string {
   if (diff === 1) return t('Tomorrow')
   return formatDate(d, 'weekday')
 }
+
+/** A day's weigh-ins as "07:12 82.1 · 21:40 83.0" in the chosen unit (imported ones marked "↓"). */
+export function readingsText(readings: { at: string | null; kg: number; src?: string }[]): string {
+  return readings.map((r) => `${r.at ? `${r.at} ` : ''}${fmtW(r.kg)}${r.src ? ' ↓' : ''}`).join(' · ')
+}

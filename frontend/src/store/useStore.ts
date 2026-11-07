@@ -1,3 +1,4 @@
+import { applyDailyWeight } from '../lib/weighIns'
 import { create } from 'zustand'
 import { persist, type StateStorage } from 'zustand/middleware'
 import {
@@ -220,7 +221,9 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         updateSettings: (patch) =>
           set((s) => {
             const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
-            return { settings: { ...s.settings, ...patch }, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
+            // Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
+            const days = patch.weightDaily && patch.weightDaily !== s.settings.weightDaily ? applyDailyWeight(s.days, patch.weightDaily) : s.days
+            return { settings: { ...s.settings, ...patch }, days, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
           }),
 
         exportBackup: () => toPortable(selectData(get())),

@@ -26,8 +26,19 @@ export interface DayLog {
    * (or imported from TrackerApp); a manual edit removes the marker, so imports never overwrite your own values.
    */
   sources?: Partial<Record<HealthField, ImportSource>>
+  /** Single weigh-ins of the day with their time (lib/weighIns); `scaleWeight` is the day value picked from them. */
+  weighIns?: WeighIn[]
   /** Strength training that day, imported from OpenGym (all sessions of the day added up). */
   workoutSummary?: WorkoutSummary
+}
+
+/** One weigh-in of a day (lib/weighIns). */
+export interface WeighIn {
+  /** Local time of day 'HH:MM', null when unknown. */
+  at: string | null
+  kg: number
+  /** Where it came from; absent = entered by hand. */
+  src?: ImportSource
 }
 
 /** Where an imported day value came from (see DayLog.sources). */

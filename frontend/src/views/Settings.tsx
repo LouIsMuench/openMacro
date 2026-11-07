@@ -1,3 +1,4 @@
+import { DAILY_WEIGHTS, type DailyWeight } from '../lib/weighIns'
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { IconUpload } from '../components/icons'
 import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
@@ -274,6 +275,28 @@ function AutoBackupSettings() {
  * Health Connect (Android app): read steps, weight and body fat. In the browser: CSV import as fallback.
  * Nothing is written to Health Connect, and your own values are never overwritten.
  */
+/** Which weigh-in counts for a day when there are several (smart scale, Health Connect, openGym). */
+export function DailyWeightSetting() {
+  const mode = useStore((s) => s.settings.weightDaily) ?? 'first'
+  const labels: Record<DailyWeight, TKey> = { first: 'First of the day', avg: 'Average of the day', last: 'Last of the day' }
+  return (
+    <Section title={t('Several weigh-ins a day')} subtitle={t('Which one counts for trend and expenditure. A weight you enter yourself always counts first.')}>
+      <select
+        className="field"
+        aria-label={t('Several weigh-ins a day')}
+        value={mode}
+        onChange={(e) => useStore.getState().updateSettings({ weightDaily: e.target.value === 'first' ? undefined : (e.target.value as DailyWeight) })}
+      >
+        {DAILY_WEIGHTS.map((m) => (
+          <option key={m} value={m}>
+            {t(labels[m])}
+          </option>
+        ))}
+      </select>
+    </Section>
+  )
+}
+
 /** Connections made before workouts were imported lack that permission: offer it once. */
 function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
   const [allowed, setAllowed] = useState<boolean | null>(null)

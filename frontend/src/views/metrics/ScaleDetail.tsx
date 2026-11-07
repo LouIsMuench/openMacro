@@ -4,7 +4,7 @@ import { DetailChart } from '../../components/charts'
 import { IconPencil, IconPlus } from '../../components/icons'
 import { MonthList } from '../../components/MonthList'
 import { aggregateMean, interpolateGaps } from '../../lib/analytics'
-import { fmt1, formatDate, kg1, signed, fmtW, toW, wu } from '../../lib/format'
+import { fmt1, formatDate, kg1, signed, fmtW, toW, wu, readingsText } from '../../lib/format'
 import { rangeSummary } from '../../lib/insights'
 import { useSeries } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
@@ -85,6 +85,11 @@ export function ScaleDetail() {
                   {fmtW(d.scaleWeight)} {wu()}
                   {d.fatPercent != null && <span className="ml-2 text-muted">{fmt1(d.fatPercent)} %</span>}
                 </div>
+                {d.weighIns && d.weighIns.length > 1 && (
+                  <div className="text-xs text-muted tabular-nums" data-testid="weigh-in-readings">
+                    {readingsText(d.weighIns)}
+                  </div>
+                )}
                 <div className="flex items-center gap-2 text-sm text-muted">
                   {formatDate(d.date, 'weekday')}
                   {d.sources?.scaleWeight === 'health' && <SourceBadge health />}

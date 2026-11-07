@@ -1,3 +1,4 @@
+import { readingsOf, replaceSourceReadings } from './weighIns'
 import { emptyDay, type AppData } from './appState'
 import type { OpenGymParsedData, OpenGymWorkout } from './opengym'
 import type { DayLog, ISODate, WorkoutSummary } from './types'
@@ -5,9 +6,9 @@ import type { DayLog, ISODate, WorkoutSummary } from './types'
 /**
  * Adds an OpenGym export to the app data without touching anything you entered yourself.
  *
- * - Weigh-ins: a day with a weight you typed (no import marker in `sources`) keeps it. An empty day or a
- *   weight that came from an import (Health Connect, an earlier OpenGym import) gets the OpenGym value,
- *   marked `sources.scaleWeight = 'opengym'`. Editing it by hand later removes the marker.
+ * - Weigh-ins: each day value becomes that day's openGym reading (lib/weighIns). A day with a weight you typed
+ *   keeps it as its value (the openGym reading is kept beside it); otherwise the day value is picked from all
+ *   imported readings (first of the day by default), marked with its source. Editing it by hand makes it yours.
  * - Workouts: all sessions of a day are added up into `days[date].workoutSummary` (replacing the summary of
  *   an earlier OpenGym import, so importing the same file twice changes nothing).
  * - Targets, food logs, goals and settings are never changed. An earlier first weigh-in moves the start date.
@@ -52,20 +53,25 @@ export function mergeOpenGymDataset(data: AppData, og: OpenGymParsedData, now = 
   const days: Record<ISODate, DayLog> = { ...data.days }
   const summary: OpenGymMergeSummary = { weightsAdded: 0, weightsSkipped: 0, weightsUnchanged: 0, workoutsAdded: 0, workoutDays: 0 }
   let startDate = data.startDate
+  let touched = 0
+  const mode = data.settings?.weightDaily
 
+  // Each openGym day value becomes that day's openGym reading (replacing an earlier one). Your own readings
+  // keep deciding the day value; other imports (Health Connect) stay beside it (lib/weighIns).
   for (const w of og.weights) {
     const day = days[w.date] ?? emptyDay(w.date)
-    const manual = day.scaleWeight != null && day.sources?.scaleWeight == null
-    if (manual) {
-      summary.weightsSkipped++
-      continue
-    }
-    if (day.scaleWeight === w.kg && day.sources?.scaleWeight === 'opengym') {
-      summary.weightsUnchanged++
-      continue
-    }
-    days[w.date] = { ...day, scaleWeight: w.kg, sources: { ...day.sources, scaleWeight: 'opengym' } }
-    summary.weightsAdded++
+    const own = readingsOf(day).some((r) => !r.src)
+    const next = replaceSourceReadings(day, 'opengym', [{ at: null, kg: w.kg }], mode)
+    const same =
+      next.scaleWeight === day.scaleWeight &&
+      JSON.stringify(readingsOf(next)) === JSON.stringify(readingsOf(day)) &&
+      next.sources?.scaleWeight === day.sources?.scaleWeight
+    if (own) summary.weightsSkipped++
+    else if (same) summary.weightsUnchanged++
+    else summary.weightsAdded++
+    if (same) continue
+    days[w.date] = next
+    touched++
     if (!startDate || w.date < startDate) startDate = w.date
   }
 
@@ -80,6 +86,6 @@ export function mergeOpenGymDataset(data: AppData, og: OpenGymParsedData, now = 
     summary.workoutDays++
   }
 
-  const changed = summary.weightsAdded + summary.workoutDays > 0
+  const changed = touched + summary.workoutDays > 0
   return { data: changed ? { ...data, days, startDate, updatedAt: now } : data, summary, changed }
 }

@@ -43,7 +43,7 @@ describe('mergeOpenGymDataset: weigh-ins', () => {
     expect(data).toEqual(before) // input not mutated
   })
 
-  it('replaces values that came from an import (Health Connect, earlier OpenGym import)', () => {
+  it('keeps other imports as readings and replaces its own earlier import', () => {
     let data = base()
     data = mergeHealthData(data, { weights: [{ time: '2026-11-04T07:00:00', kg: 81.2 }] }).data
     data = mergeOpenGymDataset(data, og({ weights: [{ date: '2026-11-05', kg: 81 }] })).data
@@ -56,7 +56,12 @@ describe('mergeOpenGymDataset: weigh-ins', () => {
         ],
       }),
     )
-    expect(out.days['2026-11-04']).toMatchObject({ scaleWeight: 81.4, sources: { scaleWeight: 'opengym' } })
+    // Both imports are kept as readings of the day; the day value is the first of the day (Health Connect, 07:00).
+    expect(out.days['2026-11-04']).toMatchObject({ scaleWeight: 81.2, sources: { scaleWeight: 'health' } })
+    expect(out.days['2026-11-04'].weighIns?.map((r) => [r.src, r.kg])).toEqual([
+      ['health', 81.2],
+      ['opengym', 81.4],
+    ])
     expect(out.days['2026-11-05'].scaleWeight).toBe(80.9)
     expect(summary.weightsAdded).toBe(2)
   })

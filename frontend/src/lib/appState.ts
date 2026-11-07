@@ -1,3 +1,4 @@
+import { setOwnWeight, type DailyWeight } from './weighIns'
 import { hasValidCalories } from './cleaning'
 import { computeCoachedTargets, initialExpenditure, type ActivityLevel, type MacroTargets, type Sex } from './coachedProgram'
 import { dateRange } from './dates'
@@ -52,6 +53,8 @@ export interface Settings {
   showAllHours?: boolean
   /** Energy unit for display and input (data stays in kcal). */
   energyUnit?: 'kcal' | 'kJ'
+  /** Day value from several weigh-ins: first of the day (default), average or last (lib/weighIns). */
+  weightDaily?: DailyWeight
   /** Body weight in lb and height in feet + inches instead of kg / cm (data stays metric). */
   unitSystem?: UnitSystem
   /** Optional water tracking and its daily goal (ml). */
@@ -262,11 +265,19 @@ export function initFromDataset(base: AppData, ds: ImportedDataset, source: Data
 // ---------------------------------------------------------------- mutations
 
 export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayLog, 'date'>>, now = Date.now()): AppData {
-  const day: DayLog = { ...(data.days[date] ?? emptyDay(date)), ...patch, date }
+  const prev = data.days[date] ?? emptyDay(date)
+  let day: DayLog = { ...prev, ...patch, date }
+  // A day with several weigh-ins: a typed weight becomes your own reading (lib/weighIns), which also sets the
+  // weight's import marker; the readings from imports stay for reference.
+  const readingsDay = 'scaleWeight' in patch && !('weighIns' in patch) && !!prev.weighIns?.length
+  if (readingsDay) {
+    const { scaleWeight, ...rest } = patch
+    day = setOwnWeight({ ...prev, ...rest, date }, scaleWeight ?? null, data.settings?.weightDaily)
+  }
   // A manual change of a health-imported value makes it yours (later imports leave it alone).
   if (day.sources && !('sources' in patch)) {
     const sources = { ...day.sources }
-    for (const k of ['scaleWeight', 'fatPercent', 'steps'] as const) if (k in patch) delete sources[k]
+    for (const k of ['scaleWeight', 'fatPercent', 'steps'] as const) if (k in patch && !(k === 'scaleWeight' && readingsDay)) delete sources[k]
     if (Object.keys(sources).length) day.sources = sources
     else delete day.sources
   }

@@ -96,7 +96,7 @@ describe('health CSV import', () => {
         { date: '2026-11-02', count: 8000 },
         { date: '2026-11-03', count: 6500 },
       ],
-      weights: [{ time: '2026-11-02T12:00:00', kg: 79.8 }],
+      weights: [{ time: '2026-11-02T12:00:00', kg: 79.8, untimed: true }],
       bodyFat: [{ time: '2026-11-02T12:00:00', percent: 18.2 }],
     })
     expect(() => parseHealthCsv('steps,weight\n1,2')).toThrow(/date column/)

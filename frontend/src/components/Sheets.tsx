@@ -4,7 +4,7 @@ import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, porti
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
-import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu } from '../lib/format'
+import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
 import { previewTrend } from '../lib/preview'
 import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
@@ -237,6 +237,11 @@ export function WeightSheet() {
                   })
                 : ''}
           </p>
+          {day?.weighIns && day.weighIns.length > 1 && (
+            <p className="mt-1 text-center text-xs text-muted tabular-nums" data-testid="weight-readings">
+              {t('Readings: {list}', { list: readingsText(day.weighIns) })}
+            </p>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block rounded-2xl bg-surface-2 p-4">

@@ -1133,4 +1133,13 @@ export const de = {
   'Workouts are imported from now on.': 'Trainings werden ab jetzt importiert.',
   'Health Connect did not allow reading workouts.': 'Health Connect hat das Lesen von Trainings nicht erlaubt.',
   'Import workouts too': 'Trainings auch importieren',
+  // Several weigh-ins a day
+  'Steps, weight, body fat, workouts': 'Schritte, Gewicht, Körperfett, Trainings',
+  'Several weigh-ins a day': 'Mehrere Wiegungen am Tag',
+  'Which one counts for trend and expenditure. A weight you enter yourself always counts first.':
+    'Welche für Trend und Verbrauch zählt. Ein selbst eingetragenes Gewicht zählt immer zuerst.',
+  'First of the day': 'Erste des Tages',
+  'Average of the day': 'Durchschnitt des Tages',
+  'Last of the day': 'Letzte des Tages',
+  'Readings: {list}': 'Messungen: {list}',
 } as const satisfies Record<string, string>
