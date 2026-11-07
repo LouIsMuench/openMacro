@@ -19,6 +19,8 @@ import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type Completio
 import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
 import { mergeFoods } from '../lib/foodEdits'
 import { mergeDataset } from '../lib/importMerge'
+import type { OpenGymParsedData } from '../lib/opengym'
+import { mergeOpenGymDataset } from '../lib/opengymMerge'
 import { mergeStates } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
@@ -87,6 +89,8 @@ export interface StoreActions {
   /** Backup JSON for download (device-local sync settings stripped). */
   exportBackup(): AppData
   restoreBackup(payload: unknown): void
+  /** Adds OpenGym weigh-ins (never over your own) and workout summaries (lib/opengymMerge). */
+  mergeOpenGym(data: OpenGymParsedData): void
   /** Adds a backup to the current data (keeps everything from both; same record → the newer state). */
   mergeBackup(payload: unknown): void
   /** Applies server state verbatim (keeps its `updatedAt`, so it is not echoed back). */
@@ -220,6 +224,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           }),
 
         exportBackup: () => toPortable(selectData(get())),
+
+        mergeOpenGym: (og) => {
+          set((s) => mergeOpenGymDataset(selectData(s), og).data)
+          writeNow()
+        },
 
         restoreBackup: (payload) => {
           set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))

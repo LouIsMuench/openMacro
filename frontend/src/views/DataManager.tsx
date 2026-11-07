@@ -48,7 +48,7 @@ export function WeighInsManager() {
             key={r.date}
             onClick={() => set({ editWeighIn: r.date })}
             title={`${fmt1(r.kg)} kg`}
-            sub={`${formatDate(r.date, 'weekdayYear')}${days[r.date]?.sources?.scaleWeight === 'health' ? ` · ${t('imported')}` : ''}`}
+            sub={`${formatDate(r.date, 'weekdayYear')}${days[r.date]?.sources?.scaleWeight != null ? ` · ${t('imported')}` : ''}`}
             right={r.fatPercent != null ? <span className="text-sm text-muted tabular-nums">{fmt1(r.fatPercent)} % BF</span> : undefined}
           />
         )}

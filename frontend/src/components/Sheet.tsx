@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { lockAxis } from '../lib/gestures'
 import { project, rubberband, SPRINGS, VelocityTracker } from '../lib/physics'
 import { t } from '../i18n'
@@ -34,6 +34,7 @@ export function Sheet({
   right?: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  const titleId = useId()
   const content = useRef<HTMLDivElement>(null)
   // Stays mounted after `open` turns false until the exit animation has finished.
   const [mounted, setMounted] = useState(open)
@@ -211,6 +212,7 @@ export function Sheet({
       className="fixed inset-0 z-40 flex items-end justify-center sm:items-center"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={titleId}
       inert={!open || undefined}
       aria-hidden={!open || undefined}
     >
@@ -233,7 +235,9 @@ export function Sheet({
             >
               <IconClose width={20} height={20} />
             </button>
-            <div className="min-w-0 flex-1 text-center text-[17px] font-semibold tracking-[-0.01em]">{title}</div>
+            <div id={titleId} className="min-w-0 flex-1 text-center text-[17px] font-semibold tracking-[-0.01em]">
+              {title}
+            </div>
             <div className="min-w-[36px]">{right}</div>
           </div>
         </div>

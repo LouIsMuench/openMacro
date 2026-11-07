@@ -7,13 +7,34 @@ import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
-import { Algorithm, Backup, DeviceSettings, ErrorLogSettings, HealthSettings, TrackerAppImport, ReminderSettingsPage, SyncSettings } from './Settings'
+import {
+  Algorithm,
+  Backup,
+  DeviceSettings,
+  ErrorLogSettings,
+  HealthSettings,
+  TrackerAppImport,
+  OpenGymImport,
+  ReminderSettingsPage,
+  SyncSettings,
+} from './Settings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
 const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon: Icon; render(): ReactNode; data?: true }[] = [
   { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager />, data: true },
-  { page: 'import', title: 'Import Data', subtitle: 'TrackerApp, Cronometer, MyFitnessPal, Lose It', Icon: IconUpload, render: () => <TrackerAppImport /> },
+  {
+    page: 'import',
+    title: 'Import Data',
+    subtitle: 'TrackerApp, Cronometer, MyFitnessPal, Lose It, OpenGym',
+    Icon: IconUpload,
+    render: () => (
+      <>
+        <TrackerAppImport />
+        <OpenGymImport />
+      </>
+    ),
+  },
   { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
   { page: 'health', title: 'Health Connect', subtitle: 'Steps, weight, body fat', Icon: IconHeart, render: () => <HealthSettings /> },
   { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconCalendar, render: () => <ReminderSettingsPage /> },

@@ -33,6 +33,18 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   )
 }
 
+/** Entry point for the OpenGym import sheet (components/drawer/OpenGymImportSheet). */
+export function OpenGymImport() {
+  return (
+    <Section title={t('Import from OpenGym')} subtitle={t('Weigh-ins and workouts from an OpenGym backup. Weights you entered yourself are kept.')}>
+      <button className="btn hit-44 w-full" onClick={() => useUI.getState().openSheet('opengym')}>
+        <IconUpload />
+        {t('Import from OpenGym')}
+      </button>
+    </Section>
+  )
+}
+
 export function TrackerAppImport() {
   const parseTrackerApp = useStore((s) => s.parseTrackerApp)
   const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview } | null>(null)

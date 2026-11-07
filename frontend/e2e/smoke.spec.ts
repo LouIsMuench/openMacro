@@ -1038,3 +1038,60 @@ test('goal card names the goal once; body metrics header follows the selected me
   await expect(sub).not.toContainText('Last measurement') // the selected measurement's date (and weight, if any)
   await expect(sub).toContainText(/\w{3}, \w{3} \d{1,2}, \d{4}/)
 })
+
+test('OpenGym import: preview keeps your own weights, merge can be undone, back closes the sheet', async ({ page }) => {
+  await seed(page) // weights on most days; none today
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const backup = JSON.stringify({
+    app: 'openGym',
+    weights: [
+      { date: day(-1), weight: 99 }, // yesterday has your own weight → kept
+      { date: day(0), weight: 85.5 },
+    ],
+    workouts: [{ id: 'a', date: day(0), totalVolume: 5200, durationSeconds: 3600, exercisesCount: 5, muscleGroups: ['chest'] }],
+  })
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Import Data/ }).click()
+  await page.getByRole('button', { name: 'Import from OpenGym' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Import from OpenGym' })
+  await expect(sheet.getByRole('button', { name: 'Merge data' })).toBeDisabled()
+
+  // Back button closes the sheet; the More page stays.
+  await page.goBack()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Import Data' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Import from OpenGym' }).click()
+  await sheet.getByLabel('OpenGym backup file').setInputFiles({ name: 'opengym-backup.json', mimeType: 'application/json', buffer: Buffer.from('{broken') })
+  await expect(sheet.getByRole('alert')).toHaveText('This is not a valid JSON file.')
+
+  await sheet.getByLabel('OpenGym backup file').setInputFiles({ name: 'opengym-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
+  const preview = sheet.getByRole('group', { name: 'Import preview' })
+  await expect(preview).toContainText('Found 2 weigh-ins and 1 workout.')
+  await expect(preview).toContainText('1 weight you entered yourself will be kept.')
+  await expect(preview).toContainText('New or updated: 1 weigh-in, 1 workout.')
+  await sheet.getByRole('button', { name: 'Merge data' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByText('OpenGym data merged: 1 weigh-in, 1 workout')).toBeVisible()
+
+  // The weigh-in is there, yesterday's own weight untouched.
+  const weights = async () =>
+    page.evaluate(async () => {
+      const raw = await new Promise<string>((resolve) => {
+        const open = indexedDB.open('keyval-store')
+        open.onsuccess = () => {
+          const req = open.result.transaction('keyval').objectStore('keyval').get('openmacro_state_v1')
+          req.onsuccess = () => resolve(req.result as string)
+        }
+      })
+      return JSON.parse(raw).state.days as Record<string, { scaleWeight: number | null; workoutSummary?: { volumeKg: number } }>
+    })
+  await expect.poll(async () => (await weights())[day(0)]?.scaleWeight).toBe(85.5)
+  expect((await weights())[day(0)].workoutSummary?.volumeKg).toBe(5200)
+  expect((await weights())[day(-1)].scaleWeight).not.toBe(99)
+
+  // Undo restores the data from before the import.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => (await weights())[day(0)]?.scaleWeight ?? null).toBeNull()
+  expect((await weights())[day(0)]?.workoutSummary).toBeUndefined()
+})

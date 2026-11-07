@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
 import { DetailStack } from './components/DetailStack'
-import type { Detail } from './store/useUI'
+import type { Detail, SheetKind } from './store/useUI'
 import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
@@ -15,9 +15,6 @@ import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } fr
 import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
 import { Strategy } from './views/Strategy'
-import { CheckInSheet } from './views/strategy/CheckInSheet'
-import { GoalSheet } from './views/strategy/GoalSheet'
-import { ProgramSheet } from './views/strategy/ProgramSheet'
 import { setEnergyUnit } from './lib/format'
 
 // Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs) and are
@@ -32,6 +29,17 @@ const metricPages = {
   habit: () => import('./views/metrics/HabitDetail'),
 }
 const loadMetrics = () => Promise.all(Object.values(metricPages).map((load) => load()))
+const sheets = {
+  goal: () => import('./views/strategy/GoalSheet'),
+  program: () => import('./views/strategy/ProgramSheet'),
+  checkin: () => import('./views/strategy/CheckInSheet'),
+  opengym: () => import('./components/drawer/OpenGymImportSheet'),
+}
+const loadSheets = () => Promise.all(Object.values(sheets).map((load) => load()))
+const GoalSheet = lazy(() => sheets.goal().then((m) => ({ default: m.GoalSheet })))
+const ProgramSheet = lazy(() => sheets.program().then((m) => ({ default: m.ProgramSheet })))
+const CheckInSheet = lazy(() => sheets.checkin().then((m) => ({ default: m.CheckInSheet })))
+const OpenGymImportSheet = lazy(() => sheets.opengym().then((m) => ({ default: m.OpenGymImportSheet })))
 const loadBody = () => import('./views/Body')
 const loadMore = () => import('./views/More')
 const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
@@ -48,9 +56,20 @@ const More = lazy(() => loadMore().then((m) => ({ default: m.More })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
 function preloadScreens() {
-  const run = () => void Promise.all([loadDetails(), loadMetrics(), loadBody(), loadMore()]).catch(() => {})
+  const run = () => void Promise.all([loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets()]).catch(() => {})
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
+}
+
+/**
+ * Mounts a lazily loaded sheet the first time it is opened and keeps it mounted afterwards (closing
+ * animation, faster reopening). Its code is preloaded when the app is idle, so the first open rarely waits.
+ */
+function OnDemand({ kind, children }: { kind: Exclude<SheetKind, null>; children: ReactNode }) {
+  const open = useUI((s) => s.sheet === kind)
+  const [used, setUsed] = useState(open)
+  if (open && !used) setUsed(true)
+  return used ? <Suspense fallback={null}>{children}</Suspense> : null
 }
 
 /** Shown only if loading takes noticeably long (a quick load never flashes a "Loading" screen). */
@@ -174,9 +193,18 @@ export function App() {
       <DaySheet />
       <HourSheet />
       <EntrySheet />
-      <GoalSheet />
-      <ProgramSheet />
-      <CheckInSheet />
+      <OnDemand kind="goal">
+        <GoalSheet />
+      </OnDemand>
+      <OnDemand kind="program">
+        <ProgramSheet />
+      </OnDemand>
+      <OnDemand kind="checkin">
+        <CheckInSheet />
+      </OnDemand>
+      <OnDemand kind="opengym">
+        <OpenGymImportSheet />
+      </OnDemand>
       <WeighInSheet />
       <NutritionDaySheet />
       <Toast />

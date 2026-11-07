@@ -22,10 +22,25 @@ export interface DayLog {
   mfTrendWeight?: number | null
   mfExpenditure?: number | null
   /**
-   * Values imported from a health store (Health Connect / CSV). Absent = entered by hand (or imported
-   * from TrackerApp); a manual edit removes the marker, so imports never overwrite your own values.
+   * Values imported from a health store (Health Connect / CSV) or from OpenGym. Absent = entered by hand
+   * (or imported from TrackerApp); a manual edit removes the marker, so imports never overwrite your own values.
    */
-  sources?: Partial<Record<HealthField, 'health'>>
+  sources?: Partial<Record<HealthField, ImportSource>>
+  /** Strength training that day, imported from OpenGym (all sessions of the day added up). */
+  workoutSummary?: WorkoutSummary
+}
+
+/** Where an imported day value came from (see DayLog.sources). */
+export type ImportSource = 'health' | 'opengym'
+
+export interface WorkoutSummary {
+  sessions: number
+  /** Total weight × reps in kg (null when the export had no volume). */
+  volumeKg: number | null
+  durationSeconds: number | null
+  exercisesCount: number | null
+  muscleGroups: string[]
+  source: 'opengym'
 }
 
 /** Day fields a health store can fill. */

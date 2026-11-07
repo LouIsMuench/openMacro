@@ -5,6 +5,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Import from OpenGym (More → Import Data): weigh-ins and workouts from an OpenGym backup (.json), read on the device only. A preview shows what changes first; weights you entered yourself are always kept, workouts are stored per day (volume, duration, exercises, muscle groups) for later use in expenditure; Undo in the toast restores the data from before. Sheets now have an accessible name, and the goal, program and check-in sheets load on first use (startup bundle back under budget).
 - Self-hosted sync is safe by default: the server refuses `/api/state` without a `SYNC_TOKEN` (`docker compose up` stops with a hint; `ALLOW_NO_TOKEN=1` only for local tests), allows no other websites unless `CORS_ORIGIN` is set, and a damaged `state.json` is moved aside instead of blocking every upload. The app explains a server without a token. nginx sends security headers including a Content-Security-Policy.
 - Onboarding: example values look like examples ("e.g. 30", muted) and a line says what is still missing before you can start.
 - Faster with long histories: trend and expenditure are no longer recalculated when only display settings change, and quick series of changes are saved to the device together (a single change is still saved at once; pending changes are saved when the app goes to the background).

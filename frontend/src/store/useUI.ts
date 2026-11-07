@@ -20,7 +20,7 @@ export type Detail =
   | 'logging'
   | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
-export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | null
+export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'opengym' | null
 export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | null
 
 /** Copied/cut timeline entries waiting to be pasted onto an hour or a day. */

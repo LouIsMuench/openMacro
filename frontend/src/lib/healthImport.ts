@@ -53,7 +53,8 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
   const put = (date: ISODate, field: HealthField, value: number) => {
     const day: DayLog = days[date] ?? emptyDay(date)
     const current = day[field]
-    const mine = current != null && day.sources?.[field] !== 'health'
+    // Any import marker (Health Connect, OpenGym) means "imported": newer imports may refresh it.
+    const mine = current != null && day.sources?.[field] == null
     if (mine) {
       if (current !== value) changes.skippedManual++
       return false
