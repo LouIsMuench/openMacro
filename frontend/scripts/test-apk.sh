@@ -10,6 +10,10 @@
 # Needs: adb on this machine (Android platform tools) and a device in `adb devices` – a phone with USB debugging
 # (Settings → Developer options) or an emulator. Playwright runs in the frontend dev container and reaches the
 # adb server of this machine; the server is restarted to listen beyond localhost for that.
+#
+# The device's Android System WebView (or Chrome) must be version 105+ (Playwright uses element.checkVisibility).
+# MEmu ships WebView 104 (Android 9): the app runs there, the tests do not – update the WebView via the Play Store.
+# MEmu's `adb screencap` shows the WebView white; use page.screenshot() from Playwright instead.
 set -euo pipefail
 
 FRONTEND="$(cd "$(dirname "$0")/.." && pwd)"

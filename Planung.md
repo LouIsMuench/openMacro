@@ -411,9 +411,9 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
 
 ---
 
-## Phase 11 – Fixes aus dem Code-Review der gesamten Codebase (7.11.2026) – offen
+## Phase 11 – Fixes aus dem Code-Review der gesamten Codebase (7.11.2026) ✅ (Web, Android-Lauf in Actions offen)
 
-**Für eine neue Session:** Alles Nötige steht hier; nichts davon ist umgesetzt. Reihenfolge = Priorität. Jeder Punkt: eigener Commit + Push (Web). **APK nur bauen, wenn der Nutzer es ausdrücklich sagt.**
+**Stand 7.11.2026:** alle zehn Punkte umgesetzt und einzeln gepusht (Abweichungen unten bei 11.5 und 11.9). Reihenfolge = Priorität. Jeder Punkt: eigener Commit + Push (Web). **APK nur bauen, wenn der Nutzer es ausdrücklich sagt.**
 
 **Arbeitsweise / Befehle (Windows, Git Bash):**
 - Prüfen: `docker exec TrackerApp20-frontend-1 sh -c "npm run check"` (tsc + Biome + Vitest). Fallback ohne Docker: in `frontend/` `npm run check` direkt (node_modules liegen auch auf dem Host).
@@ -422,7 +422,7 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
 - Texte: Schlüssel englisch, Deutsch in `frontend/src/i18n/de.ts`; `i18n.test` muss grün bleiben. Keine Schatten/Glow; neutral bei Überschreitung (nie rot).
 - Sync-Server-Tests: `api/server.test.js` (in `api/`: `npm test`); neue Fälle für 11.1/11.2 dort ergänzen.
 
-### 11.1 Sync-Server: sichere Standardwerte · M (Sicherheit, hoch)
+### 11.1 Sync-Server: sichere Standardwerte · M (Sicherheit, hoch) ✅
 - **Problem:** Ohne `SYNC_TOKEN` ist `/api/state` offen; `CORS_ORIGIN` ist standardmäßig `*`. Jeder im Netz (WLAN/Tailnet) kann alle Gesundheitsdaten lesen und überschreiben; mit `*` kann auch eine fremde Website im selben Netz sie per Browser abfragen. Dateien: `api/server.js` (Z. 66–67, Token-Prüfung in `handle`), `docker-compose.yml` (Z. 12–14), README-Abschnitt „Self-hosting“.
 - **Umsetzen:**
   - CORS-Standard: keine fremden Origins (nur gleiche Herkunft über nginx). `*` nur, wenn ausdrücklich gesetzt.
@@ -431,44 +431,46 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
   - App-Seite (Settings → Sync): Fehlermeldung bei 503 verständlich anzeigen („Server verlangt einen Token“).
 - **Fertig, wenn:** Tests: ohne Token → 503, mit `ALLOW_NO_TOKEN=1` → 200; CORS ohne Konfiguration setzt keinen `Access-Control-Allow-Origin` für fremde Origins; README beschreibt Token-Pflicht.
 
-### 11.2 Sync-Server: beschädigte state.json blockiert nicht mehr · S (Korrektheit)
+### 11.2 Sync-Server: beschädigte state.json blockiert nicht mehr · S (Korrektheit) ✅
 - **Problem:** `api/server.js` Z. 140 `JSON.parse(stored)` läuft vor der `force`-Prüfung. Kaputte Datei → jedes POST endet mit 500, auch `?force=1`.
 - **Umsetzen:** Parse in try/catch: bei Fehler die kaputte Datei als `state.json.corrupt-<zeit>` beiseitelegen, `current = null` behandeln (POST speichert die neuen Daten). GET bei kaputter Datei: 500 mit `{ error: 'corrupt_state' }` statt Absturz-Stack.
 - **Fertig, wenn:** Test schreibt `{kaputt` in state.json → POST 200, Datei danach gültig, `.corrupt-…` vorhanden.
 
-### 11.3 Onboarding: Platzhalter nicht wie Werte · S (UX, auf MEmu gefunden)
+### 11.3 Onboarding: Platzhalter nicht wie Werte · S (UX, auf MEmu gefunden) ✅
 - **Problem:** `frontend/src/views/Onboarding.tsx` Z. 126–132 haben `placeholder="30"/"180"/"80"`; die Utility `field` (`frontend/src/index.css` ~Z. 220) setzt keine Platzhalter-Farbe → sie sehen aus wie eingetragene Werte, „Startverbrauch –“ und grauer „Los geht’s“-Knopf ohne Erklärung.
 - **Umsetzen:** In `@utility field`: `&::placeholder { color: var(--color-muted); opacity: 0.6; }` (alle Themes). Platzhalter als Beispiel kennzeichnen („z. B. 30“ → i18n-Schlüssel `e.g. {n}`). Solange etwas fehlt: unter dem Knopf kurz sagen, was fehlt („Alter, Größe und Gewicht eintragen“).
 - **Fertig, wenn:** Browser-E2E „new user: onboarding“ prüft den Hinweis und dass der Knopf nach Eingabe aktiv wird; Screenshot-Referenzen ggf. aktualisieren.
 
-### 11.4 Abgeleitete Werte nur bei relevanten Änderungen neu berechnen · S (Performance)
+### 11.4 Abgeleitete Werte nur bei relevanten Änderungen neu berechnen · S (Performance) ✅
 - **Problem:** `frontend/src/store/selectors.ts` Z. 38: Memo-Schlüssel enthält `s.settings` komplett → Trend/Verbrauch über die ganze Historie neu bei jeder Einstellungsänderung (Dashboard-Karussellseite `dashboardPage`, `healthLastSyncAt`, `lastBackupAt`, Theme …).
 - **Umsetzen:** Schlüssel nur aus dem, was `deriveSeries`/`currentTargets` lesen: `settings.algorithm`, `goalRatePctPerWeek`, `proteinGPerKg`, `fatCalorieShare`, `program`, `dietBreak`, `manualTargets` (und was `currentTargets` in `lib/progress.ts` sonst nutzt – dort nachsehen!). Unit-Test: Änderung von `dashboardPage` liefert dasselbe Objekt, Änderung von `goalRatePctPerWeek` ein neues.
 
-### 11.5 IndexedDB-Schreiben bündeln · M (Performance)
+### 11.5 IndexedDB-Schreiben bündeln · M (Performance) ✅
 - **Problem:** `frontend/src/store/useStore.ts` (persist, Z. ~231) + `store/storage.ts`: jede Store-Änderung serialisiert den gesamten Zustand (bei echten Daten mehrere MB) und schreibt ihn, auch bei Kleinigkeiten.
 - **Umsetzen:** In `store/storage.ts` `setItem` debouncen (z. B. 300 ms, letzter Wert gewinnt) und bei `visibilitychange`→hidden / `pagehide` sofort schreiben (Datenverlust vermeiden). Bestehende Tests (`useStore.test`, `boot.test`) müssen grün bleiben; neuer Test: 10 schnelle Änderungen → 1 Schreibvorgang, Flush bei pagehide.
+- **Umgesetzt (Abweichung):** reines Debounce + Flush bei `pagehide` reicht nicht – Chromium verwirft IndexedDB-Schreibvorgänge, die erst beim Entladen starten (im Browser-E2E nachgewiesen). Daher Drosselung mit sofortigem erstem Schreiben: eine Änderung nach Ruhe wird sofort geschrieben, weitere innerhalb von 300 ms gesammelt und einmal am Ende geschrieben; Flush bei `visibilitychange`→hidden/`pagehide`. Onboarding, Import, Restore, Merge und Reset schreiben sofort (`store.flushPersist()`). Restrisiko: Tab schließt < 300 ms nach einer Änderung, die < 300 ms nach der vorigen kam.
 - **Vorsicht:** Backup-/Restore- und Sync-Pfade lesen den Store, nicht die Datenbank – trotzdem prüfen, dass `whenHydrated` und Import danach sofort persistieren (ggf. explizites `flush()` nach Import/Restore).
 
-### 11.6 Sicherheits-Header im nginx · S (Sicherheit, Absicherung)
+### 11.6 Sicherheits-Header im nginx · S (Sicherheit, Absicherung) ✅
 - **Datei:** `web/nginx.conf.template`.
 - **Umsetzen:** `add_header X-Content-Type-Options nosniff always;`, `Referrer-Policy no-referrer`, `Permissions-Policy` (camera=(self)), und eine CSP: `default-src 'self'; img-src 'self' data: blob: https://images.openfoodfacts.org https://*.openfoodfacts.org; connect-src 'self' https://world.openfoodfacts.org; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'`. **Achtung:** nginx-`add_header` in `location`-Blöcken ersetzt die Server-Header → Header in jeden `location` mit eigenem `add_header` wiederholen (z. B. per `include`). Prüfen, ob der Service Worker/Workbox und Google-Fonts (keine – DM Sans ist lokal) funktionieren.
 - **Fertig, wenn:** `docker compose up -d --build` und im Browser keine CSP-Fehler in der Konsole beim Durchklicken (Scanner, Suche mit Open Food Facts, Import).
 
-### 11.7 Erinnerungen bei Sprachwechsel neu planen · S (Korrektheit)
+### 11.7 Erinnerungen bei Sprachwechsel neu planen · S (Korrektheit) ✅
 - **Datei:** `frontend/src/store/reminders.ts` Z. 53–64 (`installReminders` plant nur bei geändertem `targets.setOn` neu).
 - **Umsetzen:** Auch bei Änderung von `settings.language` (und `energyUnit`, falls Texte Einheiten enthalten) `applyReminders()` aufrufen. Texte kommen aus `planReminders` (lib/reminders) – prüfen, dass sie zur Laufzeit übersetzt werden.
 
-### 11.8 Veralteter Kommentar Health Connect · XS
+### 11.8 Veralteter Kommentar Health Connect · XS ✅
 - `frontend/src/store/health.ts` Z. 9: „nothing is written back“ → stimmt nicht mehr (optional Ernährung schreiben, `store/healthWrite.ts`). Kommentar korrigieren.
 
-### 11.9 Große Dateien aufteilen · M (Wartbarkeit, ohne Verhaltensänderung)
+### 11.9 Große Dateien aufteilen · M (Wartbarkeit, ohne Verhaltensänderung) ✅
 - `frontend/src/views/Strategy.tsx` (907 Z.): `GoalSheet`, `ProgramSheet`, `CheckInSheet` nach `views/strategy/*.tsx`.
 - `frontend/src/views/Metrics.tsx` (673 Z.): je Detailseite eine Datei unter `views/metrics/`, Lazy-Imports in `App.tsx` anpassen.
 - `frontend/src/views/FoodLog.tsx` (682 Z.): `NextMealCard`, `MacroSummary`, `EntryCard`, `DayPill` auslagern.
 - Reine Verschiebung; Bundle-Budget (`npm run size`) und alle Tests müssen unverändert grün sein.
+- **Befund:** Das Start-Bundle lag schon vor Phase 11 über dem Budget (161,7 kB gzip bei `fa03824`, Budget 160 kB); nach Phase 11: 162,6 kB. Tests grün. Vorschlag: die drei Strategie-Sheets (jetzt eigene Dateien) per `lazy` laden – Entscheidung beim Nutzer.
 
-### 11.10 Android-Tests: Grenze dokumentieren · XS
+### 11.10 Android-Tests: Grenze dokumentieren · XS ✅
 - Playwright 1.64 braucht im Gerät eine WebView ≥ 105 (`element.checkVisibility`). MEmu (Android 9, WebView 104) kann die Tests deshalb nicht ausführen – die App selbst läuft dort korrekt (am 7.11. geprüft). In README („Android app tests“) und `frontend/scripts/test-apk.sh` vermerken: Emulator/Handy mit aktueller „Android System WebView“ bzw. Chrome nötig; MEmu-WebView ggf. über den Play Store aktualisieren.
 - Hinweis: MEmus `adb screencap` zeigt die WebView weiß – zum Ansehen `page.screenshot()` über Playwright nutzen.
 

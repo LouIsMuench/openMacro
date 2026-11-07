@@ -143,6 +143,8 @@ docker run --rm -v "$PWD:/app" -v TrackerApp20_frontend_node_modules:/app/fronte
 cd frontend && bash scripts/test-apk.sh
 ```
 
+The device needs a current **Android System WebView** (or Chrome) – version 105 or newer, because Playwright uses `element.checkVisibility()`. Older emulators such as MEmu (Android 9, WebView 104) cannot run the tests even though the app itself works there; update the WebView through the Play Store first. On MEmu, `adb screencap` shows the WebView as a white area – use Playwright's `page.screenshot()` to see the app.
+
 ### Local dev seed from your own export
 
 Put your exports in `data_raw/` (gitignored) and run:
