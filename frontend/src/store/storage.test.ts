@@ -1,0 +1,110 @@
+import 'fake-indexeddb/auto'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { StateStorage } from 'zustand/middleware'
+import { batchedJSONStorage } from './storage'
+import { createAppStore, whenHydrated } from './useStore'
+
+function memory() {
+  const map = new Map<string, string>()
+  const setItem = vi.fn((name: string, value: string) => void map.set(name, value))
+  const storage: StateStorage = { getItem: (n) => map.get(n) ?? null, setItem, removeItem: (n) => void map.delete(n) }
+  return { map, setItem, storage }
+}
+
+/** Minimal window/document stand-ins whose events the test fires by hand. */
+function page() {
+  const win = new EventTarget()
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState })
+  return { win, doc: doc as unknown as Document & { visibilityState: DocumentVisibilityState } }
+}
+
+afterEach(() => vi.useRealTimers())
+
+describe('batchedJSONStorage', () => {
+  it('writes a single change at once, then collects a burst into one write with the last state', async () => {
+    vi.useFakeTimers()
+    const m = memory()
+    const { win, doc } = page()
+    const s = batchedJSONStorage<{ n: number }>(() => m.storage, { delayMs: 300, win, doc })
+    void s.setItem('k', { state: { n: 0 }, version: 1 })
+    expect(m.setItem).toHaveBeenCalledOnce() // after a quiet period: no delay
+
+    for (let n = 1; n <= 10; n++) void s.setItem('k', { state: { n }, version: 1 })
+    expect(m.setItem).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(299)
+    expect(m.setItem).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(m.setItem).toHaveBeenCalledTimes(2) // 10 quick changes → 1 write
+    expect(JSON.parse(m.map.get('k')!)).toEqual({ state: { n: 10 }, version: 1 })
+  })
+
+  it('writes a pending batch at once when the page is hidden or unloaded', async () => {
+    vi.useFakeTimers()
+    const m = memory()
+    const { win, doc } = page()
+    const s = batchedJSONStorage<{ n: number }>(() => m.storage, { delayMs: 300, win, doc })
+    void s.setItem('k', { state: { n: 0 } })
+    expect(m.setItem).toHaveBeenCalledTimes(1)
+
+    void s.setItem('k', { state: { n: 1 } })
+    win.dispatchEvent(new Event('pagehide'))
+    expect(m.setItem).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(10)
+    void s.setItem('k', { state: { n: 2 } })
+    doc.dispatchEvent(new Event('visibilitychange')) // still visible → nothing
+    expect(m.setItem).toHaveBeenCalledTimes(2)
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(m.setItem).toHaveBeenCalledTimes(3)
+    expect(JSON.parse(m.map.get('k')!).state.n).toBe(2)
+
+    await vi.runAllTimersAsync() // nothing left to write
+    expect(m.setItem).toHaveBeenCalledTimes(3)
+  })
+
+  it('setItem resolves once its batch is written; flush with nothing pending is a no-op', async () => {
+    const m = memory()
+    const s = batchedJSONStorage<{ n: number }>(() => m.storage, { delayMs: 5, win: new EventTarget(), doc: undefined })
+    await s.flush()
+    expect(m.setItem).not.toHaveBeenCalled()
+    await s.setItem('k', { state: { n: 3 } })
+    await s.setItem('k', { state: { n: 4 } }) // within the window → waits for the batch
+    expect(JSON.parse(m.map.get('k')!).state.n).toBe(4)
+  })
+})
+
+describe('store persistence is batched', () => {
+  it('many small changes → one write; imports and restores are written immediately', async () => {
+    const m = memory()
+    const store = createAppStore(m.storage)
+    await whenHydrated(store)
+    m.setItem.mockClear()
+
+    store.getState().completeOnboarding({
+      sex: 'male',
+      ageYears: 30,
+      heightCm: 180,
+      weightKg: 80,
+      activity: 'moderate',
+      goalRatePctPerWeek: 0,
+      date: '2026-11-04',
+    })
+    await Promise.resolve()
+    expect(m.setItem).toHaveBeenCalledOnce() // whole-data replacement: no waiting
+
+    vi.useFakeTimers()
+    for (let i = 0; i < 10; i++) store.getState().logDay('2026-11-05', { steps: 8000 + i })
+    expect(m.setItem).toHaveBeenCalledOnce() // still inside the window of the onboarding write
+    await vi.runAllTimersAsync()
+    expect(m.setItem).toHaveBeenCalledTimes(2)
+    expect(JSON.parse(m.map.get('openmacro_state_v1')!).state.days['2026-11-05'].steps).toBe(8009)
+
+    await vi.advanceTimersByTimeAsync(1000) // quiet period
+    store.getState().logDay('2026-11-06', { steps: 5000 })
+    store.getState().logDay('2026-11-07', { steps: 6000 })
+    await store.flushPersist()
+    expect(m.setItem).toHaveBeenCalledTimes(4) // leading write + the flushed rest
+    expect(JSON.parse(m.map.get('openmacro_state_v1')!).state.days['2026-11-07'].steps).toBe(6000)
+  })
+})

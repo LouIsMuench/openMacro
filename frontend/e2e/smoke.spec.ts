@@ -32,6 +32,9 @@ test('new user: onboarding and every tab', async ({ page }) => {
   await intro.getByRole('button', { name: 'Next' }).click()
   await intro.getByRole('button', { name: 'Get started' }).click()
   await expect(intro).toHaveCount(0)
+  // Changes within 300 ms of the last write are saved together a moment later (store/storage.ts);
+  // a reload faster than any person cuts that write off.
+  await page.waitForTimeout(400)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'TODAY', exact: true })).toBeVisible()
   await expect(intro).toHaveCount(0)

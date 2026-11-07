@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import { persist, type StateStorage } from 'zustand/middleware'
 import {
   createEmptyData,
   DEVICE_LOCAL_SETTINGS,
@@ -23,7 +23,7 @@ import { mergeStates } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
-import { idbStorage, STORAGE_KEY } from './storage'
+import { batchedJSONStorage, idbStorage, STORAGE_KEY } from './storage'
 
 export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
 
@@ -137,12 +137,19 @@ export function selectData(s: StoreState): AppData {
 }
 
 export function createAppStore(storage: StateStorage = idbStorage) {
-  return create<StoreState>()(
+  // Bursts of everyday changes are written in batches; whole-data replacements (onboarding, imports, restores)
+  // are written at once so a closed tab right afterwards cannot lose them.
+  const persistStorage = batchedJSONStorage<AppData>(() => storage)
+  const writeNow = () => void persistStorage.flush().catch((e) => console.error('Saving to IndexedDB failed', e))
+  const store = create<StoreState>()(
     persist(
       (set, get) => ({
         ...createEmptyData(),
 
-        completeOnboarding: (input) => set((s) => initFromOnboarding(selectData(s), input)),
+        completeOnboarding: (input) => {
+          set((s) => initFromOnboarding(selectData(s), input))
+          writeNow()
+        },
 
         importTrackerApp: async (files) => {
           // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
@@ -160,12 +167,18 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           return ds.meta
         },
 
-        importDataset: (ds, source) => set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source))),
+        importDataset: (ds, source) => {
+          set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source)))
+          writeNow()
+        },
         parseTrackerApp: async (files) => {
           const { importTrackerAppFiles } = await import('../lib/importer')
           return importTrackerAppFiles(files)
         },
-        mergeDataset: (ds) => set((s) => mergeDataset(selectData(s), ds)),
+        mergeDataset: (ds) => {
+          set((s) => mergeDataset(selectData(s), ds))
+          writeNow()
+        },
 
         logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
 
@@ -208,16 +221,24 @@ export function createAppStore(storage: StateStorage = idbStorage) {
 
         exportBackup: () => toPortable(selectData(get())),
 
-        restoreBackup: (payload) => set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })),
-        mergeBackup: (payload) =>
+        restoreBackup: (payload) => {
+          set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))
+          writeNow()
+        },
+        mergeBackup: (payload) => {
           set((s) => {
             const incoming = fromPortable(selectData(s), migrateAppData(payload))
             return mergeStates(null, selectData(s), incoming).data
-          }),
+          })
+          writeNow()
+        },
 
         applyRemote: (payload) => set((s) => fromPortable(selectData(s), payload)),
 
-        reset: () => set((s) => ({ ...createEmptyData(), settings: { ...createEmptyData().settings, ...pickSync(s.settings) } })),
+        reset: () => {
+          set((s) => ({ ...createEmptyData(), settings: { ...createEmptyData().settings, ...pickSync(s.settings) } }))
+          writeNow()
+        },
       }),
       {
         name: STORAGE_KEY,
@@ -227,11 +248,13 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
         merge: (persisted, current) =>
           persisted ? { ...current, ...fillMissingTotals({ ...selectData(current), ...(persisted as object) } as AppData) } : current,
-        storage: createJSONStorage(() => storage),
+        storage: persistStorage,
         partialize: selectData,
       },
     ),
   )
+  /** Writes pending changes to IndexedDB now (normally batched, see batchedJSONStorage). */
+  return Object.assign(store, { flushPersist: persistStorage.flush })
 }
 
 const pickSync = ({ syncMode, serverUrl, syncToken }: Settings) => ({ syncMode, serverUrl, syncToken })
