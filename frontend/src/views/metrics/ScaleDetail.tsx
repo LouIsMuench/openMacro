@@ -4,7 +4,7 @@ import { DetailChart } from '../../components/charts'
 import { IconPencil, IconPlus } from '../../components/icons'
 import { MonthList } from '../../components/MonthList'
 import { aggregateMean, interpolateGaps } from '../../lib/analytics'
-import { fmt1, formatDate, kg1, signed } from '../../lib/format'
+import { fmt1, formatDate, kg1, signed, fmtW, toW, wu } from '../../lib/format'
 import { rangeSummary } from '../../lib/insights'
 import { useSeries } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
@@ -28,11 +28,12 @@ export function ScaleDetail() {
   const slice = s.grid.slice(c.start)
   const dates = slice.map((d) => d.date)
   const b = useBuckets(dates, c.granularity)
+  // In the chosen unit (kg or lb).
   const scale = aggregateMean(
-    slice.map((d) => d.scaleWeight),
+    slice.map((d) => toW(d.scaleWeight)),
     b,
   )
-  const sum = rangeSummary(interpolateGaps(slice.map((d) => d.scaleWeight)))
+  const sum = rangeSummary(interpolateGaps(slice.map((d) => toW(d.scaleWeight))))
   const rows = s.grid.filter((d) => d.scaleWeight != null).reverse()
   return (
     <Screen
@@ -47,7 +48,7 @@ export function ScaleDetail() {
         <Header
           label={[t('Scale weight'), '']}
           value={scale[hover] != null ? kg1(scale[hover]) : '–'}
-          unit="kg"
+          unit={wu()}
           diff=""
           sub={bucketLabel(b.dates[hover], c.granularity)}
           right={<AxisButton c={c} />}
@@ -56,7 +57,7 @@ export function ScaleDetail() {
         <Header
           label={[t('Average'), t('Difference')]}
           value={sum ? kg1(sum.average) : '–'}
-          unit="kg"
+          unit={wu()}
           diff={sum ? signed(Math.round(sum.difference * 10) / 10, kg1) : '–'}
           sub={range(dates)}
           right={<AxisButton c={c} />}
@@ -81,7 +82,7 @@ export function ScaleDetail() {
             <div key={d.date} className="flex items-center gap-3 px-4 py-3">
               <div className="flex-1">
                 <div className="text-[16px] font-medium tabular-nums">
-                  {kg1(d.scaleWeight)} kg
+                  {fmtW(d.scaleWeight)} {wu()}
                   {d.fatPercent != null && <span className="ml-2 text-muted">{fmt1(d.fatPercent)} %</span>}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted">

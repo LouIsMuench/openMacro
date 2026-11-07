@@ -3,7 +3,7 @@ import { interpolateGaps } from '../lib/analytics'
 import { dateRange } from '../lib/dates'
 import { DetailChart } from '../components/charts'
 import { IconChevron, IconPlus } from '../components/icons'
-import { fmt1, formatDate, kg1 } from '../lib/format'
+import { fmt1, formatDate, kg1, fmtW, wu } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { Screen } from './Details'
@@ -62,15 +62,15 @@ export function BodyPage() {
             <div>
               <div className="text-[13px] text-muted">{t('Fat mass')}</div>
               <div className="text-[28px] font-semibold tabular-nums">
-                {shown.fatMass != null ? kg1(shown.fatMass) : '–'}
-                <span className="text-sm font-normal"> kg</span>
+                {shown.fatMass != null ? fmtW(shown.fatMass) : '–'}
+                <span className="text-sm font-normal"> {wu()}</span>
               </div>
             </div>
             <div>
               <div className="text-[13px] text-muted">{t('Lean mass')}</div>
               <div className="text-[28px] font-semibold tabular-nums">
-                {shown.leanMass != null ? kg1(shown.leanMass) : '–'}
-                <span className="text-sm font-normal"> kg</span>
+                {shown.leanMass != null ? fmtW(shown.leanMass) : '–'}
+                <span className="text-sm font-normal"> {wu()}</span>
               </div>
             </div>
           </div>
@@ -78,7 +78,7 @@ export function BodyPage() {
             {hover != null && shown !== last ? (
               <>
                 {formatDate(shown.date, 'weekdayYear')}
-                {shown.weight != null ? ` · ${kg1(shown.weight)} kg` : ''}
+                {shown.weight != null ? ` · ${fmtW(shown.weight)} ${wu()}` : ''}
               </>
             ) : (
               t('Last measurement {date}', { date: formatDate(last.date, 'weekdayYear') })
@@ -113,11 +113,19 @@ export function BodyPage() {
           <button key={r.date} onClick={() => set({ editWeighIn: r.date })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
             <div className="min-w-0 flex-1">
               <div className="text-[16px] font-medium tabular-nums">
-                {kg1(r.pct)} %{r.weight != null ? <span className="text-sm font-normal text-muted"> · {kg1(r.weight)} kg</span> : ''}
+                {kg1(r.pct)} %
+                {r.weight != null ? (
+                  <span className="text-sm font-normal text-muted">
+                    {' '}
+                    · {fmtW(r.weight)} {wu()}
+                  </span>
+                ) : (
+                  ''
+                )}
               </div>
               <div className="text-sm text-muted">{formatDate(r.date, 'weekdayYear')}</div>
             </div>
-            {r.leanMass != null && <span className="text-sm text-muted tabular-nums">{t('{n} kg lean', { n: kg1(r.leanMass) })}</span>}
+            {r.leanMass != null && <span className="text-sm text-muted tabular-nums">{t('{n} {wu} lean', { n: fmtW(r.leanMass) })}</span>}
             <IconChevron width={16} height={16} className="text-muted" />
           </button>
         ))}

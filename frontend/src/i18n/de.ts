@@ -212,14 +212,14 @@ export const de = {
   Program: 'Programm',
   'Coached program – same targets on all 7 days. Changes apply at the next check-in.':
     'Coaching-Programm – an allen 7 Tagen dieselben Ziele. Änderungen gelten ab dem nächsten Check-in.',
-  'g/kg trend': 'g/kg Trend',
-  'Default 2.2 g/kg': 'Standard 2,2 g/kg',
+  'g/{wu} trend': 'g/{wu} Trend',
+  'Default {n} g/{wu}': 'Standard {n} g/{wu}',
   'Fat share': 'Fettanteil',
   '% of kcal': '% der kcal',
-  'At least 0.7 g/kg. Remainder → carbs.': 'Mindestens 0,7 g/kg. Rest → Kohlenhydrate.',
+  'At least {min} g/{wu}. Remainder → carbs.': 'Mindestens {min} g/{wu}. Rest → Kohlenhydrate.',
   'Continue to check-in': 'Weiter zum Check-in',
   'Check-In': 'Check-in',
-  'Based on: {tdee} {unit} expenditure · {kg} kg trend · {rate}/week': 'Grundlage: {tdee} {unit} Verbrauch · {kg} kg Trend · {rate}/Woche',
+  'Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week': 'Grundlage: {tdee} {unit} Verbrauch · {kg} {wu} Trend · {rate}/Woche',
   Current: 'Aktuell',
   New: 'Neu',
   'Check-in complete': 'Check-in abgeschlossen',
@@ -688,12 +688,12 @@ export const de = {
   Female: 'Weiblich',
   Age: 'Alter',
   'Height (cm)': 'Größe (cm)',
-  'Weight (kg)': 'Gewicht (kg)',
+  'Weight ({wu})': 'Gewicht ({wu})',
   Activity: 'Aktivität',
   "Let's go": 'Los geht’s',
   'e.g. {n}': 'z. B. {n}',
   'Enter age, height and weight to start.': 'Alter, Größe und Gewicht eintragen, um zu starten.',
-  'Check the values: age 14–100, height 120–230 cm, weight 30–300 kg.': 'Werte prüfen: Alter 14–100, Größe 120–230 cm, Gewicht 30–300 kg.',
+  'Check the values: age 14–100, height {height}, weight {weight}.': 'Werte prüfen: Alter 14–100, Größe {height}, Gewicht {weight}.',
   'Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.':
     'Wähle deinen Export (.xlsx und/oder .csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Choose files': 'Dateien wählen',
@@ -711,7 +711,7 @@ export const de = {
   'since {date} {change} percentage points': 'seit {date} {change} Prozentpunkte',
   'Each point is one measurement (spacing is not to time scale). Scale readings fluctuate a lot – watch the trend.':
     'Jeder Punkt ist eine Messung (Abstände nicht zeitgetreu). Waagenwerte schwanken stark – achte auf den Trend.',
-  '{n} kg lean': '{n} kg fettfrei',
+  '{n} {wu} lean': '{n} {wu} fettfrei',
 
   // ---- body
   'Body fat': 'Körperfett',
@@ -777,9 +777,9 @@ export const de = {
   '{n}-day': '{n} Tage',
   'Holding protects the estimate from insufficient data. An update needs at least {needN} days with nutrition data in the last {window} days (currently {n}) and {needW} weigh-in (currently {w}), plus {needL} logged days within {long} days (currently {l}).':
     'Halten schützt die Schätzung vor zu wenigen Daten. Ein Update braucht mindestens {needN} Tage mit Ernährungsdaten in den letzten {window} Tagen (aktuell {n}) und {needW} Wiegung (aktuell {w}) sowie {needL} geloggte Tage innerhalb von {long} Tagen (aktuell {l}).',
-  'Goal {n} kg': 'Ziel {n} kg',
-  'When your trend weight reaches {goal} kg at your planned rate of {rate} kg per week.':
-    'Wann dein Trendgewicht {goal} kg erreicht, bei deinem geplanten Tempo von {rate} kg pro Woche.',
+  'Goal {n} {wu}': 'Ziel {n} {wu}',
+  'When your trend weight reaches {goal} {wu} at your planned rate of {rate} {wu} per week.':
+    'Wann dein Trendgewicht {goal} {wu} erreicht, bei deinem geplanten Tempo von {rate} {wu} pro Woche.',
 
   // ---- details
   Range: 'Zeitraum',
@@ -808,7 +808,7 @@ export const de = {
   'Weight Change': 'Gewichtsänderung',
   'Current Weight': 'Aktuelles Gewicht',
   'Estimate of your true weight, smoothed for daily fluctuations.': 'Schätzung deines wahren Gewichts, geglättet um tägliche Schwankungen.',
-  'kg per week': 'kg pro Woche',
+  '{wu} per week': '{wu} pro Woche',
   'Weekly Change': 'Wöchentliche Änderung',
   'Typical weekly weight change over the last three weeks.': 'Typische wöchentliche Gewichtsänderung der letzten drei Wochen.',
   '{unit} per day': '{unit} pro Tag',
@@ -834,7 +834,7 @@ export const de = {
   'No weigh-ins yet.': 'Noch keine Wiegungen.',
   'No days in this selection.': 'Keine Tage in dieser Auswahl.',
   imported: 'importiert',
-  'There is already a weigh-in for this day ({n} kg) – it will be replaced.': 'Für diesen Tag gibt es schon eine Wiegung ({n} kg) – sie wird ersetzt.',
+  'There is already a weigh-in for this day ({n} {wu}) – it will be replaced.': 'Für diesen Tag gibt es schon eine Wiegung ({n} {wu}) – sie wird ersetzt.',
   'daily total only': 'nur Tagessumme',
   'Nutrition data deleted': 'Ernährungsdaten gelöscht',
 
@@ -941,8 +941,8 @@ export const de = {
   Divide: 'Teilen',
 
   // ---- fat share
-  'At least {n} % here: below that, the minimum of 0.7 g/kg ({g} g) applies anyway. Remainder → carbs.':
-    'Hier mindestens {n} %: darunter gilt ohnehin das Minimum von 0,7 g/kg ({g} g). Rest → Kohlenhydrate.',
+  'At least {n} % here: below that, the minimum of {min} g/{wu} ({g} g) applies anyway. Remainder → carbs.':
+    'Hier mindestens {n} %: darunter gilt ohnehin das Minimum von {min} g/{wu} ({g} g). Rest → Kohlenhydrate.',
 
   // ---- weight sheet date
   'Date: {date}': 'Datum: {date}',
@@ -1012,9 +1012,9 @@ export const de = {
   'Week 0': 'Woche 0',
   'Week {n}': 'Woche {n}',
   'This Week': 'Diese Woche',
-  '{kg} kg loss': '{kg} kg abgenommen',
-  '{kg} kg gain': '{kg} kg zugenommen',
-  '{kg} kg to go': 'noch {kg} kg',
+  '{kg} {wu} loss': '{kg} {wu} abgenommen',
+  '{kg} {wu} gain': '{kg} {wu} zugenommen',
+  '{kg} {wu} to go': 'noch {kg} {wu}',
   'Trend Weight': 'Trendgewicht',
   'Weigh-In': 'Wiegen',
   Streak: 'Serie',
@@ -1035,10 +1035,10 @@ export const de = {
     'Ballaststoffe sind der unverdauliche Teil pflanzlicher Lebensmittel. Sie verlangsamen die Verdauung, machen satt und ernähren deine Darmbakterien; die meisten essen weniger als empfohlen.',
 
   // ---- phase 10: weight sheet
-  '0.1 kg less': '0,1 kg weniger',
-  '0.1 kg more': '0,1 kg mehr',
-  'Suggestion from your last value ({day}, {kg} kg) – − / + start there': 'Vorschlag aus deinem letzten Wert ({day}, {kg} kg) – − / + starten dort',
-  'Trend afterwards {kg} kg · {change} kg': 'Trend danach {kg} kg · {change} kg',
+  '0.1 {wu} less': '0,1 {wu} weniger',
+  '0.1 {wu} more': '0,1 {wu} mehr',
+  'Suggestion from your last value ({day}, {kg} {wu}) – − / + start there': 'Vorschlag aus deinem letzten Wert ({day}, {kg} {wu}) – − / + starten dort',
+  'Trend afterwards {kg} {wu} · {change} {wu}': 'Trend danach {kg} {wu} · {change} {wu}',
 
   // ---- phase 10: food page
   'Your day afterwards': 'Dein Tag danach',
@@ -1052,7 +1052,7 @@ export const de = {
   '{n} g over': '{n} g darüber',
   'Up next': 'Als Nächstes',
   'Not weighed in today': 'Heute noch nicht gewogen',
-  'Last {kg} kg · {day}': 'Zuletzt {kg} kg · {day}',
+  'Last {kg} {wu} · {day}': 'Zuletzt {kg} {wu} · {day}',
   'Log weight': 'Eintragen',
   'As usual at {time}': 'Wie üblich um {time}',
   'Log {name} at {time}': '{name} um {time} eintragen',
@@ -1081,7 +1081,7 @@ export const de = {
   // ---- wording fixes
   'Started today': 'Heute gestartet',
   'Since {n} day': 'Seit {n} Tag',
-  '{done} / {total} kg → {goal} kg': '{done} / {total} kg → {goal} kg',
+  '{done} / {total} {wu} → {goal} {wu}': '{done} / {total} {wu} → {goal} {wu}',
   '≈ {date}': '≈ {date}',
   '{n} week at this rate': '{n} Woche bei diesem Tempo',
   'Last backup today': 'Letztes Backup heute',
@@ -1119,4 +1119,11 @@ export const de = {
   '{n} entry without a valid date or value is left out.': '{n} Eintrag ohne gültiges Datum oder gültigen Wert wird ausgelassen.',
   '{n} entries without a valid date or value are left out.': '{n} Einträge ohne gültiges Datum oder gültigen Wert werden ausgelassen.',
   'OpenGym data merged: {weights}, {workouts}': 'OpenGym-Daten übernommen: {weights}, {workouts}',
+  // Imperial units
+  Units: 'Maßeinheiten',
+  'Metric (kg, cm)': 'Metrisch (kg, cm)',
+  'Imperial (lb, ft)': 'Imperial (lb, ft)',
+  'Height (ft, in)': 'Größe (ft, in)',
+  'Height: feet': 'Größe: Fuß',
+  'Height: inches': 'Größe: Zoll',
 } as const satisfies Record<string, string>

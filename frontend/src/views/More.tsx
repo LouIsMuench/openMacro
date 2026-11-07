@@ -135,6 +135,7 @@ export function More() {
             <ThemeRow />
             <WaterSettingsRow />
             <EnergyUnitRow />
+            <UnitSystemRow />
             {I18N_READY && <LanguageRow />}
           </>
         )}
@@ -225,6 +226,25 @@ function WaterSettingsRow() {
         className="h-5 w-5 accent-[var(--color-kcal)]"
         onChange={(e) => updateSettings({ waterEnabled: e.target.checked })}
       />
+    </section>
+  )
+}
+
+/** Body weight in kg or lb, height in cm or feet + inches (all data stays metric). */
+function UnitSystemRow() {
+  const system = useStore((s) => s.settings.unitSystem) ?? 'metric'
+  return (
+    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+      <span className="text-base">{t('Units')}</span>
+      <select
+        className="field !w-auto !py-1.5"
+        aria-label={t('Units')}
+        value={system}
+        onChange={(e) => useStore.getState().updateSettings({ unitSystem: e.target.value === 'imperial' ? 'imperial' : undefined })}
+      >
+        <option value="metric">{t('Metric (kg, cm)')}</option>
+        <option value="imperial">{t('Imperial (lb, ft)')}</option>
+      </select>
     </section>
   )
 }

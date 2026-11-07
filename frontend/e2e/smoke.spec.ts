@@ -1107,3 +1107,39 @@ test('OpenGym import: preview keeps your own weights, merge can be undone, back 
   await expect.poll(async () => (await weights())[day(0)]?.scaleWeight ?? null).toBeNull()
   expect((await weights())[day(0)]?.workoutSummary).toBeUndefined()
 })
+
+test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch back to metric in More', async ({ page }) => {
+  await page.goto('./')
+  await page.getByRole('radio', { name: 'Imperial (lb, ft)' }).click()
+  await page.getByLabel('Age', { exact: true }).fill('30')
+  await page.getByLabel('Height: feet').fill('5')
+  await page.getByLabel('Height: inches').fill('11')
+  await page.getByLabel('Weight (lb)').fill('176')
+  // Same person as 180 cm / 80 kg: the start values must match the metric onboarding closely.
+  await expect(page.getByText(/^[\d,]+ kcal$/)).toBeVisible()
+  await page.getByRole('button', { name: /Let's go/ }).click()
+  const intro = page.getByRole('dialog', { name: 'Welcome to openMacro' })
+  for (let i = 0; i < 3; i++) await intro.getByRole('button', { name: 'Next' }).click()
+  await intro.getByRole('button', { name: 'Get started' }).click()
+
+  await tab(page, 'Dashboard')
+  await expect(page.getByRole('button', { name: /Weight Trend/ })).toContainText('176 lb')
+
+  // The weight sheet works in lb and stores kg.
+  // The weight sheet works in lb (today's onboarding weight is filled in) and stores kg.
+  await page.getByRole('button', { name: /^Scale Weight Last 7 entries/ }).click()
+  await page.getByRole('button', { name: 'Add weigh-in' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Weight' })
+  await expect(sheet.getByText('lb', { exact: true })).toBeVisible()
+  await expect(sheet.getByLabel('Scale weight')).toHaveValue('176.0')
+  await sheet.getByLabel('Scale weight').fill('175.2')
+  await sheet.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('175.2 lb').first()).toBeVisible()
+  await back(page)
+  await expect(page.getByRole('button', { name: /^Scale Weight Last 7 entries/ })).toContainText('175.2 lb')
+
+  await tab(page, 'More')
+  await page.getByLabel('Units').selectOption('metric')
+  await tab(page, 'Dashboard')
+  await expect(page.getByRole('button', { name: /^Scale Weight Last 7 entries/ })).toContainText('79.5 kg')
+})

@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet'
 import { describeCheckIn, explainCheckIn } from '../../lib/coaching'
 import { computeCoachedTargets } from '../../lib/coachedProgram'
 import { todayISO } from '../../lib/dates'
-import { eu, fmt1, fmtE, roundE } from '../../lib/format'
+import { eu, fmtE, roundE, fmtW1 } from '../../lib/format'
 import { change } from '../../lib/goalPlan'
 import { useBasis } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
@@ -97,9 +97,9 @@ export function CheckInSheet() {
                 </p>
               )}
               <p className="mt-2 text-xs text-muted">
-                {t('Based on: {tdee} {unit} expenditure · {kg} kg trend · {rate}/week', {
+                {t('Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week', {
                   tdee: fmtE(basis.tdee),
-                  kg: fmt1(basis.trendWeight),
+                  kg: fmtW1(basis.trendWeight),
                   rate: pct(settings.goalRatePctPerWeek),
                 })}
               </p>

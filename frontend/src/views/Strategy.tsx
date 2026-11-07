@@ -4,7 +4,7 @@ import { IconCalendar, IconCheck, IconPencil, IconPlus, IconTarget } from '../co
 import { goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
-import { eu, fmt1, fmtE, formatDate } from '../lib/format'
+import { eu, fmtE, formatDate, fmtW1, toW, wu } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
@@ -126,15 +126,15 @@ export function Strategy() {
             <div className="grid grid-cols-3 gap-2 tabular-nums">
               <div>
                 <div className="text-2xl font-semibold">
-                  {current.goalWeight != null ? fmt1(current.goalWeight) : '–'}
-                  <span className="text-sm font-normal"> kg</span>
+                  {current.goalWeight != null ? fmtW1(current.goalWeight) : '–'}
+                  <span className="text-sm font-normal"> {wu()}</span>
                 </div>
                 <div className="text-xs text-muted">{t('Goal weight')}</div>
               </div>
               <div>
                 <div className="text-2xl font-semibold">
-                  {kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${kgWeek.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}
-                  <span className="text-sm font-normal"> kg</span>
+                  {kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${toW(kgWeek)!.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}
+                  <span className="text-sm font-normal"> {wu()}</span>
                 </div>
                 <div className="text-xs text-muted">{t('Rate / week')}</div>
               </div>
@@ -195,7 +195,7 @@ export function Strategy() {
                         </span>
                       </div>
                       <div className="text-xs text-muted">
-                        {describeCheckIn(e)} · {t('{n} {unit} expenditure', { n: fmtE(c.basis.tdee) })} · {fmt1(c.basis.trendWeight)} kg
+                        {describeCheckIn(e)} · {t('{n} {unit} expenditure', { n: fmtE(c.basis.tdee) })} · {fmtW1(c.basis.trendWeight)} {wu()}
                       </div>
                     </div>
                   )
@@ -215,7 +215,8 @@ export function Strategy() {
                       {formatDate(g.start, 'medium')} – {g.end ? formatDate(g.end, 'medium') : t('Now')}
                     </div>
                     <div className="text-lg font-semibold tabular-nums">
-                      {fmt1(g.startWeight)} kg{g.endWeight != null ? ` → ${fmt1(g.endWeight)} kg` : ''}
+                      {fmtW1(g.startWeight)} {wu()}
+                      {g.endWeight != null ? ` → ${fmtW1(g.endWeight)} ${wu()}` : ''}
                     </div>
                   </div>
                   <span className="flex items-center gap-1.5 text-sm">

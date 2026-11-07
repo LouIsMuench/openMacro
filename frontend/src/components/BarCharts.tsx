@@ -218,7 +218,7 @@ export function WaterfallChart({
           style={{ left: Math.min(width - 90, Math.max(90, x(sel!))), top: y(Math.max(s.from, s.to)) - 8 }}
           data-testid="waterfall-tip"
         >
-          {s.label}: {change != null ? t(loss ? '{kg} kg loss' : '{kg} kg gain', { kg: fmt1(change) }) : t('{kg} kg to go', { kg: fmt1(s.to) })}
+          {s.label}: {change != null ? t(loss ? '{kg} {wu} loss' : '{kg} {wu} gain', { kg: fmt1(change) }) : t('{kg} {wu} to go', { kg: fmt1(s.to) })}
         </div>
       )}
     </div>

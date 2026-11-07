@@ -5,7 +5,7 @@ import { MonthList } from '../components/MonthList'
 import { IconArrowDown, IconArrowRight, IconArrowUp, IconAxis, IconBack, IconBurger, IconChevron, IconScale } from '../components/icons'
 import { aggregateAny, aggregateMean, bucketDates, interpolateGaps, RANGES, rangeStart, type Buckets, type Granularity, type RangeKey } from '../lib/analytics'
 import { DEFAULT_EXPENDITURE_PARAMS } from '../lib/expenditure'
-import { eu, fmt0, fmt1, fmtE, formatDate, kg1, roundE, signed, toEnergy } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, kg1, roundE, signed, toEnergy, fmtW1, toW, wu } from '../lib/format'
 import { CHANGE_WINDOWS, changeOver, expenditureBand, holdingStatus, rangeSummary, weightInsights } from '../lib/insights'
 import type { ISODate } from '../lib/types'
 import { projectionText, useGoalProjection, useSeries } from '../store/selectors'
@@ -406,7 +406,9 @@ export function WeightDetail() {
   const c = useChartControls(s.grid.length)
   const { start, granularity: g } = c
   const [hover, setHover] = useState<number | null>(null)
-  const dailyTrend = s.trendWeight.slice(start)
+  // Charts, headers and lists in the chosen unit (kg or lb); energy balance and insights are computed in kg.
+  const trendShown = useMemo(() => s.trendWeight.map(toW), [s.trendWeight])
+  const dailyTrend = trendShown.slice(start)
   const dailyDates = s.grid.slice(start).map((d) => d.date)
   const sum = rangeSummary(dailyTrend)
   const ins = weightInsights(s.trendWeight)
@@ -416,7 +418,7 @@ export function WeightDetail() {
   const trend = aggregateMean(dailyTrend, b)
   // Mean of the actual weigh-ins per bucket; drawn as a continuous line between them (like the reference UI).
   const scale = aggregateMean(
-    s.grid.slice(start).map((d) => d.scaleWeight),
+    s.grid.slice(start).map((d) => toW(d.scaleWeight)),
     b,
   )
   const scaleLine = interpolateGaps(scale)
@@ -426,9 +428,9 @@ export function WeightDetail() {
     () =>
       goal?.goalWeight != null
         ? {
-            value: goal.goalWeight,
+            value: toW(goal.goalWeight)!,
             color: 'var(--color-carbs)',
-            label: `${t('Goal {n} kg', { n: fmt1(goal.goalWeight) })}${goal.projection.status === 'on-track' && goalText ? ` · ${goalText}` : ''}`,
+            label: `${t('Goal {n} {wu}', { n: fmtW1(goal.goalWeight) })}${goal.projection.status === 'on-track' && goalText ? ` · ${goalText}` : ''}`,
           }
         : undefined,
     [goal, goalText],
@@ -436,18 +438,18 @@ export function WeightDetail() {
 
   const rows = useMemo(
     () =>
-      s.trendWeight
+      trendShown
         .map((v, i) => {
-          const prev = s.trendWeight[i - 1]
+          const prev = trendShown[i - 1]
           const d = v != null && prev != null ? Math.round((v - prev) * 10) / 10 : 0
           return {
             date: s.grid[i].date,
-            value: v != null ? `${fmt1(v)} kg` : '–',
+            value: v != null ? `${fmt1(v)} ${wu()}` : '–',
             right: <Direction v={d} threshold={0.05} color="var(--color-trend)" />,
           }
         })
         .reverse(),
-    [s],
+    [s, trendShown],
   )
 
   return (
@@ -456,7 +458,7 @@ export function WeightDetail() {
         <Header
           label={[t('Trend'), t('Scale')]}
           value={trend[hover] != null ? kg1(trend[hover]) : '–'}
-          unit="kg"
+          unit={wu()}
           diff={scale[hover] != null ? kg1(scale[hover]) : '–'}
           sub={bucketLabel(dates[hover], g)}
           right={<AxisButton c={c} />}
@@ -465,7 +467,7 @@ export function WeightDetail() {
         <Header
           label={[t('Average'), t('Difference')]}
           value={sum ? kg1(sum.average) : '–'}
-          unit="kg"
+          unit={wu()}
           diff={sum ? signed(Math.round(sum.difference * 10) / 10, kg1) : '–'}
           right={<AxisButton c={c} />}
           sub={dailyDates.length ? `${formatDate(dailyDates[0], 'medium')} – ${formatDate(dailyDates.at(-1)!, 'medium')}` : ''}
@@ -495,16 +497,21 @@ export function WeightDetail() {
       </div>
       <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
       <div className="space-y-4">
-        <ChangesCard title={t('Weight Change')} values={s.trendWeight} color="var(--color-trend)" unit="kg" threshold={0.05} fmt={fmt1} />
+        <ChangesCard title={t('Weight Change')} values={trendShown} color="var(--color-trend)" unit={wu()} threshold={0.05} fmt={fmt1} />
         <DataSources sources={['weights']} />
         {ins && (
           <Card>
-            <Tile value={fmt1(ins.current)} unit="kg" title={t('Current Weight')} text={t('Estimate of your true weight, smoothed for daily fluctuations.')} />
             <Tile
-              value={signed(Math.round(ins.weeklyChange * 100) / 100, (n) =>
+              value={fmtW1(ins.current)}
+              unit={wu()}
+              title={t('Current Weight')}
+              text={t('Estimate of your true weight, smoothed for daily fluctuations.')}
+            />
+            <Tile
+              value={signed(Math.round(toW(ins.weeklyChange)! * 100) / 100, (n) =>
                 n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
               )}
-              unit={t('kg per week')}
+              unit={t('{wu} per week')}
               title={t('Weekly Change')}
               text={t('Typical weekly weight change over the last three weeks.')}
             />
@@ -514,15 +521,20 @@ export function WeightDetail() {
               title={deficit != null && deficit > 0 ? t('Energy Surplus') : t('Energy Deficit')}
               text={t('Estimated average daily deficit or surplus, derived from your weight change over the last three weeks.')}
             />
-            <Tile value={fmt1(ins.projection30)} unit="kg" title={t('30-Day Projection')} text={t('Your projected weight in 30 days at the current rate.')} />
+            <Tile
+              value={fmtW1(ins.projection30)}
+              unit={wu()}
+              title={t('30-Day Projection')}
+              text={t('Your projected weight in 30 days at the current rate.')}
+            />
             {goal?.projection.status === 'on-track' && (
               <Tile
                 value={formatDate(goal.projection.date, 'medium')}
                 unit=""
                 title={t('Goal Date')}
-                text={t('When your trend weight reaches {goal} kg at your planned rate of {rate} kg per week.', {
-                  goal: fmt1(goal.goalWeight!),
-                  rate: goal.projection.kgPerWeek.toLocaleString(locale(), { maximumFractionDigits: 2 }),
+                text={t('When your trend weight reaches {goal} {wu} at your planned rate of {rate} {wu} per week.', {
+                  goal: fmtW1(goal.goalWeight!),
+                  rate: toW(goal.projection.kgPerWeek)!.toLocaleString(locale(), { maximumFractionDigits: 2 }),
                 })}
               />
             )}

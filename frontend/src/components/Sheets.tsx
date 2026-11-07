@@ -4,7 +4,7 @@ import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, porti
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
 import { AmountInput } from './drawer/Plate'
-import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed } from '../lib/format'
+import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu } from '../lib/format'
 import { previewTrend } from '../lib/preview'
 import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
@@ -109,13 +109,18 @@ export function WeightSheet() {
   const days = useStore((s) => s.days)
   // The last weigh-in before this day: a suggestion (placeholder), never copied in by itself.
   const last = useMemo(() => lastWeighIn(days, date, 60), [days, date])
+  // The field holds the weight in the chosen unit (kg or lb); everything else works in kg.
   const typed = parseNum(w)
-  const kgNow = typed != null && typed > 20 ? typed : null
+  const typedKg = typed == null ? null : fromW(typed)
+  const kgNow = typedKg != null && typedKg > 20 ? typedKg : null
   const nudge = (delta: number) => {
-    const base = kgNow ?? last?.kg
+    const base = kgNow != null ? typed : toW(last?.kg)
     if (base == null) return
     setW(kg1(Math.round((base + delta) * 10) / 10))
   }
+  // What the field showed when the sheet opened: saving it unchanged keeps the stored kg exactly
+  // (a lb value rounded to one decimal would otherwise move it by a few grams).
+  const shown = useRef('')
   const startDate = useStore((s) => s.startDate)
   const initialTrendWeight = useStore((s) => s.initialTrendWeight)
   // Recomputed when the data changes too (e.g. a Health Connect sync while the sheet is open).
@@ -127,16 +132,17 @@ export function WeightSheet() {
 
   useEffect(() => {
     if (!open) return
-    setW(day?.scaleWeight != null ? String(day.scaleWeight) : '')
+    const text = day?.scaleWeight != null ? (isImperial() ? kg1(toW(day.scaleWeight)) : String(day.scaleWeight)) : ''
+    shown.current = text
+    setW(text)
     setSteps(day?.steps != null ? String(day.steps) : '')
     setFat(day?.fatPercent != null ? String(day.fatPercent) : '')
   }, [open, day?.scaleWeight, day?.steps, day?.fatPercent])
 
   const save = () => {
-    const kg = parseNum(w)
     const st = parseNum(steps)
     const f = parseNum(fat)
-    const scaleWeight = kg != null && kg > 20 ? Math.round(kg * 100) / 100 : null
+    const scaleWeight = w === shown.current && day?.scaleWeight != null ? day.scaleWeight : kgNow != null ? Math.round(kgNow * 100) / 100 : null
     logDay(date, {
       scaleWeight,
       // Body fat belongs to a weigh-in (same as the data manager).
@@ -189,7 +195,7 @@ export function WeightSheet() {
             <button
               type="button"
               className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-2xl"
-              aria-label={t('0.1 kg less')}
+              aria-label={t('0.1 {wu} less')}
               onClick={() => nudge(-0.1)}
             >
               −
@@ -200,19 +206,19 @@ export function WeightSheet() {
                 <input
                   className="w-32 bg-transparent text-center text-4xl font-semibold tabular-nums outline-none placeholder:text-muted/60"
                   inputMode="decimal"
-                  placeholder={last ? kg1(last.kg) : '–'}
+                  placeholder={last ? fmtW(last.kg) : '–'}
                   value={w}
                   onChange={(e) => setW(e.target.value)}
                   aria-label={t('Scale weight')}
                   autoFocus
                 />
-                <span className="text-lg text-muted">kg</span>
+                <span className="text-lg text-muted">{wu()}</span>
               </span>
             </label>
             <button
               type="button"
               className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-2xl"
-              aria-label={t('0.1 kg more')}
+              aria-label={t('0.1 {wu} more')}
               onClick={() => nudge(0.1)}
             >
               +
@@ -220,14 +226,14 @@ export function WeightSheet() {
           </div>
           <p className="mt-2 text-center text-xs text-muted" data-testid="weight-hint">
             {preview
-              ? t('Trend afterwards {kg} kg · {change} kg', {
-                  kg: kg1(preview.after),
-                  change: preview.change == null ? '–' : signed(Math.round(preview.change * 10) / 10, kg1),
+              ? t('Trend afterwards {kg} {wu} · {change} {wu}', {
+                  kg: fmtW(preview.after),
+                  change: preview.change == null ? '–' : signed(Math.round(toW(preview.change)! * 10) / 10, kg1),
                 })
               : last
-                ? t('Suggestion from your last value ({day}, {kg} kg) – − / + start there', {
+                ? t('Suggestion from your last value ({day}, {kg} {wu}) – − / + start there', {
                     day: formatDayLabel(last.date, today),
-                    kg: kg1(last.kg),
+                    kg: fmtW(last.kg),
                   })
                 : ''}
           </p>

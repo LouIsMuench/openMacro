@@ -7,6 +7,7 @@ import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
 import type { DietBreak, ProgramSettings } from './program'
 import type { ThemeChoice } from './theme'
+import type { UnitSystem } from './units'
 import type { ManualTargets } from './coachedProgram'
 
 /**
@@ -51,6 +52,8 @@ export interface Settings {
   showAllHours?: boolean
   /** Energy unit for display and input (data stays in kcal). */
   energyUnit?: 'kcal' | 'kJ'
+  /** Body weight in lb and height in feet + inches instead of kg / cm (data stays metric). */
+  unitSystem?: UnitSystem
   /** Optional water tracking and its daily goal (ml). */
   waterEnabled?: boolean
   waterGoalMl?: number

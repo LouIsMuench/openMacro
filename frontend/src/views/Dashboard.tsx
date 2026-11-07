@@ -8,7 +8,7 @@ import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../
 import { hasValidCalories } from '../lib/cleaning'
 import { addDays, todayISO } from '../lib/dates'
 import { sumNutrients } from '../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, formatDate } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, fmtW1, wu } from '../lib/format'
 import { countThisWeek, energyBalance, goalProgress, habitDays, weekOf } from '../lib/insights'
 import { macroProgress } from '../lib/progress'
 import { daysBetween } from '../lib/dates'
@@ -316,7 +316,7 @@ export function Dashboard() {
           <InsightCard
             title={t('Weight Trend')}
             subtitle={t('Last 7 days')}
-            value={trendNow != null ? `${fmt1(trendNow)} kg` : '–'}
+            value={trendNow != null ? `${fmtW1(trendNow)} ${wu()}` : '–'}
             onClick={() => openDetail('weight')}
           >
             <Sparkline values={last7(s.trendWeight)} color="var(--color-trend)" dots />
@@ -346,10 +346,10 @@ export function Dashboard() {
               {goal?.goalWeight != null && trendNow != null && (
                 <span className="text-[11px] tabular-nums text-muted">
                   {/* Progress only counts towards the goal (a move the other way is 0, as in the bar). */}
-                  {t('{done} / {total} kg → {goal} kg', {
-                    done: fmt1((progress ?? 0) * Math.abs(goal.startWeight - goal.goalWeight)),
-                    total: fmt1(Math.abs(goal.startWeight - goal.goalWeight)),
-                    goal: fmt1(goal.goalWeight),
+                  {t('{done} / {total} {wu} → {goal} {wu}', {
+                    done: fmtW1((progress ?? 0) * Math.abs(goal.startWeight - goal.goalWeight)),
+                    total: fmtW1(Math.abs(goal.startWeight - goal.goalWeight)),
+                    goal: fmtW1(goal.goalWeight),
                   })}
                   {goalEta && (
                     <>
@@ -436,7 +436,7 @@ export function Dashboard() {
           <InsightCard
             title={t('Scale Weight')}
             subtitle={t('Last 7 entries')}
-            value={lastScale.length ? `${fmt1(lastScale.at(-1))} kg` : '–'}
+            value={lastScale.length ? `${fmtW1(lastScale.at(-1))} ${wu()}` : '–'}
             onClick={() => openDetail('scale')}
           >
             <Sparkline values={lastScale} color="var(--color-carbs)" dots />

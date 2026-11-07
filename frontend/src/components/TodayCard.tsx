@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { t, tn } from '../i18n'
 import { todayISO } from '../lib/dates'
 import { hourToTime } from '../lib/foodLog'
-import { eu, fmt0, fmtE, formatDayLabel, kg1 } from '../lib/format'
+import { eu, fmt0, fmtE, formatDayLabel, fmtW } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { nextActions } from '../lib/nextActions'
 import { macroProgress } from '../lib/progress'
@@ -106,7 +106,7 @@ export function NextActions() {
                 key="weigh"
                 icon={<IconScale width={20} height={20} />}
                 title={t('Not weighed in today')}
-                sub={a.last ? t('Last {kg} kg · {day}', { kg: kg1(a.last.kg), day: formatDayLabel(a.last.date, today) }) : ''}
+                sub={a.last ? t('Last {kg} {wu} · {day}', { kg: fmtW(a.last.kg), day: formatDayLabel(a.last.date, today) }) : ''}
                 action={
                   <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => openWeight()}>
                     {t('Log weight')}

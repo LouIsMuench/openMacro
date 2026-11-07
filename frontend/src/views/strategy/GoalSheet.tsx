@@ -4,7 +4,7 @@ import { Sheet } from '../../components/Sheet'
 import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../../lib/checkIn'
 import { computeCoachedTargets } from '../../lib/coachedProgram'
 import { todayISO } from '../../lib/dates'
-import { eu, fmtE, formatDate, kg1, parseNum } from '../../lib/format'
+import { eu, fmtE, formatDate, parseNum, fmtW, fromW, isImperial, toW, wu } from '../../lib/format'
 import { kgPerWeek, type Pace, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH } from '../../lib/goalPlan'
 import { WeightRuler } from '../../components/WeightRuler'
 import { useBasis } from '../../store/selectors'
@@ -90,6 +90,10 @@ export function GoalSheet() {
     }).kcal
   const end = type !== 'maintain' && trend != null ? projectedEndDate(trend, goalWeight, rate, today) : null
   const rulerValue = goalWeight ?? Math.round((trend ?? 75) + sign * 5)
+  // Ruler and field work in the chosen unit; the goal is stored in kg (2 decimals, so 180.4 lb shows 180.4 again).
+  const shownWeight = (kg: number) => Math.round(toW(kg)! * 10) / 10
+  const pickShown = (v: number) => pickWeight(Math.round(fromW(v) * 100) / 100)
+  const [minShown, maxShown] = isImperial() ? [66, 550] : [30, 250]
 
   const pickType = (g: GoalType) => {
     setType(g)
@@ -178,7 +182,7 @@ export function GoalSheet() {
                   inputMode="decimal"
                   aria-label={t('Goal weight')}
                   placeholder="–"
-                  value={weightText ?? (goalWeight != null ? kg1(goalWeight) : '')}
+                  value={weightText ?? (goalWeight != null ? fmtW(goalWeight) : '')}
                   onFocus={(e) => {
                     setWeightText(e.target.value)
                     e.target.select()
@@ -186,14 +190,20 @@ export function GoalSheet() {
                   onChange={(e) => setWeightText(e.target.value)}
                   onBlur={() => {
                     const n = weightText == null ? null : parseNum(weightText)
-                    if (n != null && n >= 30 && n <= 250) pickWeight(Math.round(n * 10) / 10)
+                    if (n != null && n >= minShown && n <= maxShown) pickShown(Math.round(n * 10) / 10)
                     setWeightText(null)
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 />
-                <span className="text-muted">kg</span>
+                <span className="text-muted">{wu()}</span>
               </label>
-              <WeightRuler value={rulerValue} current={trend} onChange={pickWeight} label={t('Target weight')} />
+              <WeightRuler
+                value={shownWeight(rulerValue)}
+                current={trend == null ? null : shownWeight(trend)}
+                onChange={pickShown}
+                label={t('Target weight')}
+                unit={wu()}
+              />
             </section>
 
             <section className="space-y-3">
@@ -225,7 +235,12 @@ export function GoalSheet() {
                   {periods.map(([f, label]) => (
                     <div key={f} className="contents">
                       <span className="text-muted">{sign < 0 ? '−' : '+'}</span>
-                      <RateField value={Math.round(Math.abs(kgWeek) * f * 100) / 100} unit="kg" label={`kg ${label}`} onCommit={(v) => setKgAbs(v / f)} />
+                      <RateField
+                        value={Math.round(Math.abs(toW(kgWeek)!) * f * 100) / 100}
+                        unit={wu()}
+                        label={`${wu()} ${label}`}
+                        onCommit={(v) => setKgAbs(fromW(v) / f)}
+                      />
                       <RateField
                         value={Math.round(Math.abs(rate) * f * 100) / 100}
                         unit={t('% BW')}

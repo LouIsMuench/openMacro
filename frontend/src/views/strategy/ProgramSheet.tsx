@@ -1,7 +1,7 @@
 import { locale, t } from '../../i18n'
 import { Sheet } from '../../components/Sheet'
 import { computeCoachedTargets, manualTargets, minFatShare } from '../../lib/coachedProgram'
-import { eu, fmt0, fmtE, formatDate, fromEnergy, parseNum, roundE, signed } from '../../lib/format'
+import { eu, fmt0, fmtE, formatDate, fromEnergy, parseNum, roundE, signed, perW } from '../../lib/format'
 import { useBasis, useTargets } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
@@ -58,10 +58,10 @@ export function ProgramSheet() {
               onChange={(v) => updateSettings({ proteinGPerKg: Math.round(v * 10) / 10 })}
               display={
                 <>
-                  {settings.proteinGPerKg.toLocaleString(locale())} <span className="text-xs font-normal text-muted">{t('g/kg trend')}</span>
+                  {perWText(settings.proteinGPerKg)} <span className="text-xs font-normal text-muted">{t('g/{wu} trend')}</span>
                 </>
               }
-              hint={t('Default 2.2 g/kg')}
+              hint={t('Default {n} g/{wu}', { n: perWText(2.2) })}
             />
             <Slider
               label={t('Fat share')}
@@ -77,11 +77,12 @@ export function ProgramSheet() {
               }
               hint={
                 fatMin > 0.15
-                  ? t('At least {n} % here: below that, the minimum of 0.7 g/kg ({g} g) applies anyway. Remainder → carbs.', {
+                  ? t('At least {n} % here: below that, the minimum of {min} g/{wu} ({g} g) applies anyway. Remainder → carbs.', {
                       n: Math.round(fatMin * 100),
+                      min: perWText(0.7),
                       g: fmt0(0.7 * (basis?.trendWeight ?? 0)),
                     })
-                  : t('At least 0.7 g/kg. Remainder → carbs.')
+                  : t('At least {min} g/{wu}. Remainder → carbs.', { min: perWText(0.7) })
               }
             />
             <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={() => openSheet('checkin')}>
@@ -186,4 +187,10 @@ function ManualTargetsForm() {
       </p>
     </section>
   )
+}
+
+/** Grams per kg (stored) as shown: per kg ("2.2") or per lb ("1.0", "0.32"). */
+const perWText = (gPerKg: number) => {
+  const v = perW(gPerKg)
+  return v.toLocaleString(locale(), { minimumFractionDigits: v < 1 && v !== gPerKg ? 2 : 1, maximumFractionDigits: 2 })
 }

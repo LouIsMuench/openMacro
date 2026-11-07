@@ -126,3 +126,27 @@ describe('amounts with × and ÷', () => {
     expect(parseNum('abc*2')).toBeNull()
   })
 })
+
+describe('weight unit (kg / lb)', () => {
+  afterEach(async () => {
+    const { setUnitSystem } = await import('./format')
+    setUnitSystem('metric')
+    setLang('en')
+  })
+
+  it('shows and reads weights in the chosen unit; data stays in kg', async () => {
+    const { setUnitSystem, fmtW, fmtW1, fromW, toW, wu, perW } = await import('./format')
+    const { t } = await import('../i18n')
+    expect([wu(), fmtW(80), fmtW1(80)]).toEqual(['kg', '80.0', '80'])
+    setUnitSystem('imperial')
+    expect([wu(), fmtW(80), fmtW1(-0.5)]).toEqual(['lb', '176.4', '-1.1'])
+    expect(fromW(176.4)).toBeCloseTo(80.0137, 3)
+    expect(toW(null)).toBeNull()
+    expect(perW(2.2)).toBeCloseTo(0.998, 3)
+    expect(t('{n} {wu} lean', { n: fmtW(60) })).toBe('132.3 lb lean')
+    setLang('de')
+    expect(t('{n} {wu} lean', { n: fmtW(60) })).toBe('132,3 lb fettfrei')
+    setUnitSystem('metric')
+    expect(t('{n} {wu} lean', { n: fmtW(60) })).toBe('60,0 kg fettfrei')
+  })
+})

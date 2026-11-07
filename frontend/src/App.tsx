@@ -15,7 +15,7 @@ import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } fr
 import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
 import { Strategy } from './views/Strategy'
-import { setEnergyUnit } from './lib/format'
+import { setEnergyUnit, setUnitSystem } from './lib/format'
 
 // Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs) and are
 // preloaded once the app is idle, so opening one does not wait for the network or disk.
@@ -153,6 +153,8 @@ export function App() {
   if (langReady) setLang(lang)
   const unit = useStore((s) => s.settings.energyUnit) ?? 'kcal'
   setEnergyUnit(unit)
+  const units = useStore((s) => s.settings.unitSystem) ?? 'metric'
+  setUnitSystem(units)
 
   // New tab → start at the top (detail pages scroll in their own layer).
   // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
@@ -167,13 +169,13 @@ export function App() {
   if (!hydrated || !langReady) return <Loading />
   if (!initialized)
     return (
-      <Suspense key={`${lang}-${unit}`} fallback={<Loading />}>
+      <Suspense key={`${lang}-${unit}-${units}`} fallback={<Loading />}>
         <Onboarding />
       </Suspense>
     )
 
   return (
-    <div className="min-h-dvh" key={`${lang}-${unit}`} lang={lang}>
+    <div className="min-h-dvh" key={`${lang}-${unit}-${units}`} lang={lang}>
       <DetailStack
         detail={detail}
         renderDetail={(d) => <Suspense fallback={<Loading />}>{detailPage(d)}</Suspense>}

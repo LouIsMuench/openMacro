@@ -3,7 +3,7 @@ import { t, type TKey } from '../../i18n'
 import { IconChevronLeft, IconChevronRight } from '../../components/icons'
 import { hasValidCalories } from '../../lib/cleaning'
 import { todayISO } from '../../lib/dates'
-import { eu, fmtE, formatDate, kg1 } from '../../lib/format'
+import { eu, fmtE, formatDate, fmtW, wu } from '../../lib/format'
 import { currentStreak, monthGrid, yearGrid } from '../../lib/metrics'
 import type { DayLog, ISODate } from '../../lib/types'
 import { useStore } from '../../store/useStore'
@@ -38,7 +38,7 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
   }, [days, h, today])
   const todayDay = days[today]
   const todayValue =
-    kind === 'weighins' ? (todayDay?.scaleWeight != null ? `${kg1(todayDay.scaleWeight)}` : '–') : todayDay?.calories != null ? fmtE(todayDay.calories) : '–'
+    kind === 'weighins' ? (todayDay?.scaleWeight != null ? fmtW(todayDay.scaleWeight) : '–') : todayDay?.calories != null ? fmtE(todayDay.calories) : '–'
   const monthName = (m: number) => formatDate(`2026-${String(m).padStart(2, '0')}-15`, 'month').replace(/\s*\d{4}$/, '')
   const weekdayNames = monthGrid(2026, 11)[1].map((c) => formatDate(c.date, 'dayName'))
 
@@ -49,7 +49,7 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
           <div className="text-[15px] text-muted">{t('Today')}</div>
           <div className="text-[34px] font-semibold leading-tight tabular-nums">
             {todayValue}
-            <span className="ml-1 text-base font-normal">{kind === 'weighins' ? 'kg' : eu()}</span>
+            <span className="ml-1 text-base font-normal">{kind === 'weighins' ? wu() : eu()}</span>
           </div>
         </div>
         <div>

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, useRef } from 'react'
 import { IconChevron, IconPlus } from '../components/icons'
 import { MonthList } from '../components/MonthList'
 import { Sheet } from '../components/Sheet'
 import { completionChoice, listNutritionDays, listWeighIns, nutritionStatus, type CompletionChoice, type NutritionStatus } from '../lib/dataManager'
 import { todayISO } from '../lib/dates'
-import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, fmtW1, fromW, isImperial, kg1, toW, wu } from '../lib/format'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
@@ -47,7 +47,7 @@ export function WeighInsManager() {
           <Row
             key={r.date}
             onClick={() => set({ editWeighIn: r.date })}
-            title={`${fmt1(r.kg)} kg`}
+            title={`${fmtW1(r.kg)} ${wu()}`}
             sub={`${formatDate(r.date, 'weekdayYear')}${days[r.date]?.sources?.scaleWeight != null ? ` · ${t('imported')}` : ''}`}
             right={r.fatPercent != null ? <span className="text-sm text-muted tabular-nums">{fmt1(r.fatPercent)} % BF</span> : undefined}
           />
@@ -64,7 +64,9 @@ export function WeighInSheet() {
   const { set, showToast } = useUI.getState()
   const isNew = target === 'new'
   const [date, setDate] = useState(todayISO())
+  // The weight field is in the chosen unit (kg or lb); saved unchanged, the stored kg stays exact.
   const [kg, setKg] = useState('')
+  const shownKg = useRef('')
   const [fat, setFat] = useState('')
   const close = () => set({ editWeighIn: null })
 
@@ -74,12 +76,15 @@ export function WeighInSheet() {
     const d = isNew ? todayISO() : target
     const day = days[d]
     setDate(d)
-    setKg(day?.scaleWeight != null ? String(day.scaleWeight) : '')
+    const text = day?.scaleWeight != null ? (isImperial() ? kg1(toW(day.scaleWeight)) : String(day.scaleWeight)) : ''
+    shownKg.current = text
+    setKg(text)
     setFat(day?.fatPercent != null ? String(day.fatPercent) : '')
   }, [target])
 
   if (!target) return null
-  const kgNum = parseNum(kg)
+  const typed = parseNum(kg)
+  const kgNum = typed == null ? null : !isNew && kg === shownKg.current && days[target]?.scaleWeight != null ? days[target].scaleWeight : fromW(typed)
   const valid = kgNum != null && kgNum >= 20 && kgNum <= 400 && date <= todayISO()
   const exists = !isNew && days[target]?.scaleWeight != null
   const overwrites = isNew && days[date]?.scaleWeight != null
@@ -113,7 +118,7 @@ export function WeighInSheet() {
         )}
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">
           <label className="block rounded-2xl bg-surface-2 p-3">
-            <span className="text-xs text-muted">{t('Weight (kg)')}</span>
+            <span className="text-xs text-muted">{t('Weight ({wu})')}</span>
             <input
               className="w-full bg-transparent text-3xl font-semibold tabular-nums outline-none"
               inputMode="decimal"
@@ -136,7 +141,7 @@ export function WeighInSheet() {
         </div>
         {overwrites && (
           <p className="text-xs text-muted">
-            {t('There is already a weigh-in for this day ({n} kg) – it will be replaced.', { n: fmt1(days[date].scaleWeight) })}
+            {t('There is already a weigh-in for this day ({n} {wu}) – it will be replaced.', { n: fmtW1(days[date].scaleWeight) })}
           </p>
         )}
         <button type="submit" className="btn btn-primary w-full !rounded-full !py-3 text-base" disabled={!valid}>

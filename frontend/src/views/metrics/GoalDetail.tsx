@@ -3,7 +3,7 @@ import { t } from '../../i18n'
 import { WaterfallChart } from '../../components/BarCharts'
 import { Segmented } from '../../components/Segmented'
 import { daysBetween, todayISO } from '../../lib/dates'
-import { fmt1, formatDate } from '../../lib/format'
+import { fmt1, formatDate, fmtW1, toW, wu } from '../../lib/format'
 import { projectedEndDate } from '../../lib/goalPlan'
 import { goalWaterfall } from '../../lib/metrics'
 import { useSeries } from '../../store/selectors'
@@ -21,7 +21,13 @@ export function GoalDetail() {
   const dates = useMemo(() => s.grid.map((d) => d.date), [s.grid])
   const values = mode === 'scale' ? s.grid.map((d) => d.scaleWeight) : s.trendWeight
   const color = mode === 'scale' ? 'var(--color-carbs)' : 'var(--color-trend)'
-  const wf = goal?.goalWeight != null ? goalWaterfall(dates, values, goal.start, goal.goalWeight) : null
+  const wfKg = goal?.goalWeight != null ? goalWaterfall(dates, values, goal.start, goal.goalWeight) : null
+  // Shown in the chosen weight unit (bars, axis and tooltip).
+  const wf = wfKg && {
+    start: toW(wfKg.start)!,
+    current: toW(wfKg.current)!,
+    steps: wfKg.steps.map((st) => ({ ...st, from: toW(st.from)!, to: toW(st.to)! })),
+  }
   const latest = [...values].reverse().find((v) => v != null) ?? null
   const eta = goal?.goalWeight != null && latest != null ? projectedEndDate(latest, goal.goalWeight, goal.rate, today) : null
 
@@ -52,7 +58,7 @@ export function GoalDetail() {
             <div className="text-[15px] text-muted">{t('Distance')}</div>
             <div className="text-[34px] font-semibold leading-tight tabular-nums" data-testid="goal-distance">
               {wf ? fmt1(wf.current) : '–'}
-              <span className="ml-1 text-base font-normal">kg</span>
+              <span className="ml-1 text-base font-normal">{wu()}</span>
             </div>
             <div className="text-[15px] text-muted">
               {formatDate(goal.start, 'medium')} – {t('Today')}
@@ -71,7 +77,7 @@ export function GoalDetail() {
           />
           <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
           <Card>
-            <Tile value={fmt1(goal.goalWeight)} unit="kg" title={t('Target Weight')} text={t('The target you selected for this goal.')} />
+            <Tile value={fmtW1(goal.goalWeight)} unit={wu()} title={t('Target Weight')} text={t('The target you selected for this goal.')} />
             <Tile
               value={String(daysBetween(goal.start, today))}
               unit={daysBetween(goal.start, today) === 1 ? t('day') : t('days')}

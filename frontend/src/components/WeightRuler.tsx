@@ -1,19 +1,37 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import { haptic } from './motion'
 
-const PX_PER_KG = 20
-const MIN = 30
-const MAX = 250
+/** Scale per unit: px per unit, range, labels every `label` units (a pound is drawn about as long as half a kilogram). */
+const SCALES = {
+  kg: { px: 20, min: 30, max: 250, label: 5 },
+  lb: { px: 10, min: 66, max: 550, label: 10 },
+} as const
 const round1 = (v: number) => Math.round(v * 10) / 10
-const clamp = (v: number) => Math.min(MAX, Math.max(MIN, v))
-const LABELS = Array.from({ length: (MAX - MIN) / 5 + 1 }, (_, i) => MIN + i * 5)
 
 /**
- * Horizontal ruler for a target weight (0.1 kg steps). It is a native scroller, so a flick glides with the
+ * Horizontal ruler for a target weight in kg or lb (0.1 steps, in the unit given). It is a native scroller, so a flick glides with the
  * system's momentum; the value sits under the fixed centre line. The stretch between the current weight and the
- * target is tinted. A light tick on every whole kilogram. Arrow keys: ±0.1 kg (with Shift ±1 kg).
+ * target is tinted. A light tick on every half unit. Arrow keys: ±0.1 (with Shift ±1).
  */
-export function WeightRuler({ value, current, onChange, label }: { value: number; current: number | null; onChange(v: number): void; label: string }) {
+export function WeightRuler({
+  value,
+  current,
+  onChange,
+  label,
+  unit = 'kg',
+}: {
+  value: number
+  current: number | null
+  onChange(v: number): void
+  label: string
+  unit?: 'kg' | 'lb'
+}) {
+  const { px: PX_PER_KG, min: MIN, max: MAX, label: LABEL_EVERY } = SCALES[unit]
+  const clamp = (v: number) => Math.min(MAX, Math.max(MIN, v))
+  const LABELS = Array.from(
+    { length: Math.floor((MAX - MIN) / LABEL_EVERY) + 1 },
+    (_, i) => Math.ceil(MIN / LABEL_EVERY) * LABEL_EVERY + i * LABEL_EVERY,
+  ).filter((k) => k <= MAX)
   const scroller = useRef<HTMLDivElement>(null)
   /** The value this scroller last reported (scroll-driven changes must not scroll it again). */
   const reported = useRef<number | null>(null)
@@ -24,7 +42,7 @@ export function WeightRuler({ value, current, onChange, label }: { value: number
   const leftFor = (v: number) => (clamp(v) - MIN) * PX_PER_KG
 
   // External changes (typed value, type switch) move the ruler; its own scrolling does not.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: leftFor only depends on constants
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leftFor only depends on the unit's scale (the tree re-mounts when it changes)
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el || reported.current === value) return
@@ -78,7 +96,7 @@ export function WeightRuler({ value, current, onChange, label }: { value: number
         aria-valuemin={MIN}
         aria-valuemax={MAX}
         aria-valuenow={value}
-        aria-valuetext={`${value} kg`}
+        aria-valuetext={`${value} ${unit}`}
         onScroll={onScroll}
         onPointerDown={() => {
           gliding.current = null

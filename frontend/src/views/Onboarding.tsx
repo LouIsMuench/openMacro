@@ -1,7 +1,8 @@
+import { cmToFtIn, ftInToCm, kgToLb, lbToKg, type UnitSystem } from '../lib/units'
 import { useMemo, useState, type ReactNode } from 'react'
 import { ACTIVITY_FACTORS, initialExpenditure, type ActivityLevel, type Sex } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
-import { eu, fmtE, parseNum } from '../lib/format'
+import { eu, fmtE, parseNum, kg1 } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconUpload } from '../components/icons'
@@ -52,14 +53,24 @@ export function Onboarding() {
 
   const [sex, setSex] = useState<Sex>('male')
   const [age, setAge] = useState('')
-  const [height, setHeight] = useState('')
-  const [weight, setWeight] = useState('')
+  // Units are chosen here and stored with the profile on start (changing the setting now would re-mount the screen).
+  const [units, setUnits] = useState<UnitSystem>(useStore.getState().settings.unitSystem ?? 'metric')
+  const imperial = units === 'imperial'
+  const [height, setHeight] = useState('') // cm
+  const [feet, setFeet] = useState('')
+  const [inches, setInches] = useState('')
+  const [weight, setWeight] = useState('') // kg or lb
   const [activity, setActivity] = useState<ActivityLevel>('light')
   const [goal, setGoal] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const parsed = { ageYears: parseNum(age), heightCm: parseNum(height), weightKg: parseNum(weight) }
+  const typedWeight = parseNum(weight)
+  const parsed = {
+    ageYears: parseNum(age),
+    heightCm: imperial ? ftInToCm(parseNum(feet), parseNum(inches)) : parseNum(height),
+    weightKg: typedWeight == null ? null : imperial ? Math.round(lbToKg(typedWeight) * 100) / 100 : typedWeight,
+  }
   const valid =
     parsed.ageYears != null &&
     parsed.ageYears >= 14 &&
@@ -70,7 +81,25 @@ export function Onboarding() {
     parsed.weightKg != null &&
     parsed.weightKg >= 30 &&
     parsed.weightKg <= 300
-  const missing = !age.trim() || !height.trim() || !weight.trim()
+  const missing = !age.trim() || (imperial ? !feet.trim() : !height.trim()) || !weight.trim()
+
+  /** Switching units converts what was typed already. */
+  function switchUnits(next: UnitSystem) {
+    if (next === units) return
+    if (next === 'imperial') {
+      const cm = parseNum(height)
+      if (cm != null && cm > 0) {
+        const { ft, inch } = cmToFtIn(cm)
+        setFeet(String(ft))
+        setInches(String(inch))
+      }
+      if (typedWeight != null) setWeight(kg1(kgToLb(typedWeight)))
+    } else {
+      if (parsed.heightCm != null) setHeight(String(Math.round(parsed.heightCm)))
+      if (parsed.weightKg != null) setWeight(kg1(parsed.weightKg))
+    }
+    setUnits(next)
+  }
   const tdee = useMemo(
     () => (valid ? initialExpenditure({ sex, activity, ageYears: parsed.ageYears!, heightCm: parsed.heightCm!, weightKg: parsed.weightKg! }) : null),
     [valid, sex, activity, parsed.ageYears, parsed.heightCm, parsed.weightKg],
@@ -122,15 +151,58 @@ export function Onboarding() {
             </button>
           ))}
         </div>
+        <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Units')}>
+          {(['metric', 'imperial'] as const).map((u) => (
+            <button
+              key={u}
+              role="radio"
+              aria-checked={units === u}
+              onClick={() => switchUnits(u)}
+              className={`btn ${units === u ? 'border-accent text-accent' : ''}`}
+            >
+              {u === 'metric' ? t('Metric (kg, cm)') : t('Imperial (lb, ft)')}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <Labeled label={t('Age')}>
             <input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder={t('e.g. {n}', { n: 30 })} />
           </Labeled>
-          <Labeled label={t('Height (cm)')}>
-            <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder={t('e.g. {n}', { n: 180 })} />
-          </Labeled>
-          <Labeled label={t('Weight (kg)')}>
-            <input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={t('e.g. {n}', { n: 80 })} />
+          {imperial ? (
+            <fieldset className="min-w-0">
+              <legend className="mb-1 block text-xs text-muted">{t('Height (ft, in)')}</legend>
+              <div className="grid grid-cols-2 gap-1">
+                <input
+                  className="field !px-2"
+                  inputMode="numeric"
+                  aria-label={t('Height: feet')}
+                  value={feet}
+                  onChange={(e) => setFeet(e.target.value)}
+                  placeholder="5′"
+                />
+                <input
+                  className="field !px-2"
+                  inputMode="decimal"
+                  aria-label={t('Height: inches')}
+                  value={inches}
+                  onChange={(e) => setInches(e.target.value)}
+                  placeholder="11″"
+                />
+              </div>
+            </fieldset>
+          ) : (
+            <Labeled label={t('Height (cm)')}>
+              <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder={t('e.g. {n}', { n: 180 })} />
+            </Labeled>
+          )}
+          <Labeled label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}>
+            <input
+              className="field"
+              inputMode="decimal"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              placeholder={t('e.g. {n}', { n: imperial ? 176 : 80 })}
+            />
           </Labeled>
         </div>
         <div className="mt-2">
@@ -166,7 +238,8 @@ export function Onboarding() {
           <button
             className="btn btn-primary"
             disabled={!valid || !!busy}
-            onClick={() =>
+            onClick={() => {
+              useStore.getState().updateSettings({ unitSystem: imperial ? 'imperial' : undefined })
               completeOnboarding({
                 sex,
                 activity,
@@ -174,14 +247,19 @@ export function Onboarding() {
                 date: todayISO(),
                 ...(parsed as { ageYears: number; heightCm: number; weightKg: number }),
               })
-            }
+            }}
           >
             {t("Let's go")}
           </button>
         </div>
         {!valid && (
           <p className="mt-2 text-right text-xs text-muted" data-testid="onboarding-hint">
-            {missing ? t('Enter age, height and weight to start.') : t('Check the values: age 14–100, height 120–230 cm, weight 30–300 kg.')}
+            {missing
+              ? t('Enter age, height and weight to start.')
+              : t('Check the values: age 14–100, height {height}, weight {weight}.', {
+                  height: imperial ? '3′ 11″–7′ 7″' : '120–230 cm',
+                  weight: imperial ? '66–661 lb' : '30–300 kg',
+                })}
           </p>
         )}
       </Card>

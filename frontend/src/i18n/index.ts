@@ -63,9 +63,14 @@ let unitLabel = 'kcal'
 export const setUnitLabel = (u: string) => {
   unitLabel = u
 }
+/** Body-weight unit label for the {wu} placeholder ("kg" or "lb"), set by lib/format setWeightUnit. */
+let weightLabel = 'kg'
+export const setWeightLabel = (u: string) => {
+  weightLabel = u
+}
 
 const fill = (s: string, vars?: Record<string, string | number>) => {
-  const all: Record<string, string | number> = { unit: unitLabel, ...vars }
+  const all: Record<string, string | number> = { unit: unitLabel, wu: weightLabel, ...vars }
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in all ? String(all[k]) : m))
 }
 

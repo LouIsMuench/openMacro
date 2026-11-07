@@ -1,4 +1,5 @@
-import { getLang, locale, setUnitLabel, t } from '../i18n'
+import { getLang, locale, setUnitLabel, setWeightLabel, t } from '../i18n'
+import { kgToLb, lbToKg, perKgToPerLb, type UnitSystem } from './units'
 import type { ISODate } from './types'
 
 /**
@@ -65,6 +66,26 @@ export const roundE = (kcal: number) => Math.round(toEnergy(kcal)!)
 export const fmt1 = (n: number | null | undefined) => (n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }))
 /** Exactly one decimal ("86.0") — body weight and body fat, like the reference app. */
 export const kg1 = (n: number | null | undefined) => (n == null ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
+// ---- Body weight and height. Stored and calculated in kg / cm; lb and ft-in are a display and input choice.
+export type WeightUnit = 'kg' | 'lb'
+let weightUnit: WeightUnit = 'kg'
+export function setUnitSystem(system: UnitSystem) {
+  weightUnit = system === 'imperial' ? 'lb' : 'kg'
+  setWeightLabel(weightUnit)
+}
+/** Weight unit label ("kg" or "lb"). */
+export const wu = (): WeightUnit => weightUnit
+export const isImperial = () => weightUnit === 'lb'
+/** kg → the chosen unit (unrounded). Also for weight differences and rates (kg/week → lb/week). */
+export const toW = (kg: number | null | undefined): number | null => (kg == null ? null : weightUnit === 'lb' ? kgToLb(kg) : kg)
+/** A value typed in the chosen unit → kg. */
+export const fromW = (v: number): number => (weightUnit === 'lb' ? lbToKg(v) : v)
+/** A weight in the chosen unit with exactly one decimal ("86.0", "189.6"), without the label. */
+export const fmtW = (kg: number | null | undefined) => kg1(toW(kg))
+/** A weight change or rate in the chosen unit, up to one decimal. */
+export const fmtW1 = (kg: number | null | undefined) => fmt1(toW(kg))
+/** Grams per kg body weight shown per kg or per lb. */
+export const perW = (gPerKg: number) => (weightUnit === 'lb' ? perKgToPerLb(gPerKg) : gPerKg)
 /** Value with an explicit sign and a typographic minus ("+120", "−45", "0"), formatted by `f`. */
 export const signed = (v: number, f: (n: number) => string = fmt0) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : f(0))
 
