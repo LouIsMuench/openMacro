@@ -642,7 +642,7 @@ Docker-Volumes umbenannt, GitHub-Pages-Variable `DEPLOY_PAGES` bewusst gesetzt o
 | T01 Tokens | fertig | `T01:` (git log) | Kontrasttest liest `index.css` per `readFileSync` (`?raw` wird vom Tailwind-Plugin umgeschrieben). Sand-Helligkeit nach 3.2 angepasst (HSL-L −2 %-Schritte, Text auf `bg` ≥ 4,5): kcal `#9c4424`→`#944022`, protein `#2f6f68`→`#29615b`, carbs `#8f6418`→`#755214`, trend `#4a7c59`→`#3b6247`, tdee `#9a4460`→`#8c3e57`. Fett `#4a6b82` unverändert (Ausnahme `sand:fat-text-on-bg`). |
 | T02 Farbwerte außerhalb CSS | fertig | `T02:` (git log) | 5 Dateien; Akzeptanz-grep leer. |
 | T03 Typo-/Radius-Migration | fertig | `T03:` (git log) | 45 Dateien; einziger Nebeneffekt: Biome bricht eine Zeile in `BarcodeScanner.tsx` wegen der längeren Klasse um. |
-| T04 Begriffe | offen | | |
+| T04 Begriffe | fertig | `T04:` (git log) | Akzeptanz-grep findet nur `'Food Log'` als Blattname des Exportformats in `lib/importer.ts` (+ Test) – bleibt laut T19 Punkt 4. `Nutrition` bleibt in `RecipeBuilder`/`DashboardPages` (nur der Dashboard-Abschnitt heißt jetzt `Nutrients`), `General` bleibt als Nährstoffgruppe. `Dashboard pages` bleibt bis T12. a11y-Test „fixed to dark“ prüfte noch die alte Hintergrundfarbe aus T01 → auf `rgb(21, 19, 18)` aktualisiert. `e2e-android` angepasst, aber nicht ausgeführt (kein Gerät). |
 | T05 Buttons, Felder, Umschalter | offen | | |
 | T06 Navigation | offen | | |
 | T07 Kleine Diagramme | offen | | |

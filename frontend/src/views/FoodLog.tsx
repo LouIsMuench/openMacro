@@ -149,7 +149,7 @@ export function FoodLog() {
     setClipboard(null)
   }
 
-  const title = date === today ? t('TODAY') : date === addDays(today, -1) ? t('YESTERDAY') : formatDate(date, 'weekday').replace(/[.,]/g, '').toUpperCase()
+  const title = date === today ? t('Today') : date === addDays(today, -1) ? t('Yesterday') : formatDate(date, 'weekday').replace(/[.,]/g, '')
 
   return (
     <div className="min-h-dvh overflow-x-clip">

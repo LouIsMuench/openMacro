@@ -36,12 +36,12 @@ test('new user: onboarding and every tab', async ({ page }) => {
   // a reload faster than any person cuts that write off.
   await page.waitForTimeout(400)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'TODAY', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
   await expect(intro).toHaveCount(0)
 
   await expect(page.locator('nav')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'TODAY', exact: true })).toBeVisible()
-  for (const t of ['Dashboard', 'Strategy', 'More', 'Food Log']) {
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
+  for (const t of ['Overview', 'Plan', 'More', 'Journal']) {
     await tab(page, t)
     await expect(page.locator('main')).toBeVisible()
   }
@@ -60,8 +60,8 @@ test('new user: onboarding and every tab', async ({ page }) => {
 test('existing history: dashboard, details, data managers, nutrients, strategy', async ({ page }) => {
   await seed(page)
 
-  await tab(page, 'Dashboard')
-  await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+  await tab(page, 'Overview')
+  await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
   // Weekly report for last week until dismissed
   const report = page.getByRole('region', { name: 'Weekly report' })
   await expect(report.getByText('Days logged')).toBeVisible()
@@ -89,7 +89,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await back(page)
 
   await page
-    .getByRole('button', { name: /^Weight Trend/ })
+    .getByRole('button', { name: /^Trend weight/ })
     .first()
     .click()
   await page.getByLabel('Group by').selectOption('W')
@@ -109,11 +109,11 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await closeSheet(page)
   await back(page)
   await page.getByRole('button', { name: /^Body Fat/ }).click()
-  await expect(page.getByRole('heading', { name: 'Body Metrics', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Body', exact: true })).toBeVisible()
   await back(page)
 
   // Food log: entry with a unit, switch unit
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await page.getByRole('button', { name: 'Edit Toast' }).click()
   await page.getByRole('dialog').getByLabel('Unit Toast').selectOption('g')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
@@ -129,7 +129,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
     .click()
 
   // Strategy: check-in and goal
-  await tab(page, 'Strategy')
+  await tab(page, 'Plan')
   await page.getByRole('button', { name: 'Check-In', exact: true }).click()
   await expect(page.getByTestId('checkin-why')).toHaveText(/^Calorie target/)
   await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
@@ -148,7 +148,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
 
 test('browser back button closes sheets and pages before leaving', async ({ page }) => {
   await seed(page)
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await page
     .getByRole('button', { name: /^Expenditure/ })
     .first()
@@ -163,7 +163,7 @@ test('browser back button closes sheets and pages before leaving', async ({ page
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('heading', { name: 'DASHBOARD', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 })
 
 test('food detail page: units, impact, add to plate and log', async ({ page }) => {
@@ -297,15 +297,15 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
 
 test('dashboard carousel: weekly, energy balance, daily nutrition', async ({ page }) => {
   await seed(page)
-  await tab(page, 'Dashboard')
-  await page.getByRole('tab', { name: 'Energy Balance' }).click()
+  await tab(page, 'Overview')
+  await page.getByRole('tab', { name: 'Energy balance' }).click()
   await expect(page.getByText('Difference')).toBeInViewport()
   await page.getByRole('radio', { name: 'Targets' }).click()
-  await page.getByRole('tab', { name: 'Daily Nutrition' }).click()
+  await page.getByRole('tab', { name: 'Day in detail' }).click()
   await expect(page.getByText('Consumed', { exact: true }).first()).toBeInViewport()
   await page.getByRole('radio', { name: 'Remaining' }).last().click()
   await expect(page.getByText(/g left/).first()).toBeVisible()
-  await page.getByRole('tab', { name: 'Weekly Nutrition' }).click()
+  await page.getByRole('tab', { name: 'Week', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Previous week' })).toBeInViewport()
 })
 
@@ -494,7 +494,7 @@ test('swipe gestures with real touch: left deletes (undo), right copies, vertica
 
 test('backup reminder: shows when never backed up, "Later" hides it, export remembers the time', async ({ page }) => {
   await seed(page, undefined, { backedUp: false })
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   const card = page.getByRole('region', { name: 'Backup reminder' })
   await expect(card.getByText('Back up your data')).toBeVisible()
   await card.getByRole('button', { name: 'Later' }).click()
@@ -529,7 +529,7 @@ test('TrackerApp import: preview, then merge keeps your other days', async ({ pa
   await preview.getByRole('button', { name: 'Merge (recommended)' }).click()
   await expect(page.getByText(/^Merged 1 days/)).toBeVisible()
 
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible() // today: untouched
   await page.locator(`button[data-date="${day(-1)}"]`).click()
   await expect(page.locator('[data-hour="9"]').getByText('Kiwi')).toBeVisible() // yesterday: from the export
@@ -606,8 +606,8 @@ test('own units, nutrition corrections with reset, and the food manager', async 
 
 test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {
   await seed(page)
-  await tab(page, 'Strategy')
-  await page.getByRole('button', { name: 'Edit Program' }).click()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Customize plan' }).click()
   const dlg = page.getByRole('dialog')
   const dist = dlg.getByRole('region', { name: 'Calorie distribution' })
   await dist.getByRole('button', { name: 'Sat' }).click()
@@ -635,11 +635,11 @@ test.describe('German', () => {
   test.use({ locale: 'de-DE' })
   test('the app follows a German browser: texts, numbers and the language switch', async ({ page }) => {
     await seed(page)
-    await expect(page.getByRole('heading', { name: 'HEUTE', exact: true })).toBeVisible()
-    await tab(page, 'Dashboard')
-    await expect(page.getByText('Ernährung der Woche')).toBeVisible()
-    await tab(page, 'Strategie')
-    await expect(page.getByRole('heading', { name: 'STRATEGIE', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible()
+    await tab(page, 'Übersicht')
+    await expect(page.getByRole('heading', { name: 'Woche', exact: true })).toBeVisible()
+    await tab(page, 'Plan')
+    await expect(page.getByRole('heading', { name: 'Plan', exact: true })).toBeVisible()
     await tab(page, 'Mehr')
     for (const p of ['Daten importieren', 'Backup', 'Erinnerungen', 'Speicher & Sync', 'Algorithmus', 'Gerät & Daten']) {
       await page.getByRole('button', { name: new RegExp(`^${p}`) }).click()
@@ -648,9 +648,9 @@ test.describe('German', () => {
     }
     // Switch to English and back
     await page.getByLabel('Sprache').selectOption('en')
-    await expect(page.getByRole('heading', { name: 'MORE', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible()
     await page.getByLabel('Language').selectOption('')
-    await expect(page.getByRole('heading', { name: 'MEHR', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Mehr', exact: true })).toBeVisible()
   })
 })
 
@@ -670,8 +670,8 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   await dlg.getByRole('button', { name: 'Close' }).click()
 
   // Manual targets
-  await tab(page, 'Strategy')
-  await page.getByRole('button', { name: 'Edit Program' }).click()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Customize plan' }).click()
   await page.getByRole('dialog').getByRole('radio', { name: 'Manual' }).click()
   const manual = page.getByRole('region', { name: 'Manual targets' })
   await manual.getByLabel('Calories').fill('2000')
@@ -680,13 +680,13 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   await manual.getByLabel('Fat').blur()
   await expect(page.getByTestId('manual-carbs')).toContainText('Carbs: 205 g')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await expect(page.getByText('/ 2000').first()).toBeVisible()
 
   // Water
   await tab(page, 'More')
   await page.getByRole('switch', { name: 'Water tracking' }).check()
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await page.getByRole('button', { name: 'Add 250 ml water' }).click()
   await page.getByRole('button', { name: 'Add 250 ml water' }).click()
   await expect(page.getByTestId('water-row')).toContainText('Water 500')
@@ -719,10 +719,10 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
     const hits = text.split('\n').filter((l) => /\bkcal\b/.test(l) && !/% of kcal|kcal\/kg|kcal\/step|Δ\/day \(kcal\)|Below 800 kcal/.test(l))
     expect(hits, `${where}: ${hits.join(' | ')}`).toEqual([])
   }
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await expect(page.getByText(/\/ 8[,.]?\d{3}/).first()).toBeVisible() // targets around 2,000 kcal ≈ 8,400 kJ
   await leftover('food log')
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await leftover('dashboard')
   await page
     .getByRole('button', { name: /^Expenditure/ })
@@ -730,12 +730,12 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
     .click()
   await leftover('expenditure')
   await back(page)
-  await tab(page, 'Strategy')
+  await tab(page, 'Plan')
   await leftover('strategy')
   await page.getByRole('button', { name: 'Check-In', exact: true }).click()
   await leftover('check-in')
   await closeSheet(page)
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
@@ -763,8 +763,8 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
   await leftover('nutrition day')
   await closeSheet(page)
   await back(page)
-  await tab(page, 'Strategy')
-  await page.getByRole('button', { name: 'Edit Program' }).click()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Customize plan' }).click()
   await page.getByRole('dialog').getByRole('radio', { name: 'Manual' }).click()
   await leftover('manual targets')
 })
@@ -818,8 +818,8 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard
   await dlg.getByRole('button', { name: 'Close' }).click()
 
   // Fat share cannot go below the 0.7 g/kg minimum
-  await tab(page, 'Strategy')
-  await page.getByRole('button', { name: 'Edit Program' }).click()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Customize plan' }).click()
   const fat = page.getByRole('dialog').getByRole('slider', { name: /Fat share/ })
   const min = Number(await fat.getAttribute('min'))
   expect(min).toBeGreaterThan(0.15)
@@ -828,13 +828,13 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
 
   // Dashboard remembers the carousel page after a reload
-  await tab(page, 'Dashboard')
-  await page.getByRole('tab', { name: 'Daily Nutrition' }).click()
-  await expect(page.getByRole('tab', { name: 'Daily Nutrition' })).toHaveAttribute('aria-selected', 'true')
+  await tab(page, 'Overview')
+  await page.getByRole('tab', { name: 'Day in detail' }).click()
+  await expect(page.getByRole('tab', { name: 'Day in detail' })).toHaveAttribute('aria-selected', 'true')
   await page.waitForTimeout(600)
   await page.reload()
-  await tab(page, 'Dashboard')
-  await expect(page.getByRole('tab', { name: 'Daily Nutrition' })).toHaveAttribute('aria-selected', 'true')
+  await tab(page, 'Overview')
+  await expect(page.getByRole('tab', { name: 'Day in detail' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('weight sheet starts today with a date picker; goal editor; program update', async ({ page }) => {
@@ -855,7 +855,7 @@ test('weight sheet starts today with a date picker; goal editor; program update'
   await closeSheet(page)
 
   // Goal editor: target weight → end date; rate in kg ↔ %
-  await tab(page, 'Strategy')
+  await tab(page, 'Plan')
   await page.getByRole('button', { name: 'Goal', exact: true }).click()
   const goal = page.getByRole('dialog')
   await goal.getByRole('button', { name: 'Lose', exact: true }).click()
@@ -879,7 +879,7 @@ test('weight sheet starts today with a date picker; goal editor; program update'
 
 test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits', async ({ page }) => {
   await seed(page)
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   const open = async (name: RegExp | string) => {
     await page.getByRole('button', { name }).first().click()
   }
@@ -918,14 +918,14 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
   await back(page)
 
   // Goal progress: the typed goal weight is saved exactly (the ruler's glide must not change it)
-  await tab(page, 'Strategy')
+  await tab(page, 'Plan')
   await page.getByRole('button', { name: 'Goal', exact: true }).click()
   const g = page.getByRole('dialog')
   await g.getByRole('button', { name: 'Lose', exact: true }).click()
   await g.getByLabel('Goal weight').fill('80')
   await g.getByLabel('Goal weight').press('Enter')
   await g.getByRole('button', { name: 'Save' }).click()
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await open(/^Goal Progress/)
   await expect(page.getByTestId('goal-distance')).not.toHaveText(/–/)
   await expect(page.getByText('Target Weight', { exact: true }).locator('xpath=../..')).toContainText('80')
@@ -938,7 +938,7 @@ test.describe('motion', () => {
 
   test('detail pages slide in and can be swiped back (touch, from anywhere outside charts)', async ({ page }) => {
     await seed(page)
-    await tab(page, 'Dashboard')
+    await tab(page, 'Overview')
     await page.getByRole('button', { name: /^Expenditure Last 7 days/ }).click()
     await expect(page.getByTestId('detail-layer').locator('header h1')).toHaveText('Expenditure')
     // Settled: only the page is mounted (the screen below is not kept as a hidden second page)
@@ -951,7 +951,7 @@ test.describe('motion', () => {
     for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(40 + i * 30) })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect(page.getByTestId('detail-layer')).toHaveCount(0)
-    await expect(page.locator('header h1')).toHaveText('DASHBOARD')
+    await expect(page.locator('header h1')).toHaveText('Overview')
   })
 })
 
@@ -971,12 +971,12 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await expect(page.getByTestId('next-meal')).toBeVisible()
 
   // Dashboard: what is left today, and the usual meal under "Up next"
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await expect(page.getByTestId('today-card')).toContainText('Left today')
   await expect(page.getByTestId('next-actions')).toContainText('As usual at 08:00')
 
   // Food page: − / + and "Your day afterwards"; the button names amount and time
-  await tab(page, 'Food Log')
+  await tab(page, 'Journal')
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('haferflocken')
@@ -1033,14 +1033,14 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
 
 test('goal card names the goal once; body metrics header follows the selected measurement', async ({ page }) => {
   await seed(page)
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   const card = page.getByRole('button', { name: /^Goal Progress/ })
   await expect(card).toContainText('→ 84 kg')
   expect(((await card.innerText()).match(/goal/gi) ?? []).length).toBe(1) // only the title
   await expect(card).not.toContainText(/Since 1 days|Since 0 days/)
 
   await page.getByRole('button', { name: /^Body Fat/ }).click()
-  await expect(page.locator('header h1')).toHaveText('Body Metrics')
+  await expect(page.locator('header h1')).toHaveText('Body')
   const sub = page.locator('main p').first()
   await expect(sub).toContainText('Last measurement')
   const chart = page.locator('main svg').first()
@@ -1133,8 +1133,8 @@ test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch ba
   for (let i = 0; i < 3; i++) await intro.getByRole('button', { name: 'Next' }).click()
   await intro.getByRole('button', { name: 'Get started' }).click()
 
-  await tab(page, 'Dashboard')
-  await expect(page.getByRole('button', { name: /Weight Trend/ })).toContainText('176 lb')
+  await tab(page, 'Overview')
+  await expect(page.getByRole('button', { name: /Trend weight/ })).toContainText('176 lb')
 
   // The weight sheet works in lb and stores kg.
   // The weight sheet works in lb (today's onboarding weight is filled in) and stores kg.
@@ -1151,7 +1151,7 @@ test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch ba
 
   await tab(page, 'More')
   await page.getByLabel('Units').selectOption('metric')
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await expect(page.getByRole('button', { name: /^Scale Weight Last 7 entries/ })).toContainText('79.5 kg')
 })
 
@@ -1166,7 +1166,7 @@ test('several weigh-ins a day: both kept with their time, the chosen one counts'
 
   const showDay = async () => {
     await back(page)
-    await tab(page, 'Dashboard')
+    await tab(page, 'Overview')
     await page.getByRole('button', { name: /^Scale Weight Last 7 entries/ }).click()
     await page.getByRole('button', { name: /^Show more/ }).click()
     return page.getByTestId('weigh-in-readings').locator('xpath=..')

@@ -41,7 +41,7 @@ function CheckInRing({ daysLeft }: { daysLeft: number }) {
           </>
         ) : (
           <>
-            <div className="text-title font-[650] leading-none">{t('CHECK-IN')}</div>
+            <div className="text-title font-[650] leading-none">{t('Check-in')}</div>
             <div className="mt-1 text-sm">{t('is due')}</div>
           </>
         )}
@@ -78,7 +78,7 @@ export function Strategy() {
     <div className="min-h-dvh pb-28">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
-          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('STRATEGY')}</h1>
+          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('Plan')}</h1>
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4">
@@ -96,7 +96,7 @@ export function Strategy() {
 
         <h2 className="mb-3 mt-8 text-section font-semibold">{t('Active')}</h2>
         <section className="rounded-card bg-surface p-4">
-          <div className="text-lg font-semibold">{t('Coached Program')}</div>
+          <div className="text-lg font-semibold">{t('Adaptive plan')}</div>
           <div className="mb-3 text-sm text-muted">
             {stored ? `${formatDate(stored.setOn, 'short')} – ${t('Now')}` : t('No check-in yet – provisional targets')}
           </div>
@@ -108,11 +108,11 @@ export function Strategy() {
           <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
             <PillButton onClick={() => openSheet('checkin')}>
               <IconPlus width={16} height={16} />
-              {t('New Program')}
+              {t('Update targets')}
             </PillButton>
             <PillButton onClick={() => openSheet('program')}>
               <IconPencil width={15} height={15} />
-              {t('Edit Program')}
+              {t('Customize plan')}
             </PillButton>
           </div>
         </section>

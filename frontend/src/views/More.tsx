@@ -83,7 +83,7 @@ export function More() {
               <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{t(current.title)}</h1>
             </>
           ) : (
-            <h1 className="px-2 pt-1 text-title font-[650] tracking-tight">{t('MORE')}</h1>
+            <h1 className="px-2 pt-1 text-title font-[650] tracking-tight">{t('More')}</h1>
           )}
         </div>
       </header>

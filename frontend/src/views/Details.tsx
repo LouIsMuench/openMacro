@@ -453,7 +453,7 @@ export function WeightDetail() {
   )
 
   return (
-    <Screen title={t('Weight Trend')}>
+    <Screen title={t('Trend weight')}>
       {hover != null && dates[hover] ? (
         <Header
           label={[t('Trend'), t('Scale')]}

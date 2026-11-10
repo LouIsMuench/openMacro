@@ -24,10 +24,10 @@ async function audit(page: Page, name: string) {
 test('main screens have no axe violations', async ({ page }) => {
   await seed(page)
   await audit(page, 'food log')
-  await tab(page, 'Dashboard')
-  await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+  await tab(page, 'Overview')
+  await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
   await audit(page, 'dashboard')
-  await tab(page, 'Strategy')
+  await tab(page, 'Plan')
   await audit(page, 'strategy')
   await tab(page, 'More')
   await audit(page, 'more')
@@ -51,7 +51,7 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
 
 test('detail screens have no axe violations', async ({ page }) => {
   await seed(page)
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await page
     .getByRole('button', { name: /^Expenditure/ })
     .first()
@@ -60,7 +60,7 @@ test('detail screens have no axe violations', async ({ page }) => {
   await audit(page, 'expenditure')
   await page.goBack()
   await page
-    .getByRole('button', { name: /^Weight Trend/ })
+    .getByRole('button', { name: /^Trend weight/ })
     .first()
     .click()
   await audit(page, 'weight trend')
@@ -72,10 +72,10 @@ test.describe('light theme', () => {
     await seed(page)
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
     await audit(page, 'food log (light)')
-    await tab(page, 'Dashboard')
-    await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+    await tab(page, 'Overview')
+    await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
     await audit(page, 'dashboard (light)')
-    await tab(page, 'Strategy')
+    await tab(page, 'Plan')
     await audit(page, 'strategy (light)')
   })
 
@@ -84,6 +84,6 @@ test.describe('light theme', () => {
     await tab(page, 'More')
     await page.getByLabel('Appearance').selectOption('dark')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 18)')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 18)')
   })
 })

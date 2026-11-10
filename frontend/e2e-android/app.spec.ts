@@ -104,7 +104,7 @@ test('a fresh install starts in onboarding as a native app', async ({ app }) => 
 
 test('every tab and settings page, with native plugins (Health Connect, reminders, widget, system bars)', async ({ app }) => {
   await seed(app)
-  for (const name of ['Dashboard', 'Food Log', 'Strategy', 'More']) {
+  for (const name of ['Overview', 'Journal', 'Plan', 'More']) {
     await tab(app, name)
     await expect(app.locator('main')).toBeVisible()
   }
@@ -133,7 +133,7 @@ test('every tab and settings page, with native plugins (Health Connect, reminder
 
 test('the Android back button closes sheets and pages before leaving', async ({ app, device }) => {
   await seed(app)
-  await tab(app, 'Dashboard')
+  await tab(app, 'Overview')
   await app.getByRole('button', { name: /^Expenditure Last 7 days/ }).click()
   await expect(app.getByTestId('detail-layer')).toBeVisible()
   await pressBack(device)
@@ -151,7 +151,7 @@ test('going to the background and back resumes cleanly (health sync, widget, rem
   await app.waitForTimeout(1000)
   await device.shell(`am start -W -n ${ACTIVITY}`)
   await expect(app.locator('nav')).toBeVisible()
-  await tab(app, 'Food Log')
+  await tab(app, 'Journal')
   await expect(app.locator('main')).toBeVisible()
 })
 

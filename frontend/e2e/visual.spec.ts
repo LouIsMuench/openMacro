@@ -22,8 +22,8 @@ test('food log', async ({ page }) => {
 })
 
 test('dashboard', async ({ page }) => {
-  await tab(page, 'Dashboard')
-  await expect(page.getByText('Weekly Nutrition')).toBeVisible()
+  await tab(page, 'Overview')
+  await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
   await expect(page).toHaveScreenshot('dashboard.png', shot)
 })
 
@@ -40,7 +40,7 @@ test('food detail', async ({ page }) => {
 })
 
 test('expenditure', async ({ page }) => {
-  await tab(page, 'Dashboard')
+  await tab(page, 'Overview')
   await page
     .getByRole('button', { name: /^Expenditure/ })
     .first()

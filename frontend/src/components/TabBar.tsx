@@ -17,11 +17,11 @@ type IconC = ComponentType<SVGProps<SVGSVGElement>>
 /** Outlined icon, and the filled one for the active tab. */
 type Tab = { view: View; label: TKey; Icon: IconC; Active: IconC }
 const LEFT: Tab[] = [
-  { view: 'dashboard', label: 'Dashboard', Icon: IconDashboard, Active: IconDashboardFilled },
-  { view: 'foodlog', label: 'Food Log', Icon: IconFoodLog, Active: IconFoodLogFilled },
+  { view: 'dashboard', label: 'Overview', Icon: IconDashboard, Active: IconDashboardFilled },
+  { view: 'foodlog', label: 'Journal', Icon: IconFoodLog, Active: IconFoodLogFilled },
 ]
 const RIGHT: Tab[] = [
-  { view: 'strategy', label: 'Strategy', Icon: IconStrategy, Active: IconStrategyFilled },
+  { view: 'strategy', label: 'Plan', Icon: IconStrategy, Active: IconStrategyFilled },
   { view: 'more', label: 'More', Icon: IconMore, Active: IconMoreFilled },
 ]
 

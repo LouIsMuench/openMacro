@@ -213,9 +213,9 @@ function TopCarousel() {
     if (page !== (useStore.getState().settings.dashboardPage ?? 0)) useStore.getState().updateSettings({ dashboardPage: page })
   }, [page])
   const pages: [string, ComponentType][] = [
-    [t('Weekly Nutrition'), WeeklyNutrition],
-    [t('Energy Balance'), EnergyBalance],
-    [t('Daily Nutrition'), DailyNutrition],
+    [t('Week'), WeeklyNutrition],
+    [t('Energy balance'), EnergyBalance],
+    [t('Day in detail'), DailyNutrition],
   ]
   const go = (i: number) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: 'smooth' })
   return (
@@ -286,7 +286,7 @@ export function Dashboard() {
     <div className="min-h-dvh pb-28">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
-          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('DASHBOARD')}</h1>
+          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('Overview')}</h1>
           <button
             className="grid h-11 w-11 place-items-center rounded-full bg-surface-2"
             aria-label={t('Settings')}
@@ -303,7 +303,7 @@ export function Dashboard() {
         <WeeklyReportCard className="mt-3" />
         <TopCarousel />
 
-        <SectionTitle>{t('Insights & Analytics')}</SectionTitle>
+        <SectionTitle>{t('Trends')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <InsightCard
             title={t('Expenditure')}
@@ -314,7 +314,7 @@ export function Dashboard() {
             <Sparkline values={last7(s.baseTdee)} color="var(--color-tdee)" dots />
           </InsightCard>
           <InsightCard
-            title={t('Weight Trend')}
+            title={t('Trend weight')}
             subtitle={t('Last 7 days')}
             value={trendNow != null ? `${fmtW1(trendNow)} ${wu()}` : '–'}
             onClick={() => openDetail('weight')}
@@ -322,7 +322,7 @@ export function Dashboard() {
             <Sparkline values={last7(s.trendWeight)} color="var(--color-trend)" dots />
           </InsightCard>
           <InsightCard
-            title={t('Energy Balance')}
+            title={t('Energy balance')}
             subtitle={t('Last 7 days')}
             value={avgBalance == null ? '–' : t(avgBalance < 0 ? '{n} {unit}/day deficit' : '{n} {unit}/day surplus', { n: fmtE(Math.abs(avgBalance)) })}
           >
@@ -363,7 +363,7 @@ export function Dashboard() {
           </InsightCard>
         </div>
 
-        <SectionTitle>{t('Habits')}</SectionTitle>
+        <SectionTitle>{t('Consistency')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <HabitCard
             title={t('Weigh-ins')}
@@ -381,7 +381,7 @@ export function Dashboard() {
           />
         </div>
 
-        <SectionTitle right={<SeeAll onClick={() => openDetail('nutrients')} />}>{t('Nutrition')}</SectionTitle>
+        <SectionTitle right={<SeeAll onClick={() => openDetail('nutrients')} />}>{t('Nutrients')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <InsightCard title={t('Protein')} subtitle={t('Today')} value={`${fmt1(totals.protein)} g`} onClick={() => openDetail('nutrient', 'protein')}>
             <div className="flex h-11 items-center">
@@ -431,7 +431,7 @@ export function Dashboard() {
           <NutrientCard nutrientKey="Leucine (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Leucine (g)')} />
         </div>
 
-        <SectionTitle right={<SeeAll onClick={() => openDetail('body')} />}>{t('Body Metrics')}</SectionTitle>
+        <SectionTitle right={<SeeAll onClick={() => openDetail('body')} />}>{t('Body')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <InsightCard
             title={t('Scale Weight')}
@@ -455,7 +455,7 @@ export function Dashboard() {
           </InsightCard>
         </div>
 
-        <SectionTitle>{t('General')}</SectionTitle>
+        <SectionTitle>{t('Activity')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <InsightCard title={t('Steps')} subtitle={t('Last 7 days')} value={`${fmt0(steps.at(-1) ?? 0)} ${t('steps')}`} onClick={() => openDetail('steps')}>
             <MiniBars values={steps} color="var(--color-tdee)" />

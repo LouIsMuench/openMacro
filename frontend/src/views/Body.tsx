@@ -48,7 +48,7 @@ export function BodyPage() {
   }, [hover, grid, rows, first, last])
 
   return (
-    <Screen title={t('Body Metrics')}>
+    <Screen title={t('Body')}>
       {last && shown ? (
         <>
           <div className="grid grid-cols-3 gap-2 px-5 pb-3">
