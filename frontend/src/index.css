@@ -149,6 +149,10 @@
 :root[data-theme="navy"] .bg-line {
   background-color: rgb(255 255 255 / 0.07);
 }
+/* Chart grid lines: the same faint guide. */
+:root[data-theme="navy"] .stroke-line {
+  stroke: rgb(255 255 255 / 0.07);
+}
 :root[data-theme="navy"] .material-edge-top {
   box-shadow: none;
 }

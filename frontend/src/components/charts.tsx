@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { axisDomain, extent, linePath, niceTicks, type Granularity } from '../lib/analytics'
 import { formatDate } from '../lib/format'
 import type { Band } from '../lib/insights'
@@ -17,34 +17,85 @@ export function useWidth<T extends HTMLElement>(fallback = 320) {
   return [ref, w] as const
 }
 
-/** Tiny line chart for dashboard cards. */
+/**
+ * False on the first frame, true afterwards: lets bars grow and lines fade in with a CSS transition when a chart
+ * first appears (prefers-reduced-motion shortens every transition to 1 ms globally).
+ */
+export function useAppear() {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  return shown
+}
+
+/** Fade-in style for chart lines and areas. */
+export const fadeIn = (shown: boolean) => ({ opacity: shown ? 1 : 0, transition: 'opacity var(--motion-base) var(--ease-spring)' })
+
+/** Vertical gradient under a line: 22 % of the line colour at the top, nothing at the bottom. */
+export function AreaGradient({ id, color }: { id: string; color: string }) {
+  return (
+    <defs>
+      <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stopColor={color} stopOpacity={0.22} />
+        <stop offset="1" stopColor={color} stopOpacity={0} />
+      </linearGradient>
+    </defs>
+  )
+}
+
+/** A unique id that is safe inside `url(#…)`. */
+export const useGradientId = () => `g${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+
+/** Index of the last value that is not null, or -1. */
+function lastIndex(values: (number | null)[]) {
+  for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i
+  return -1
+}
+
+/** Filled end point with a ring in the card colour. */
+function EndDot({ cx, cy, color, r = 3.5 }: { cx: number; cy: number; color: string; r?: number }) {
+  return <circle cx={cx} cy={cy} r={r} fill={color} stroke="var(--color-surface)" strokeWidth={2} />
+}
+
+/** Tiny line chart for dashboard cards: line, soft area below, and a dot on the latest value. */
 export function Sparkline({
   values,
   color,
-  dots = false,
   height = 44,
-  fill = false,
+  fill = true,
 }: {
   values: (number | null)[]
   color: string
+  /** Kept for callers; only the latest value gets a dot. */
   dots?: boolean
   height?: number
   fill?: boolean
 }) {
   const [ref, w] = useWidth<HTMLDivElement>(140)
+  const gradient = useGradientId()
+  const shown = useAppear()
   const dom = extent([values], 0.15, 0.5)
   if (!dom) return <div ref={ref} style={{ height }} />
   const n = values.length
-  const x = (i: number) => 3 + (n <= 1 ? (w - 6) / 2 : (i / (n - 1)) * (w - 6))
-  const y = (v: number) => 4 + (1 - (v - dom[0]) / (dom[1] - dom[0])) * (height - 8)
+  const x = (i: number) => 4 + (n <= 1 ? (w - 8) / 2 : (i / (n - 1)) * (w - 8))
+  const y = (v: number) => 5 + (1 - (v - dom[0]) / (dom[1] - dom[0])) * (height - 10)
   const d = linePath(values, x, y)
+  const last = lastIndex(values)
   return (
     <div ref={ref}>
       <svg width={w} height={height} aria-hidden>
-        {fill && d && <path d={`${d}L${x(n - 1)},${height}L${x(0)},${height}Z`} fill={color} opacity={0.18} />}
-        <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
-        {(dots || n <= 2) &&
-          values.map((v, i) => v != null && <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill="var(--color-surface)" stroke={color} strokeWidth={1.6} />)}
+        <g style={fadeIn(shown)}>
+          {fill && d && (
+            <>
+              <AreaGradient id={gradient} color={color} />
+              <path d={`${d}L${x(n - 1)},${height}L${x(0)},${height}Z`} fill={`url(#${gradient})`} />
+            </>
+          )}
+          <path d={d} fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" />
+          {last >= 0 && <EndDot cx={x(last)} cy={y(values[last]!)} color={color} />}
+        </g>
       </svg>
     </div>
   )
@@ -74,12 +125,12 @@ export function MiniBars({
   return (
     <div ref={ref}>
       <svg width={w} height={height} aria-hidden>
-        {zeroLine && <line x1={0} x2={w} y1={base} y2={base} stroke="var(--color-muted)" strokeDasharray="2 3" strokeWidth={1} />}
+        {zeroLine && <line x1={0} x2={w} y1={base} y2={base} className="stroke-line" strokeWidth={1} />}
         {values.map((v, i) => {
-          if (v == null) return <rect key={i} x={i * (bw + gap)} y={base - 2} width={bw} height={2} rx={1} fill="var(--color-surface-3)" />
+          if (v == null) return <rect key={i} x={i * (bw + gap)} y={base - 2} width={bw} height={2} rx={1} fill="var(--color-track)" />
           const h = Math.max(2, (Math.abs(v) / max) * scale)
           const c = typeof color === 'function' ? color(v) : color
-          return <rect key={i} x={i * (bw + gap)} y={v >= 0 ? base - h : base} width={bw} height={h} rx={2} fill={c} />
+          return <rect key={i} x={i * (bw + gap)} y={v >= 0 ? base - h : base} width={bw} height={h} rx={Math.min(3, bw / 2)} fill={c} />
         })}
       </svg>
     </div>
