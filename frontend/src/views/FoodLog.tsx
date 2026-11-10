@@ -9,7 +9,6 @@ import {
   IconChef,
   IconCopy,
   IconDots,
-  IconFlame,
   IconMove,
   IconPaste,
   IconPlus,
@@ -20,7 +19,7 @@ import {
 } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
 import { groupByHour, hourToTime, sumNutrients } from '../lib/foodLog'
-import { fmt0, formatDate, toEnergy } from '../lib/format'
+import { eu, fmt0, formatDate, toEnergy } from '../lib/format'
 import { addWater, DEFAULT_WATER_GOAL_ML, WATER_STEP_ML, waterFraction } from '../lib/water'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
@@ -78,12 +77,32 @@ function SelectionBar({ ids }: { ids: string[] }) {
   )
 }
 
-function Badge({ v, l }: { v: number; l: ReactNode }) {
+/** An hour's total for one value: the number, then its letter (or unit) in the value's colour. */
+function Badge({ v, l, color }: { v: number; l: ReactNode; color: string }) {
   return (
-    <span className="flex items-center gap-1 tabular-nums">
+    <span className="tabular-nums">
       {fmt0(v)}
-      <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-micro font-bold">{l}</span>
+      <span className={`ml-0.5 ${color}`}>{l}</span>
     </span>
+  )
+}
+
+/**
+ * One hour row on the timeline: the time as text in the first column, a dot on the guide line in the second, and the
+ * row's content (+, paste, totals, entries) in the third. The guide line runs through every row at full height.
+ */
+const ROW = 'relative grid grid-cols-[2.75rem_0.375rem_minmax(0,1fr)] items-center gap-x-2 rounded-card py-1.5 transition-colors'
+function Guide({ filled }: { filled: boolean }) {
+  return (
+    <>
+      {/* Centre of the second column: time column + column gap + half the dot column. */}
+      <span
+        className="pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-line"
+        style={{ left: 'calc(2.75rem + 0.5rem + 0.1875rem)' }}
+        aria-hidden
+      />
+      <span className={`relative col-start-2 row-start-1 h-1.5 w-1.5 rounded-full ${filled ? 'bg-muted' : 'bg-line'}`} aria-hidden />
+    </>
   )
 }
 
@@ -228,27 +247,23 @@ export function FoodLog() {
             </div>
           )}
           <ol className="relative pl-4 pr-3">
-            <span className="absolute bottom-0 left-[46px] top-0 w-px bg-line" aria-hidden />
             {rows.map((r) => {
               if (r.kind === 'gap') {
                 // A folded run acts as its first hour for "+", paste and drop.
                 const isTarget = drag?.hour === r.from
                 return (
-                  <li
-                    key={`gap-${r.from}`}
-                    data-hour={r.from}
-                    className={`relative rounded-card py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
-                  >
-                    <div className="flex items-center gap-2">
+                  <li key={`gap-${r.from}`} data-hour={r.from} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''}`}>
+                    <button
+                      className="hit-44 w-11 text-left text-label tabular-nums text-muted"
+                      aria-label={t('{from} to {to}, empty – show hours', { from: hourToTime(r.from), to: hourToTime(r.to) })}
+                      onClick={() => unfold(r.hours)}
+                    >
+                      {hourToTime(r.from)}
+                    </button>
+                    <Guide filled={false} />
+                    <div className="col-start-3 flex items-center gap-2">
                       <button
-                        className="relative rounded-full bg-surface-2 px-3 py-1.5 text-label font-medium tabular-nums opacity-70"
-                        aria-label={t('{from} to {to}, empty – show hours', { from: hourToTime(r.from), to: hourToTime(r.to) })}
-                        onClick={() => unfold(r.hours)}
-                      >
-                        {hourToTime(r.from)} – {hourToTime(r.to)}
-                      </button>
-                      <button
-                        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2"
+                        className="hit-44 grid h-8 w-8 place-items-center rounded-control bg-surface-2"
                         onClick={() => openDrawer(r.from)}
                         aria-label={t('Log food at {time}', { time: hourToTime(r.from) })}
                       >
@@ -260,7 +275,9 @@ export function FoodLog() {
                           {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                         </button>
                       )}
-                      <span className="ml-auto text-label text-muted">{t('empty')}</span>
+                      <span className="ml-auto text-label tabular-nums text-muted">
+                        – {hourToTime(r.to)} {t('empty')}
+                      </span>
                     </div>
                   </li>
                 )
@@ -270,21 +287,18 @@ export function FoodLog() {
               const sum = entries.length ? sumNutrients(entries) : null
               const isTarget = drag?.hour === h && drag.fromHour !== h
               return (
-                <li
-                  key={h}
-                  data-hour={h}
-                  className={`relative rounded-card py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
-                >
-                  <div className="flex items-center gap-2">
+                <li key={h} data-hour={h} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''}`}>
+                  <button
+                    className="hit-44 w-11 text-left text-label tabular-nums text-muted"
+                    aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
+                    onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
+                  >
+                    {hourToTime(h)}
+                  </button>
+                  <Guide filled={entries.length > 0} />
+                  <div className="col-start-3 flex items-center gap-2">
                     <button
-                      className="relative rounded-full bg-surface-2 px-3 py-1.5 text-label font-medium tabular-nums"
-                      aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
-                      onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
-                    >
-                      {hourToTime(h)}
-                    </button>
-                    <button
-                      className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2"
+                      className="hit-44 grid h-8 w-8 place-items-center rounded-control bg-surface-2"
                       onClick={() => openDrawer(h)}
                       aria-label={t('Log food at {time}', { time: hourToTime(h) })}
                     >
@@ -298,15 +312,15 @@ export function FoodLog() {
                     )}
                     {sum && (
                       <span className="ml-auto flex gap-3 text-label font-semibold">
-                        <Badge v={toEnergy(sum.calories) ?? 0} l={<IconFlame width={11} height={11} />} />
-                        <Badge v={sum.protein} l={t('P')} />
-                        <Badge v={sum.fat} l={t('F')} />
-                        <Badge v={sum.carbs} l={t('C')} />
+                        <Badge v={toEnergy(sum.calories) ?? 0} l={eu()} color="text-kcal" />
+                        <Badge v={sum.protein} l={t('P')} color="text-protein" />
+                        <Badge v={sum.fat} l={t('F')} color="text-fat" />
+                        <Badge v={sum.carbs} l={t('C')} color="text-carbs" />
                       </span>
                     )}
                   </div>
                   {entries.length > 0 && (
-                    <ul className="mt-2 space-y-2 pl-[52px]">
+                    <ul className="col-start-3 mt-2 space-y-2">
                       {entries.map((e) => (
                         <EntryCard
                           key={e.id}
@@ -336,7 +350,7 @@ export function FoodLog() {
       {/* Floating copy of the dragged entry, following the finger. */}
       {drag && dragged && (
         <div className="pointer-events-none fixed inset-x-0 z-50 px-4" style={{ top: drag.y - 32 }}>
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-card bg-surface-3 px-3 py-3 ring-2 ring-kcal">
+          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-card bg-surface-3 px-3 py-3 outline-2 outline-highlight">
             <EntryAvatar e={dragged} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-body font-semibold">{dragged.foodName}</div>

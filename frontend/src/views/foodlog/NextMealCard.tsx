@@ -26,7 +26,7 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
       </div>
       <div className="mt-1 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[16px] font-semibold">{mealTitle(meal)}</div>
+          <div className="truncate text-base font-semibold">{mealTitle(meal)}</div>
           <div className="truncate text-label text-muted tabular-nums">
             {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')} ·{' '}
             {t('{n}× in {d} days', { n: meal.days, d: meal.window })}

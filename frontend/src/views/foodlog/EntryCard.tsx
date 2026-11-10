@@ -101,7 +101,7 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 outline-2 -outline-offset-2 outline-highlight' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
       >
         {/* The avatar starts multi-select (and toggles while selecting). */}
         <button
@@ -114,7 +114,9 @@ export function EntryCard({
           }}
         >
           {selecting ? (
-            <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-text bg-text text-bg' : 'border-line'}`}>
+            <span
+              className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-highlight bg-highlight text-on-accent' : 'border-line'}`}
+            >
               {selected && <IconCheck width={18} height={18} />}
             </span>
           ) : (
