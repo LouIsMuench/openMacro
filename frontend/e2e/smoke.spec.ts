@@ -304,18 +304,17 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(dlg.getByRole('button', { name: /^Toast Bowl \(copy\)/ })).toHaveCount(0)
 })
 
-test('dashboard carousel: weekly, energy balance, daily nutrition', async ({ page }) => {
+test('overview sections: week, day in detail, energy balance', async ({ page }) => {
   await seed(page)
   await tab(page, 'Overview')
-  await page.getByRole('tab', { name: 'Energy balance' }).click()
-  await expect(page.getByText('Difference')).toBeInViewport()
+  await expect(page.getByRole('list', { name: 'Days of the week' })).toBeVisible()
+  await page.getByRole('heading', { name: 'Energy balance', exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByText('Difference')).toBeVisible()
   await page.getByRole('radio', { name: 'Targets' }).click()
-  await page.getByRole('tab', { name: 'Day in detail' }).click()
-  await expect(page.getByText('Consumed', { exact: true }).first()).toBeInViewport()
+  await page.getByRole('heading', { name: 'Day in detail', exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByText('Consumed', { exact: true }).first()).toBeVisible()
   await page.getByRole('radio', { name: 'Remaining' }).last().click()
   await expect(page.getByText(/g left/).first()).toBeVisible()
-  await page.getByRole('tab', { name: 'Week', exact: true }).click()
-  await expect(page.getByRole('list', { name: 'Days of the week' })).toBeInViewport()
 })
 
 test('week list: swipe pages through weeks, never past the current one; rows open and close', async ({ page }) => {
@@ -808,7 +807,7 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
   await leftover('manual targets')
 })
 
-test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard page remembered', async ({ page }) => {
+test('food log swipe between days, × / ÷ amounts, fat share minimum', async ({ page }) => {
   await seed(page)
   // Swipe left across the hours (not on an entry) → next day; right → back
   const today = await page.locator('button[aria-pressed="true"][data-date]').getAttribute('data-date')
@@ -865,15 +864,6 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard
   expect(Number(await fat.inputValue())).toBeGreaterThanOrEqual(min) // the slider can't go lower
   await expect(page.getByRole('dialog').getByText(new RegExp(`At least ${Math.round(min * 100)} % here`))).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
-
-  // Dashboard remembers the carousel page after a reload
-  await tab(page, 'Overview')
-  await page.getByRole('tab', { name: 'Day in detail' }).click()
-  await expect(page.getByRole('tab', { name: 'Day in detail' })).toHaveAttribute('aria-selected', 'true')
-  await page.waitForTimeout(600)
-  await page.reload()
-  await tab(page, 'Overview')
-  await expect(page.getByRole('tab', { name: 'Day in detail' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('weight sheet starts today with a date picker; goal editor; program update', async ({ page }) => {
@@ -923,21 +913,21 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
     await page.getByRole('button', { name }).first().click()
   }
   // Protein: today with contributors, daily list
-  await open(/^Protein Today/)
+  await open(/^Protein .*Today/)
   await expect(page.locator('header h1')).toHaveText('Protein')
   await expect(page.getByTestId('nutrient-today')).toContainText('g')
   await expect(page.getByText('Top 3 Contributors')).toBeVisible()
   await back(page)
   // Macros
-  await open(/^Macros Last 7 days/)
+  await open(/^Macros .*Last 7 days/)
   await expect(page.locator('header h1')).toHaveText('Macros')
   await back(page)
   // Steps
-  await open(/^Steps Last 7 days/)
+  await open(/^Steps .*Last 7 days/)
   await expect(page.locator('header h1')).toHaveText('Steps')
   await back(page)
   // Scale weight: edit a weigh-in opens the weight sheet on that day
-  await open(/^Scale Weight Last 7 entries/)
+  await open(/^Scale Weight .*Last 7 entries/)
   await expect(page.locator('header h1')).toHaveText('Scale Weight')
   await page
     .getByRole('button', { name: /^Edit weigh-in/ })
@@ -978,7 +968,7 @@ test.describe('motion', () => {
   test('detail pages slide in and can be swiped back (touch, from anywhere outside charts)', async ({ page }) => {
     await seed(page)
     await tab(page, 'Overview')
-    await page.getByRole('button', { name: /^Expenditure Last 7 days/ }).click()
+    await page.getByRole('button', { name: /^Expenditure .*Last 7 days/ }).click()
     await expect(page.getByTestId('detail-layer').locator('header h1')).toHaveText('Expenditure')
     // Settled: only the page is mounted (the screen below is not kept as a hidden second page)
     await expect(page.locator('header h1')).toHaveCount(1)
@@ -1177,7 +1167,7 @@ test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch ba
 
   // The weight sheet works in lb and stores kg.
   // The weight sheet works in lb (today's onboarding weight is filled in) and stores kg.
-  await page.getByRole('button', { name: /^Scale Weight Last 7 entries/ }).click()
+  await page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ }).click()
   await page.getByRole('button', { name: 'Add weigh-in' }).click()
   const sheet = page.getByRole('dialog', { name: 'Weight' })
   await expect(sheet.getByText('lb', { exact: true })).toBeVisible()
@@ -1186,12 +1176,12 @@ test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch ba
   await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('175.2 lb').first()).toBeVisible()
   await back(page)
-  await expect(page.getByRole('button', { name: /^Scale Weight Last 7 entries/ })).toContainText('175.2 lb')
+  await expect(page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ })).toContainText('175.2 lb')
 
   await tab(page, 'More')
   await page.getByLabel('Units').selectOption('metric')
   await tab(page, 'Overview')
-  await expect(page.getByRole('button', { name: /^Scale Weight Last 7 entries/ })).toContainText('79.5 kg')
+  await expect(page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ })).toContainText('79.5 kg')
 })
 
 test('several weigh-ins a day: both kept with their time, the chosen one counts', async ({ page }) => {
@@ -1206,7 +1196,7 @@ test('several weigh-ins a day: both kept with their time, the chosen one counts'
   const showDay = async () => {
     await back(page)
     await tab(page, 'Overview')
-    await page.getByRole('button', { name: /^Scale Weight Last 7 entries/ }).click()
+    await page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ }).click()
     await page.getByRole('button', { name: /^Show more/ }).click()
     return page.getByTestId('weigh-in-readings').locator('xpath=..')
   }

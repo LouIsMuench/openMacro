@@ -134,7 +134,7 @@ test('every tab and settings page, with native plugins (Health Connect, reminder
 test('the Android back button closes sheets and pages before leaving', async ({ app, device }) => {
   await seed(app)
   await tab(app, 'Overview')
-  await app.getByRole('button', { name: /^Expenditure Last 7 days/ }).click()
+  await app.getByRole('button', { name: /^Expenditure .*Last 7 days/ }).click()
   await expect(app.getByTestId('detail-layer')).toBeVisible()
   await pressBack(device)
   await expect(app.getByTestId('detail-layer')).toHaveCount(0)

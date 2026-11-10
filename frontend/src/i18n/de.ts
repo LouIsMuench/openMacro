@@ -145,7 +145,6 @@ export const de = {
   'Last 30 days': 'Letzte 30 Tage',
   'this week': 'diese Woche',
   'See all': 'Alle anzeigen',
-  'Dashboard pages': 'Dashboard-Seiten',
   deficit: 'Defizit',
   surplus: 'Überschuss',
   'Since {n} days': 'Seit {n} Tagen',
