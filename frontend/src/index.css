@@ -152,9 +152,13 @@
 :root[data-theme="navy"] .material-edge-top {
   box-shadow: none;
 }
-/* Segmented controls: the active segment is a white pill with Midnight text, the track a light veil. */
+/* Segmented controls: the track a light veil, the sliding thumb a raised navy surface. */
 :root[data-theme="navy"] .segmented {
   background-color: rgb(255 255 255 / 0.06);
+}
+:root[data-theme="navy"] .segmented-thumb {
+  background-color: var(--color-surface-2);
+  background-image: none;
 }
 /* Selection and focus in Vibrant Rust. */
 :root[data-theme="navy"] .ring-text {
@@ -242,7 +246,7 @@
 
 @utility field {
   width: 100%;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
   border: 1px solid var(--color-line);
   background: var(--color-surface-2);
   padding: 0.6rem 0.75rem;
@@ -263,12 +267,14 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
   padding: 0.6rem 0.9rem;
   font-weight: 500;
   background: var(--color-surface-2);
-  border: 1px solid var(--color-line);
-  transition: transform 120ms ease-out, background-color 120ms ease-out;
+  border: 1px solid transparent;
+  transition:
+    transform var(--motion-fast) var(--ease-spring),
+    background-color var(--motion-fast) var(--ease-spring);
   /* Feedback on press, not on release. */
   &:active:not(:disabled) {
     transform: scale(0.97);
@@ -281,7 +287,9 @@
 
 /* Press feedback for round buttons and tappable rows. */
 @utility pressable {
-  transition: transform 120ms ease-out, opacity 120ms ease-out;
+  transition:
+    transform var(--motion-fast) var(--ease-spring),
+    opacity var(--motion-fast) var(--ease-spring);
   &:active:not(:disabled) {
     transform: scale(0.94);
     opacity: 0.85;

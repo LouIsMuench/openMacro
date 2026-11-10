@@ -643,7 +643,7 @@ Docker-Volumes umbenannt, GitHub-Pages-Variable `DEPLOY_PAGES` bewusst gesetzt o
 | T02 Farbwerte außerhalb CSS | fertig | `T02:` (git log) | 5 Dateien; Akzeptanz-grep leer. |
 | T03 Typo-/Radius-Migration | fertig | `T03:` (git log) | 45 Dateien; einziger Nebeneffekt: Biome bricht eine Zeile in `BarcodeScanner.tsx` wegen der längeren Klasse um. |
 | T04 Begriffe | fertig | `T04:` (git log) | Akzeptanz-grep findet nur `'Food Log'` als Blattname des Exportformats in `lib/importer.ts` (+ Test) – bleibt laut T19 Punkt 4. `Nutrition` bleibt in `RecipeBuilder`/`DashboardPages` (nur der Dashboard-Abschnitt heißt jetzt `Nutrients`), `General` bleibt als Nährstoffgruppe. `Dashboard pages` bleibt bis T12. a11y-Test „fixed to dark“ prüfte noch die alte Hintergrundfarbe aus T01 → auf `rgb(21, 19, 18)` aktualisiert. `e2e-android` angepasst, aber nicht ausgeführt (kein Gerät). |
-| T05 Buttons, Felder, Umschalter | offen | | |
+| T05 Buttons, Felder, Umschalter | fertig | `T05:` (git log) | Daumen nutzt `rounded-[calc(var(--radius-control)-2px)]` wie in 3.4 vorgegeben (für den T18-grep begründet). Navy-Daumen zusätzlich `background-image: none`, sonst greift der radiale Verlauf von `.bg-surface`. Die zwei handgebauten Umschalter in `Details.tsx` und `Nutrients.tsx` (nicht über `Segmented`) gehören zu T17-Dateien und sind hier unverändert. |
 | T06 Navigation | offen | | |
 | T07 Kleine Diagramme | offen | | |
 | T08 Große Diagramme | offen | | |

@@ -1,6 +1,7 @@
 /**
- * Pill-shaped segmented control (radio group) used for every "A | B | C" switch in the app.
- * `stretch` makes it full width with equal segments; otherwise it hugs its content (centered with `className`).
+ * Segmented control (radio group) used for every "A | B | C" switch in the app: equal segments on a track, with a
+ * thumb that slides under the chosen one. A CSS transition on `transform` starts from the thumb's current position,
+ * so a quick second tap redirects it mid-way. `stretch` makes it full width; otherwise it hugs its content.
  */
 export function Segmented<T extends string>({
   value,
@@ -19,8 +20,18 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md'
   className?: string
 }) {
+  const index = options.findIndex(([v]) => v === value)
   return (
-    <div className={`segmented flex rounded-full bg-surface-2 p-1 text-sm ${stretch ? 'w-full' : 'w-fit'} ${className}`} role="radiogroup" aria-label={label}>
+    <div
+      className={`segmented relative grid grid-flow-col auto-cols-fr rounded-control bg-surface-2 p-0.5 text-sm ${stretch ? 'w-full' : 'w-fit'} ${className}`}
+      role="radiogroup"
+      aria-label={label}
+    >
+      <span
+        aria-hidden
+        className={`segmented-thumb pointer-events-none absolute inset-y-0.5 left-0.5 rounded-[calc(var(--radius-control)-2px)] bg-surface transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] ${index < 0 ? 'opacity-0' : ''}`}
+        style={{ width: `calc((100% - 0.25rem) / ${options.length})`, transform: `translateX(${Math.max(0, index) * 100}%)` }}
+      />
       {options.map(([v, text]) => (
         <button
           key={v}
@@ -28,7 +39,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === v}
           onClick={() => onChange(v)}
-          className={`rounded-full ${size === 'sm' ? 'px-3 py-1' : 'px-4 py-1.5'} ${stretch ? 'flex-1' : ''} ${value === v ? 'bg-text text-bg' : 'text-text'}`}
+          className={`relative rounded-control ${size === 'sm' ? 'px-3 py-1' : 'px-4 py-1.5'} ${value === v ? 'font-semibold text-text' : 'text-muted'}`}
         >
           {text}
         </button>
