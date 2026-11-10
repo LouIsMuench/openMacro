@@ -11,7 +11,6 @@ import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
-import { Dashboard } from './views/Dashboard'
 import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } from './views/DataManager'
 import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
@@ -43,6 +42,8 @@ const CheckInSheet = lazy(() => sheets.checkin().then((m) => ({ default: m.Check
 const OpenGymImportSheet = lazy(() => sheets.opengym().then((m) => ({ default: m.OpenGymImportSheet })))
 const loadBody = () => import('./views/Body')
 const loadMore = () => import('./views/More')
+// The overview is not the first screen (the app opens on the journal); it loads on idle like the other pages.
+const loadDashboard = () => import('./views/Dashboard')
 const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
 const WeightDetail = lazy(() => loadDetails().then((m) => ({ default: m.WeightDetail })))
 const NutrientDetail = lazy(() => metricPages.nutrient().then((m) => ({ default: m.NutrientDetail })))
@@ -54,10 +55,11 @@ const WeighInHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.We
 const LoggingHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.LoggingHabit })))
 const BodyPage = lazy(() => loadBody().then((m) => ({ default: m.BodyPage })))
 const More = lazy(() => loadMore().then((m) => ({ default: m.More })))
+const Dashboard = lazy(() => loadDashboard().then((m) => ({ default: m.Dashboard })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
 function preloadScreens() {
-  const run = () => void Promise.all([loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets()]).catch(() => {})
+  const run = () => void Promise.all([loadDashboard(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets()]).catch(() => {})
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
 }
