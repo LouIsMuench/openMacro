@@ -1,5 +1,5 @@
 // Builds the Android source images in assets/ from public/icon.svg, then:
-//   npx @capacitor/assets generate --android --iconBackgroundColor '#0b0b0d' --splashBackgroundColor '#121212'
+//   npx @capacitor/assets generate --android --iconBackgroundColor '#151312' --splashBackgroundColor '#151312'
 // Adaptive icons need the artwork without its rounded background, inside the central safe zone.
 import { mkdirSync, readFileSync } from 'node:fs'
 import sharp from 'sharp'
@@ -16,11 +16,11 @@ await sharp(Buffer.from(svg)).resize(1024, 1024).png().toFile(file('icon-only.pn
 const fg = await sharp(Buffer.from(art)).resize(1000, 1000).png().toBuffer()
 await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
   .composite([{ input: fg, gravity: 'center' }]).png().toFile(file('icon-foreground.png'))
-await sharp({ create: { width: 1024, height: 1024, channels: 4, background: '#0b0b0d' } }).png().toFile(file('icon-background.png'))
+await sharp({ create: { width: 1024, height: 1024, channels: 4, background: '#151312' } }).png().toFile(file('icon-background.png'))
 // Splash: small centered logo on the app background.
 const logo = await sharp(Buffer.from(svg)).resize(640, 640).png().toBuffer()
 for (const name of ['splash.png', 'splash-dark.png']) {
-  await sharp({ create: { width: 2732, height: 2732, channels: 4, background: '#121212' } })
+  await sharp({ create: { width: 2732, height: 2732, channels: 4, background: '#151312' } })
     .composite([{ input: logo, gravity: 'center' }]).png().toFile(file(name))
 }
 console.log('assets/ ready')

@@ -11,12 +11,12 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     // Dark app background behind the WebView while it starts (matches --color-bg).
-    backgroundColor: '#121212',
+    backgroundColor: '#151312',
   },
   plugins: {
     Keyboard: { resize: 'body' },
     // Status-bar icon of reminders (res/drawable/ic_stat_openmacro.xml, white on transparent).
-    LocalNotifications: { smallIcon: 'ic_stat_openmacro', iconColor: '#8ab4ff' },
+    LocalNotifications: { smallIcon: 'ic_stat_openmacro', iconColor: '#f0764a' },
     // Edge-to-edge: the WebView fills the screen and env(safe-area-inset-*) (used by pt-safe/pb-safe)
     // carries the real insets; light status-bar icons on the dark UI.
     SystemBars: { insetsHandling: 'css', initialViewportFitValueHint: 'cover', style: 'DARK' },
