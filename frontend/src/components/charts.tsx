@@ -140,14 +140,14 @@ export function MiniBars({
 export interface DetailLine {
   values: (number | null)[]
   color: string
-  /** Per-point marker: filled circle, hollow square ("holding"), or none. */
+  /** Per-point marker. Only 'square' / 'hollow' ("holding") are drawn, as an open ring; the line itself has no dots. */
   marker?: (i: number) => 'circle' | 'square' | 'hollow' | null
   width?: number
 }
 
 /**
- * Large interactive chart used by the Expenditure / Weight Trend detail screens:
- * optional band, a thin secondary line, the main line with markers, dashed grid with labels on the right.
+ * Large interactive chart used by the Expenditure / Trend weight detail screens: optional band, a thin secondary
+ * line, the main line with a soft area below and a dot on the latest value, solid grid with labels inside on the left.
  */
 export function DetailChart({
   dates,
@@ -163,7 +163,7 @@ export function DetailChart({
   granularity = 'D',
 }: {
   dates: ISODate[]
-  /** Dashed horizontal reference line (e.g. goal weight). Pulled into view with the expanded axis. */
+  /** Horizontal reference line (e.g. goal weight). Pulled into view with the expanded axis. */
   target?: { value: number; label: string; color: string }
   main: DetailLine
   secondary?: DetailLine
@@ -178,8 +178,10 @@ export function DetailChart({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>(360)
   const [hover, setHover] = useState<number | null>(null)
+  const gradient = useGradientId()
+  const shown = useAppear()
   const n = dates.length
-  const PAD = { top: 12, right: 52, bottom: 28, left: 0 }
+  const PAD = { top: 12, right: 12, bottom: 28, left: 0 }
   const innerW = width - PAD.left - PAD.right
   const innerH = height - PAD.top - PAD.bottom
   const dom = useMemo(
@@ -225,52 +227,60 @@ export function DetailChart({
   const marker = (line: DetailLine, i: number, key: string) => {
     const v = line.values[i]
     const kind = v == null ? null : line.marker?.(i)
-    if (v == null || !kind) return null
-    if (kind === 'square')
-      return <rect key={key} x={x(i) - 3.5} y={y(v) - 3.5} width={7} height={7} fill="var(--color-bg)" stroke={line.color} strokeWidth={1.8} />
-    return <circle key={key} cx={x(i)} cy={y(v)} r={3.6} fill={kind === 'hollow' ? 'var(--color-bg)' : line.color} stroke={line.color} strokeWidth={1.8} />
+    if (v == null || (kind !== 'square' && kind !== 'hollow')) return null
+    return <circle key={key} cx={x(i)} cy={y(v)} r={3} fill="var(--color-surface)" stroke={line.color} strokeWidth={1.5} />
   }
+  const mainPath = linePath(main.values, x, y)
+  const last = lastIndex(main.values)
+  const baseY = height - PAD.bottom
 
   return (
     <div ref={ref} className="select-none">
       <svg width={width} height={height} className="touch-pan-y" onPointerDown={onPointer} onPointerMove={onPointer} onPointerLeave={leave}>
+        <AreaGradient id={gradient} color={main.color} />
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={0} x2={width - PAD.right + 6} y1={y(t)} y2={y(t)} stroke="var(--color-muted)" strokeOpacity={0.35} strokeDasharray="4 4" />
-            <text x={width - 6} y={y(t) + 5} textAnchor="end" className="fill-text text-label tabular-nums">
+            <line x1={0} x2={width} y1={y(t)} y2={y(t)} className="stroke-line" strokeWidth={1} />
+            <text x={4} y={y(t) - 4} className="fill-muted text-micro tabular-nums">
               {format(t)}
             </text>
           </g>
         ))}
-        <line x1={0} x2={width - PAD.right + 6} y1={height - PAD.bottom} y2={height - PAD.bottom} stroke="var(--color-muted)" strokeOpacity={0.5} />
+        <line x1={0} x2={width} y1={baseY} y2={baseY} className="stroke-line" strokeWidth={1} />
         {xTicks.map((i, k) => (
-          <g key={k}>
-            <line x1={x(i)} x2={x(i)} y1={height - PAD.bottom} y2={height - PAD.bottom + 4} stroke="var(--color-muted)" />
-            <text x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-text text-xs">
-              {formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short')}
-            </text>
-          </g>
+          <text key={k} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-muted text-micro">
+            {formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short')}
+          </text>
         ))}
         {target && target.value >= dom[0] && target.value <= dom[1] && (
           <g data-testid="chart-target">
-            <line x1={0} x2={width - PAD.right + 6} y1={y(target.value)} y2={y(target.value)} stroke={target.color} strokeWidth={1.5} strokeDasharray="6 5" />
-            <text x={4} y={y(target.value) - 5} className="text-xs" fill={target.color}>
+            <line x1={0} x2={width} y1={y(target.value)} y2={y(target.value)} stroke="var(--color-text)" strokeOpacity={0.6} strokeWidth={1.5} />
+            <text x={width - 4} y={y(target.value) - 5} textAnchor="end" className="text-xs" fill={target.color}>
               {target.label}
             </text>
           </g>
         )}
-        {bandPath && <path d={bandPath} fill={main.color} opacity={0.35} />}
-        {secondary && (
-          <path d={linePath(secondary.values, x, y)} fill="none" stroke={secondary.color} strokeWidth={secondary.width ?? 2} strokeLinejoin="round" />
-        )}
-        <path d={linePath(main.values, x, y)} fill="none" stroke={main.color} strokeWidth={main.width ?? 2.2} strokeLinejoin="round" />
-        {showMarkers && main.values.map((_, i) => marker(main, i, `m${i}`))}
+        <g style={fadeIn(shown)}>
+          {bandPath && <path d={bandPath} fill={main.color} opacity={0.35} />}
+          {mainPath && <path d={`${mainPath}L${x(last)},${baseY}L${x(main.values.findIndex((v) => v != null))},${baseY}Z`} fill={`url(#${gradient})`} />}
+          {secondary && (
+            <path
+              d={linePath(secondary.values, x, y)}
+              fill="none"
+              stroke={secondary.color}
+              strokeWidth={secondary.width ?? 2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          <path d={mainPath} fill="none" stroke={main.color} strokeWidth={main.width ?? 2.25} strokeLinecap="round" strokeLinejoin="round" />
+          {showMarkers && main.values.map((_, i) => marker(main, i, `m${i}`))}
+          {last >= 0 && hover == null && <EndDot cx={x(last)} cy={y(main.values[last]!)} color={main.color} />}
+        </g>
         {hover != null && (
           <g>
-            <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={height - PAD.bottom} stroke="var(--color-text)" strokeOpacity={0.6} />
-            {main.values[hover] != null && (
-              <circle cx={x(hover)} cy={y(main.values[hover]!)} r={5} fill={main.color} stroke="var(--color-bg)" strokeWidth={2} />
-            )}
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={baseY} stroke="var(--color-muted)" strokeWidth={1} />
+            {main.values[hover] != null && <EndDot cx={x(hover)} cy={y(main.values[hover]!)} color={main.color} r={5} />}
           </g>
         )}
       </svg>
