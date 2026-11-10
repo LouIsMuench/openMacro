@@ -2,13 +2,14 @@
 //   npx @capacitor/assets generate --android --iconBackgroundColor '#151312' --splashBackgroundColor '#151312'
 // Adaptive icons need the artwork without its rounded background, inside the central safe zone.
 import { mkdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 
 const svg = readFileSync(new URL('../public/icon.svg', import.meta.url), 'utf8')
 const art = svg.replace(/<rect width="512" height="512"[^>]*\/>/, '') // drop the rounded background
 const out = new URL('../assets/', import.meta.url)
 mkdirSync(out, { recursive: true })
-const file = (name) => new URL(name, out).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const file = (name) => fileURLToPath(new URL(name, out))
 
 await sharp(Buffer.from(svg)).resize(1024, 1024).png().toFile(file('icon-only.png'))
 // Foreground: the artwork's own margins are wide, so it is rendered nearly full size; the content then
