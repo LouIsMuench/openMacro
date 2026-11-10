@@ -164,10 +164,6 @@
   background-color: var(--color-surface-2);
   background-image: none;
 }
-/* Selection and focus in Vibrant Rust. */
-:root[data-theme="navy"] .ring-text {
-  --tw-ring-color: var(--color-highlight);
-}
 @media (prefers-contrast: more) {
   :root[data-theme="navy"] {
     --color-line: #a69c94;

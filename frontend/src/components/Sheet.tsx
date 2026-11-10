@@ -220,7 +220,7 @@ export function Sheet({
       <div ref={scrim} className="absolute inset-0 bg-black/55" style={{ opacity: 0 }} onClick={() => open && dismiss()} />
       <div
         ref={panel}
-        className={`pb-safe sheet-material relative flex w-full max-w-xl flex-col rounded-t-[28px] will-change-transform sm:rounded-[28px] ${
+        className={`pb-safe sheet-material relative flex w-full max-w-xl flex-col rounded-t-card will-change-transform sm:rounded-card ${
           size === 'full' ? 'h-[88dvh] sm:h-[80dvh]' : 'max-h-[88dvh]'
         }`}
         style={{ transform: 'translate3d(0, 100vh, 0)' }}
@@ -235,7 +235,7 @@ export function Sheet({
             >
               <IconClose width={20} height={20} />
             </button>
-            <div id={titleId} className="min-w-0 flex-1 text-center text-[17px] font-semibold tracking-[-0.01em]">
+            <div id={titleId} className="min-w-0 flex-1 text-center text-lg font-semibold tracking-[-0.01em]">
               {title}
             </div>
             <div className="min-w-[36px]">{right}</div>

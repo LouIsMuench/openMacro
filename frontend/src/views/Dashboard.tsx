@@ -303,7 +303,7 @@ export function Dashboard() {
                   c = 4 * (d.carbs ?? 0)
                 const max = Math.max(1, ...macros7.map((x) => 4 * (x.protein ?? 0) + 9 * (x.fat ?? 0) + 4 * (x.carbs ?? 0)))
                 return (
-                  <div key={d.date} className="flex flex-1 flex-col-reverse overflow-hidden rounded-sm bg-surface-3" style={{ height: '100%' }}>
+                  <div key={d.date} className="flex flex-1 flex-col-reverse overflow-hidden rounded-full bg-track" style={{ height: '100%' }}>
                     <span style={{ height: `${(p / max) * 100}%`, background: 'var(--color-protein)' }} />
                     <span style={{ height: `${(f / max) * 100}%`, background: 'var(--color-fat)' }} />
                     <span style={{ height: `${(c / max) * 100}%`, background: 'var(--color-carbs)' }} />

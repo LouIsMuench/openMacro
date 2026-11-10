@@ -175,7 +175,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
   return (
     <section>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <h4 className="text-[17px] font-semibold">{t('Ingredients')}</h4>
+        <h4 className="text-lg font-semibold">{t('Ingredients')}</h4>
         <div className="flex items-center gap-1" role="radiogroup" aria-label={t('Batch size')}>
           {FACTORS.map((f) => (
             <button
@@ -186,7 +186,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
                 setFactor(f)
                 setCustom('')
               }}
-              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'bg-text text-bg' : 'bg-surface-2'}`}
+              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'chip-selected' : 'bg-surface-2'}`}
             >
               ×{f.toLocaleString(locale())}
             </button>
@@ -205,7 +205,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
           />
         </div>
       </div>
-      <ul className="divide-y divide-line text-[14px]">
+      <ul className="divide-y divide-line text-sm">
         {ingredients.map((i, k) => (
           <li key={k} className="flex justify-between gap-3 py-2">
             <span className="truncate">{i.name}</span>
@@ -222,8 +222,8 @@ export function RecipeSection({ food }: { food: FoodItem }) {
       )}
       {steps.length > 0 && (
         <>
-          <h4 className="mb-1 mt-4 text-[17px] font-semibold">{t('Steps')}</h4>
-          <ol className="list-decimal space-y-1 pl-5 text-[14px]">
+          <h4 className="mb-1 mt-4 text-lg font-semibold">{t('Steps')}</h4>
+          <ol className="list-decimal space-y-1 pl-5 text-sm">
             {steps.map((s, k) => (
               <li key={k}>{s}</li>
             ))}
@@ -288,7 +288,7 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
         <button className="rounded-full p-2" onClick={onClose} aria-label={t('Close prepare mode')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 truncate pr-10 text-center text-[17px] font-semibold">{name}</h3>
+        <h3 className="flex-1 truncate pr-10 text-center text-lg font-semibold">{name}</h3>
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <div className="mb-3 text-sm text-muted">{page.title}</div>

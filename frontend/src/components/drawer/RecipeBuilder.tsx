@@ -75,7 +75,7 @@ function MacroCard({
       </div>
       <div className="relative mt-2 h-1.5 rounded-full bg-surface-3">
         <div className="h-full rounded-full" style={{ width: `${Math.min(1, v / scale) * 100}%`, background: color }} />
-        {target ? <span className="absolute -top-0.5 h-2.5 w-0.5 rounded bg-text" style={{ left: `${(target / scale) * 100}%` }} /> : null}
+        {target ? <span className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-text" style={{ left: `${(target / scale) * 100}%` }} /> : null}
       </div>
     </div>
   )
@@ -120,7 +120,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
           <button className="rounded-full p-2" onClick={() => setPicking(false)} aria-label={t('Back to recipe')}>
             <IconBack />
           </button>
-          <h3 className="flex-1 pr-10 text-center text-[17px] font-semibold">{t('Add Ingredient')}</h3>
+          <h3 className="flex-1 pr-10 text-center text-lg font-semibold">{t('Add Ingredient')}</h3>
         </div>
         <CatalogSearch
           onPick={(food) => {
@@ -140,7 +140,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         <button className="rounded-full p-2" onClick={onCancel} aria-label={t('Cancel recipe')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 pr-10 text-center text-[17px] font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
+        <h3 className="flex-1 pr-10 text-center text-lg font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
       </div>
 
       <div className="space-y-5 px-5 pb-6 pt-3">

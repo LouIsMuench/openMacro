@@ -80,10 +80,13 @@ export function More() {
               <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label={t('Back')}>
                 <IconBack width={26} height={26} />
               </button>
-              <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{t(current.title)}</h1>
+              <h1 className="min-w-0 flex-1 truncate pl-1 text-section font-semibold">{t(current.title)}</h1>
             </>
           ) : (
-            <h1 className="px-2 pt-1 text-title font-[650] tracking-tight">{t('More')}</h1>
+            <div className="px-2 pt-1">
+              <div className="text-micro uppercase tracking-wider text-muted">openMacro</div>
+              <h1 className="text-title font-[650] tracking-tight">{t('More')}</h1>
+            </div>
           )}
         </div>
       </header>

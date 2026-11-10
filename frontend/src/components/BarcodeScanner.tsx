@@ -180,7 +180,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
           </div>
         )}
         {engine && status === 'scanning' && (
-          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-micro text-muted">
+          <span className="absolute bottom-2 right-2 rounded-control bg-black/60 px-1.5 py-0.5 text-micro text-muted">
             {engine === 'native' ? 'BarcodeDetector' : 'ZXing'}
           </span>
         )}

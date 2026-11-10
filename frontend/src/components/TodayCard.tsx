@@ -47,8 +47,11 @@ export function TodayCard() {
           {fmtE(totals.calories)} / {fmtE(targets.kcal)}
         </span>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-kcal" style={{ width: `${kcal.fraction * 100}%` }} />
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-track">
+        <div
+          className="h-full w-full origin-left rounded-full bg-kcal transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)]"
+          style={{ transform: `scaleX(${kcal.fraction})` }}
+        />
       </div>
       <div className="mt-4 grid grid-cols-3 gap-3">
         {MACROS.map(([key, label, target, color]) => {
@@ -59,8 +62,11 @@ export function TodayCard() {
               <div className="text-body font-semibold tabular-nums">
                 {p.over > 0 ? t('{n} g over', { n: fmt0(p.over) }) : t('{n} g left', { n: fmt0(p.remaining) })}
               </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full" style={{ width: `${p.fraction * 100}%`, background: color }} />
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-track">
+                <div
+                  className="h-full w-full origin-left rounded-full transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)]"
+                  style={{ transform: `scaleX(${p.fraction})`, background: color }}
+                />
               </div>
             </div>
           )

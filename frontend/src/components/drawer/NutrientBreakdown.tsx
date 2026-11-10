@@ -15,7 +15,7 @@ function NutrientLine({ row }: { row: Row }) {
   const scale = Math.max(row.amount ?? 0, row.target?.value ?? 0, 1e-9) * 1.1
   return (
     <div className="py-2">
-      <div className="flex items-baseline gap-2 text-[14px]">
+      <div className="flex items-baseline gap-2 text-sm">
         <span className={`flex-1 ${row.core ? 'font-semibold' : ''} ${none ? 'text-muted' : ''}`}>{row.label}</span>
         <span className="tabular-nums">
           {none ? <span className="text-muted">–</span> : fmtAmount(row.amount!, row.unit)}
@@ -32,7 +32,7 @@ function NutrientLine({ row }: { row: Row }) {
       {row.target && (
         <div className="relative mt-1 h-1.5 rounded-full bg-surface-3">
           <div className="h-full rounded-full" style={{ width: `${Math.min(1, (row.amount ?? 0) / scale) * 100}%`, background: row.color }} />
-          <span className="absolute -top-0.5 h-2.5 w-0.5 rounded bg-text" style={{ left: `${(row.target.value / scale) * 100}%` }} />
+          <span className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-text" style={{ left: `${(row.target.value / scale) * 100}%` }} />
         </div>
       )}
     </div>
@@ -119,7 +119,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     <div className="space-y-4">
       {visible.map((s) => (
         <section key={s.title}>
-          <h4 className="mb-1 text-[17px] font-semibold">{s.title}</h4>
+          <h4 className="mb-1 text-lg font-semibold">{s.title}</h4>
           <div className="divide-y divide-line">
             {s.rows.map((r) => (
               <NutrientLine key={r.key} row={r} />

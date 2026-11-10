@@ -71,7 +71,7 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
         <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">{meal.name}</h3>
+        <h3 className="flex-1 truncate pr-8 text-center text-lg font-semibold">{meal.name}</h3>
       </div>
       <div className="px-5 pt-4">
         <MacroHeader core={totals} />
@@ -80,7 +80,7 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
       <div className="mt-4 flex gap-1 px-3">
         {actions.map(({ label, Icon, pressed, run }) => (
           <button key={label} onClick={run} aria-pressed={pressed} className="flex w-[74px] flex-col items-center gap-1.5 text-label">
-            <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+            <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'chip-selected' : 'bg-surface-2'}`}>
               <Icon width={20} height={20} />
             </span>
             {label}
@@ -106,10 +106,10 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
       )}
 
       <section className="mt-5 px-5 pb-6">
-        <h4 className="mb-1 text-[17px] font-semibold">
+        <h4 className="mb-1 text-lg font-semibold">
           {meal.items.length} {meal.items.length === 1 ? 'food' : 'foods'}
         </h4>
-        <ul className="divide-y divide-line text-[14px]">
+        <ul className="divide-y divide-line text-sm">
           {parts.map((p) => (
             <li key={p.food.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0 flex-1 truncate">{p.food.name}</span>

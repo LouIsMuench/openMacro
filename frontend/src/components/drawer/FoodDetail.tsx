@@ -94,7 +94,7 @@ export function MacroHeader({ core }: { core: Nutrients }) {
   return (
     <div className="grid grid-cols-4 items-end gap-2">
       <div>
-        <div className="text-[38px] font-bold leading-none tabular-nums">{fmtE(core.calories)}</div>
+        <div className="text-display font-bold leading-none tabular-nums">{fmtE(core.calories)}</div>
         <div className="text-sm text-muted">{eu() === 'kJ' ? 'kJ' : t('Calories')}</div>
       </div>
       {(
@@ -204,7 +204,7 @@ export function FoodDetail({
         <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 truncate pr-8 text-center text-[17px] font-semibold">
+        <h3 className="flex-1 truncate pr-8 text-center text-lg font-semibold">
           {food.name}
           {food.brand ? <span className="font-normal text-muted"> {t('by {brand}', { brand: food.brand })}</span> : ''}
         </h3>
@@ -224,7 +224,7 @@ export function FoodDetail({
               aria-pressed={pressed}
               className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-label"
             >
-              <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+              <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'chip-selected' : 'bg-surface-2'}`}>
                 <Icon width={20} height={20} />
               </span>
               {label}
@@ -272,7 +272,7 @@ export function FoodDetail({
           <StepButton label={t('Less')} onStep={(n) => bump(n, -1)}>
             −
           </StepButton>
-          <label className="flex min-w-0 flex-1 items-center rounded-control border border-text/80 bg-surface-2 px-3">
+          <label className="flex min-w-0 flex-1 items-center rounded-control border border-highlight bg-surface-2 px-3">
             <NumInput
               ref={amountInput}
               className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
@@ -313,7 +313,7 @@ export function FoodDetail({
               key={q}
               onClick={() => setAmount(String(q))}
               aria-pressed={qty === q}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm tabular-nums ${qty === q ? 'bg-text text-bg' : 'bg-surface-2'}`}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm tabular-nums ${qty === q ? 'chip-selected' : 'bg-surface-2'}`}
             >
               {fmt1(q)}
             </button>
@@ -333,10 +333,10 @@ export function FoodDetail({
                   setAmount(String(whole ? Math.round(q) : Math.round(q * 10) / 10))
                   setPortion(u)
                 }}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm ${portion.label === u.label ? 'bg-text text-bg' : 'bg-surface-2'}`}
+                className={`shrink-0 rounded-full px-4 py-2 text-sm ${portion.label === u.label ? 'chip-selected' : 'bg-surface-2'}`}
               >
                 {u.label === 'g' ? 'g' : portionLabel(u.label)}
-                {u.label !== 'g' && u.label !== 'ml' ? <span className="opacity-60"> {fmt1(u.grams)} g</span> : ''}
+                {u.label !== 'g' && u.label !== 'ml' ? <span className={portion.label === u.label ? '' : 'opacity-60'}> {fmt1(u.grams)} g</span> : ''}
               </button>
             ))}
           </div>

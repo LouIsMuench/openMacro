@@ -179,7 +179,7 @@ export function FoodDrawer() {
           <span className="font-semibold">{t('Log')}</span>
           <span className="whitespace-nowrap text-sm text-muted">{formatDayLabel(date, todayISO())} ·</span>
           <select
-            className="rounded-lg border border-line bg-surface-2 px-2 py-1 text-sm tabular-nums"
+            className="rounded-control border border-line bg-surface-2 px-2 py-1 text-sm tabular-nums"
             value={hour}
             onChange={(e) => setUI({ drawerHour: Number(e.target.value) })}
             aria-label={t('Time')}

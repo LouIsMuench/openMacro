@@ -811,7 +811,7 @@ export function SyncSettings() {
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
         {isInsecureSyncUrl(url) && (
-          <p className="rounded-lg bg-surface-2 p-2 text-xs" role="alert">
+          <p className="rounded-control bg-surface-2 p-2 text-xs" role="alert">
             ⚠️{' '}
             {t(
               'This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.',
@@ -875,7 +875,7 @@ export function ErrorLogSettings() {
         <>
           <ul className="max-h-60 space-y-2 overflow-y-auto">
             {[...entries].reverse().map((e) => (
-              <li key={`${e.at}-${e.message}`} className="rounded-lg bg-surface-2 p-2 text-xs">
+              <li key={`${e.at}-${e.message}`} className="rounded-control bg-surface-2 p-2 text-xs">
                 <div className="text-muted">
                   {new Date(e.at).toLocaleString(locale())} · {e.kind}
                   {e.count > 1 ? ` ×${e.count}` : ''}

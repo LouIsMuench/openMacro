@@ -47,7 +47,7 @@ export function NumpadPad() {
   const result = isCalc ? parseNum(value) : null
   return (
     <div
-      className="pb-safe sheet-material fixed inset-x-0 bottom-0 z-[55] mx-auto max-w-xl rounded-t-[22px] border-t border-line px-3 pt-2 shadow-2xl"
+      className="pb-safe sheet-material fixed inset-x-0 bottom-0 z-[55] mx-auto max-w-xl rounded-t-card border-t border-line px-3 pt-2 shadow-2xl"
       role="group"
       aria-label={t('Numpad')}
       onPointerDown={keepFocus}
@@ -94,7 +94,7 @@ export function NumpadPad() {
         <Key k="clear" label={t('Clear')} className="text-base text-muted">
           C
         </Key>
-        <Key k="done" className="bg-text text-base font-semibold text-bg">
+        <Key k="done" className="bg-accent text-base font-semibold text-on-accent">
           {t('Done')}
         </Key>
       </div>

@@ -49,7 +49,7 @@ export function AmountInput({
       {ops && !appNumpad && <OperatorKeys value={amount} onChange={(v) => onChange(v, portion)} input={input} />}
       {options.length > 1 ? (
         <select
-          className="min-w-0 max-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-1.5 py-1.5 text-xs"
+          className="min-w-0 max-w-[9rem] flex-1 rounded-control border border-line bg-surface-2 px-1.5 py-1.5 text-xs"
           value={portion.label}
           aria-label={t('Unit {name}', { name: label })}
           onChange={(e) => {

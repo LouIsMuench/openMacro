@@ -16,7 +16,7 @@ function Row({ title, sub, right, onClick }: { title: ReactNode; sub: ReactNode;
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[16px] font-medium tabular-nums">{title}</div>
+        <div className="truncate text-base font-medium tabular-nums">{title}</div>
         <div className="truncate text-sm text-muted">{sub}</div>
       </div>
       {right}

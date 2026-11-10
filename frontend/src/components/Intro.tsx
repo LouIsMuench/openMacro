@@ -45,7 +45,7 @@ export function Intro() {
           <Icon width={36} height={36} />
         </span>
         <h2 className="text-title font-bold tracking-tight">{t(title)}</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-muted">{t(text)}</p>
+        <p className="mt-3 text-lg leading-relaxed text-muted">{t(text)}</p>
       </div>
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-5 px-6 pb-6">
         <div className="flex gap-2" aria-hidden>
