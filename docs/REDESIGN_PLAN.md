@@ -648,7 +648,7 @@ Docker-Volumes umbenannt, GitHub-Pages-Variable `DEPLOY_PAGES` bewusst gesetzt o
 | T07 Kleine Diagramme | fertig | `T07:` (git log) | Neue Helfer in `charts.tsx`: `useAppear`/`fadeIn` (Einblenden), `AreaGradient`, `useGradientId` (useId, für `url(#…)` bereinigt). Zusätzlich in `index.css` eine navy-Regel `.stroke-line` (wie die vorhandene `.bg-line`), weil `--color-line` in navy transparent ist und das Raster laut 3.5 dort `rgb(255 255 255 / 0.07)` braucht. |
 | T08 Große Diagramme | fertig | `T08:` (git log) | Hex `#000` im Wasserfall (`towards`) → `var(--color-bg)` (abgetönt statt abgedunkelt; in hellen Themes damit heller statt dunkler, bleibt unterscheidbar). Marker `'circle'` wird nicht mehr gezeichnet (keine Punktmarker), `'square'`/`'hollow'` als offener Ring. Zielbeschriftung jetzt rechts, weil links die Y-Werte stehen. X-Beschriftung ebenfalls `text-micro fill-muted`. |
 | T09 Woche: Datenfunktion | fertig | `T09:` (git log) | Zusätzlich exportiert: `MACRO_KEYS` (Reihenfolge kcal, P, F, C). |
-| T10 Woche: Komponente | offen | | |
+| T10 Woche: Komponente | fertig | `T10:` (git log) | (1) Schlüssel `Week {n}` ist schon für die Wasserfall-Wochen belegt („Woche {n}“) → Kalenderwoche als `Calendar week {n}` → „KW {n}“. (2) Zielmarke: 55 % Textfarbe erreicht auf der Glut-Füllung in keinem Theme 3 : 1, auch nicht bei 100 % → Deckkraft 75 % (Bahn ≥ 3 : 1 in allen Themes, Sand vorher 2,8) plus 1-px-Kante `outline-surface` (Fläche/Glut ≥ 5 : 1). Siehe Offene Frage F2. (3) Zukunftszeilen: `opacity-55` nur auf den Balken, Text in `text-muted` – ganze Zeile gedimmt fiel im axe-Test unter 4,5 : 1. (4) Zeilen-Label und Modus-Schalter-Label als `sr-only`-Text statt `aria-label` (axe „label-content-name-mismatch“, WCAG 2.5.3); Name für Screenreader unverändert. (5) Datum im Label über Stil `weekday` („Tue, Nov 10“). Titel-Datumsauswahl folgt in T11. Entfernte, unbenutzte Schlüssel: `of {n}`, `This week`, `Eaten`. |
 | T11 Woche: Gesten, Bewegung | offen | | |
 | T12 Übersicht neu ordnen | offen | | |
 | T13 Tag im Detail, Energiebilanz | offen | | |
@@ -670,5 +670,6 @@ Status-Werte: `offen`, `in Arbeit`, `fertig`, `blockiert`.
 | Nr. | Task | Frage | Entscheidung |
 |---|---|---|---|
 | F1 | T01 | Sand: Der unveränderliche Blauton `#4a6b82` ist jetzt die Fett-Farbe (wie Blau in allen anderen Themes), Kalorien nutzen das Rost `#9c4424`. Soll das Blau stattdessen bei den Kalorien bleiben? | **entschieden:** Blau = Fett, wie in Tabelle 3.1 |
+| F2 | T10 | Zielmarke der Wochenliste: Mit nur Deckkraft (ohne Farbwechsel) ist auf der Kalorienfüllung kein Kontrast ≥ 3 : 1 möglich. Umgesetzt: Textfarbe 75 % + 1-px-Kante in Kartenfarbe. Ist die Kante in Ordnung? | offen |
 | F2 | T20 | Der Hinweis im README nennt die Original-App nicht beim Namen. Ein namentlicher Hinweis wäre eindeutiger, widerspricht aber „kein Vorkommen in den Dateien". | offen (Projektinhaber) |
 | F3 | 6.4 | Lizenzwahl; wurde Code aus openGym (AGPL) übernommen? | offen (Projektinhaber) |

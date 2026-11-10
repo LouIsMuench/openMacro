@@ -67,8 +67,17 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await expect(report.getByText('Days logged')).toBeVisible()
   await report.getByRole('button', { name: 'Done' }).click()
   await expect(report).toHaveCount(0)
-  await page.getByRole('button', { name: 'Previous week' }).click()
-  await page.getByRole('button', { name: 'Next week' }).click() // back to today for the food log below
+  // Week list: the week buttons are screen-reader / keyboard controls (visible on focus)
+  const days = page.getByRole('list', { name: 'Days of the week' })
+  await expect(days.getByRole('button', { name: /^Today, / })).toHaveAttribute('aria-current', 'date')
+  await expect(page.getByRole('button', { name: 'Next week' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Previous week' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(days.getByRole('button', { name: /^Today, / })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Today', exact: true }).click() // back to today for the food log below
+  await expect(days.getByRole('button', { name: /^Today, / })).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: 'Show remaining' }).click()
+  await expect(page.getByRole('button', { name: 'Show eaten' })).toHaveAttribute('aria-pressed', 'true')
 
   // Expenditure detail with every range / granularity / axis mode
   await page
@@ -306,7 +315,7 @@ test('dashboard carousel: weekly, energy balance, daily nutrition', async ({ pag
   await page.getByRole('radio', { name: 'Remaining' }).last().click()
   await expect(page.getByText(/g left/).first()).toBeVisible()
   await page.getByRole('tab', { name: 'Week', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Previous week' })).toBeInViewport()
+  await expect(page.getByRole('list', { name: 'Days of the week' })).toBeInViewport()
 })
 
 test('food drawer: back steps through its pages and an accidental close keeps the plate', async ({ page }) => {

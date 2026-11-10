@@ -3,23 +3,22 @@ import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { BackupReminder } from '../components/BackupReminder'
 import { NextActions, TodayCard } from '../components/TodayCard'
 import { WeeklyReportCard } from '../components/WeeklyReport'
+import { WeekList } from '../components/WeekList'
 import { MiniBars, Sparkline } from '../components/charts'
-import { IconChevron, IconChevronLeft, IconChevronRight, IconSliders } from '../components/icons'
+import { IconChevron, IconSliders } from '../components/icons'
 import { hasValidCalories } from '../lib/cleaning'
-import { addDays, todayISO } from '../lib/dates'
+import { todayISO } from '../lib/dates'
 import { sumNutrients } from '../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, formatDate, fmtW1, wu } from '../lib/format'
-import { countThisWeek, energyBalance, goalProgress, habitDays, weekOf } from '../lib/insights'
-import { macroProgress } from '../lib/progress'
+import { eu, fmt0, fmt1, fmtE, fmtW1, wu } from '../lib/format'
+import { countThisWeek, energyBalance, goalProgress, habitDays } from '../lib/insights'
 import { daysBetween } from '../lib/dates'
-import { projectionText, useBasis, useDayLogs, useDayTargets, useGoalProjection, useNutrientContext, useSeries, useTargetsFor } from '../store/selectors'
+import { projectionText, useBasis, useDayLogs, useDayTargets, useGoalProjection, useNutrientContext, useSeries } from '../store/selectors'
 import { nutrientByKey, nutrientTarget, sumNutrient } from '../lib/nutrients'
 import { nutrientLabel } from '../i18n/nutrients'
 import type { FoodLogEntry } from '../lib/types'
 import { fmtAmount, GROUP_COLOR, TargetBar } from './Nutrients'
 import { useStore } from '../store/useStore'
 import { useUI, type Detail } from '../store/useUI'
-import { Segmented } from '../components/Segmented'
 import { t, tn } from '../i18n'
 
 function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
@@ -63,97 +62,6 @@ function Bar({ fraction, color, marker }: { fraction: number; color: string; mar
       <div className="h-full rounded-full" style={{ width: `${Math.min(1, Math.max(0, fraction)) * 100}%`, background: color }} />
       {marker != null && <span className="absolute top-0 h-full w-0.5 bg-text" style={{ left: `${Math.min(1, marker) * 100}%` }} />}
     </div>
-  )
-}
-
-function WeeklyNutrition() {
-  const today = todayISO()
-  const selected = useUI((s) => s.selectedDate)
-  const selectDate = useUI((s) => s.selectDate)
-  const days = useStore((s) => s.days)
-  const targetsFor = useTargetsFor()
-  const [mode, setMode] = useState<'eaten' | 'remaining'>('remaining')
-  const week = weekOf(selected)
-  const rows = [
-    { key: 'calories', tk: 'kcal', color: 'var(--color-kcal)', unit: '' },
-    { key: 'protein', tk: 'proteinG', color: 'var(--color-protein)', unit: t('P') },
-    { key: 'fat', tk: 'fatG', color: 'var(--color-fat)', unit: t('F') },
-    { key: 'carbs', tk: 'carbsG', color: 'var(--color-carbs)', unit: t('C') },
-  ] as const
-
-  // Horizontal swipes page the dashboard carousel; the week changes with the arrows.
-  const shiftWeek = (dir: 1 | -1) => selectDate(addDays(selected, 7 * dir))
-  const range = `${formatDate(week[0], 'short')} – ${formatDate(week[6], 'short')}`
-
-  return (
-    <section className="rounded-card bg-surface p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <button className="rounded-full p-1.5 active:bg-surface-2" onClick={() => shiftWeek(-1)} aria-label={t('Previous week')}>
-          <IconChevronLeft width={18} height={18} />
-        </button>
-        <span className="text-sm text-muted">{weekOf(today)[0] === week[0] ? t('This week') : range}</span>
-        <button
-          className="rounded-full p-1.5 active:bg-surface-2 disabled:opacity-30"
-          onClick={() => shiftWeek(1)}
-          aria-label={t('Next week')}
-          disabled={week[0] >= weekOf(today)[0]}
-        >
-          <IconChevronRight width={18} height={18} />
-        </button>
-      </div>
-      <div className="grid grid-cols-[1fr_auto] gap-4">
-        <div className="grid grid-cols-7 gap-1.5">
-          {rows.map((r) =>
-            week.map((d) => {
-              const v = days[d]?.[r.key] ?? 0
-              const p = macroProgress(v, targetsFor(d)?.[r.tk] ?? 0)
-              const fill = mode === 'eaten' ? p.fraction : d > today ? 1 : 1 - p.fraction
-              return (
-                <button
-                  key={`${r.key}-${d}`}
-                  onClick={() => selectDate(d)}
-                  aria-label={d}
-                  className={`relative h-9 overflow-hidden rounded-md bg-surface-3 ${d === selected ? 'ring-2 ring-text' : ''}`}
-                >
-                  <span className="absolute inset-x-0 bottom-0" style={{ height: `${fill * 100}%`, background: r.color, opacity: d > today ? 0.35 : 0.9 }} />
-                </button>
-              )
-            }),
-          )}
-          {week.map((d) => (
-            <span key={d} className={`text-center text-xs ${d === selected ? 'font-bold text-text' : 'text-muted'}`}>
-              {formatDate(d, 'dayLetter')}
-            </span>
-          ))}
-        </div>
-        <div className="flex flex-col justify-between pb-5">
-          {rows.map((r) => {
-            const v = days[selected]?.[r.key] ?? 0
-            const target = targetsFor(selected)?.[r.tk]
-            const p = macroProgress(v, target ?? 0)
-            return (
-              <div key={r.key} className="h-9 text-right leading-tight tabular-nums">
-                <div className="text-body font-semibold">
-                  {r.key === 'calories' ? fmtE(mode === 'eaten' ? v : p.remaining) : fmt0(mode === 'eaten' ? v : p.remaining)}
-                  {r.unit && <span className="ml-0.5 text-xs">{r.unit}</span>}
-                </div>
-                <div className="text-micro text-muted">{t('of {n}', { n: r.key === 'calories' ? fmtE(target) : fmt0(target) })}</div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-      <Segmented
-        label={t('Show')}
-        value={mode}
-        onChange={setMode}
-        className="mx-auto mt-3"
-        options={[
-          ['eaten', t('Eaten')],
-          ['remaining', t('Remaining')],
-        ]}
-      />
-    </section>
   )
 }
 
@@ -213,7 +121,7 @@ function TopCarousel() {
     if (page !== (useStore.getState().settings.dashboardPage ?? 0)) useStore.getState().updateSettings({ dashboardPage: page })
   }, [page])
   const pages: [string, ComponentType][] = [
-    [t('Week'), WeeklyNutrition],
+    [t('Week'), WeekList],
     [t('Energy balance'), EnergyBalance],
     [t('Day in detail'), DailyNutrition],
   ]
