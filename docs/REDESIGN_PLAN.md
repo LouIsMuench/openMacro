@@ -647,7 +647,7 @@ Docker-Volumes umbenannt, GitHub-Pages-Variable `DEPLOY_PAGES` bewusst gesetzt o
 | T06 Navigation | fertig | `T06:` (git log) | Neue Utilities `pb-dock`, `pb-dock-N` (= Freiraum + N Spacing-Schritte, statt eckiger Klammern), `bottom-dock` und `bottom-dock-edge` (Position der Kapsel selbst). Seitenenden `pb-28`→`pb-dock-12`, Tagebuch `pb-44`→`pb-dock-28` (bisheriger Zusatzabstand über der Leiste). Toast sitzt oben, unberührt. |
 | T07 Kleine Diagramme | fertig | `T07:` (git log) | Neue Helfer in `charts.tsx`: `useAppear`/`fadeIn` (Einblenden), `AreaGradient`, `useGradientId` (useId, für `url(#…)` bereinigt). Zusätzlich in `index.css` eine navy-Regel `.stroke-line` (wie die vorhandene `.bg-line`), weil `--color-line` in navy transparent ist und das Raster laut 3.5 dort `rgb(255 255 255 / 0.07)` braucht. |
 | T08 Große Diagramme | fertig | `T08:` (git log) | Hex `#000` im Wasserfall (`towards`) → `var(--color-bg)` (abgetönt statt abgedunkelt; in hellen Themes damit heller statt dunkler, bleibt unterscheidbar). Marker `'circle'` wird nicht mehr gezeichnet (keine Punktmarker), `'square'`/`'hollow'` als offener Ring. Zielbeschriftung jetzt rechts, weil links die Y-Werte stehen. X-Beschriftung ebenfalls `text-micro fill-muted`. |
-| T09 Woche: Datenfunktion | offen | | |
+| T09 Woche: Datenfunktion | fertig | `T09:` (git log) | Zusätzlich exportiert: `MACRO_KEYS` (Reihenfolge kcal, P, F, C). |
 | T10 Woche: Komponente | offen | | |
 | T11 Woche: Gesten, Bewegung | offen | | |
 | T12 Übersicht neu ordnen | offen | | |
