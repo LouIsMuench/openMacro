@@ -8,7 +8,7 @@ export type ResolvedTheme = 'dark' | 'light' | 'navy' | 'sand'
 export const THEME_CHOICES: ThemeChoice[] = ['system', 'dark', 'light', 'brand', 'navy', 'sand']
 
 /** Background colour per theme (browser bar, Android system bars). */
-export const THEME_BG: Record<ResolvedTheme, string> = { dark: '#121212', light: '#f2f2f7', navy: '#121e2c', sand: '#d9d1c7' }
+export const THEME_BG: Record<ResolvedTheme, string> = { dark: '#151312', light: '#f4f5f7', navy: '#121e2c', sand: '#d9d1c7' }
 
 export function resolveTheme(choice: ThemeChoice | undefined, systemDark: boolean): ResolvedTheme {
   switch (choice ?? 'system') {
