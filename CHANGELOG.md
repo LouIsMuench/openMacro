@@ -25,7 +25,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 - No shadows or glows for now: removed the calorie-ring glow, card and tab-bar shadows (Navy), the shadows of the + button, sheets, toast, chart tooltip and dragged entry, and the focus glow (focus keeps its highlight border).
 - New macro colours in both dark themes (classic dark and Navy): protein #A7B4BA, fat #AA8BAF, kcal #72A783, carbs #B8704F (a lighter terracotta of the brand brown #6A331C, which was barely visible as bars on dark); small carbs text is lifted for contrast.
 - Metric pages from the dashboard: one nutrient (protein, calories, fiber, …) with intake bars, target, reference range, today's top 3 contributors and a daily list; macros as stacked calories; steps; scale weight with every weigh-in to edit or delete; goal progress as a weekly waterfall (scale or trend weight) with target weight, duration and optimistic ETA; weigh-in and food-logging habits with streak, month calendar and a heatmap per year.
-- Import: newer TrackerApp exports ("Quick Export" + "Food Log" sheets, also when saved as .csv) are read; several exports can be imported together (the newer one wins per day). Days with food entries but no daily totals get their totals from the entries, so charts and expenditure count them (also repaired on start for earlier imports).
+- Import: newer spreadsheet exports ("Quick Export" + "Food Log" sheets, also when saved as .csv) are read; several exports can be imported together (the newer one wins per day). Days with food entries but no daily totals get their totals from the entries, so charts and expenditure count them (also repaired on start for earlier imports).
 - Goal editor: target weight on a ruler, goal rate with pace label, rate in kg and % body weight per week and month, initial daily budget and projected end date.
 - Program update (check-in): the new week as bars, what changes on average, accept or decline (keeps the targets until the next check-in).
 - Weight entry from + always starts on today; the date can be changed.
@@ -51,7 +51,7 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 - Health Connect (Android app): reads steps, weigh-ins and body fat; never overwrites your own values; CSV import as browser fallback. Android 8.0 or newer.
 - Android app (Capacitor): offline start, ML Kit barcode scanner, native share sheet, hardware back button, edge-to-edge, own icon; signed APK via `frontend/scripts/build-apk.sh` or the `v*` tag workflow.
-- Data safety: backup reminder, weekly automatic backups (desktop folder / Documents/openMacro in the app), TrackerApp import and backup restore by merge, undo for imports and restores.
+- Data safety: backup reminder, weekly automatic backups (desktop folder / Documents/openMacro in the app), spreadsheet import and backup restore by merge, undo for imports and restores.
 - Sync between devices merges per record (three-way); merges and conflicts are reported; warning for http:// sync URLs.
 - Faster logging: saved meals (edit foods, suggested by time of day), suggestions for the current hour, "same as yesterday", multi-select (select all / hour), swipe to delete or copy, one-shot clipboard with undo.
 - Fluid UI: spring-based sheets and swipes, translucent materials, reduced-motion/transparency support.

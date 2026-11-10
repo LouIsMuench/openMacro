@@ -135,7 +135,7 @@ Mehrere Phasen erweitern das Datenmodell (`meals`, `checkIns`, Datenquellen pro 
 - [x] Android-PWA/Firefox/Safari: nicht möglich → Hinweis + Erinnerung aus 2.1.
 - [ ] Native App (nach Phase 3): `@capacitor/filesystem` → Documents/openMacro.
 
-### 2.3 TrackerApp-Import ergänzen statt ersetzen · M ✅
+### 2.3 Tabellen-Import ergänzen statt ersetzen · M ✅
 - [x] Lib `src/lib/importMerge.ts`: `mergeDataset()` – Tage feldweise (Export gewinnt, wo er Werte hat; eigene Werte füllen Lücken; Vollständig/Unvollständig-Markierungen bleiben); Einträge nur an Tagen ersetzt, für die der Export Einträge hat; Katalog per Barcode/Name zusammengeführt (eigene IDs, Favoriten, Einheiten bleiben); kollidierende `mf-…`-IDs werden umbenannt; reicht der Export weiter zurück, startet das Modell am ersten Exporttag. Tests.
 - [x] Vorschau vor dem Import: Tage, Einträge, neue Lebensmittel, Überschneidungen, ersetzte/bleibende Einträge → „Merge (recommended)“ oder „Replace everything“ (mit Rückfrage). Leere App importiert direkt.
 - [x] E2E: CSV mit einem Tag importieren → Vorschau → Merge → andere Tage unverändert.
@@ -303,7 +303,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 - [x] Manuelle Ziele in kcal und Gramm (Strategy → Edit Program → Manual; KH füllen den Rest, Check-in ändert sie nicht).
 - [x] Wasser, optional (More → Wasser erfassen; Tagesziel; +250/−250 im Tagebuch).
 - [x] CSV-Export (Tageswerte inkl. Trendgewicht/Verbrauch, alle Einträge).
-- [x] Import aus Cronometer, MyFitnessPal und Lose It (`lib/trackerImport.ts`, nutzt Vorschau/Zusammenführen des TrackerApp-Imports).
+- [x] Import aus Cronometer, MyFitnessPal und Lose It (`lib/trackerImport.ts`, nutzt Vorschau/Zusammenführen des Tabellen-Imports).
 - [x] Android-Widget „kcal übrig“ (Startbildschirm, Tippen öffnet die Suche). **Gerätetest offen.**
 - [x] kJ als Energieeinheit (More → Energieeinheit): Daten bleiben kcal; Anzeige, Diagramme, Texte (`{unit}`), Eingaben (Schnell-Eintrag, Lebensmittel, Korrekturen, Tagessummen, manuelle Ziele) und Widget rechnen um. Browser-Test prüft alle Hauptansichten auf übrig gebliebenes „kcal“. CSV und Teilen-Text bleiben bewusst kcal.
 - [ ] Deutsche Grundlebensmittel (BLS 4.0, CC BY 4.0) offline: zurückgestellt (Entscheidung 6.11.2026).
@@ -314,7 +314,7 @@ Beim Umsetzen aufgefallen. **A** = jetzt, **B** = später/wenn Bedarf.
 ## Phase 9.5 – Design, Detailseiten, Feinschliff ✅ (6.11.2026)
 
 - [x] Tages-Swipe im Food Log folgt dem Finger (Feder, Schwung, unterbrechbar), Wochenleiste ebenso.
-- [x] Import der neuen TrackerApp-Exporte („Quick Export“ + „Food Log“, auch als .csv getarnte xlsx), mehrere Exporte zusammen; fehlende Tagessummen aus Einträgen.
+- [x] Import der neuen Tabellen-Exporte („Quick Export“ + „Food Log“, auch als .csv getarnte xlsx), mehrere Exporte zusammen; fehlende Tagessummen aus Einträgen.
 - [x] Ziel bearbeiten (Lineal, Tempo, kg/% pro Woche und Monat, Budget, Enddatum), Programm-Update (Balken, „Was ändert sich?“, Ablehnen/Übernehmen).
 - [x] Detailseiten: Nährstoff, Makros, Schritte, Waagengewicht, Zielfortschritt (Wasserfall), Gewohnheiten (Kalender, Jahres-Heatmap).
 - [x] DM Sans, Material Symbols, Themes Navy/Sand, neue Makrofarben der Dark-Themes, keine Schatten/Glow.
@@ -416,8 +416,8 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
 **Stand 7.11.2026:** alle zehn Punkte umgesetzt und einzeln gepusht (Abweichungen unten bei 11.5 und 11.9). Reihenfolge = Priorität. Jeder Punkt: eigener Commit + Push (Web). **APK nur bauen, wenn der Nutzer es ausdrücklich sagt.**
 
 **Arbeitsweise / Befehle (Windows, Git Bash):**
-- Prüfen: `docker exec TrackerApp20-frontend-1 sh -c "npm run check"` (tsc + Biome + Vitest). Fallback ohne Docker: in `frontend/` `npm run check` direkt (node_modules liegen auch auf dem Host).
-- Browser-E2E (inkl. Screenshot-Vergleiche, nur im Linux-Container): `export MSYS_NO_PATHCONV=1; docker run --rm -v "C:\Users\Louis\Documents\Claude\TrackerApp 2.0:/app" -v TrackerApp20_frontend_node_modules:/app/frontend/node_modules -w /app/frontend mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build >/dev/null 2>&1 && npx playwright test"`. Nach gewollten UI-Änderungen: `npx playwright test visual --update-snapshots` im selben Container.
+- Prüfen: `docker exec openmacro-frontend-1 sh -c "npm run check"` (tsc + Biome + Vitest). Fallback ohne Docker: in `frontend/` `npm run check` direkt (node_modules liegen auch auf dem Host).
+- Browser-E2E (inkl. Screenshot-Vergleiche, nur im Linux-Container): `export MSYS_NO_PATHCONV=1; docker run --rm -v "$PWD:/app" -v openmacro_frontend_node_modules:/app/frontend/node_modules -w /app/frontend mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build >/dev/null 2>&1 && npx playwright test"`. Nach gewollten UI-Änderungen: `npx playwright test visual --update-snapshots` im selben Container.
 - Android-E2E: laufen bei jedem Push in GitHub Actions („Android app tests“); der Nutzer meldet das Ergebnis (privates Repo, kein `gh`).
 - Texte: Schlüssel englisch, Deutsch in `frontend/src/i18n/de.ts`; `i18n.test` muss grün bleiben. Keine Schatten/Glow; neutral bei Überschreitung (nie rot).
 - Sync-Server-Tests: `api/server.test.js` (in `api/`: `npm test`); neue Fälle für 11.1/11.2 dort ergänzen.

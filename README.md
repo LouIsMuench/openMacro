@@ -1,7 +1,6 @@
 # openMacro
 
-**Local-first nutrition, weight-trend & adaptive expenditure (TDEE) coaching — as an installable PWA.**
-Inspired by TrackerApp's coaching approach, without AI/photo logging and without workouts.
+**Local-first nutrition, trend-weight and adaptive expenditure tracker — as an installable PWA.**
 Open source, no account, no tracking: your data stays in your browser.
 
 - 📈 **Weight trend** – EWMA trend weight (α = 0.10) with linear interpolation over missing weigh-ins
@@ -10,12 +9,12 @@ Open source, no account, no tracking: your data stays in your browser.
 - 🕒 **24h timeline** – hourly slots, tap to edit amounts, drag & drop entries between hours (long press), copy / move / paste hours or whole days; deletes and moves can be undone
 - 📷 **Barcode scanner** – native Android `BarcodeDetector` with ZXing fallback; looks products up directly on [Open Food Facts](https://world.openfoodfacts.org) and caches them locally
 - ⚡ **Quick Add**, catalog search (favorites first, then by usage), food pages with nutrient breakdown and impact on targets, a multi-add plate that survives closing the logger, custom foods and a recipe builder (servings, cooked weight, explode into ingredients)
-- 📊 **Dashboard** – weekly nutrition, 30-day energy balance and daily nutrition, insight cards, nutrients and body metrics
-- 📥 **TrackerApp import** – drop your own `TrackerApp-*.xlsx` / `.csv` export into the browser; parsed client-side, nothing is uploaded
+- 📊 **Overview** – the week as a list of days, trends, day in detail, 30-day energy balance, consistency, nutrients and body metrics
+- 📥 **Import from other apps** – Cronometer, MyFitnessPal, Lose It, openGym and compatible spreadsheet exports; parsed client-side, nothing is uploaded
 - 💾 **JSON backup / restore**, works fully **offline**, installable on Android/iOS/desktop
 - 🫥 **Adherence-neutral** dark UI – going over a target is shown neutrally, never in red
 
-> Verified against a real 924-day TrackerApp export: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
+> Checked against the reference values contained in a real 924-day imported export: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
 
 ---
 
@@ -28,14 +27,14 @@ https://<github-user>.github.io/<repo>/
 ```
 
 1. Chrome on Android → menu → **“App installieren”** (or *Add to Home Screen* on iOS Safari).
-2. Pick a start: **Start fresh** (Mifflin-St Jeor estimate), **Import TrackerApp**, or restore a JSON backup later under **More → Backup**.
+2. Pick a start: **Start fresh** (Mifflin-St Jeor estimate), **import from another app**, or restore a JSON backup later under **More → Backup**.
 3. Everything is stored in your browser's IndexedDB. The only network requests go from your browser to Open Food Facts when you scan or look up a barcode.
 
 > Your data lives on *that* device/browser. Use **More → Backup** regularly, or the optional self-hosted sync below.
 
-### Importing your TrackerApp data
+### Importing data from other apps
 
-Use TrackerApp's data export and save both files: the **.xlsx** (daily weight, calories, steps, trend & expenditure) and the **.csv** (granular food log). Then in openMacro: **More → Import Data** and drop both files. Isolated early weigh-ins before a gap of more than 180 days are trimmed automatically, step counts below 1,000 are treated as sensor dropouts, and your TrackerApp trend weight and expenditure at the start date are carried over.
+Supported: **Cronometer**, **MyFitnessPal** and **Lose It** (.csv exports), **openGym**, and **compatible spreadsheet exports** (an **.xlsx** with daily weight, calories, steps, trend & expenditure plus a **.csv** food log). In openMacro: **More → Import Data** and drop the files; you see a preview and can merge or replace. Isolated early weigh-ins before a gap of more than 180 days are trimmed automatically, step counts below 1,000 are treated as sensor dropouts, and trend weight and expenditure contained in the export are carried over at the start date.
 
 ---
 
@@ -128,7 +127,7 @@ Open `http://localhost:5173` (or `http://<pc-ip>:5173` on your phone). The camer
 - CI also runs Lighthouse (report only, [`lighthouserc.json`](frontend/lighthouserc.json)) and uploads the report as an artifact. Dependabot opens weekly update PRs.
 
 ```bash
-docker run --rm -v "$PWD:/app" -v TrackerApp20_frontend_node_modules:/app/frontend/node_modules -w /app/frontend \
+docker run --rm -v "$PWD:/app" -v openmacro_frontend_node_modules:/app/frontend/node_modules -w /app/frontend \
   mcr.microsoft.com/playwright:v1.64.1-noble sh -c "npm run build && npm run size && npm run test:e2e"
 ```
 
@@ -153,7 +152,7 @@ Put your exports in `data_raw/` (gitignored) and run:
 python3 scripts/prepare_seed.py   # needs: pip install openpyxl
 ```
 
-This writes `frontend/public/local_seed.json` (gitignored). On an empty store, the dev server then offers **Load Local Dev Seed**, and the benchmark tests compare the engines against TrackerApp's own trend & expenditure values. The production build strips the file, and `.dockerignore` keeps it out of images.
+This writes `frontend/public/local_seed.json` (gitignored). On an empty store, the dev server then offers **Load Local Dev Seed**, and the benchmark tests compare the engines against the reference values contained in the imported export. The production build strips the file, and `.dockerignore` keeps it out of images.
 
 ### Project layout
 
@@ -162,7 +161,7 @@ frontend/   React 19 + Vite + TypeScript + Tailwind v4 PWA
   src/lib/      pure, framework-free domain logic + Vitest tests
                 (weightTrend, expenditure, coachedProgram, cleaning, importer, foodLog, checkIn, api …)
   src/store/    Zustand store persisted to IndexedDB (idb-keyval), boot & sync wiring
-  src/views/    Dashboard, Timeline, Coaching, Settings, Onboarding
+  src/views/    Overview (Dashboard.tsx), Journal (FoodLog.tsx), Plan (Strategy.tsx), More, Settings, Onboarding
   src/components/ FoodDrawer, BarcodeScanner, TimeChart, …
 api/        optional sync server (node:http, zero deps) + node:test tests
 web/        nginx image: serves the PWA, proxies /api
@@ -189,9 +188,9 @@ All parameters are adjustable under **Settings → Algorithmus**.
 
 ## License
 
-*Not chosen yet — add a `LICENSE` file before publishing.*
+See [`LICENSE`](LICENSE) (to be added by the project owner before publishing). Third-party components and their licenses are listed in [`NOTICE.md`](NOTICE.md).
 
-openMacro is an independent project and is not affiliated with or endorsed by TrackerApp / Stronger By Science.
+openMacro is an independent open-source project. It is not affiliated with, endorsed by or derived from any commercial nutrition app. All product names mentioned are trademarks of their respective owners.
 
 ## Credits
 

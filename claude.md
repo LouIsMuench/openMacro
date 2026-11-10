@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-openMacro is an open-source, local-first nutrition, weight-trend & expenditure (TDEE) coaching PWA modeled after TrackerApp (excluding AI/photo logging and workouts).
+openMacro is an open-source, local-first nutrition, weight-trend & expenditure (TDEE) coaching PWA (no AI/photo logging, no workouts).
 It is built for **Dual-Mode operation** and is ready for public GitHub releases:
 1. **Standalone Local-Only Mode (Default):** Runs 100% client-side in the browser (IndexedDB via `idb-keyval`). Can be hosted as static files on GitHub Pages, Cloudflare Pages, or Vercel with zero backend. Only external network requests go directly from the client to the public Open Food Facts API (`world.openfoodfacts.org`) during barcode scans or food searches.
 2. **Optional Self-Hosted Sync Mode (`api` + `web`):** Inspired by `openGym`, users who self-host via Docker (e.g., on a Raspberry Pi) get an optional `node:http` backup/sync server (`api/server.js`) persisting state to `./data/state.json`.
@@ -17,7 +17,7 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
                Persists user state to ./data/state.json via atomicWrite (write-temp-then-rename).
     web/       multi-stage Dockerfile (builds frontend → nginx) + nginx.conf.template (serves PWA, proxies /api).
     scripts/   local calibration/seed helper (prepare_seed.py) for local testing against raw exports.
-    data_raw/  gitignored folder for local user TrackerApp exports (TrackerApp-*.csv and TrackerApp-*.xlsx).
+    data_raw/  gitignored folder for local spreadsheet exports (*.csv and *.xlsx).
     data/      gitignored runtime persistence folder mounted into the optional api container.
 
 ## Commands
@@ -43,7 +43,7 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
 - **NEVER commit personal user data:** `data_raw/`, `data/`, and `frontend/public/local_seed.json` MUST be in `.gitignore`.
 - **Multi-User Onboarding & In-Browser Import:** Because new users cloning the repo or opening the static PWA will start with an empty IndexedDB, the app MUST support:
   1. **Fresh Onboarding Wizard:** Entering sex, age, height (cm), current weight (kg), activity level, and goal to calculate initial expenditure via the Mifflin-St Jeor equation.
-  2. **Client-Side TrackerApp Importer (`src/lib/importer.ts`):** Users can select their own `TrackerApp-*.xlsx` and `TrackerApp-*.csv` files directly in the browser UI (parsed client-side via `xlsx` / SheetJS) to populate their historical logs and personal food catalog without needing Python or a backend.
+  2. **Client-Side Spreadsheet Importer (`src/lib/importer.ts`, `importExportFiles` / store `importTrackerFiles`):** Users can select their own `.xlsx` and `.csv` export files directly in the browser UI (parsed client-side via `xlsx` / SheetJS) to populate their historical logs and personal food catalog without needing Python or a backend.
   3. **Local Dev Auto-Seed:** In local development, if `/local_seed.json` exists, offer a 1-click "Load Local Dev Seed" button on the onboarding screen.
 
 ## Architecture & Hard Rules
@@ -66,15 +66,15 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
      - `trendWeight[0] = wInterp[0]`
      - `trendWeight[t] = 0.10 * wInterp[t] + 0.90 * trendWeight[t - 1]`
    - Round output to 2 decimal places (`Math.round(val * 100) / 100`).
-   - *Verification benchmark:* On the 924-day reference dataset (`2024-04-10` to `2026-10-20`), this achieves MAE < 0.002 kg against TrackerApp's `Weight Trend`.
+   - *Verification benchmark:* On the 924-day reference dataset (`2024-04-10` to `2026-10-20`), this achieves MAE < 0.002 kg against the reference values contained in the imported export (`Weight Trend`).
 
 3. **Expenditure Engine V3 + Step-Informed Feedforward (`src/lib/expenditure.ts`):**
    - Default configurable parameters:
      - `windowK = 14` (rolling window in days)
      - `minLoggedDays = 5` (minimum valid logged calorie days inside `[t - 13, t]`)
-     - Weekly holding rule (TrackerApp-style): `holdWindowDays = 7`, `minNutritionDaysPerWindow = 3`, `minWeighInsPerWindow = 1`
+     - Weekly holding rule: `holdWindowDays = 7`, `minNutritionDaysPerWindow = 3`, `minWeighInsPerWindow = 1`
        (benchmarked: 5/14 + 3/7 + 1 weigh-in beats 6/14 alone on MAE 15.03 vs 15.27 kcal and update/holding agreement 92.8 % vs 90.2 %;
-       the pure TrackerApp rule without the 14-day minimum matches holding days similarly but worsens MAE to ~20 kcal)
+       the pure weekly rule without the 14-day minimum matches holding days similarly but worsens MAE to ~20 kcal)
      - `betaInit = 0.0579` (learning rate for the first 35 cumulative logged calorie days)
      - `betaSteady = 0.0105` (steady-state learning rate after 35 logged calorie days)
      - `rho = 5250` (damped kcal/kg tissue constant for V3 stability; user-adjustable up to `7500`)
@@ -97,7 +97,7 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
        - `baseTdee[t] = baseTdee[t - 1]` (freeze expenditure).
      - `stepInformedTdee[t] = Math.round(baseTdee[t] + stepAdjToday)`.
      - `baseTdee[t]` is rounded to the nearest integer for display.
-   - *Verification benchmark:* On the 924-day reference dataset, `baseTdee` achieves MAE < 16 kcal against TrackerApp's `Expenditure`.
+   - *Verification benchmark:* On the 924-day reference dataset, `baseTdee` achieves MAE < 16 kcal against the reference values contained in the imported export (`Expenditure`).
 
 4. **Pure Coached Macro Engine (`src/lib/coachedProgram.ts`):**
    - Uniform daily targets across all 7 weekdays (Pure Coached Mode).
@@ -113,18 +113,19 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
 ### 3. State Management, Offline Persistence & Optional Sync (`frontend/src/store/`)
 - **`useStore.ts`**: Single Zustand store persisted asynchronously to IndexedDB via `idb-keyval` (`openmacro_state_v1`) and requesting `navigator.storage.persist()` on boot.
 - **`syncMode` setting (`"local"` | `"server"`):**
-  - Default is `"local"`: Zero calls to `/api/state`. Full offline functionality. Users can export/import full JSON backups or TrackerApp `.xlsx`/`.csv` files directly in the browser.
+  - Default is `"local"`: Zero calls to `/api/state`. Full offline functionality. Users can export/import full JSON backups or spreadsheet `.xlsx`/`.csv` exports directly in the browser (stored as data source `file-import`).
   - When switched to `"server"` (with configurable `serverUrl`, default `/api` when self-hosted via Docker) and an optional `syncToken`: Debounce-pushes state JSON to `POST /api/state` and pulls on boot.
 
-### 4. Core Views & UX Principles (Adherence-Neutral Dark UI)
+### 4. Core Views & UX Principles (Adherence-Neutral, design system "Glut auf Tinte")
 - **Adherence Neutrality:** Never color calorie or macro progress bars red when exceeding targets. Keep feedback neutral and data-driven.
-- **24h Timeline View (`views/Timeline.tsx`):** Hourly slots (`06:00` to `23:00`), date swiper, sticky bottom macro/calorie progress bar (Eaten vs. Remaining), tap-to-edit grams inline, copy/paste hours or days.
+- **Design tokens only** (`src/index.css`): colours, radii (`rounded-card`, `rounded-control`, `rounded-full`), type scale (`text-display` … `text-micro`), motion (`--motion-fast/base`, `--ease-spring`). Four themes: dark, light, navy, sand; `src/theme.contrast.test.ts` checks WCAG contrast.
+- **Navigation:** floating capsule (Overview, Journal, Plan, More) with the + button beside it (`components/TabBar.tsx`); pages keep `pb-dock` free.
+- **Journal (`views/FoodLog.tsx`):** hourly timeline (`06:00` to `23:00`) with a guide line, week strip of day pills, macro summary, tap-to-edit grams inline, copy/paste hours or days.
 - **Food Logger Drawer (`components/FoodDrawer.tsx`):**
-  1. **Barcode Scanner (`components/BarcodeScanner.tsx`):** Uses native Android Chromium `BarcodeDetector` (`ean_13`, `ean_8`, `upc_a`, `upc_e`) via `getUserMedia({ video: { facingMode: 'environment' } })` with `@zxing/browser` fallback. Checks local catalog first, then queries `[https://world.openfoodfacts.org/api/v2/product/](https://world.openfoodfacts.org/api/v2/product/){barcode}.json` directly from the browser, and caches the product locally in IndexedDB.
-  2. **Quick Add:** Direct entry of `Calories`, `Protein`, `Carbs`, `Fat` (live `4P + 4C + 9F` calculation with manual calorie override).
-  3. **Local Catalog Search & Plate:** Instant search across cached/custom foods (sorted by usage frequency `logCount`) + Multi-Add Plate + Custom Food/Recipe editor.
-- **Dashboard & Coaching (`views/Dashboard.tsx`, `views/Coaching.tsx`, `views/Settings.tsx`):**
-  - Quick daily entry cards for *Scale Weight (kg)* and *Steps*.
-  - Interactive SVG dual-charts for *Scale Weight vs. Trend Weight* and *Expenditure* (with toggle between *Standard V3* and *Step-Informed TDEE*).
-  - Weekly Check-In wizard updating coached macro targets.
-  - Settings screen with In-Browser TrackerApp `.xlsx`/`.csv` Importer, JSON Backup/Restore, Algorithm parameter tuning, and optional Server-Sync configuration.
+  1. **Barcode Scanner (`components/BarcodeScanner.tsx`):** native `BarcodeDetector` with `@zxing/browser` fallback; local catalog first, then Open Food Facts (`https://world.openfoodfacts.org/api/v2/product/{barcode}.json`), cached locally.
+  2. **Quick Add:** direct entry of calories and macros (`4P + 4C + 9F` with manual calorie override).
+  3. **Local Catalog Search & Plate:** search sorted by `logCount`, multi-add plate, custom food / recipe editor.
+- **Overview (`views/Dashboard.tsx`):** today card, up next, weekly report, **Week** as a list of days (`components/WeekList.tsx`, data from `lib/weekSummary.ts`; swipe between weeks, no grid, no carousel), Trends tiles, Day in detail, Energy balance, Consistency, Nutrients, Body, Activity.
+- **Plan (`views/Strategy.tsx`):** check-in countdown strip, adaptive plan (targets), goal, diet break; weekly check-in updates targets.
+- **Detail screens (`views/Details.tsx`, `views/metrics/`):** charts with solid grid, labels inside on the left, soft area, open rings on holding days.
+- **More / Settings:** importer, JSON backup/restore, algorithm parameters, optional server sync.
