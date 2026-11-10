@@ -318,6 +318,36 @@ test('dashboard carousel: weekly, energy balance, daily nutrition', async ({ pag
   await expect(page.getByRole('list', { name: 'Days of the week' })).toBeInViewport()
 })
 
+test('week list: swipe pages through weeks, never past the current one; rows open and close', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Overview')
+  const days = page.getByRole('list', { name: 'Days of the week' })
+  const todayRow = days.getByRole('button', { name: /^Today, / })
+  await expect(todayRow).toHaveAttribute('aria-expanded', 'true')
+  await todayRow.click()
+  await expect(todayRow).toHaveAttribute('aria-expanded', 'false')
+  await todayRow.click()
+  await expect(todayRow).toHaveAttribute('aria-expanded', 'true')
+  const swipe = async (dx: number) => {
+    const box = (await days.boundingBox())!
+    const y = box.y + 40
+    const x0 = dx < 0 ? 330 : 40
+    const pt = (x: number) => [{ x, y, id: 1 }]
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0) })
+    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x0 + (dx * i) / 6) })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await days.scrollIntoViewIfNeeded()
+  await swipe(200) // → previous week
+  await expect(todayRow).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeVisible()
+  await swipe(-200) // → back to this week
+  await expect(todayRow).toHaveCount(1)
+  await swipe(-200) // nothing after the current week
+  await expect(todayRow).toHaveCount(1)
+})
+
 test('food drawer: back steps through its pages and an accidental close keeps the plate', async ({ page }) => {
   await seed(page)
   await page.getByLabel('Log food at 18:00').click()

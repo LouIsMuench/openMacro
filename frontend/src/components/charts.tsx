@@ -25,7 +25,11 @@ export function useAppear() {
   const [shown, setShown] = useState(false)
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true))
-    return () => cancelAnimationFrame(id)
+    const timer = setTimeout(() => setShown(true), 120) // where frames don't run (hidden webview)
+    return () => {
+      cancelAnimationFrame(id)
+      clearTimeout(timer)
+    }
   }, [])
   return shown
 }
