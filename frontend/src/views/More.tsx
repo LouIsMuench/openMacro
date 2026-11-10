@@ -83,7 +83,7 @@ export function More() {
               <h1 className="flex-1 pr-10 text-center text-xl font-semibold">{t(current.title)}</h1>
             </>
           ) : (
-            <h1 className="px-2 pt-1 text-[28px] font-black tracking-tight">{t('MORE')}</h1>
+            <h1 className="px-2 pt-1 text-title font-[650] tracking-tight">{t('MORE')}</h1>
           )}
         </div>
       </header>
@@ -94,7 +94,7 @@ export function More() {
           <>
             <BackupReminder />
             <h2 className="px-1 pt-1 text-sm font-semibold text-muted">{t('Your Data')}</h2>
-            <section className="divide-y divide-line rounded-2xl bg-surface">
+            <section className="divide-y divide-line rounded-card bg-surface">
               {(
                 [
                   ['nutrition', t('Nutrition Data'), t('Review days, mark (in)complete'), IconBurger],
@@ -130,7 +130,7 @@ export function More() {
               ))}
             </section>
             <h2 className="px-1 pt-3 text-sm font-semibold text-muted">{t('Settings')}</h2>
-            <section className="divide-y divide-line rounded-2xl bg-surface">
+            <section className="divide-y divide-line rounded-card bg-surface">
               {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
                 <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
                   <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
@@ -161,7 +161,7 @@ export function More() {
 function LanguageRow() {
   const current = useStore((s) => s.settings.language)
   return (
-    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
       <span className="text-base">{t('Language')}</span>
       <select
         className="field !w-auto !py-1.5"
@@ -184,7 +184,7 @@ function LanguageRow() {
 function ThemeRow() {
   const current = useStore((s) => s.settings.theme) ?? 'system'
   return (
-    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
       <span className="text-base">{t('Appearance')}</span>
       <select
         className="field !w-auto !py-1.5"
@@ -213,7 +213,7 @@ function WaterSettingsRow() {
   const goal = useStore((s) => s.settings.waterGoalMl) ?? DEFAULT_WATER_GOAL_ML
   const { updateSettings } = useStore.getState()
   return (
-    <section className="flex items-center gap-3 rounded-2xl bg-surface px-4 py-3">
+    <section className="flex items-center gap-3 rounded-card bg-surface px-4 py-3">
       <span className="flex-1 text-base">{t('Water tracking')}</span>
       {enabled && (
         <label className="flex items-center gap-1 text-sm text-muted">
@@ -247,7 +247,7 @@ function WaterSettingsRow() {
 function UnitSystemRow() {
   const system = useStore((s) => s.settings.unitSystem) ?? 'metric'
   return (
-    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
       <span className="text-base">{t('Units')}</span>
       <select
         className="field !w-auto !py-1.5"
@@ -266,7 +266,7 @@ function UnitSystemRow() {
 function KeyboardRow() {
   const choice = useStore((s) => s.settings.keyboard) ?? 'app'
   return (
-    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
       <span className="text-base">{t('Number entry')}</span>
       <select
         className="field !w-auto !py-1.5"
@@ -285,7 +285,7 @@ function KeyboardRow() {
 function EnergyUnitRow() {
   const unit = useStore((s) => s.settings.energyUnit) ?? 'kcal'
   return (
-    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
       <span className="text-base">{t('Energy unit')}</span>
       <select
         className="field !w-auto !py-1.5"

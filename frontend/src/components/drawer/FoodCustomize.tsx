@@ -21,7 +21,7 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
   const g = parseNum(grams) ?? 0
   const valid = label.trim().length > 0 && label.trim().toLowerCase() !== 'g' && g > 0
   return (
-    <section className="mx-4 mt-4 space-y-3 rounded-2xl bg-surface-2 p-4" aria-label={t('Your units')}>
+    <section className="mx-4 mt-4 space-y-3 rounded-card bg-surface-2 p-4" aria-label={t('Your units')}>
       <h4 className="font-semibold">{t('Add unit')}</h4>
       <form
         className="flex items-center gap-2"
@@ -97,7 +97,7 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
   ] as const
   const orig = food.originalNutrition?.per100g
   return (
-    <section className="mx-4 mt-4 space-y-3 rounded-2xl bg-surface-2 p-4" aria-label={t('Edit nutrition')}>
+    <section className="mx-4 mt-4 space-y-3 rounded-card bg-surface-2 p-4" aria-label={t('Edit nutrition')}>
       <h4 className="font-semibold">
         Edit nutrition <span className="text-sm font-normal text-muted">per 100 g</span>
       </h4>
@@ -299,7 +299,7 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
             ))}
           </ul>
         ) : (
-          <p className="text-[26px] leading-snug">{page.body[0]}</p>
+          <p className="text-title leading-snug">{page.body[0]}</p>
         )}
         {steps.length === 0 && <p className="mt-6 text-sm text-muted">{t('No steps yet – add them in the recipe editor.')}</p>}
       </div>

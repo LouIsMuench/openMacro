@@ -26,7 +26,7 @@ function Key({ k, children, className = '', label }: { k: NumpadKey | 'done'; ch
     <button
       type="button"
       aria-label={label}
-      className={`pressable grid h-12 place-items-center rounded-xl text-xl font-medium tabular-nums active:bg-surface-3 ${className}`}
+      className={`pressable grid h-12 place-items-center rounded-control text-xl font-medium tabular-nums active:bg-surface-3 ${className}`}
       onPointerDown={keepFocus}
       onMouseDown={keepFocus}
       onClick={press}

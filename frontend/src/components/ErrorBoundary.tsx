@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
               'Your data is safe on this device. Reload the app; if this keeps happening, copy the error log under More → Device & Data and attach it to a bug report.',
             )}
           </p>
-          <p className="break-words rounded-xl bg-surface p-3 text-left font-mono text-xs text-muted">{this.state.error.message}</p>
+          <p className="break-words rounded-control bg-surface p-3 text-left font-mono text-xs text-muted">{this.state.error.message}</p>
           <button className="btn btn-primary w-full" onClick={() => location.reload()}>
             {t('Reload')}
           </button>

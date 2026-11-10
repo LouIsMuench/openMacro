@@ -79,8 +79,8 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
 
       <div className="mt-4 flex gap-1 px-3">
         {actions.map(({ label, Icon, pressed, run }) => (
-          <button key={label} onClick={run} aria-pressed={pressed} className="flex w-[74px] flex-col items-center gap-1.5 text-[13px]">
-            <span className={`grid h-12 w-12 place-items-center rounded-xl ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+          <button key={label} onClick={run} aria-pressed={pressed} className="flex w-[74px] flex-col items-center gap-1.5 text-label">
+            <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
               <Icon width={20} height={20} />
             </span>
             {label}
@@ -146,10 +146,10 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
       </section>
 
       <div className="pb-safe sticky bottom-0 mt-auto grid grid-cols-2 gap-2 border-t border-line bg-surface px-4 py-3">
-        <button className="btn !rounded-xl !py-3" disabled={!parts.length} onClick={onAdd}>
+        <button className="btn !rounded-control !py-3" disabled={!parts.length} onClick={onAdd}>
           {t('Add to Plate')}
         </button>
-        <button className="btn btn-primary !rounded-xl !py-3" disabled={!parts.length} onClick={onLog}>
+        <button className="btn btn-primary !rounded-control !py-3" disabled={!parts.length} onClick={onLog}>
           {t('Log')}
         </button>
       </div>

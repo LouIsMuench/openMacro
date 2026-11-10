@@ -44,7 +44,7 @@ export function fmtAmount(v: number, unit: string): string {
 /** Bar with a marker at the reference value; going over a target is shown neutrally (no red). */
 export function TargetBar({ amount, target, color }: { amount: number; target: ResolvedTarget | null; color: string }) {
   // Without a reference value a bar would suggest "almost reached" — show a hint instead.
-  if (!target) return <div className="text-[11px] text-muted">{t('no reference')}</div>
+  if (!target) return <div className="text-micro text-muted">{t('no reference')}</div>
   const scale = Math.max(amount, target.value, 1e-9) * 1.15
   return (
     <div className="relative h-2 rounded-full bg-surface-3">
@@ -71,7 +71,7 @@ function NutrientRow({
   return (
     <button onClick={onClick} className="block w-full px-4 py-3 text-left active:bg-surface-2">
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className={`text-[15px] ${none ? 'text-muted' : ''}`}>{nutrientLabel(def)}</span>
+        <span className={`text-body ${none ? 'text-muted' : ''}`}>{nutrientLabel(def)}</span>
         <span className="text-sm tabular-nums">
           {none ? <span className="text-muted">no data</span> : fmtAmount(amount, def.unit)}
           {target && (
@@ -85,9 +85,7 @@ function NutrientRow({
       </div>
       <TargetBar amount={none ? 0 : amount} target={target} color={GROUP_COLOR[def.group]} />
       {!none && coverage < 0.9 && (
-        <div className="mt-1 text-[11px] text-muted">
-          {t('Known for {n} % of calories – actual amount is likely higher', { n: Math.round(coverage * 100) })}
-        </div>
+        <div className="mt-1 text-micro text-muted">{t('Known for {n} % of calories – actual amount is likely higher', { n: Math.round(coverage * 100) })}</div>
       )}
     </button>
   )
@@ -111,7 +109,7 @@ export function NutrientsPage() {
         <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}>
           <IconChevronLeft />
         </button>
-        <span className="text-[15px] font-medium">
+        <span className="text-body font-medium">
           {formatDayLabel(date, today)} · {tn(logs.length, '{n} entry', '{n} entries')}
         </span>
         <button className="rounded-full p-2" onClick={() => setDate(addDays(date, 1))} aria-label={t('Next day')} disabled={date >= today}>
@@ -136,7 +134,7 @@ export function NutrientsPage() {
         {NUTRIENT_GROUPS.map((g) => (
           <section key={g}>
             <h2 className="mb-2 px-5 text-xl font-semibold">{nutrientGroupLabel(g)}</h2>
-            <div className="mx-4 divide-y divide-line rounded-2xl bg-surface">
+            <div className="mx-4 divide-y divide-line rounded-card bg-surface">
               {NUTRIENTS.filter((n) => n.group === g).map((def) => {
                 const total = sumNutrient(logs, def.key)
                 return (
@@ -195,11 +193,11 @@ export function NutrientHistorySheet({
     <Sheet open onClose={onClose} title={nutrientLabel(def)} size="auto">
       <div className="space-y-4 p-5">
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-surface-2 p-3">
+          <div className="rounded-card bg-surface-2 p-3">
             <div className="text-xs text-muted">{t('Avg. per day (30 days)')}</div>
             <div className="text-2xl font-semibold tabular-nums">{avg == null ? '–' : fmtAmount(avg, def.unit)}</div>
           </div>
-          <div className="rounded-2xl bg-surface-2 p-3">
+          <div className="rounded-card bg-surface-2 p-3">
             <div className="text-xs text-muted">{t('Reference')}</div>
             <div className="text-2xl font-semibold tabular-nums">
               {target ? `${target.kind === 'max' ? '≤ ' : ''}${fmtAmount(target.value, def.unit)}` : '–'}

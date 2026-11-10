@@ -123,13 +123,13 @@ export function NutrientDetail() {
         <>
           <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('About {name}', { name: label })}</h2>
           <Card>
-            <p className="text-[15px] leading-relaxed">{t(ABOUT[key]!)}</p>
+            <p className="text-body leading-relaxed">{t(ABOUT[key]!)}</p>
           </Card>
         </>
       )}
       <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('{name} Today', { name: label })}</h2>
       <Card>
-        <div className="mb-1.5 flex items-baseline justify-between text-[15px]" data-testid="nutrient-today">
+        <div className="mb-1.5 flex items-baseline justify-between text-body" data-testid="nutrient-today">
           <span>{label}</span>
           <span className="tabular-nums">
             {todayRow?.amount != null ? fmtV(todayRow.amount) : '–'}
@@ -147,7 +147,7 @@ export function NutrientDetail() {
               {top.map((x) => (
                 <li key={x.name} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0">
-                    <span className="block truncate text-[15px]">{x.name}</span>
+                    <span className="block truncate text-body">{x.name}</span>
                     <span className="text-sm text-muted">{key === 'calories' ? `${fmtE(x.amount)} ${eu()}` : `${fmt1(x.amount)} ${unit}`}</span>
                   </span>
                   <span className="text-sm tabular-nums">{Math.round(x.share * 100)} %</span>
@@ -162,7 +162,7 @@ export function NutrientDetail() {
           rows={rows}
           render={(r) => (
             <div key={r.date} className="px-4 py-3">
-              <div className="mb-1.5 flex items-baseline justify-between text-[15px]">
+              <div className="mb-1.5 flex items-baseline justify-between text-body">
                 <span className="font-medium">{formatDate(r.date, 'weekday')}</span>
                 <span className="tabular-nums">
                   {fmtV(r.amount!)}

@@ -235,7 +235,7 @@ export function FoodDrawer() {
                   setUI({ drawerEditor: null })
                   setRecipesOnly(false)
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm ${tab === id && !editor ? 'bg-surface-2 text-text' : 'text-muted'}`}
+                className={`flex items-center justify-center gap-1.5 rounded-control py-2 text-sm ${tab === id && !editor ? 'bg-surface-2 text-text' : 'text-muted'}`}
               >
                 <Icon width={18} height={18} />
                 {t(label)}
@@ -258,7 +258,7 @@ export function FoodDrawer() {
               {scan.state === 'scanning' ? (
                 <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
               ) : (
-                <div className="space-y-3 rounded-2xl border border-line p-4">
+                <div className="space-y-3 rounded-card border border-line p-4">
                   {scan.state === 'looking' && <p className="text-sm text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
                   {scan.state === 'found' && (
                     <p className="text-sm">

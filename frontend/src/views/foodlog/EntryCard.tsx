@@ -72,11 +72,11 @@ export function EntryCard({
   }
   const g = entryGrams(e)
   return (
-    <li className="relative overflow-hidden rounded-2xl" data-entry>
+    <li className="relative overflow-hidden rounded-card" data-entry>
       {swipe.direction && (
         <div
           aria-hidden
-          className={`absolute inset-0 flex items-center rounded-2xl bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
+          className={`absolute inset-0 flex items-center rounded-card bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
         >
           {swipe.direction === 'left' ? (
             <span className="flex items-center gap-2">
@@ -101,7 +101,7 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-2xl px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 ring-2 ring-text' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
       >
         {/* The avatar starts multi-select (and toggles while selecting). */}
         <button
@@ -122,8 +122,8 @@ export function EntryCard({
           )}
         </button>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold">{e.foodName}</div>
-          <div className="truncate text-[13px] text-muted">
+          <div className="truncate text-body font-semibold">{e.foodName}</div>
+          <div className="truncate text-label text-muted">
             <MacroLine n={e} />
             {isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
           </div>

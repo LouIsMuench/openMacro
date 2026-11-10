@@ -106,7 +106,7 @@ function WeekDistribution() {
   const offsets = highDayOffsets([...high], extra)
   return (
     <section className="space-y-3" aria-label={t('Calorie distribution')}>
-      <div className="flex items-baseline justify-between text-[15px]">
+      <div className="flex items-baseline justify-between text-body">
         <span>{t('Calorie distribution')}</span>
         <span className="text-xs text-muted">{program ? t('Higher days') : t('Same every day')}</span>
       </div>
@@ -117,7 +117,7 @@ function WeekDistribution() {
             aria-pressed={high.has(i)}
             aria-label={formatDate(`2026-11-0${2 + i}`, 'dayName')}
             onClick={() => set(high.has(i) ? [...high].filter((x) => x !== i) : [...high, i], extra)}
-            className={`rounded-xl py-2 text-sm font-medium ${high.has(i) ? 'bg-text text-bg' : 'bg-surface-2'}`}
+            className={`rounded-control py-2 text-sm font-medium ${high.has(i) ? 'bg-text text-bg' : 'bg-surface-2'}`}
           >
             {d}
           </button>
@@ -155,7 +155,7 @@ function ManualTargetsForm() {
   const { updateSettings } = useStore.getState()
   const result = manualTargets(m, basis?.tdee)
   const field = (key: keyof typeof m, label: string, unit: string) => (
-    <label className="block rounded-2xl bg-surface-2 p-3">
+    <label className="block rounded-card bg-surface-2 p-3">
       <span className="text-xs text-muted">{label}</span>
       <span className="flex items-baseline gap-1">
         <input

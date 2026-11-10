@@ -16,13 +16,13 @@ export function BackupReminder({ className = '' }: { className?: string }) {
   const r = backupReminder({ initialized, source, startDate, settings }, Date.now(), todayISO())
   if (!r.due) return null
   return (
-    <section className={`rounded-2xl bg-surface p-4 ${className}`} aria-label={t('Backup reminder')}>
+    <section className={`rounded-card bg-surface p-4 ${className}`} aria-label={t('Backup reminder')}>
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2">
           <IconUpload width={20} height={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold">
+          <div className="text-body font-semibold">
             {r.daysSince == null
               ? t('Back up your data')
               : r.daysSince === 0

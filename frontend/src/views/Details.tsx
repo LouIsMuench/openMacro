@@ -49,14 +49,14 @@ export function Header({
     <div className="px-5 pb-2">
       <div className="grid grid-cols-[1fr_1fr_auto] items-start">
         <div>
-          <div className="text-[15px] text-muted">{label[0]}</div>
+          <div className="text-body text-muted">{label[0]}</div>
           <div className="text-[34px] font-semibold leading-tight tabular-nums">
             {value}
             <span className="ml-1 text-base font-normal">{unit}</span>
           </div>
         </div>
         <div>
-          <div className="text-[15px] text-muted">{label[1]}</div>
+          <div className="text-body text-muted">{label[1]}</div>
           <div className="text-[34px] font-semibold leading-tight tabular-nums">
             {diff}
             {diff && <span className="ml-1 text-base font-normal">{unit}</span>}
@@ -64,7 +64,7 @@ export function Header({
         </div>
         {right}
       </div>
-      <div className="mt-1 text-[15px] text-muted">{sub}</div>
+      <div className="mt-1 text-body text-muted">{sub}</div>
     </div>
   )
 }
@@ -86,13 +86,13 @@ export function ChartControls({ c }: { c: ReturnType<typeof useChartControls> })
             role="radio"
             aria-checked={c.range === r.key}
             onClick={() => c.setRange(r.key)}
-            className={`flex-1 rounded-full py-2 text-[15px] font-medium ${c.range === r.key ? 'bg-text text-bg' : 'text-text'}`}
+            className={`flex-1 rounded-full py-2 text-body font-medium ${c.range === r.key ? 'bg-text text-bg' : 'text-text'}`}
           >
             {r.key}
           </button>
         ))}
       </div>
-      <label className="relative flex items-center gap-1 rounded-full bg-surface-2 px-4 text-[15px] font-medium">
+      <label className="relative flex items-center gap-1 rounded-full bg-surface-2 px-4 text-body font-medium">
         {GRANULARITY.find((g) => g.key === c.granularity)!.short}
         <IconChevron width={14} height={14} className="rotate-90" />
         <select
@@ -134,7 +134,7 @@ export function bucketLabel(date: ISODate, g: Granularity): string {
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mx-4 rounded-2xl bg-surface p-4">
+    <section className="mx-4 rounded-card bg-surface p-4">
       {title && <h3 className="mb-2 text-lg font-semibold">{title}</h3>}
       {children}
     </section>
@@ -173,7 +173,7 @@ function ChangesCard({
         {CHANGE_WINDOWS.map((d) => {
           const c = changeOver(values, d)
           return (
-            <div key={d} className="grid grid-cols-[64px_64px_1fr_auto] items-center gap-3 py-2.5 text-[15px]">
+            <div key={d} className="grid grid-cols-[64px_64px_1fr_auto] items-center gap-3 py-2.5 text-body">
               <span className="text-muted">{t('{n}-day', { n: d })}</span>
               <div className="min-w-0 overflow-hidden">
                 <Sparkline values={values.slice(-d - 1)} color={color} height={24} fill />
@@ -195,14 +195,14 @@ export function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] 
   return (
     <div>
       <h3 className="mx-5 mb-2 text-xl font-semibold">{t('Data Sources')}</h3>
-      <section className="mx-4 divide-y divide-line rounded-2xl bg-surface">
+      <section className="mx-4 divide-y divide-line rounded-card bg-surface">
         {sources.map((k) => {
           const [Icon, label] = rows[k]
           return (
             <button key={k} onClick={() => openDetail(k)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left active:bg-surface-2">
               <Icon width={22} height={22} />
               <span className="flex-1">
-                <span className="block text-[15px] font-medium">{label}</span>
+                <span className="block text-body font-medium">{label}</span>
                 <span className="block text-sm text-muted">{t('Manage data')}</span>
               </span>
               <IconChevron width={18} height={18} className="text-muted" />
@@ -217,7 +217,7 @@ export function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] 
 export function Tile({ value, unit, title, text }: { value: string; unit?: string; title: string; text: string }) {
   return (
     <div className="flex gap-4 py-3">
-      <div className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-xl bg-surface-2 text-center">
+      <div className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-control bg-surface-2 text-center">
         <div>
           <div className="text-2xl font-semibold tabular-nums">{value}</div>
           {unit && <div className="text-xs text-muted">{unit}</div>}
@@ -341,7 +341,7 @@ export function ExpenditureDetail() {
         main={{ values, color: 'var(--color-tdee)', marker: (i) => (updated[i] ? 'hollow' : 'square') }}
       />
       <ChartControls c={c} />
-      <div className="mx-4 mt-6 flex justify-around rounded-2xl bg-surface px-3 py-4 text-[15px]">
+      <div className="mx-4 mt-6 flex justify-around rounded-card bg-surface px-3 py-4 text-body">
         <span className="flex items-center gap-2">
           <span className="h-3 w-5 rounded-sm bg-tdee/40" />
           {t('Range of uncertainty')}
@@ -485,7 +485,7 @@ export function WeightDetail() {
         main={{ values: trend, color: 'var(--color-trend)', marker: () => 'hollow', width: 2 }}
       />
       <ChartControls c={c} />
-      <div className="mx-4 mt-6 flex justify-around rounded-2xl bg-surface px-3 py-4 text-[15px]">
+      <div className="mx-4 mt-6 flex justify-around rounded-card bg-surface px-3 py-4 text-body">
         <span className="flex items-center gap-2">
           <span className="h-0.5 w-5 rounded" style={{ background: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)' }} />
           {t('Scale weight')}

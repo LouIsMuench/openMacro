@@ -25,7 +25,7 @@ import { t, tn } from '../i18n'
 function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-3 mt-7 flex items-baseline justify-between px-1">
-      <h2 className="text-[22px] font-semibold">{children}</h2>
+      <h2 className="text-section font-semibold">{children}</h2>
       {right}
     </div>
   )
@@ -45,11 +45,11 @@ function InsightCard({
   onClick?(): void
 }) {
   return (
-    <button onClick={onClick} className="flex min-w-0 flex-col rounded-2xl bg-surface p-3.5 text-left active:bg-surface-2">
-      <div className="text-[15px] font-semibold">{title}</div>
+    <button onClick={onClick} className="flex min-w-0 flex-col rounded-card bg-surface p-3.5 text-left active:bg-surface-2">
+      <div className="text-body font-semibold">{title}</div>
       <div className="text-xs text-muted">{subtitle}</div>
       <div className="my-2 w-full">{children}</div>
-      <div className="mt-auto flex w-full items-center justify-between text-[15px] font-semibold tabular-nums">
+      <div className="mt-auto flex w-full items-center justify-between text-body font-semibold tabular-nums">
         <span className="truncate">{value}</span>
         {onClick && <IconChevron width={16} height={16} className="shrink-0 text-muted" />}
       </div>
@@ -86,7 +86,7 @@ function WeeklyNutrition() {
   const range = `${formatDate(week[0], 'short')} – ${formatDate(week[6], 'short')}`
 
   return (
-    <section className="rounded-2xl bg-surface p-4">
+    <section className="rounded-card bg-surface p-4">
       <div className="mb-3 flex items-center justify-between">
         <button className="rounded-full p-1.5 active:bg-surface-2" onClick={() => shiftWeek(-1)} aria-label={t('Previous week')}>
           <IconChevronLeft width={18} height={18} />
@@ -133,11 +133,11 @@ function WeeklyNutrition() {
             const p = macroProgress(v, target ?? 0)
             return (
               <div key={r.key} className="h-9 text-right leading-tight tabular-nums">
-                <div className="text-[15px] font-semibold">
+                <div className="text-body font-semibold">
                   {r.key === 'calories' ? fmtE(mode === 'eaten' ? v : p.remaining) : fmt0(mode === 'eaten' ? v : p.remaining)}
                   {r.unit && <span className="ml-0.5 text-xs">{r.unit}</span>}
                 </div>
-                <div className="text-[11px] text-muted">{t('of {n}', { n: r.key === 'calories' ? fmtE(target) : fmt0(target) })}</div>
+                <div className="text-micro text-muted">{t('of {n}', { n: r.key === 'calories' ? fmtE(target) : fmt0(target) })}</div>
               </div>
             )
           })}
@@ -159,15 +159,15 @@ function WeeklyNutrition() {
 
 function HabitCard({ title, days, color, thisWeek, onClick }: { title: string; days: boolean[]; color: string; thisWeek: number; onClick(): void }) {
   return (
-    <button onClick={onClick} className="block w-full rounded-2xl bg-surface p-3.5 text-left active:bg-surface-2">
-      <div className="text-[15px] font-semibold">{title}</div>
+    <button onClick={onClick} className="block w-full rounded-card bg-surface p-3.5 text-left active:bg-surface-2">
+      <div className="text-body font-semibold">{title}</div>
       <div className="text-xs text-muted">{t('Last 30 days')}</div>
       <div className="my-3 grid grid-cols-10 gap-1">
         {days.map((ok, i) => (
           <span key={i} className="aspect-square rounded-[3px]" style={{ background: ok ? color : 'var(--color-surface-3)' }} />
         ))}
       </div>
-      <div className="text-[15px] font-semibold">
+      <div className="text-body font-semibold">
         {thisWeek}/7 <span className="font-normal text-muted">{t('this week')}</span>
       </div>
     </button>
@@ -176,7 +176,7 @@ function HabitCard({ title, days, color, thisWeek, onClick }: { title: string; d
 
 function SeeAll({ onClick }: { onClick(): void }) {
   return (
-    <button onClick={onClick} className="text-[15px] font-medium underline underline-offset-4">
+    <button onClick={onClick} className="text-body font-medium underline underline-offset-4">
       {t('See all')}
     </button>
   )
@@ -286,7 +286,7 @@ export function Dashboard() {
     <div className="min-h-dvh pb-28">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
-          <h1 className="flex-1 text-[28px] font-black tracking-tight">{t('DASHBOARD')}</h1>
+          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('DASHBOARD')}</h1>
           <button
             className="grid h-11 w-11 place-items-center rounded-full bg-surface-2"
             aria-label={t('Settings')}
@@ -344,7 +344,7 @@ export function Dashboard() {
             <div className="flex h-11 flex-col justify-center gap-1.5">
               <Bar fraction={progress ?? 0} color="var(--color-carbs)" />
               {goal?.goalWeight != null && trendNow != null && (
-                <span className="text-[11px] tabular-nums text-muted">
+                <span className="text-micro tabular-nums text-muted">
                   {/* Progress only counts towards the goal (a move the other way is 0, as in the bar). */}
                   {t('{done} / {total} {wu} → {goal} {wu}', {
                     done: fmtW1((progress ?? 0) * Math.abs(goal.startWeight - goal.goalWeight)),
@@ -463,7 +463,7 @@ export function Dashboard() {
         </div>
 
         <SectionTitle>{t('More')}</SectionTitle>
-        <section className="divide-y divide-line rounded-2xl bg-surface">
+        <section className="divide-y divide-line rounded-card bg-surface">
           {(
             [
               ['nutrition', t('Nutrition Data')],
@@ -473,7 +473,7 @@ export function Dashboard() {
             <button
               key={d}
               onClick={() => openDetail(d)}
-              className="flex w-full items-center justify-between px-4 py-4 text-left text-[15px] active:bg-surface-2"
+              className="flex w-full items-center justify-between px-4 py-4 text-left text-body active:bg-surface-2"
             >
               {label}
               <IconChevron width={16} height={16} className="text-muted" />

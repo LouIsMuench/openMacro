@@ -13,7 +13,7 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
   if (!meal || dismissed) return null
   const time = hourToTime(hour)
   return (
-    <section className="mx-4 mb-3 mt-1 rounded-2xl bg-surface-2 p-4" aria-label={t('Usual at this time')} data-testid="next-meal">
+    <section className="mx-4 mb-3 mt-1 rounded-card bg-surface-2 p-4" aria-label={t('Usual at this time')} data-testid="next-meal">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Now {time} · usual at this time', { time })}</span>
         <button
@@ -27,7 +27,7 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
       <div className="mt-1 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[16px] font-semibold">{mealTitle(meal)}</div>
-          <div className="truncate text-[13px] text-muted tabular-nums">
+          <div className="truncate text-label text-muted tabular-nums">
             {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')} ·{' '}
             {t('{n}× in {d} days', { n: meal.days, d: meal.window })}
           </div>
@@ -39,7 +39,7 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
       {meal.alternatives.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {meal.alternatives.map((s) => (
-            <button key={s.food.id} className="rounded-full bg-surface-3 px-3 py-2 text-[13px]" onClick={() => logSuggestion(s, date, hour)}>
+            <button key={s.food.id} className="rounded-full bg-surface-3 px-3 py-2 text-label" onClick={() => logSuggestion(s, date, hour)}>
               {s.food.name} {fmt1(s.qty)} {s.portion.label === 'g' ? 'g' : portionLabel(s.portion.label)}
             </button>
           ))}

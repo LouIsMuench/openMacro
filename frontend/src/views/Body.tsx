@@ -53,22 +53,22 @@ export function BodyPage() {
         <>
           <div className="grid grid-cols-3 gap-2 px-5 pb-3">
             <div>
-              <div className="text-[13px] text-muted">{t('Body fat')}</div>
-              <div className="text-[28px] font-semibold tabular-nums">
+              <div className="text-label text-muted">{t('Body fat')}</div>
+              <div className="text-title font-semibold tabular-nums">
                 {kg1(shown.pct)}
                 <span className="text-sm font-normal"> %</span>
               </div>
             </div>
             <div>
-              <div className="text-[13px] text-muted">{t('Fat mass')}</div>
-              <div className="text-[28px] font-semibold tabular-nums">
+              <div className="text-label text-muted">{t('Fat mass')}</div>
+              <div className="text-title font-semibold tabular-nums">
                 {shown.fatMass != null ? fmtW(shown.fatMass) : '–'}
                 <span className="text-sm font-normal"> {wu()}</span>
               </div>
             </div>
             <div>
-              <div className="text-[13px] text-muted">{t('Lean mass')}</div>
-              <div className="text-[28px] font-semibold tabular-nums">
+              <div className="text-label text-muted">{t('Lean mass')}</div>
+              <div className="text-title font-semibold tabular-nums">
                 {shown.leanMass != null ? fmtW(shown.leanMass) : '–'}
                 <span className="text-sm font-normal"> {wu()}</span>
               </div>
@@ -108,7 +108,7 @@ export function BodyPage() {
           {t('Measurement')}
         </button>
       </div>
-      <div className="mx-4 divide-y divide-line rounded-2xl bg-surface">
+      <div className="mx-4 divide-y divide-line rounded-card bg-surface">
         {[...rows].reverse().map((r) => (
           <button key={r.date} onClick={() => set({ editWeighIn: r.date })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
             <div className="min-w-0 flex-1">

@@ -46,7 +46,7 @@ export function GoalDetail() {
         />
       </div>
       {!goal || goal.goalWeight == null ? (
-        <div className="mx-4 rounded-2xl bg-surface p-4 text-[15px]">
+        <div className="mx-4 rounded-card bg-surface p-4 text-body">
           <p className="mb-3">{t('Set a goal weight to see your progress week by week.')}</p>
           <button className="btn btn-primary w-full !rounded-full" onClick={() => useUI.getState().openSheet('goal')}>
             {t('Set goal weight')}
@@ -55,12 +55,12 @@ export function GoalDetail() {
       ) : (
         <>
           <div className="px-5 pb-2">
-            <div className="text-[15px] text-muted">{t('Distance')}</div>
+            <div className="text-body text-muted">{t('Distance')}</div>
             <div className="text-[34px] font-semibold leading-tight tabular-nums" data-testid="goal-distance">
               {wf ? fmt1(wf.current) : '–'}
               <span className="ml-1 text-base font-normal">{wu()}</span>
             </div>
-            <div className="text-[15px] text-muted">
+            <div className="text-body text-muted">
               {formatDate(goal.start, 'medium')} – {t('Today')}
             </div>
           </div>

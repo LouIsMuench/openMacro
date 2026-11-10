@@ -40,7 +40,7 @@ function Field({ label, required, children, hint }: { label: string; required?: 
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the input is passed in as children
     <label className="block">
-      <span className="mb-1.5 flex justify-between text-[15px] font-medium">
+      <span className="mb-1.5 flex justify-between text-body font-medium">
         {label}
         {required && <span className="text-sm font-normal text-muted">{t('Required')}</span>}
       </span>
@@ -68,8 +68,8 @@ function MacroCard({
   const v = value ?? 0
   const scale = Math.max(v, target ?? 0, 1e-9) * 1.1
   return (
-    <div className="rounded-xl border border-line p-3">
-      <div className="text-[15px] font-medium">{label}</div>
+    <div className="rounded-control border border-line p-3">
+      <div className="text-body font-medium">{label}</div>
       <div className="text-xs text-muted tabular-nums">
         {unit === eu() ? fmtE(v) : fmt1(v)} {unit} {per}
       </div>
@@ -175,7 +175,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         <section>
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-[15px] font-medium">{t('Ingredients')}</div>
+              <div className="text-body font-medium">{t('Ingredients')}</div>
               <div className="text-xs text-muted tabular-nums">{t('Weight of ingredients is {n} g', { n: fmt0(rawWeight) })}</div>
             </div>
             <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" onClick={() => setPicking(true)} aria-label={t('Add ingredient')}>
@@ -220,7 +220,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
             {t('Steps')} <span className="text-sm font-normal text-muted">{t('optional · one per line')}</span>
           </h4>
           <textarea
-            className="field min-h-24 text-[15px]"
+            className="field min-h-24 text-body"
             value={steps}
             onChange={(e) => setSteps(e.target.value)}
             aria-label={t('Preparation steps')}
@@ -263,7 +263,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
 
       <div className="pb-safe sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
         <button
-          className="btn btn-primary w-full !rounded-xl !py-3 text-base"
+          className="btn btn-primary w-full !rounded-control !py-3 text-base"
           disabled={!valid}
           onClick={() => {
             const lines = steps

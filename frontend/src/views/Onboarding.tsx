@@ -24,7 +24,7 @@ const GOALS: { value: number; label: TKey; hint: TKey }[] = [
 
 function Card({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4">
+    <section className="rounded-card border border-line bg-surface p-4">
       <h2 className="text-base font-semibold">{title}</h2>
       <p className="mb-3 text-sm text-muted">{subtitle}</p>
       {children}
@@ -141,7 +141,7 @@ export function Onboarding() {
         <p className="text-sm text-muted">{t('Your data stays on this device. Choose how you want to start.')}</p>
       </header>
 
-      {error && <p className="rounded-xl border border-line bg-surface-2 p-3 text-sm">⚠️ {error}</p>}
+      {error && <p className="rounded-control border border-line bg-surface-2 p-3 text-sm">⚠️ {error}</p>}
 
       <Card title={t('Start fresh')} subtitle={t('Initial expenditure via Mifflin-St Jeor – it then adapts to your data.')}>
         <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Sex')}>
@@ -226,7 +226,7 @@ export function Onboarding() {
               className={`btn flex-col !gap-0 ${goal === g.value ? 'border-accent text-accent' : ''}`}
             >
               <span>{t(g.label)}</span>
-              <span className="text-[11px] text-muted">{t(g.hint)}</span>
+              <span className="text-micro text-muted">{t(g.hint)}</span>
             </button>
           ))}
         </div>

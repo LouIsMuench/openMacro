@@ -34,11 +34,11 @@ export function TodayCard() {
     ui.setView('foodlog')
   }
   return (
-    <button onClick={open} className="mt-3 block w-full rounded-2xl bg-surface p-4 text-left active:bg-surface-2" data-testid="today-card">
+    <button onClick={open} className="mt-3 block w-full rounded-card bg-surface p-4 text-left active:bg-surface-2" data-testid="today-card">
       <div className="flex items-baseline justify-between">
         <div>
           <div className="text-sm text-muted">{kcal.over > 0 ? t('Over today') : t('Left today')}</div>
-          <div className="text-[40px] font-extrabold leading-none tracking-tight tabular-nums">
+          <div className="text-display font-extrabold leading-none tracking-tight tabular-nums">
             <RollingNumber value={kcal.over > 0 ? kcal.over : kcal.remaining} format={fmtE} />
             <span className="ml-1 text-base font-medium text-muted">{eu()}</span>
           </div>
@@ -56,7 +56,7 @@ export function TodayCard() {
           return (
             <div key={key}>
               <div className="text-xs text-muted">{t(label)}</div>
-              <div className="text-[15px] font-semibold tabular-nums">
+              <div className="text-body font-semibold tabular-nums">
                 {p.over > 0 ? t('{n} g over', { n: fmt0(p.over) }) : t('{n} g left', { n: fmt0(p.remaining) })}
               </div>
               <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-3">
@@ -89,10 +89,10 @@ function Row({ icon, title, sub, action, onDismiss }: { icon: ReactNode; title: 
         </div>
       )}
       <div ref={swipe.ref} {...swipe.handlers} className="relative flex touch-pan-y select-none items-center gap-3 bg-surface py-3 pl-4 pr-2">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-[15px] font-bold">{icon}</span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold">{icon}</span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold">{title}</div>
-          <div className="truncate text-[13px] text-muted">{sub}</div>
+          <div className="truncate text-body font-semibold">{title}</div>
+          <div className="truncate text-label text-muted">{sub}</div>
         </div>
         {action}
         <button
@@ -134,7 +134,7 @@ export function NextActions() {
   return (
     <>
       <div className="mx-1 mb-2 mt-6 flex items-center justify-between">
-        <h2 className="text-[22px] font-semibold">{t('Up next')}</h2>
+        <h2 className="text-section font-semibold">{t('Up next')}</h2>
         <button
           className="hit-44 flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-sm text-muted"
           title={t('Mark all as done')}
@@ -144,7 +144,7 @@ export function NextActions() {
           {t('All done')}
         </button>
       </div>
-      <section className="divide-y divide-line overflow-hidden rounded-2xl bg-surface" data-testid="next-actions">
+      <section className="divide-y divide-line overflow-hidden rounded-card bg-surface" data-testid="next-actions">
         {actions.map((a) => {
           if (a.kind === 'weigh')
             return (

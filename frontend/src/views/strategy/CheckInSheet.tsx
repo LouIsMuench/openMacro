@@ -69,13 +69,13 @@ export function CheckInSheet() {
     <Sheet open={open} onClose={close} title={t('Program Update')}>
       <div className="space-y-6 p-5 pb-8">
         {settings.manualTargets && (
-          <p className="rounded-xl bg-surface-2 p-3 text-sm" data-testid="manual-note">
+          <p className="rounded-control bg-surface-2 p-3 text-sm" data-testid="manual-note">
             {t('You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.')}
           </p>
         )}
         {basis && next && week ? (
           <>
-            <h3 className="text-center text-2xl font-black">{t('Your program update is here!')}</h3>
+            <h3 className="text-center text-2xl font-[650]">{t('Your program update is here!')}</h3>
             <ProgramBars days={week} />
             <section>
               <h3 className="mb-3 text-lg font-bold">{t('What changed?')}</h3>
@@ -92,7 +92,7 @@ export function CheckInSheet() {
                 <ChangeRow icon={t('C')} what={t('carbs')} before={avg(before, 'carbsG')} after={average(week, 'carbsG')} unit="g" />
               </ul>
               {why && (
-                <p className="mt-4 rounded-xl bg-surface-2 p-3 text-sm" data-testid="checkin-why">
+                <p className="mt-4 rounded-control bg-surface-2 p-3 text-sm" data-testid="checkin-why">
                   {why}
                 </p>
               )}
@@ -106,7 +106,7 @@ export function CheckInSheet() {
             </section>
             <section>
               <h3 className="mb-1 text-lg font-bold">{t('What’s next?')}</h3>
-              <p className="text-[15px]">
+              <p className="text-body">
                 {t(
                   'Keep logging your food and weight. At the next weekly check-in the coach uses that data to review your program and keep your targets in line with your goal.',
                 )}

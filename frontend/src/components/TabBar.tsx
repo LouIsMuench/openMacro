@@ -35,7 +35,7 @@ export function TabBar() {
       key={v}
       onClick={() => setView(v)}
       aria-current={view === v ? 'page' : undefined}
-      className={`pressable flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] ${view === v ? 'font-semibold text-text' : 'text-muted'}`}
+      className={`pressable flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-micro ${view === v ? 'font-semibold text-text' : 'text-muted'}`}
     >
       {view === v ? <Active width={24} height={24} /> : <Icon width={24} height={24} />}
       {t(label)}

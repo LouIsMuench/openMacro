@@ -222,9 +222,9 @@ export function FoodDetail({
               key={label}
               onClick={() => onClick(grams)}
               aria-pressed={pressed}
-              className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-[13px]"
+              className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-label"
             >
-              <span className={`grid h-12 w-12 place-items-center rounded-xl ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
+              <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'bg-text text-bg' : 'bg-surface-2'}`}>
                 <Icon width={20} height={20} />
               </span>
               {label}
@@ -244,7 +244,7 @@ export function FoodDetail({
 
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
         {after && targets && (
-          <section className="space-y-2 rounded-2xl bg-surface-2 p-3" aria-label={t('Your day afterwards')}>
+          <section className="space-y-2 rounded-card bg-surface-2 p-3" aria-label={t('Your day afterwards')}>
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Your day afterwards')}</h4>
               {/* Same as the calories bar below, as one sentence for screen readers. */}
@@ -272,7 +272,7 @@ export function FoodDetail({
           <StepButton label={t('Less')} onStep={(n) => bump(n, -1)}>
             −
           </StepButton>
-          <label className="flex min-w-0 flex-1 items-center rounded-xl border border-text/80 bg-surface-2 px-3">
+          <label className="flex min-w-0 flex-1 items-center rounded-control border border-text/80 bg-surface-2 px-3">
             <NumInput
               ref={amountInput}
               className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
@@ -342,10 +342,10 @@ export function FoodDetail({
           </div>
         )}
         <div className="grid grid-cols-[2fr_3fr] gap-2">
-          <button className="btn !rounded-xl !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+          <button className="btn !rounded-control !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>
             {t('Add to Plate')}
           </button>
-          <button className="btn btn-primary !rounded-xl !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>
+          <button className="btn btn-primary !rounded-control !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>
             {hour == null || !valid
               ? t('Log')
               : plate?.count

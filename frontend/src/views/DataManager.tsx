@@ -103,7 +103,7 @@ export function WeighInSheet() {
         }}
       >
         {isNew ? (
-          <label className="block rounded-2xl bg-surface-2 p-3">
+          <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-xs text-muted">{t('Date')}</span>
             <input
               type="date"
@@ -117,7 +117,7 @@ export function WeighInSheet() {
           <p className="text-center text-sm text-muted">{formatDate(target, 'long')}</p>
         )}
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">
-          <label className="block rounded-2xl bg-surface-2 p-3">
+          <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-xs text-muted">{t('Weight ({wu})')}</span>
             <input
               className="w-full bg-transparent text-3xl font-semibold tabular-nums outline-none"
@@ -128,7 +128,7 @@ export function WeighInSheet() {
               placeholder="–"
             />
           </label>
-          <label className="block rounded-2xl bg-surface-2 p-3">
+          <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-xs text-muted">{t('Body fat (%)')}</span>
             <input
               className="w-full bg-transparent text-3xl font-semibold tabular-nums outline-none"
@@ -220,7 +220,7 @@ export function NutritionManager() {
             }
             sub={`${formatDate(r.date, 'weekdayYear')}${r.entries ? ` · ${tn(r.entries, '{n} entry', '{n} entries')}` : ` · ${t('daily total only')}`}`}
             right={
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${r.counted ? 'bg-surface-2 text-text' : 'border border-line text-muted'}`}>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-micro ${r.counted ? 'bg-surface-2 text-text' : 'border border-line text-muted'}`}>
                 {t(STATUS[r.status].label)}
               </span>
             }
@@ -251,7 +251,7 @@ export function NutritionDaySheet() {
   const choice = completionChoice(day)
   const status = nutritionStatus(day)
   const field = (key: keyof typeof totals, label: string, color = '') => (
-    <label className="block rounded-2xl bg-surface-2 p-2.5">
+    <label className="block rounded-card bg-surface-2 p-2.5">
       <span className={`text-xs text-muted ${color}`}>{label}</span>
       <input
         className="w-full bg-transparent text-xl font-semibold tabular-nums outline-none"

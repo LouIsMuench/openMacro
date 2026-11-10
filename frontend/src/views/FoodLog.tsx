@@ -86,7 +86,7 @@ function Badge({ v, l }: { v: number; l: ReactNode }) {
   return (
     <span className="flex items-center gap-1 tabular-nums">
       {fmt0(v)}
-      <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-[10px] font-bold">{l}</span>
+      <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-surface-3 text-micro font-bold">{l}</span>
     </span>
   )
 }
@@ -156,7 +156,7 @@ export function FoodLog() {
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto max-w-xl">
           <div className="flex items-center gap-2 px-4 pb-2 pt-4">
-            <h1 className="flex-1 text-[28px] font-black tracking-tight">{title}</h1>
+            <h1 className="flex-1 text-title font-[650] tracking-tight">{title}</h1>
             {/* The hidden date input sits next to the button (not inside it: no nested controls). */}
             <span className="relative">
               <button
@@ -212,7 +212,7 @@ export function FoodLog() {
       <main ref={dayPage} className="mx-auto max-w-xl pb-44">
         <div ref={dayContent}>
           {clipboard && (
-            <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-2xl border border-dashed border-line px-3 py-2 text-xs text-muted">
+            <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-xs text-muted">
               <span className="truncate">
                 {clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}
               </span>
@@ -223,7 +223,7 @@ export function FoodLog() {
           )}
           {date === today && !clipboard && selection == null && <NextMealCard date={date} hour={nowHour} />}
           {logs.length === 0 && !clipboard && (
-            <div className="mx-4 mb-2 mt-1 rounded-2xl bg-surface px-4 py-3 text-sm">
+            <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-3 text-sm">
               <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
               <div className="text-muted">{t('Tap + next to an hour, or search, scan or add a recipe with the buttons below.')}</div>
             </div>
@@ -238,11 +238,11 @@ export function FoodLog() {
                   <li
                     key={`gap-${r.from}`}
                     data-hour={r.from}
-                    className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
+                    className={`relative rounded-card py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
                   >
                     <div className="flex items-center gap-2">
                       <button
-                        className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums opacity-70"
+                        className="relative rounded-full bg-surface-2 px-3 py-1.5 text-label font-medium tabular-nums opacity-70"
                         aria-label={t('{from} to {to}, empty – show hours', { from: hourToTime(r.from), to: hourToTime(r.to) })}
                         onClick={() => unfold(r.hours)}
                       >
@@ -261,7 +261,7 @@ export function FoodLog() {
                           {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                         </button>
                       )}
-                      <span className="ml-auto text-[13px] text-muted">{t('empty')}</span>
+                      <span className="ml-auto text-label text-muted">{t('empty')}</span>
                     </div>
                   </li>
                 )
@@ -274,11 +274,11 @@ export function FoodLog() {
                 <li
                   key={h}
                   data-hour={h}
-                  className={`relative rounded-2xl py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
+                  className={`relative rounded-card py-1.5 transition-colors ${isTarget ? 'bg-surface-2/70 outline outline-2 outline-kcal' : ''}`}
                 >
                   <div className="flex items-center gap-2">
                     <button
-                      className="relative rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-medium tabular-nums"
+                      className="relative rounded-full bg-surface-2 px-3 py-1.5 text-label font-medium tabular-nums"
                       aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
                       onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
                     >
@@ -298,7 +298,7 @@ export function FoodLog() {
                       </button>
                     )}
                     {sum && (
-                      <span className="ml-auto flex gap-3 text-[13px] font-semibold">
+                      <span className="ml-auto flex gap-3 text-label font-semibold">
                         <Badge v={toEnergy(sum.calories) ?? 0} l={<IconFlame width={11} height={11} />} />
                         <Badge v={sum.protein} l={t('P')} />
                         <Badge v={sum.fat} l={t('F')} />
@@ -337,11 +337,11 @@ export function FoodLog() {
       {/* Floating copy of the dragged entry, following the finger. */}
       {drag && dragged && (
         <div className="pointer-events-none fixed inset-x-0 z-50 px-4" style={{ top: drag.y - 32 }}>
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl bg-surface-3 px-3 py-3 ring-2 ring-kcal">
+          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-card bg-surface-3 px-3 py-3 ring-2 ring-kcal">
             <EntryAvatar e={dragged} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] font-semibold">{dragged.foodName}</div>
-              <div className="text-[13px] text-muted">
+              <div className="truncate text-body font-semibold">{dragged.foodName}</div>
+              <div className="text-label text-muted">
                 {drag.hour != null && drag.hour !== drag.fromHour ? `→ ${hourToTime(drag.hour)}` : t('Drag to an hour')}
               </div>
             </div>
@@ -381,7 +381,7 @@ function WaterRow({ date }: { date: ISODate }) {
   const change = (delta: number) => useStore.getState().logDay(date, { waterMl: addWater(ml, delta) })
   return (
     <div className="flex items-center gap-2 px-4 pb-3" data-testid="water-row">
-      <span className="text-[13px] font-semibold tabular-nums">
+      <span className="text-label font-semibold tabular-nums">
         {t('Water')} {fmt0(ml ?? 0)}
         <span className="font-normal text-muted"> / {fmt0(goal)} ml</span>
       </span>

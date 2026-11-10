@@ -36,13 +36,13 @@ function FoodRow({
   )
   // With details: row → detail page, "+" → straight onto the plate. Without: the whole row adds.
   return (
-    <li className="flex items-center gap-1 rounded-xl active:bg-surface-2">
+    <li className="flex items-center gap-1 rounded-control active:bg-surface-2">
       <button onClick={onOpen ?? onPick} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm">
             {f.name}
-            {f.source === 'recipe' && <span className="ml-1 text-[10px] text-muted">{t('Recipe')}</span>}
-            {badge && <span className="ml-1 text-[10px] text-muted">{badge}</span>}
+            {f.source === 'recipe' && <span className="ml-1 text-micro text-muted">{t('Recipe')}</span>}
+            {badge && <span className="ml-1 text-micro text-muted">{badge}</span>}
           </div>
           <div className="truncate text-xs text-muted">
             {f.brand ? `${f.brand} · ` : ''}
@@ -211,7 +211,7 @@ export function CatalogSearch({
       {!query.trim() && !recipesOnly && yesterday && yesterday.count > 0 && (
         <div className="px-4 pb-1">
           <button
-            className="flex w-full items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5 text-left text-sm active:bg-surface-3"
+            className="flex w-full items-center justify-between rounded-control bg-surface-2 px-3 py-2.5 text-left text-sm active:bg-surface-3"
             onClick={yesterday.onCopy}
           >
             <span>{yesterday.label}</span>
@@ -223,7 +223,7 @@ export function CatalogSearch({
       )}
       {!query.trim() && !recipesOnly && suggestions.length > 0 && (
         <>
-          <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">{suggestLabel ?? t('Suggested')}</h3>
+          <h3 className="px-4 pt-1 text-micro uppercase tracking-wide text-muted">{suggestLabel ?? t('Suggested')}</h3>
           <ul className="px-2">
             {suggestions.map((sg) => (
               <FoodRow
@@ -241,17 +241,17 @@ export function CatalogSearch({
 
       {mealHits.length > 0 && (
         <>
-          <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">{t('Meals')}</h3>
+          <h3 className="px-4 pt-1 text-micro uppercase tracking-wide text-muted">{t('Meals')}</h3>
           <ul className="px-2">
             {mealHits.map((m) => {
               const mt = mealTotals(m, foods)
               return (
-                <li key={m.id} className="flex items-center gap-1 rounded-xl active:bg-surface-2">
+                <li key={m.id} className="flex items-center gap-1 rounded-control active:bg-surface-2">
                   <button onClick={() => onOpenMeal?.(m)} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm">
                         {m.name}
-                        {m.favorite && <span className="ml-1 text-[10px] text-muted">★</span>}
+                        {m.favorite && <span className="ml-1 text-micro text-muted">★</span>}
                       </div>
                       <div className="truncate text-xs text-muted">
                         {tn(m.items.length, '{n} food', '{n} foods')} · {fmtE(mt.calories)} {eu()} ·{' '}
@@ -286,7 +286,7 @@ export function CatalogSearch({
 
       {(results.length > 0 || !canSearchOnline) && (
         <>
-          {(canSearchOnline || mealHits.length > 0) && <h3 className="px-4 pt-1 text-[11px] uppercase tracking-wide text-muted">{t('Your Catalog')}</h3>}
+          {(canSearchOnline || mealHits.length > 0) && <h3 className="px-4 pt-1 text-micro uppercase tracking-wide text-muted">{t('Your Catalog')}</h3>}
           <ul className="px-2">
             {(query.trim() ? results : results.filter((f) => !suggestions.some((sg) => sg.food.id === f.id))).map((f) => (
               <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => onPick(f)} onOpen={onOpen && (() => onOpen(f))} />
@@ -306,7 +306,7 @@ export function CatalogSearch({
 
       {canSearchOnline && (
         <div className="px-2 pb-4">
-          <h3 className="px-2 pt-3 text-[11px] uppercase tracking-wide text-muted">Open Food Facts</h3>
+          <h3 className="px-2 pt-3 text-micro uppercase tracking-wide text-muted">Open Food Facts</h3>
           {online?.state === 'done' && online.result.status === 'ok' ? (
             online.result.foods.length ? (
               <ul>

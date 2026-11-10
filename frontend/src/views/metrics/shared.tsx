@@ -19,7 +19,7 @@ export const range = (dates: ISODate[]) => (dates.length ? `${formatDate(dates[0
 
 export function Legend({ items }: { items: [ReactNode, string][] }) {
   return (
-    <div className="mx-4 mt-6 flex flex-wrap justify-around gap-3 rounded-2xl bg-surface px-3 py-4 text-[15px]">
+    <div className="mx-4 mt-6 flex flex-wrap justify-around gap-3 rounded-card bg-surface px-3 py-4 text-body">
       {items.map(([mark, label]) => (
         <span key={label} className="flex items-center gap-2">
           {mark}
@@ -31,7 +31,7 @@ export function Legend({ items }: { items: [ReactNode, string][] }) {
 }
 export const swatch = (color: string, opacity = 1) => <span className="h-3 w-3 rounded-sm" style={{ background: color, opacity }} />
 export const SourceBadge = ({ health }: { health: boolean }) => (
-  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${health ? 'bg-kcal/20 text-kcal' : 'bg-surface-2 text-muted'}`}>
+  <span className={`rounded-md px-1.5 py-0.5 text-micro font-semibold ${health ? 'bg-kcal/20 text-kcal' : 'bg-surface-2 text-muted'}`}>
     {health ? t('Health Connect') : t('Manual / import')}
   </span>
 )

@@ -31,7 +31,7 @@ export function MonthList<T extends { date: ISODate }>({
       {groups.map((g) => (
         <div key={g.month}>
           <h3 className="mb-2 px-5 text-xl font-semibold">{g.month}</h3>
-          <div className="mx-4 divide-y divide-line rounded-2xl bg-surface">{g.items.map(render)}</div>
+          <div className="mx-4 divide-y divide-line rounded-card bg-surface">{g.items.map(render)}</div>
         </div>
       ))}
       {rows.length > limit && (

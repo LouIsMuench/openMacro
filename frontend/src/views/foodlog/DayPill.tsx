@@ -52,7 +52,7 @@ export function DayPill({
         )}
       </svg>
       <span className="relative text-lg font-semibold leading-none">{d.getDate()}</span>
-      <span className="relative mt-1 text-[11px] text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
+      <span className="relative mt-1 text-micro text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
       {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
       {/* Full date for screen readers; the visible day number stays part of the name. */}
       <span className="sr-only">

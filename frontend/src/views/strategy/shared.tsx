@@ -17,7 +17,7 @@ export function ProgramBars({ days }: { days: MacroTargets[] }) {
       {weekdays().map((d, i) => {
         const { kcal, proteinG: p, fatG: f, carbsG: c } = days[i]
         return (
-          <div key={i} className="flex flex-col items-stretch justify-end gap-1 text-center text-[11px] font-semibold text-ink">
+          <div key={i} className="flex flex-col items-stretch justify-end gap-1 text-center text-micro font-semibold text-ink">
             <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums text-on-kcal">{roundE(kcal)}</span>
             <span className="grid place-items-center rounded-md bg-protein text-on-protein" style={{ height: h(4 * p) }}>
               {p} {t('P')}
@@ -57,7 +57,7 @@ export function Slider({
 }) {
   return (
     <label className="block">
-      <div className="mb-1 flex items-baseline justify-between text-[15px]">
+      <div className="mb-1 flex items-baseline justify-between text-body">
         <span>{label}</span>
         <span className="font-semibold tabular-nums">{display}</span>
       </div>

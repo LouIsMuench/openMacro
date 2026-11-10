@@ -36,7 +36,7 @@ import { daysCsv, foodLogCsv } from '../lib/csvExport'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4">
+    <section className="rounded-card border border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">{title}</h2>
       {subtitle && <p className="mb-3 text-xs text-muted">{subtitle}</p>}
       <div className={subtitle ? '' : 'mt-3'}>{children}</div>
@@ -124,7 +124,7 @@ export function TrackerAppImport() {
         }}
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-accent text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-accent text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
       >
         <IconUpload />
         {busy ? t('Importing…') : t('Drop files here or tap to choose')}
@@ -141,7 +141,7 @@ export function TrackerAppImport() {
         />
       </label>
       {pending && (
-        <div className="mt-3 space-y-3 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
+        <div className="mt-3 space-y-3 rounded-control bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
           <div className="font-medium">
             {t('{days} days · {entries} entries · {foods} new foods', {
               days: pending.preview.importedDays,
@@ -231,7 +231,7 @@ function AutoBackupSettings() {
     )
   }
   return (
-    <div className="mt-3 rounded-xl bg-surface-2 p-3">
+    <div className="mt-3 rounded-control bg-surface-2 p-3">
       <div className="text-sm font-medium">{t('Automatic backup')}</div>
       {folder ? (
         <>
@@ -308,7 +308,7 @@ function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
   }, [])
   if (allowed !== false) return null
   return (
-    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+    <div className="mt-3 rounded-control bg-surface-2 p-3 text-sm">
       <p>{t('Workouts are not imported yet – for example your openGym trainings.')}</p>
       <button
         className="btn hit-44 mt-2 w-full"
@@ -454,7 +454,7 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
   const on = useStore((s) => !!s.settings.healthWriteNutrition)
   const [busy, setBusy] = useState(false)
   return (
-    <label className="mt-3 flex items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
+    <label className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-sm">
       <input
         type="checkbox"
         role="switch"
@@ -516,7 +516,7 @@ export function ReminderSettingsPage() {
           return (
             <div key={key} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
-                <div className="text-[15px]">{title}</div>
+                <div className="text-body">{title}</div>
                 <div className="text-xs text-muted">{sub}</div>
               </div>
               {on && (
@@ -559,7 +559,7 @@ function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onE
   if (!files.length) return null
   const shown = all ? files : files.slice(0, 3)
   return (
-    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+    <div className="mt-3 rounded-control bg-surface-2 p-3 text-sm">
       <p className="mb-2 text-xs text-muted">{t('On this device (Documents/{dir})', { dir: NATIVE_BACKUP_DIR })}</p>
       <ul className="divide-y divide-line">
         {shown.map((f) => (
@@ -647,7 +647,7 @@ export function Backup() {
             : t('No backup from this device yet.')}
         </p>
         {pending != null && (
-          <div className="mt-3 space-y-2 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Restore backup')}>
+          <div className="mt-3 space-y-2 rounded-control bg-surface-2 p-3 text-sm" role="group" aria-label={t('Restore backup')}>
             <p className="text-xs text-muted">
               {t(
                 'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.',
@@ -715,7 +715,7 @@ export function Algorithm() {
               onBlur={(e) => set(p.key, e.target.value)}
               aria-describedby={`hint-${p.key}`}
             />
-            <span id={`hint-${p.key}`} className="text-[10px] text-muted">
+            <span id={`hint-${p.key}`} className="text-micro text-muted">
               {t(p.hint)}
             </span>
           </label>
@@ -753,7 +753,7 @@ export function SyncSettings() {
             role="radio"
             aria-checked={settings.syncMode === mode}
             onClick={() => updateSettings(mode === 'server' ? { syncMode: 'server', serverUrl: url, syncToken: token } : { syncMode: 'local' })}
-            className={`rounded-xl border p-3 text-left ${settings.syncMode === mode ? 'border-accent' : 'border-line'}`}
+            className={`rounded-control border p-3 text-left ${settings.syncMode === mode ? 'border-accent' : 'border-line'}`}
           >
             <div className={`text-sm font-medium ${settings.syncMode === mode ? 'text-accent' : ''}`}>{title}</div>
             <div className="text-xs text-muted">{desc}</div>
@@ -818,12 +818,12 @@ export function SyncSettings() {
             )}
           </p>
         )}
-        <p className="text-[11px] text-muted">
+        <p className="text-micro text-muted">
           {t(
             'Changes from several devices are merged per day, entry, food and meal; if the same item changed on both, the newer one wins. An empty device takes the server data.',
           )}
         </p>
-        <p className="text-[11px] text-muted">
+        <p className="text-micro text-muted">
           {t(
             'The very first sync of a device (or after this update) combines both sides completely – entries you deleted on only one device may come back once.',
           )}

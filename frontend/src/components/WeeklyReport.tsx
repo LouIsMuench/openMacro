@@ -40,7 +40,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
     [t('Avg. steps'), report.avgSteps != null ? fmt0(report.avgSteps) : '–'],
   ]
   return (
-    <section className={`rounded-2xl bg-surface p-4 ${className}`} aria-label={t('Weekly report')}>
+    <section className={`rounded-card bg-surface p-4 ${className}`} aria-label={t('Weekly report')}>
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-semibold">{t('Last week')}</h2>
         <span className="text-sm text-muted">
@@ -52,7 +52,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
           <div key={label}>
             <dt className="text-xs text-muted">{label}</dt>
             <dd className="text-[17px] font-semibold">{value}</dd>
-            {sub && <dd className="text-[11px] text-muted">{sub}</dd>}
+            {sub && <dd className="text-micro text-muted">{sub}</dd>}
           </div>
         ))}
       </dl>

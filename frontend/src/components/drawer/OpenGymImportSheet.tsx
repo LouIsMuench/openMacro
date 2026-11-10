@@ -104,12 +104,12 @@ export function OpenGymImportSheet() {
           />
         </label>
         {error && (
-          <p className="rounded-xl bg-surface-2 p-3 text-sm" role="alert">
+          <p className="rounded-control bg-surface-2 p-3 text-sm" role="alert">
             {error}
           </p>
         )}
         {pending && (
-          <div className="space-y-1 rounded-xl bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
+          <div className="space-y-1 rounded-control bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
             <div className="truncate text-xs text-muted">{pending.name}</div>
             <div className="font-medium">
               {t('Found {weights} and {workouts}.', {

@@ -190,7 +190,7 @@ export function WeightSheet() {
             data-testid="weight-date"
           />
         </div>
-        <div className="rounded-2xl bg-surface-2 p-4">
+        <div className="rounded-card bg-surface-2 p-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -244,7 +244,7 @@ export function WeightSheet() {
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <label className="block rounded-2xl bg-surface-2 p-4">
+          <label className="block rounded-card bg-surface-2 p-4">
             <span className="text-sm text-muted">{t('Body fat (%)')}</span>
             <input
               className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
@@ -254,7 +254,7 @@ export function WeightSheet() {
               onChange={(e) => setFat(e.target.value)}
             />
           </label>
-          <label className="block rounded-2xl bg-surface-2 p-4">
+          <label className="block rounded-card bg-surface-2 p-4">
             <span className="text-sm text-muted">
               {t('Steps')}
               {day?.sources?.steps === 'health' ? ` · ${t('Health Connect')}` : ''}
@@ -516,7 +516,7 @@ export function EntrySheet() {
         </div>
         <div className="grid grid-cols-2 gap-3">
           {editable && (
-            <div className="rounded-2xl bg-surface-2 p-3">
+            <div className="rounded-card bg-surface-2 p-3">
               <span className="text-xs text-muted">{t('Amount')}</span>
               <div className="mt-1">
                 <AmountInput
@@ -533,7 +533,7 @@ export function EntrySheet() {
               </div>
             </div>
           )}
-          <label className="block rounded-2xl bg-surface-2 p-3">
+          <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-xs text-muted">{t('Time')}</span>
             <select
               className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"

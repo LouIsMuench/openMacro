@@ -46,14 +46,14 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
     <Screen title={t(h.title)}>
       <div className="grid grid-cols-2 px-5 pb-3">
         <div>
-          <div className="text-[15px] text-muted">{t('Today')}</div>
+          <div className="text-body text-muted">{t('Today')}</div>
           <div className="text-[34px] font-semibold leading-tight tabular-nums">
             {todayValue}
             <span className="ml-1 text-base font-normal">{kind === 'weighins' ? wu() : eu()}</span>
           </div>
         </div>
         <div>
-          <div className="text-[15px] text-muted">{t('Streak')}</div>
+          <div className="text-body text-muted">{t('Streak')}</div>
           <div className="text-[34px] font-semibold leading-tight tabular-nums" data-testid="habit-streak">
             {currentStreak(tracked, today)}
             <span className="ml-1 text-base font-normal">{t('days')}</span>
@@ -68,10 +68,10 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
             return (
               <div key={c.date} className="grid place-items-center">
                 {c.outside ? (
-                  <span className="grid h-11 w-11 place-items-center text-[15px] text-muted">{Number(c.date.slice(8))}</span>
+                  <span className="grid h-11 w-11 place-items-center text-body text-muted">{Number(c.date.slice(8))}</span>
                 ) : (
                   <span
-                    className={`relative grid h-11 w-11 place-items-center rounded-full text-[15px] tabular-nums ${c.date > today ? 'text-muted' : ''}`}
+                    className={`relative grid h-11 w-11 place-items-center rounded-full text-body tabular-nums ${c.date > today ? 'text-muted' : ''}`}
                     style={{ boxShadow: `inset 0 0 0 2.5px ${on ? h.color : 'var(--color-surface-3)'}` }}
                     role="img"
                     aria-label={`${formatDate(c.date, 'medium')}: ${on ? t('Tracked') : t('Untracked')}`}
@@ -123,7 +123,7 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
         {years.map((y) => (
           <div key={y}>
             <h3 className="mb-2 px-5 text-xl font-semibold">{y}</h3>
-            <div className="mx-4 rounded-2xl bg-surface p-3">
+            <div className="mx-4 rounded-card bg-surface p-3">
               <div className="grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${yearGrid(y).length}, minmax(0, 1fr))` }}>
                 {yearGrid(y).map((col, i) => (
                   <div key={i} className="flex flex-col gap-[2px]">
@@ -137,7 +137,7 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
                   </div>
                 ))}
               </div>
-              <div className="mt-2 flex justify-between text-[11px] text-muted">
+              <div className="mt-2 flex justify-between text-micro text-muted">
                 {Array.from({ length: 12 }, (_, i) => (
                   <span key={i}>{formatDate(`${y}-${String(i + 1).padStart(2, '0')}-15`, 'month').slice(0, 3)}</span>
                 ))}

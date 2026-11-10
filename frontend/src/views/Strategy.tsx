@@ -36,12 +36,12 @@ function CheckInRing({ daysLeft }: { daysLeft: number }) {
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         {daysLeft > 0 ? (
           <>
-            <div className="text-[34px] font-black leading-none">{tn(daysLeft, '{n} DAY', '{n} DAYS')}</div>
+            <div className="text-[34px] font-[650] leading-none">{tn(daysLeft, '{n} DAY', '{n} DAYS')}</div>
             <div className="mt-1 text-sm">{t('until check-in')}</div>
           </>
         ) : (
           <>
-            <div className="text-[26px] font-black leading-none">{t('CHECK-IN')}</div>
+            <div className="text-title font-[650] leading-none">{t('CHECK-IN')}</div>
             <div className="mt-1 text-sm">{t('is due')}</div>
           </>
         )}
@@ -78,24 +78,24 @@ export function Strategy() {
     <div className="min-h-dvh pb-28">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
-          <h1 className="flex-1 text-[28px] font-black tracking-tight">{t('STRATEGY')}</h1>
+          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('STRATEGY')}</h1>
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4">
         <CheckInRing daysLeft={daysLeft} />
         <div className="mt-2 flex justify-center gap-6">
-          <button className="flex items-center gap-1.5 text-[15px]" onClick={() => openSheet('goal')}>
+          <button className="flex items-center gap-1.5 text-body" onClick={() => openSheet('goal')}>
             <IconTarget width={20} height={20} className="text-carbs" />
             {t('Goal')}
           </button>
-          <button className="flex items-center gap-1.5 text-[15px]" onClick={() => openSheet('checkin')}>
+          <button className="flex items-center gap-1.5 text-body" onClick={() => openSheet('checkin')}>
             <IconCalendar width={20} height={20} />
             {t('Check-In')}
           </button>
         </div>
 
-        <h2 className="mb-3 mt-8 text-[22px] font-semibold">{t('Active')}</h2>
-        <section className="rounded-2xl bg-surface p-4">
+        <h2 className="mb-3 mt-8 text-section font-semibold">{t('Active')}</h2>
+        <section className="rounded-card bg-surface p-4">
           <div className="text-lg font-semibold">{t('Coached Program')}</div>
           <div className="mb-3 text-sm text-muted">
             {stored ? `${formatDate(stored.setOn, 'short')} – ${t('Now')}` : t('No check-in yet – provisional targets')}
@@ -118,7 +118,7 @@ export function Strategy() {
         </section>
 
         {current && (
-          <section className="mt-3 rounded-2xl bg-surface p-4">
+          <section className="mt-3 rounded-card bg-surface p-4">
             <div className="text-lg font-semibold">{t(GOAL_LABEL[type])}</div>
             <div className="mb-3 text-sm text-muted">
               {formatDate(current.start, 'short')} – {t('Now')}
@@ -166,7 +166,7 @@ export function Strategy() {
         )}
 
         {!current && (
-          <section className="mt-3 rounded-2xl bg-surface p-4">
+          <section className="mt-3 rounded-card bg-surface p-4">
             <div className="text-lg font-semibold">{t('No active goal')}</div>
             <p className="mb-3 text-sm text-muted">{t('Choose whether you want to lose, maintain or gain – this drives your daily targets.')}</p>
             <PillButton onClick={() => openSheet('goal')}>
@@ -178,8 +178,8 @@ export function Strategy() {
 
         {checkIns.length > 0 && (
           <>
-            <h2 className="mb-3 mt-8 text-[22px] font-semibold">{t('Check-In History')}</h2>
-            <section className="divide-y divide-line rounded-2xl bg-surface">
+            <h2 className="mb-3 mt-8 text-section font-semibold">{t('Check-In History')}</h2>
+            <section className="divide-y divide-line rounded-card bg-surface">
               {[...checkIns]
                 .reverse()
                 .slice(0, 12)
@@ -206,8 +206,8 @@ export function Strategy() {
 
         {goals.length > 0 && (
           <>
-            <h2 className="mb-3 mt-8 text-[22px] font-semibold">{t('Goal History')}</h2>
-            <section className="divide-y divide-line rounded-2xl bg-surface">
+            <h2 className="mb-3 mt-8 text-section font-semibold">{t('Goal History')}</h2>
+            <section className="divide-y divide-line rounded-card bg-surface">
               {[...goals].reverse().map((g, i) => (
                 <div key={`${g.start}-${i}`} className="flex items-center justify-between px-4 py-3.5">
                   <div>
@@ -242,7 +242,7 @@ function DietBreakRow() {
   const { showToast } = useUI.getState()
   if (dietBreak) {
     return (
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-sm" data-testid="diet-break">
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-control bg-surface-2 px-3 py-2.5 text-sm" data-testid="diet-break">
         <span>
           {t('Diet break until {date} – maintenance calories, then back to {rate}/week.', {
             date: formatDate(dietBreak.until, 'medium'),

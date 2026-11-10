@@ -71,7 +71,7 @@ export function FoodManager() {
       />
 
       {kind !== 'meals' && dupes.length > 0 && !query.trim() && (
-        <section className="rounded-2xl bg-surface p-4" aria-label={t('Possible duplicates')}>
+        <section className="rounded-card bg-surface p-4" aria-label={t('Possible duplicates')}>
           <h3 className="font-semibold">{t('Possible duplicates')}</h3>
           <p className="mb-2 text-xs text-muted">
             {t('Same name and brand. Merging keeps the most used one; logged entries, meals and recipes then point to it.')}
@@ -95,13 +95,13 @@ export function FoodManager() {
         </section>
       )}
 
-      <section className="divide-y divide-line rounded-2xl bg-surface">
+      <section className="divide-y divide-line rounded-card bg-surface">
         {kind === 'meals' ? (
           mealList.length ? (
             mealList.map((m) => (
               <div key={m.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px]">{m.name}</div>
+                  <div className="truncate text-body">{m.name}</div>
                   <div className="text-xs text-muted">
                     {tn(m.items.length, '{n} food', '{n} foods')} · {t('logged {n}×', { n: m.logCount })}
                   </div>
@@ -122,7 +122,7 @@ export function FoodManager() {
           list.slice(0, limit).map((f) => (
             <div key={f.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px]">
+                <div className="truncate text-body">
                   {f.name}
                   {f.brand ? <span className="text-muted"> · {f.brand}</span> : ''}
                 </div>

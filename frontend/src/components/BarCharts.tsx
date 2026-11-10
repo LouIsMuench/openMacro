@@ -97,7 +97,7 @@ export function BarChart({
         {ticks.map((v) => (
           <g key={v}>
             <line x1={0} x2={width - PAD.right + 6} y1={y(v)} y2={y(v)} stroke="var(--color-muted)" strokeOpacity={0.35} strokeDasharray="4 4" />
-            <text x={width - 6} y={y(v) + 5} textAnchor="end" className="fill-text text-[13px] tabular-nums">
+            <text x={width - 6} y={y(v) + 5} textAnchor="end" className="fill-text text-label tabular-nums">
               {format(v)}
             </text>
           </g>
@@ -125,7 +125,7 @@ export function BarChart({
         )}
         <line x1={0} x2={width - PAD.right + 6} y1={height - PAD.bottom} y2={height - PAD.bottom} stroke="var(--color-muted)" strokeOpacity={0.5} />
         {xTicks.map((i, k) => (
-          <text key={k} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-text text-[12px]">
+          <text key={k} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-text text-xs">
             {formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short')}
           </text>
         ))}
@@ -190,7 +190,7 @@ export function WaterfallChart({
         {ticks.map((v) => (
           <g key={v}>
             <line x1={0} x2={width - PAD.right + 6} y1={y(v)} y2={y(v)} stroke="var(--color-muted)" strokeOpacity={0.35} strokeDasharray="4 4" />
-            <text x={width - 6} y={y(v) + 5} textAnchor="end" className="fill-text text-[13px] tabular-nums">
+            <text x={width - 6} y={y(v) + 5} textAnchor="end" className="fill-text text-label tabular-nums">
               {v}
             </text>
           </g>
@@ -207,7 +207,7 @@ export function WaterfallChart({
         })}
         <line x1={0} x2={width - PAD.right + 6} y1={height - PAD.bottom} y2={height - PAD.bottom} stroke="var(--color-muted)" strokeOpacity={0.5} />
         {labelIdx.map((i, k) => (
-          <text key={i} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === labelIdx.length - 1 ? 'end' : 'middle'} className="fill-text text-[12px]">
+          <text key={i} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === labelIdx.length - 1 ? 'end' : 'middle'} className="fill-text text-xs">
             {bars[i].label}
           </text>
         ))}

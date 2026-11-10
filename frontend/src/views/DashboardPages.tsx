@@ -35,7 +35,7 @@ export function EnergyBalance() {
     .join(' ')
 
   return (
-    <div className="rounded-2xl bg-surface p-4">
+    <div className="rounded-card bg-surface p-4">
       <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" className="h-36 w-full" role="img" aria-label={t('Energy balance, last 30 days')}>
         {days.map(
           (d, i) =>
@@ -79,7 +79,7 @@ export function EnergyBalance() {
           <div className="text-xs text-muted">{t('Difference')}</div>
         </div>
       </div>
-      <p className="mt-1 text-center text-[11px] text-muted">{sum ? t('Daily averages over logged days') : t('No logged days in the last 30 days')}</p>
+      <p className="mt-1 text-center text-micro text-muted">{sum ? t('Daily averages over logged days') : t('No logged days in the last 30 days')}</p>
       <Segmented
         label={t('Compare with')}
         className="mx-auto mt-4"
@@ -114,7 +114,7 @@ export function DailyNutrition() {
   ] as const
 
   return (
-    <div className="rounded-2xl bg-surface p-4">
+    <div className="rounded-card bg-surface p-4">
       <div className="text-right text-xs text-muted">{formatDayLabel(date, todayISO())}</div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <div className="text-center">
@@ -151,7 +151,7 @@ export function DailyNutrition() {
             )}
           </svg>
           <div className="absolute inset-x-0 top-[58px] text-center">
-            <div className="text-[40px] font-bold leading-none tabular-nums">
+            <div className="text-display font-bold leading-none tabular-nums">
               <RollingNumber value={big.v} format={fmtE} />
             </div>
             <div className="mt-1 text-sm text-muted">{big.l}</div>
@@ -171,7 +171,7 @@ export function DailyNutrition() {
               <div className="my-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
                 <div className="h-full rounded-full" style={{ width: `${p.fraction * 100}%`, background: m.color }} />
               </div>
-              <div className="text-[13px] font-semibold tabular-nums">
+              <div className="text-label font-semibold tabular-nums">
                 {mode === 'consumed' ? `${fmt0(p.eaten)} / ${fmt0(m.target)}g` : t('{n} g left', { n: fmt0(p.remaining) })}
               </div>
             </div>

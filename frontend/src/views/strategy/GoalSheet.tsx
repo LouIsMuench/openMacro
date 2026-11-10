@@ -29,9 +29,9 @@ function RateField({ value, unit, onCommit, label }: { value: number; unit: stri
     setDraft(null)
   }
   return (
-    <label className="flex min-w-0 items-baseline gap-1 rounded-xl border border-line px-3 py-2.5">
+    <label className="flex min-w-0 items-baseline gap-1 rounded-control border border-line px-3 py-2.5">
       <input
-        className="w-full min-w-0 bg-transparent text-[15px] tabular-nums outline-none"
+        className="w-full min-w-0 bg-transparent text-body tabular-nums outline-none"
         inputMode="decimal"
         aria-label={label}
         value={draft ?? value.toLocaleString(locale(), { maximumFractionDigits: 2 })}
@@ -150,7 +150,7 @@ export function GoalSheet() {
             <button
               key={g}
               onClick={() => pickType(g)}
-              className={`rounded-2xl py-3 text-[15px] font-medium ${type === g ? 'bg-text text-bg' : 'bg-surface-2'}`}
+              className={`rounded-card py-3 text-body font-medium ${type === g ? 'bg-text text-bg' : 'bg-surface-2'}`}
             >
               {t(TYPE_LABEL[g])}
             </button>
@@ -158,13 +158,13 @@ export function GoalSheet() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-carbs/15 p-3.5">
+          <div className="rounded-card bg-carbs/15 p-3.5">
             <div className="text-lg font-bold tabular-nums" data-testid="goal-budget">
               {budget != null ? `${fmtE(budget)} ${eu()}` : '–'}
             </div>
             <div className="text-xs text-muted">{t('initial daily budget')}</div>
           </div>
-          <div className="rounded-2xl bg-surface-2 p-3.5">
+          <div className="rounded-card bg-surface-2 p-3.5">
             <div className="text-lg font-bold" data-testid="goal-end">
               {end ? formatDate(end, 'medium') : '–'}
             </div>

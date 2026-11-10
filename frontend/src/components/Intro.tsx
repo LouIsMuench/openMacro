@@ -44,7 +44,7 @@ export function Intro() {
         <span className="mb-6 grid h-20 w-20 place-items-center rounded-full bg-surface-2">
           <Icon width={36} height={36} />
         </span>
-        <h2 className="text-[28px] font-bold tracking-tight">{t(title)}</h2>
+        <h2 className="text-title font-bold tracking-tight">{t(title)}</h2>
         <p className="mt-3 text-[17px] leading-relaxed text-muted">{t(text)}</p>
       </div>
       <div className="mx-auto flex w-full max-w-md flex-col items-center gap-5 px-6 pb-6">

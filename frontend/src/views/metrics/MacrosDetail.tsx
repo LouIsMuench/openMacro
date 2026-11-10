@@ -53,7 +53,7 @@ export function MacrosDetail() {
         <div className="grid grid-cols-[1fr_1fr_1fr_auto] items-start">
           {(['protein', 'fat', 'carbs'] as const).map((k) => (
             <div key={k}>
-              <div className="text-[15px] text-muted">{t(MACROS[k].label)}</div>
+              <div className="text-body text-muted">{t(MACROS[k].label)}</div>
               <div className="text-[30px] font-semibold leading-tight tabular-nums">
                 {grams(k, hover ?? undefined)}
                 <span className="ml-1 text-base font-normal">g</span>
@@ -62,7 +62,7 @@ export function MacrosDetail() {
           ))}
           <AxisButton c={c} />
         </div>
-        <div className="mt-1 text-[15px] text-muted">{hover != null && b.dates[hover] ? bucketLabel(b.dates[hover], c.granularity) : range(dates)}</div>
+        <div className="mt-1 text-body text-muted">{hover != null && b.dates[hover] ? bucketLabel(b.dates[hover], c.granularity) : range(dates)}</div>
       </div>
       <BarChart dates={b.dates} stacks={stacks} format={fmt0} onHover={setHover} axis={c.axis} granularity={c.granularity} />
       <ChartControls c={c} />
@@ -76,7 +76,7 @@ export function MacrosDetail() {
             const pct = (v: number) => Math.round((v / total) * 100)
             return (
               <div key={d.date} className="px-4 py-3">
-                <div className="mb-1.5 flex items-baseline justify-between text-[15px]">
+                <div className="mb-1.5 flex items-baseline justify-between text-body">
                   <span className="font-medium">{formatDate(d.date, 'weekday')}</span>
                   <span className="text-sm tabular-nums">
                     {pct(m.protein)}% {t('P')} • {pct(m.fat)}% {t('F')} • {pct(m.carbs)}% {t('C')}

@@ -166,9 +166,11 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-line bg-black">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-black">
         <video ref={video} className="h-full w-full object-cover" playsInline muted />
-        {status === 'scanning' && <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-accent/80" />}
+        {status === 'scanning' && (
+          <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-control border-2 border-accent/80" />
+        )}
         {status !== 'scanning' && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">
             {status === 'starting' && t('Starting camera…')}
@@ -178,7 +180,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
           </div>
         )}
         {engine && status === 'scanning' && (
-          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-muted">
+          <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-micro text-muted">
             {engine === 'native' ? 'BarcodeDetector' : 'ZXing'}
           </span>
         )}

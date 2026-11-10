@@ -186,7 +186,7 @@ export function DetailChart({
         {ticks.map((t) => (
           <g key={t}>
             <line x1={0} x2={width - PAD.right + 6} y1={y(t)} y2={y(t)} stroke="var(--color-muted)" strokeOpacity={0.35} strokeDasharray="4 4" />
-            <text x={width - 6} y={y(t) + 5} textAnchor="end" className="fill-text text-[13px] tabular-nums">
+            <text x={width - 6} y={y(t) + 5} textAnchor="end" className="fill-text text-label tabular-nums">
               {format(t)}
             </text>
           </g>
@@ -195,7 +195,7 @@ export function DetailChart({
         {xTicks.map((i, k) => (
           <g key={k}>
             <line x1={x(i)} x2={x(i)} y1={height - PAD.bottom} y2={height - PAD.bottom + 4} stroke="var(--color-muted)" />
-            <text x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-text text-[12px]">
+            <text x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-text text-xs">
               {formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short')}
             </text>
           </g>
@@ -203,7 +203,7 @@ export function DetailChart({
         {target && target.value >= dom[0] && target.value <= dom[1] && (
           <g data-testid="chart-target">
             <line x1={0} x2={width - PAD.right + 6} y1={y(target.value)} y2={y(target.value)} stroke={target.color} strokeWidth={1.5} strokeDasharray="6 5" />
-            <text x={4} y={y(target.value) - 5} className="text-[12px]" fill={target.color}>
+            <text x={4} y={y(target.value) - 5} className="text-xs" fill={target.color}>
               {target.label}
             </text>
           </g>

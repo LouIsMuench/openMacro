@@ -26,7 +26,7 @@ export function MacroSummary({ totals, mode, date }: { totals: MacroTotals; mode
         const p = macroProgress(totals[key], target ?? 0)
         return (
           <div key={key} className="min-w-0">
-            <div className="flex items-center gap-1 text-[13px] font-semibold tabular-nums">
+            <div className="flex items-center gap-1 text-label font-semibold tabular-nums">
               <span className="text-muted">{label}</span>
               {mode === 'eaten' ? (
                 <span className="truncate">
