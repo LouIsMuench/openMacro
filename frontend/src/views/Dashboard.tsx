@@ -283,7 +283,7 @@ export function Dashboard() {
   const macros7 = last7(s.grid)
 
   return (
-    <div className="min-h-dvh pb-28">
+    <div className="min-h-dvh pb-dock-12">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
           <h1 className="flex-1 text-title font-[650] tracking-tight">{t('Overview')}</h1>

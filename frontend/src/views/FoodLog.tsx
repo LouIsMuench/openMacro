@@ -48,11 +48,7 @@ function SelectionBar({ ids }: { ids: string[] }) {
     showToast(mode === 'copy' ? t('Copied – tap Paste at an hour (Edit Day → Paste for another day)') : t('Tap Move here at an hour (or another day)'))
   }
   return (
-    <div
-      className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 material-thick material-edge-top"
-      role="toolbar"
-      aria-label={t('Selected entries')}
-    >
+    <div className="fixed inset-x-0 bottom-dock z-30 material-thick material-edge-top" role="toolbar" aria-label={t('Selected entries')}>
       <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
         <span className="flex-1 text-sm font-medium tabular-nums">{n ? t('{label} selected', { label }) : t('Tap entries to select')}</span>
         <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}>
@@ -209,7 +205,7 @@ export function FoodLog() {
         </div>
       </header>
 
-      <main ref={dayPage} className="mx-auto max-w-xl pb-44">
+      <main ref={dayPage} className="mx-auto max-w-xl pb-dock-28">
         <div ref={dayContent}>
           {clipboard && (
             <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-xs text-muted">
@@ -350,9 +346,7 @@ export function FoodLog() {
       )}
 
       {selection != null && <SelectionBar ids={selection} />}
-      <div
-        className={`fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}
-      >
+      <div className={`fixed inset-x-0 bottom-dock z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}>
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
           {(
             [

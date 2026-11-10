@@ -243,6 +243,20 @@
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+/* Room the floating dock needs: page ends use pb-dock (pb-dock-N adds N spacing steps), fixed bars bottom-dock. */
+@utility pb-dock {
+  padding-bottom: var(--dock-clearance);
+}
+@utility pb-dock-* {
+  padding-bottom: calc(var(--dock-clearance) + --spacing(--value(integer)));
+}
+@utility bottom-dock {
+  bottom: var(--dock-clearance);
+}
+/* Where the dock itself floats: just above the bottom safe area. */
+@utility bottom-dock-edge {
+  bottom: calc(env(safe-area-inset-bottom) + 0.75rem);
+}
 
 @utility field {
   width: 100%;

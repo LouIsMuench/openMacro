@@ -16,46 +16,50 @@ import {
 type IconC = ComponentType<SVGProps<SVGSVGElement>>
 /** Outlined icon, and the filled one for the active tab. */
 type Tab = { view: View; label: TKey; Icon: IconC; Active: IconC }
-const LEFT: Tab[] = [
+const TABS: Tab[] = [
   { view: 'dashboard', label: 'Overview', Icon: IconDashboard, Active: IconDashboardFilled },
   { view: 'foodlog', label: 'Journal', Icon: IconFoodLog, Active: IconFoodLogFilled },
-]
-const RIGHT: Tab[] = [
   { view: 'strategy', label: 'Plan', Icon: IconStrategy, Active: IconStrategyFilled },
   { view: 'more', label: 'More', Icon: IconMore, Active: IconMoreFilled },
 ]
 
+/**
+ * Floating dock: a capsule with the four destinations and, beside it, the round + button. Both sit above the
+ * bottom safe area; pages keep `pb-dock` free so nothing ends up underneath.
+ */
 export function TabBar() {
   const view = useUI((s) => s.view)
   const setView = useUI((s) => s.setView)
   const openSheet = useUI((s) => s.openSheet)
 
-  const tab = ({ view: v, label, Icon, Active }: Tab) => (
-    <button
-      key={v}
-      onClick={() => setView(v)}
-      aria-current={view === v ? 'page' : undefined}
-      className={`pressable flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-micro ${view === v ? 'font-semibold text-text' : 'text-muted'}`}
-    >
-      {view === v ? <Active width={24} height={24} /> : <Icon width={24} height={24} />}
-      {t(label)}
-    </button>
-  )
+  const tab = ({ view: v, label, Icon, Active }: Tab) => {
+    const active = view === v
+    return (
+      <button
+        key={v}
+        onClick={() => setView(v)}
+        aria-current={active ? 'page' : undefined}
+        className={`pressable flex h-full flex-1 p-1 text-micro ${active ? 'font-semibold text-highlight' : 'text-muted'}`}
+      >
+        <span className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full ${active ? 'bg-surface-2' : ''}`}>
+          {active ? <Active width={22} height={22} /> : <Icon width={22} height={22} />}
+          {t(label)}
+        </span>
+      </button>
+    )
+  }
 
   return (
-    <nav className="pb-safe material-thick material-edge-top fixed inset-x-0 bottom-0 z-30">
-      <div className="mx-auto flex h-16 max-w-xl items-center">
-        {LEFT.map(tab)}
-        <div className="flex flex-1 justify-center">
-          <button
-            onClick={() => openSheet('shortcuts')}
-            className="pressable grid h-[52px] w-[52px] place-items-center rounded-full bg-accent text-on-accent"
-            aria-label={t('Log')}
-          >
-            <IconPlus width={28} height={28} strokeWidth={2.2} />
-          </button>
-        </div>
-        {RIGHT.map(tab)}
+    <nav className="pointer-events-none bottom-dock-edge fixed inset-x-4 z-30">
+      <div className="mx-auto flex max-w-xl items-center gap-3">
+        <div className="material-thick material-edge-top pointer-events-auto flex h-[var(--dock-height)] flex-1 items-center rounded-full">{TABS.map(tab)}</div>
+        <button
+          onClick={() => openSheet('shortcuts')}
+          className="pressable pointer-events-auto grid h-[var(--dock-height)] w-[var(--dock-height)] shrink-0 place-items-center rounded-full bg-accent text-on-accent"
+          aria-label={t('Log')}
+        >
+          <IconPlus width={26} height={26} strokeWidth={2.2} />
+        </button>
       </div>
     </nav>
   )
