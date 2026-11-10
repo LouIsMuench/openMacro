@@ -18,12 +18,12 @@ export interface DayLog {
   markedIncomplete?: boolean
   /** Water in ml (optional tracking, More → Water). */
   waterMl?: number | null
-  /** Reference values from a TrackerApp export (only present for imported data). */
+  /** Reference values contained in an imported export (only present for imported data). */
   mfTrendWeight?: number | null
   mfExpenditure?: number | null
   /**
    * Values imported from a health store (Health Connect / CSV) or from OpenGym. Absent = entered by hand
-   * (or imported from TrackerApp); a manual edit removes the marker, so imports never overwrite your own values.
+   * (or imported from a file); a manual edit removes the marker, so imports never overwrite your own values.
    */
   sources?: Partial<Record<HealthField, ImportSource>>
   /** Single weigh-ins of the day with their time (lib/weighIns); `scaleWeight` is the day value picked from them. */
@@ -86,7 +86,7 @@ export interface FoodLogEntry extends Nutrients {
   micros: Record<string, number>
 }
 
-/** A unit an amount can be logged in: `grams` is the weight of ONE unit (TrackerApp "Serving Weight"). */
+/** A unit an amount can be logged in: `grams` is the weight of ONE unit (the "Serving Weight" column of spreadsheet exports). */
 export interface Portion {
   label: string
   grams: number
@@ -100,7 +100,7 @@ export interface FoodItem {
   isQuickAdd?: boolean
   barcode?: string
   brand?: string
-  source?: 'TrackerApp' | 'custom' | 'recipe' | 'openfoodfacts'
+  source?: 'imported' | 'custom' | 'recipe' | 'openfoodfacts'
   per100g?: Nutrients
   /** Further nutrients per 100 g, keyed like FoodLogEntry.micros (e.g. "Sodium (mg)"). */
   micros100g?: Record<string, number>

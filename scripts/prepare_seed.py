@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build frontend/public/local_seed.json from local TrackerApp exports in data_raw/.
+"""Build frontend/public/local_seed.json from local spreadsheet exports in data_raw/.
 
 Local development helper only — the output contains private health data and is gitignored.
 
 Inputs (newest file of each kind is used):
-  data_raw/TrackerApp-*.xlsx  sheets: Calories & Macros, Scale Weight, Weight Trend, Expenditure, Steps
-  data_raw/TrackerApp-*.csv   granular food log (one row per logged food)
+  data_raw/*.xlsx  sheets: Calories & Macros, Scale Weight, Weight Trend, Expenditure, Steps
+  data_raw/*.csv   granular food log (one row per logged food)
 
 Cleaning (mirrors frontend/src/lib/cleaning.ts):
   * Isolated early weigh-in cutoff: drop everything before the first date that follows a >180-day gap.
@@ -135,8 +135,8 @@ def r2(x: float | None) -> float | None:
 
 
 def main() -> None:
-    xlsx_path = newest("TrackerApp-*.xlsx")
-    csv_path = newest("TrackerApp-*.csv")
+    xlsx_path = newest("*.xlsx")
+    csv_path = newest("*.csv")
     print(f"xlsx: {xlsx_path.name}\ncsv:  {csv_path.name}")
 
     wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
@@ -226,7 +226,7 @@ def main() -> None:
         }
         time24 = to_24h(r.get("Time"))
         food_logs.append({
-            "id": f"mf-{idx}",
+            "id": f"imp-{idx}",
             "date": d,
             "time": time24,
             "foodName": name,
@@ -261,7 +261,7 @@ def main() -> None:
 
     foods = sorted(catalog.values(), key=lambda e: (-e["logCount"], e["name"].lower()))
     for i, f in enumerate(foods):
-        f["id"] = f"mf-food-{i}"
+        f["id"] = f"imp-food-{i}"
 
     seed = {
         "version": 1,

@@ -49,7 +49,6 @@ export const de = {
   'Foods & Recipes': 'Lebensmittel & Rezepte',
   'Search, merge duplicates, delete': 'Suchen, Duplikate zusammenführen, löschen',
   'Import Data': 'Daten importieren',
-  'TrackerApp .xlsx / .csv': 'TrackerApp .xlsx / .csv',
   Backup: 'Backup',
   'Export & restore JSON': 'JSON exportieren & wiederherstellen',
   'Health Connect': 'Health Connect',
@@ -125,6 +124,12 @@ export const de = {
   // ---- dashboard
   'Previous week': 'Vorherige Woche',
   'Next week': 'Nächste Woche',
+  'Imported data merged': 'Importierte Daten zusammengeführt',
+  'Import complete': 'Import abgeschlossen',
+  Imported: 'Importiert',
+  'Cronometer, MyFitnessPal, Lose It, OpenGym and compatible spreadsheet exports': 'Cronometer, MyFitnessPal, Lose It, OpenGym und kompatible Tabellen-Exporte',
+  'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.':
+    'Cronometer, MyFitnessPal oder Lose It (.csv-Exporte) und kompatible Tabellen-Exporte (.xlsx/.csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Calendar week {n}': 'KW {n}',
   'Nothing logged this week yet': 'Diese Woche ist noch nichts eingetragen',
   'Days of the week': 'Tage der Woche',
@@ -572,10 +577,6 @@ export const de = {
   'Persistent storage:': 'Dauerhafter Speicher:',
 
   // ---- settings
-  'Please choose .xlsx or .csv files from your TrackerApp export.': 'Bitte wähle .xlsx- oder .csv-Dateien aus deinem TrackerApp-Export.',
-  'TrackerApp data merged': 'TrackerApp-Daten zusammengeführt',
-  'TrackerApp import complete': 'TrackerApp-Import abgeschlossen',
-  'Import TrackerApp': 'TrackerApp importieren',
   'Export files (.xlsx and/or .csv) are read locally in your browser only.': 'Exportdateien (.xlsx und/oder .csv) werden nur lokal in deinem Browser gelesen.',
   'Importing…': 'Importiere…',
   'Drop files here or tap to choose': 'Dateien hier ablegen oder zum Auswählen tippen',
@@ -727,7 +728,6 @@ export const de = {
   Measurement: 'Messung',
 
   // ---- food manager (templates)
-  TrackerApp: 'TrackerApp',
   Custom: 'Eigenes',
   'Open Food Facts': 'Open Food Facts',
   'Merged {n} × “{name}”': '{n} × „{name}“ zusammengeführt',
@@ -883,7 +883,6 @@ export const de = {
   'Token rejected (401)': 'Token abgelehnt (401)',
   'The server has no sync token set (SYNC_TOKEN). Set one on the server and enter it here.':
     'Auf dem Server ist kein Sync-Token gesetzt (SYNC_TOKEN). Dort einen festlegen und hier eintragen.',
-  'No TrackerApp data found in the selected files.': 'In den gewählten Dateien wurden keine TrackerApp-Daten gefunden.',
   'Save backup': 'Backup speichern',
   'Step on the scale before breakfast – it keeps your trend weight accurate.': 'Vor dem Frühstück auf die Waage – so bleibt dein Trendgewicht genau.',
   'Anything left to log today? Complete days make your expenditure more accurate.': 'Noch etwas zu loggen? Vollständige Tage machen deinen Verbrauch genauer.',
@@ -927,10 +926,7 @@ export const de = {
   'Food entries': 'Lebensmitteleinträge',
 
   // ---- tracker import
-  'TrackerApp, Cronometer, MyFitnessPal, Lose It': 'TrackerApp, Cronometer, MyFitnessPal, Lose It',
   'Import from another app': 'Aus einer anderen App importieren',
-  'TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal or Lose It (.csv exports). Files are read locally in your browser only.':
-    'TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal oder Lose It (.csv-Exporte). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Please choose .xlsx or .csv export files.': 'Bitte wähle .xlsx- oder .csv-Exportdateien.',
   'No food or weight data found in the selected files.': 'In den gewählten Dateien wurden keine Ernährungs- oder Gewichtsdaten gefunden.',
 
@@ -1102,7 +1098,6 @@ export const de = {
     'Wiegungen und Trainings aus einem OpenGym-Backup. Selbst eingetragene Gewichte bleiben erhalten.',
   'Weigh-ins and workouts from an OpenGym backup (.json). The file is read on this device only.':
     'Wiegungen und Trainings aus einem OpenGym-Backup (.json). Die Datei wird nur auf diesem Gerät gelesen.',
-  'TrackerApp, Cronometer, MyFitnessPal, Lose It, OpenGym': 'TrackerApp, Cronometer, MyFitnessPal, Lose It, OpenGym',
   'Choose OpenGym backup': 'OpenGym-Backup wählen',
   'Choose another file': 'Andere Datei wählen',
   'OpenGym backup file': 'OpenGym-Backupdatei',

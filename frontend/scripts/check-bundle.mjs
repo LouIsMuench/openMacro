@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const BUDGET_KB = {
   entry: 160, // code needed to show the first screen
-  chunk: 160, // each lazily loaded chunk (e.g. the TrackerApp importer, the ZXing scanner fallback)
+  chunk: 160, // each lazily loaded chunk (e.g. the spreadsheet importer, the ZXing scanner fallback)
   css: 15,
 }
 

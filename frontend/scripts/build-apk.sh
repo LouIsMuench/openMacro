@@ -28,7 +28,7 @@ winpath() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$
 export MSYS_NO_PATHCONV=1
 
 echo "▸ Web build for Android + cap sync"
-docker exec -w /app/frontend TrackerApp20-frontend-1 sh -c "npm run build:native && npx cap sync android"
+docker exec -w /app/frontend ${OPENMACRO_CONTAINER:-openmacro-frontend-1} sh -c "npm run build:native && npx cap sync android"
 
 TASK=assembleDebug
 SIGN_MOUNT=()
@@ -44,7 +44,7 @@ fi
 echo "▸ Gradle $TASK (versionCode $VERSION_CODE, versionName $VERSION_NAME)"
 docker run --rm \
   -v "$(winpath "$FRONTEND"):/app/frontend" -w /app/frontend/android \
-  -v "${OPENMACRO_NODE_MODULES_VOLUME:-TrackerApp20_frontend_node_modules}:/app/frontend/node_modules" \
+  -v "${OPENMACRO_NODE_MODULES_VOLUME:-openmacro_frontend_node_modules}:/app/frontend/node_modules" \
   -v openmacro-gradle-cache:/root/.gradle \
   -e OPENMACRO_VERSION_CODE="$VERSION_CODE" -e OPENMACRO_VERSION_NAME="$VERSION_NAME" \
   "${SIGN_MOUNT[@]}" \

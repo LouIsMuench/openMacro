@@ -136,7 +136,7 @@ describe('editCurrentGoal', () => {
 })
 
 describe('holdingStatus', () => {
-  it('explains the weekly TrackerApp-style rule', async () => {
+  it('explains the weekly holding rule', async () => {
     const { holdingStatus } = await import('./insights')
     const { DEFAULT_EXPENDITURE_PARAMS: P } = await import('./expenditure')
     const grid = Array.from({ length: 20 }, (_, i) => ({

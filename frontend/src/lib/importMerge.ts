@@ -3,7 +3,7 @@ import { fillMissingTotals, recomputeDays } from './foodLog'
 import type { DayLog, FoodItem, ImportedDataset, ISODate } from './types'
 
 /**
- * TrackerApp import that adds to existing data instead of replacing it ("merge").
+ * File import that adds to existing data instead of replacing it ("merge").
  *
  * - Days: imported values win field by field where the export has a value; your own values fill gaps
  *   (e.g. a weigh-in logged only in openMacro) and your complete/incomplete marks are kept.
@@ -47,7 +47,7 @@ export function previewMerge(data: AppData, ds: ImportedDataset): MergePreview {
   }
 }
 
-/** Gives clashing ids a suffix (both openMacro and earlier imports use `mf-…` ids). */
+/** Gives clashing ids a suffix (ids of earlier imports can repeat in a new one). */
 function uniqueIds<T extends { id: string }>(items: T[], taken: Set<string>, tag: string): T[] {
   return items.map((it) => {
     if (!taken.has(it.id)) {
@@ -103,7 +103,7 @@ export function mergeDataset(data: AppData, ds: ImportedDataset, now = Date.now(
   let out: AppData = {
     ...data,
     initialized: true,
-    source: data.initialized ? data.source : 'TrackerApp-import',
+    source: data.initialized ? data.source : 'file-import',
     startDate: extendsEarlier ? ds.meta.startDate : data.startDate,
     initialTdee: extendsEarlier || data.initialTdee == null ? (first?.mfExpenditure ?? estimateInitialTdee(ds.days)) : data.initialTdee,
     initialTrendWeight: extendsEarlier ? (first?.mfTrendWeight ?? null) : data.initialTrendWeight,

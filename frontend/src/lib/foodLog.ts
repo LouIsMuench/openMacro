@@ -39,7 +39,7 @@ export function sumNutrients(entries: Pick<FoodLogEntry, keyof MacroTotals>[]): 
 }
 
 /**
- * Logged amount in grams. TrackerApp semantics: `servingWeightG` is the weight of ONE serving unit,
+ * Logged amount in grams. Import semantics: `servingWeightG` is the weight of ONE serving unit,
  * so the amount is `servingQty × servingWeightG` (e.g. "g | 210 | 1" = 210 g, "serving | 2 | 40" = 80 g).
  * `null` for entries without a weight (Quick Add).
  */
@@ -438,7 +438,7 @@ export function foodAtGrams(food: Pick<FoodItem, 'per100g' | 'micros100g'>, gram
 
 /**
  * Share of the food's energy from protein / fat / carbs (4 / 9 / 4 kcal per g), in whole percent.
- * Relative to the stated calories (like the reference app), falling back to the macro sum.
+ * Relative to the stated calories, falling back to the macro sum.
  */
 export function calorieShares(n: Pick<Nutrients, 'calories' | 'protein' | 'fat' | 'carbs'>): { protein: number; fat: number; carbs: number } {
   const p = 4 * (n.protein ?? 0),

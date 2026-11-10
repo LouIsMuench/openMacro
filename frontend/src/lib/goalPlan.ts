@@ -6,7 +6,7 @@ import type { ISODate } from './types'
 /** Weekly change in kg for a rate in % body weight per week. */
 export const kgPerWeek = (ratePct: number, trendWeight: number) => (ratePct / 100) * trendWeight
 
-/** A month counts as four weeks (as in the reference app: 1.1 kg/week → 4.4 kg/month). */
+/** A month counts as four weeks (1.1 kg/week → 4.4 kg/month). */
 export const WEEKS_PER_MONTH = 4
 
 /** Rate (% body weight per week) for a weekly change in kg. */

@@ -21,7 +21,7 @@ function local() {
     1,
   )
   d = { ...d, foods: [oats] }
-  d = addLogs(d, [entryFromFood(oats, 100, '2026-11-02', '08:00', 'mf-0'), entryFromFood(oats, 50, '2026-11-04', '08:00', 'own-2')], 2)
+  d = addLogs(d, [entryFromFood(oats, 100, '2026-11-02', '08:00', 'imp-0'), entryFromFood(oats, 50, '2026-11-04', '08:00', 'own-2')], 2)
   d = upsertDay(d, '2026-11-03', { scaleWeight: 79.5 }, 3)
   return { ...d, days: { ...d.days, '2026-11-04': { ...d.days['2026-11-04'], markedComplete: true } } }
 }
@@ -39,7 +39,7 @@ const ds: ImportedDataset = {
   ],
   foodLogs: [
     {
-      id: 'mf-0',
+      id: 'imp-0',
       date: '2026-11-02',
       time: '12:00',
       foodName: 'Skyr',
@@ -55,18 +55,18 @@ const ds: ImportedDataset = {
   ],
   foods: [
     {
-      id: 'mf-food-0',
+      id: 'imp-food-0',
       name: 'haferflocken',
       logCount: 9,
       lastLogged: '2026-11-03',
       per100g: { calories: 370, protein: 13, carbs: 58, fat: 7 },
       portions: [{ label: 'cup', grams: 80 }],
     },
-    { id: 'mf-food-1', name: 'Skyr', logCount: 4, lastLogged: '2026-11-02', per100g: { calories: 100, protein: 6, carbs: 10, fat: 2 } },
+    { id: 'imp-food-1', name: 'Skyr', logCount: 4, lastLogged: '2026-11-02', per100g: { calories: 100, protein: 6, carbs: 10, fat: 2 } },
   ],
 }
 
-describe('TrackerApp import: merge instead of replace', () => {
+describe('file import: merge instead of replace', () => {
   it('previews what will happen', () => {
     expect(previewMerge(local(), ds)).toEqual({
       importedDays: 5,
@@ -115,7 +115,7 @@ describe('TrackerApp import: merge instead of replace', () => {
 
   it('into an empty app it behaves like a fresh import', () => {
     const m = mergeDataset(createEmptyData(), ds, 9)
-    expect(m).toMatchObject({ initialized: true, source: 'TrackerApp-import', startDate: '2026-10-30' })
+    expect(m).toMatchObject({ initialized: true, source: 'file-import', startDate: '2026-10-30' })
     expect(m.foodLogs).toHaveLength(1)
   })
 })
@@ -131,7 +131,7 @@ describe('day totals from imported food entries', () => {
       foodLogs: [entry],
       meta: { ...ds.meta, startDate: '2026-11-05', endDate: '2026-11-05' },
     }
-    const data = fillMissingTotals(initFromDataset(createEmptyData(), only, 'TrackerApp-import'))
+    const data = fillMissingTotals(initFromDataset(createEmptyData(), only, 'file-import'))
     expect(data.days['2026-11-05'].calories).toBe(744)
     expect(fillMissingTotals(data)).toBe(data) // nothing left to fill
     const merged = mergeDataset(local(), only)

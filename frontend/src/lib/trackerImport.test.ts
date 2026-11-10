@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildDataset, parseTrackerAppCsv, type WorkbookData } from './importer'
+import { buildDataset, parseExportCsv, type WorkbookData } from './importer'
 import { detectFormat, mergeIntoWorkbook, parseTrackerRows } from './trackerImport'
 
-const rows = (csv: string) => parseTrackerAppCsv(csv)
+const rows = (csv: string) => parseExportCsv(csv)
 const emptyWb = (): WorkbookData => ({ weights: new Map(), macros: new Map(), steps: new Map(), mfTrend: new Map(), mfExpenditure: new Map() })
 
 describe('import from other trackers', () => {

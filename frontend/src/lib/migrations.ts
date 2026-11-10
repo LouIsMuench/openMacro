@@ -8,12 +8,27 @@ import { hasAppDataShape, SCHEMA_VERSION, type AppData } from './appState'
  */
 export type Migration = (state: Record<string, unknown>) => Record<string, unknown>
 
+const DATA_SOURCES: readonly string[] = ['onboarding', 'file-import', 'dev-seed', 'backup', 'server']
+const FOOD_SOURCES: readonly string[] = ['custom', 'recipe', 'openfoodfacts', 'imported']
+
 /** `MIGRATIONS[n]` upgrades a payload from schema version n to n + 1. */
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   /** v2: saved meals. */
   1: (o) => ({ ...o, meals: Array.isArray(o.meals) ? o.meals : [] }),
   /** v3: check-in history. */
   2: (o) => ({ ...o, checkIns: Array.isArray(o.checkIns) ? o.checkIns : [] }),
+  /** v4: neutral names for where data came from (unknown values become the generic import value). */
+  3: (o) => ({
+    ...o,
+    source: typeof o.source === 'string' && DATA_SOURCES.includes(o.source) ? o.source : 'file-import',
+    foods: Array.isArray(o.foods)
+      ? o.foods.map((f) =>
+          f && typeof f === 'object' && typeof (f as { source?: unknown }).source === 'string' && !FOOD_SOURCES.includes((f as { source: string }).source)
+            ? { ...f, source: 'imported' }
+            : f,
+        )
+      : o.foods,
+  }),
 }
 
 export class SchemaError extends Error {

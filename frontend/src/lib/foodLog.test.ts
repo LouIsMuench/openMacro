@@ -90,7 +90,7 @@ describe('nutrient math', () => {
     expect(entryGrams(e)).toBe(60)
   })
 
-  it('reads TrackerApp amounts as qty × unit weight', () => {
+  it('reads imported amounts as qty × unit weight', () => {
     expect(entryGrams({ servingQty: 210, servingWeightG: 1 })).toBe(210)
     expect(entryGrams({ servingQty: 2, servingWeightG: 40 })).toBe(80)
     expect(entryGrams({ servingQty: null, servingWeightG: null })).toBeNull()
@@ -105,14 +105,14 @@ describe('nutrient math', () => {
     expect(scaleEntry(quickAddEntry({ calories: 500 }, '2026-11-04', '12:00', 'q'), 50).calories).toBe(500) // no grams → unchanged
 
     // Imported "2 servings à 40 g" → 120 g keeps the 40 g unit: 3 servings, nutrients × 1.5.
-    const mf = {
+    const imported = {
       ...quickAddEntry({ calories: 300, protein: 10 }, '2026-11-04', '12:00', 'm'),
       foodName: 'Brot',
       servingSize: 'serving',
       servingQty: 2,
       servingWeightG: 40,
     }
-    expect(scaleEntry(mf, 120)).toMatchObject({ servingQty: 3, servingWeightG: 40, calories: 450, protein: 15 })
+    expect(scaleEntry(imported, 120)).toMatchObject({ servingQty: 3, servingWeightG: 40, calories: 450, protein: 15 })
   })
 
   it('sums and groups by hour', () => {
@@ -295,7 +295,7 @@ describe('portions', () => {
     expect(defaultAmount(oats)).toEqual({ amount: 60, portion: GRAMS }) // default serving in grams
   })
 
-  it('logs in a unit and shows it like TrackerApp', () => {
+  it('logs in a unit and shows it as quantity × unit', () => {
     const e = entryFromFood(toast, 2, '2026-11-05', '08:00', 'x', { label: 'portion', grams: 37.5 })
     expect(e).toMatchObject({ servingSize: 'portion', servingQty: 2, servingWeightG: 37.5, calories: 195 })
     expect(formatEntryAmount(e)).toBe('2 serving (75 g)')
@@ -329,7 +329,7 @@ describe('food detail helpers', () => {
     expect(r.core).toMatchObject({ calories: 220.2, protein: 6.7, fat: 19.6, carbs: 3.4 })
     expect(r.micros).toEqual({ 'Sugars (g)': 1.715, 'Saturated Fat (g)': 2.8 })
   })
-  it('splits calories into macro shares like the reference (12 / 80 / 6 %)', () => {
+  it('splits calories into macro shares relative to the stated calories (12 / 80 / 6 %)', () => {
     expect(calorieShares({ calories: 220, protein: 6.7, fat: 19.6, carbs: 3.4 })).toEqual({ protein: 12, fat: 80, carbs: 6 })
     expect(calorieShares({ calories: null, protein: 10, fat: 0, carbs: 30 })).toEqual({ protein: 25, fat: 0, carbs: 75 }) // macro-sum fallback
     expect(calorieShares({ calories: 0, protein: 0, fat: 0, carbs: 0 })).toEqual({ protein: 0, fat: 0, carbs: 0 })

@@ -11,8 +11,8 @@ describe('backup reminder', () => {
   it('waits for data worth saving, but nudges right after an import', () => {
     expect(backupReminder(base, now, '2026-11-05')).toEqual({ due: false, daysSince: null })
     expect(backupReminder({ ...base, startDate: '2026-11-01' }, now, '2026-11-05').due).toBe(true)
-    expect(backupReminder({ ...base, source: 'TrackerApp-import' }, now, '2026-11-05').due).toBe(true)
-    expect(backupReminder({ ...base, initialized: false, source: 'TrackerApp-import' }, now, '2026-11-05').due).toBe(false)
+    expect(backupReminder({ ...base, source: 'file-import' }, now, '2026-11-05').due).toBe(true)
+    expect(backupReminder({ ...base, initialized: false, source: 'file-import' }, now, '2026-11-05').due).toBe(false)
   })
 
   it('reminds every two weeks after the last backup', () => {

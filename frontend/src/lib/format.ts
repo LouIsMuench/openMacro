@@ -64,7 +64,7 @@ export const fmtE = (kcal: number | null | undefined) => fmt0(toEnergy(kcal))
 /** kcal as a rounded number in the chosen unit (for inputs and compact displays). */
 export const roundE = (kcal: number) => Math.round(toEnergy(kcal)!)
 export const fmt1 = (n: number | null | undefined) => (n == null ? '–' : (Math.round(n * 10) / 10).toLocaleString(locale(), { maximumFractionDigits: 1 }))
-/** Exactly one decimal ("86.0") — body weight and body fat, like the reference app. */
+/** Exactly one decimal ("86.0") — body weight and body fat. */
 export const kg1 = (n: number | null | undefined) => (n == null ? '–' : n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
 // ---- Body weight and height. Stored and calculated in kg / cm; lb and ft-in are a display and input choice.
 export type WeightUnit = 'kg' | 'lb'

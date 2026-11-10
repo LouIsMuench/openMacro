@@ -28,7 +28,7 @@ describe('computeExpenditure', () => {
     expect(new Set(r.baseTdee.slice(29)).size).toBe(1)
   })
 
-  it('holds without a weigh-in or with < 3 logged days in the last 7 days (TrackerApp rule)', () => {
+  it('holds without a weigh-in or with < 3 logged days in the last 7 days (weekly holding rule)', () => {
     const n = 30
     const base = { trendWeight: flat(n, 80), steps: flat(n, null), initialTdee: 2500 }
     // Weigh-ins only on days 0–9: day 15's window (9–15) still has one, from day 16 on → holding.
@@ -62,7 +62,7 @@ describe('computeExpenditure', () => {
   })
 })
 
-describe.skipIf(!hasSeed)('benchmark vs. TrackerApp export (local_seed.json)', () => {
+describe.skipIf(!hasSeed)('benchmark vs. reference values in an imported export (local_seed.json)', () => {
   it('baseTdee MAE < 16 kcal over 924 days', () => {
     const { days } = loadSeed()
     const trendWeight = computeTrendWeight(
@@ -79,13 +79,13 @@ describe.skipIf(!hasSeed)('benchmark vs. TrackerApp export (local_seed.json)', (
     const ref = days.map((d) => d.mfExpenditure)
     const base = mae(r.baseTdee, ref)
     const stepInformed = mae(r.stepInformedTdee, ref)
-    // TrackerApp "holds" on days where its exported expenditure did not change.
+    // The imported reference "holds" on days where its exported expenditure did not change.
     const mfUpdated = ref.map((v, i) => i > 0 && v !== ref[i - 1])
     const agree = r.updated.slice(1).filter((u, i) => u === mfUpdated[i + 1]).length / (ref.length - 1)
     console.info(
       `[expenditure] baseTdee MAE = ${base.mae.toFixed(2)} kcal over ${base.n} days; ` +
         `update/holding agreement ${(agree * 100).toFixed(1)} % ` +
-        `(step-informed vs. MF standard: ${stepInformed.mae.toFixed(2)} kcal, informational)`,
+        `(step-informed vs. imported standard: ${stepInformed.mae.toFixed(2)} kcal, informational)`,
     )
     expect(base.n).toBe(924)
     expect(base.mae).toBeLessThan(16)

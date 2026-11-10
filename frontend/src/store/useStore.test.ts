@@ -138,15 +138,15 @@ describe('new-user initialization paths', () => {
     await persisted((p) => (p.state.foodLogs as unknown[]).length === 4010)
   })
 
-  it('importTrackerApp parses user files in the browser', async () => {
+  it('importTrackerFiles parses user files in the browser', async () => {
     const csv = [
       '"Date","Time","Food Name","Serving Size","Serving Qty","Serving Weight (g)","Calories (kcal)","Fat (g)","Carbs (g)","Protein (g)"',
       '"2025-01-01","08:00 AM","Skyr","g","250","250","158","0.5","10","27.5"',
     ].join('\n')
     const s = await freshStore()
-    const meta = await s.getState().importTrackerApp([new File([csv], 'TrackerApp-1.csv', { type: 'text/csv' })])
-    expect(meta).toMatchObject({ foodLogCount: 1, foodCount: 1, sources: ['TrackerApp-1.csv'] })
-    expect(s.getState()).toMatchObject({ initialized: true, source: 'TrackerApp-import', startDate: '2025-01-01' })
+    const meta = await s.getState().importTrackerFiles([new File([csv], 'export-1.csv', { type: 'text/csv' })])
+    expect(meta).toMatchObject({ foodLogCount: 1, foodCount: 1, sources: ['export-1.csv'] })
+    expect(s.getState()).toMatchObject({ initialized: true, source: 'file-import', startDate: '2025-01-01' })
   })
 })
 

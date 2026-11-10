@@ -1,7 +1,7 @@
 import type { FoodLogEntry } from './types'
 
 /**
- * Micronutrient catalogue. Keys are the TrackerApp export column names (also used for entries created
+ * Micronutrient catalogue. Keys are the column names of the spreadsheet export format (also used for entries created
  * in openMacro), except `fiber` / `alcohol`, which are core fields.
  *
  * Reference values: US NIH Dietary Reference Intakes for adults 19–50 (RDA/AI; [male, female]),

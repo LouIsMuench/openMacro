@@ -11,7 +11,7 @@ data/
 data_raw/
 frontend/public/local_seed.json
 *.xlsx
-TrackerApp-*.csv
+data_raw/**
 
 # Python
 __pycache__/

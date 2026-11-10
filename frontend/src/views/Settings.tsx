@@ -56,8 +56,8 @@ export function OpenGymImport() {
   )
 }
 
-export function TrackerAppImport() {
-  const parseTrackerApp = useStore((s) => s.parseTrackerApp)
+export function TrackerImport() {
+  const parseTrackerFiles = useStore((s) => s.parseTrackerFiles)
   const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview } | null>(null)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
@@ -72,7 +72,7 @@ export function TrackerAppImport() {
     setBusy(true)
     setResult(null)
     try {
-      const ds = await parseTrackerApp(relevant)
+      const ds = await parseTrackerFiles(relevant)
       const data = selectData(useStore.getState())
       if (!data.initialized || (!data.foodLogs.length && !Object.keys(data.days).length)) apply(ds, 'replace')
       else setPending({ ds, preview: previewMerge(data, ds) })
@@ -85,9 +85,9 @@ export function TrackerAppImport() {
 
   function apply(ds: ImportedDataset, mode: 'merge' | 'replace') {
     const { meta } = ds
-    undoable(mode === 'merge' ? t('TrackerApp data merged') : t('TrackerApp import complete'), () => {
+    undoable(mode === 'merge' ? t('Imported data merged') : t('Import complete'), () => {
       if (mode === 'merge') useStore.getState().mergeDataset(ds)
-      else useStore.getState().importDataset(ds, 'TrackerApp-import')
+      else useStore.getState().importDataset(ds, 'file-import')
     })
     setPending(null)
     setResult(
@@ -115,7 +115,9 @@ export function TrackerAppImport() {
   return (
     <Section
       title={t('Import from another app')}
-      subtitle={t('TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal or Lose It (.csv exports). Files are read locally in your browser only.')}
+      subtitle={t(
+        'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.',
+      )}
     >
       <label
         onDragOver={(e) => {

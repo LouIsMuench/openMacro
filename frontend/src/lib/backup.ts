@@ -23,7 +23,7 @@ export function backupReminder(data: Pick<AppData, 'initialized' | 'source' | 's
   if (!data.initialized || syncMode === 'server') return { due: false, daysSince }
   if (backupReminderSnoozedUntil && backupReminderSnoozedUntil > now) return { due: false, daysSince }
   if (daysSince != null) return { due: daysSince >= BACKUP_INTERVAL_DAYS, daysSince }
-  const imported = data.source === 'TrackerApp-import' || data.source === 'dev-seed'
+  const imported = data.source === 'file-import' || data.source === 'dev-seed'
   const tracked = data.startDate ? daysBetween(data.startDate, today) : 0
   return { due: imported || tracked >= 3, daysSince }
 }

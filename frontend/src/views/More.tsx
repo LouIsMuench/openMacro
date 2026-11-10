@@ -13,7 +13,7 @@ import {
   DeviceSettings,
   ErrorLogSettings,
   HealthSettings,
-  TrackerAppImport,
+  TrackerImport,
   OpenGymImport,
   ReminderSettingsPage,
   SyncSettings,
@@ -27,11 +27,11 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon:
   {
     page: 'import',
     title: 'Import Data',
-    subtitle: 'TrackerApp, Cronometer, MyFitnessPal, Lose It, OpenGym',
+    subtitle: 'Cronometer, MyFitnessPal, Lose It, OpenGym and compatible spreadsheet exports',
     Icon: IconUpload,
     render: () => (
       <>
-        <TrackerAppImport />
+        <TrackerImport />
         <OpenGymImport />
       </>
     ),

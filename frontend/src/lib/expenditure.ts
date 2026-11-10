@@ -21,7 +21,7 @@ export interface ExpenditureParams {
   /** Earliest t at which updates may happen. */
   warmupDays: number
   /**
-   * TrackerApp-style holding rule: update only if the last `holdWindowDays` days contain at least
+   * Weekly holding rule: update only if the last `holdWindowDays` days contain at least
    * `minNutritionDaysPerWindow` logged days and `minWeighInsPerWindow` weigh-ins. 0 disables a check.
    */
   holdWindowDays: number

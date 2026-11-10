@@ -28,7 +28,7 @@ describe('initialization paths', () => {
     expect(d.settings.goalRatePctPerWeek).toBe(-0.5)
   })
 
-  it('dataset import carries over TrackerApp start trend & expenditure', () => {
+  it('dataset import carries over the imported start trend & expenditure', () => {
     const ds: ImportedDataset = {
       version: 1,
       meta: { sources: [], cutoffDate: null, startDate: '2024-04-10', endDate: '2024-04-11', dayCount: 2, foodLogCount: 0, foodCount: 0 },
@@ -65,7 +65,7 @@ describe('initialization paths', () => {
       foodLogs: [],
       foods: [],
     } as unknown as ImportedDataset
-    expect(initFromDataset(createEmptyData(), ds, 'TrackerApp-import').initialTdee).toBe(2400)
+    expect(initFromDataset(createEmptyData(), ds, 'file-import').initialTdee).toBe(2400)
   })
 })
 

@@ -40,5 +40,5 @@ echo "▸ Installing $(basename "$APK")"
 adb install -r "$APK"
 
 echo "▸ Playwright (Android)"
-docker exec -w /app/frontend -e ADB_HOST=host.docker.internal TrackerApp20-frontend-1 \
+docker exec -w /app/frontend -e ADB_HOST=host.docker.internal ${OPENMACRO_CONTAINER:-openmacro-frontend-1} \
   npx playwright test -c playwright.android.config.ts "$@"

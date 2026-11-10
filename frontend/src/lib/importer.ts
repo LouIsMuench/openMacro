@@ -3,11 +3,11 @@ import { detectTrackingStart, isPartialDay, sanitizeSteps } from './cleaning'
 import { dateRange, todayISO } from './dates'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Nutrients } from './types'
 import { t } from '../i18n'
-import { isTrackerAppCsv, mergeIntoWorkbook, parseTrackerRows, type TrackerData } from './trackerImport'
+import { isWorkbookFoodCsv, mergeIntoWorkbook, parseTrackerRows, type TrackerData } from './trackerImport'
 
 /**
- * Client-side TrackerApp importer. Mirrors scripts/prepare_seed.py so that the browser
- * import of `TrackerApp-*.xlsx` / `TrackerApp-*.csv` yields the same dataset as the dev seed.
+ * Client-side spreadsheet importer. Mirrors scripts/prepare_seed.py so that the browser
+ * import of `.xlsx` / `.csv` exports yields the same dataset as the dev seed.
  */
 
 export interface WorkbookData {
@@ -71,7 +71,7 @@ function sheetRows(wb: XLSX.WorkBook, name: string): Record<string, unknown>[] {
   return ws ? XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { raw: true, defval: null }) : []
 }
 
-export function parseTrackerAppWorkbook(data: ArrayBuffer | Uint8Array): WorkbookData {
+export function parseExportWorkbook(data: ArrayBuffer | Uint8Array): WorkbookData {
   const wb = XLSX.read(data, { type: 'array', cellDates: false })
   const out: WorkbookData = {
     weights: new Map(),
@@ -161,7 +161,7 @@ export function mergeFoodRows(perFile: CsvRow[][]): CsvRow[] {
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b
 
 /** Parses the granular food-log CSV. Every cell stays a string. */
-export function parseTrackerAppCsv(text: string): CsvRow[] {
+export function parseExportCsv(text: string): CsvRow[] {
   const wb = XLSX.read(text.replace(/^﻿/, ''), { type: 'string', raw: true })
   const ws = wb.Sheets[wb.SheetNames[0]]
   return ws ? XLSX.utils.sheet_to_json<CsvRow>(ws, { raw: false, defval: '' }) : []
@@ -232,7 +232,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
       if (v != null) micros[col] = v
     }
     foodLogs.push({
-      id: `mf-${idx}`,
+      id: `imp-${idx}`,
       date,
       time: to24h(r.Time),
       foodName,
@@ -275,7 +275,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
 
   const foods = [...catalog.values()]
     .sort((a, b) => b.logCount - a.logCount || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
-    .map((f, i) => ({ ...f, id: `mf-food-${i}` }))
+    .map((f, i) => ({ ...f, id: `imp-food-${i}` }))
 
   return {
     version: 1,
@@ -302,25 +302,25 @@ function parseEmptyWorkbook(): WorkbookData {
 }
 
 /**
- * Browser entry point: accepts any mix of TrackerApp `.xlsx` / `.csv` exports and CSV exports of
+ * Browser entry point: accepts any mix of spreadsheet `.xlsx` / `.csv` exports and CSV exports of
  * Cronometer, MyFitnessPal and Lose It (translated in lib/trackerImport).
  */
-export async function importTrackerAppFiles(files: Iterable<File>): Promise<ImportedDataset> {
+export async function importExportFiles(files: Iterable<File>): Promise<ImportedDataset> {
   const workbooks: WorkbookData[] = []
   const foodFiles: CsvRow[][] = []
   const sources: string[] = []
   const others: TrackerData[] = []
-  // Oldest first (TrackerApp names exports by timestamp), so newer exports win where they overlap.
+  // Oldest first (export files are named by timestamp), so newer exports win where they overlap.
   for (const file of [...files].sort((x, y) => x.name.localeCompare(y.name))) {
     const name = file.name.toLowerCase()
     if (!/\.(xlsx|xls|csv)$/.test(name)) continue
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (isZip(bytes) || !name.endsWith('.csv')) {
-      workbooks.push(parseTrackerAppWorkbook(bytes))
+      workbooks.push(parseExportWorkbook(bytes))
       foodFiles.push(workbookFoodLog(bytes))
     } else {
-      const rows = parseTrackerAppCsv(new TextDecoder().decode(bytes))
-      if (!rows.length || isTrackerAppCsv(Object.keys(rows[0]))) foodFiles.push(rows)
+      const rows = parseExportCsv(new TextDecoder().decode(bytes))
+      if (!rows.length || isWorkbookFoodCsv(Object.keys(rows[0]))) foodFiles.push(rows)
       else others.push(parseTrackerRows(rows))
     }
     sources.push(file.name)

@@ -42,10 +42,10 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** First-launch screen for an empty IndexedDB: onboarding, TrackerApp import or dev seed. */
+/** First-launch screen for an empty IndexedDB: onboarding, file import or dev seed. */
 export function Onboarding() {
   const completeOnboarding = useStore((s) => s.completeOnboarding)
-  const importTrackerApp = useStore((s) => s.importTrackerApp)
+  const importTrackerFiles = useStore((s) => s.importTrackerFiles)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const restoreBackup = useStore((s) => s.restoreBackup)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
@@ -266,7 +266,9 @@ export function Onboarding() {
 
       <Card
         title={t('Import from another app')}
-        subtitle={t('TrackerApp (.xlsx/.csv), Cronometer, MyFitnessPal or Lose It (.csv exports). Files are read locally in your browser only.')}
+        subtitle={t(
+          'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.',
+        )}
       >
         <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <IconUpload />
@@ -279,7 +281,7 @@ export function Onboarding() {
             onChange={(e) => {
               const files = [...(e.target.files ?? [])]
               e.target.value = ''
-              if (files.length) void run('import', () => importTrackerApp(files))
+              if (files.length) void run('import', () => importTrackerFiles(files))
             }}
           />
         </label>

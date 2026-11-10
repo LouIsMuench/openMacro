@@ -3,7 +3,7 @@ data/
 data_raw/
 frontend/public/local_seed.json
 **/*.xlsx
-**/TrackerApp-*.csv
+data_raw/**
 
 # Build artefacts / deps (rebuilt inside the image)
 **/node_modules

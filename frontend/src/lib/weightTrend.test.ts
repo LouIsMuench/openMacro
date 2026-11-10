@@ -32,7 +32,7 @@ describe('computeTrendWeight', () => {
   })
 })
 
-describe.skipIf(!hasSeed)('benchmark vs. TrackerApp export (local_seed.json)', () => {
+describe.skipIf(!hasSeed)('benchmark vs. reference values in an imported export (local_seed.json)', () => {
   const seed = hasSeed ? loadSeed() : null!
   const weights = hasSeed ? seed.days.map((d) => d.scaleWeight) : []
   const ref = hasSeed ? seed.days.map((d) => d.mfTrendWeight) : []
@@ -52,7 +52,7 @@ describe.skipIf(!hasSeed)('benchmark vs. TrackerApp export (local_seed.json)', (
   })
 
   it('cold start (trend[0] = scale[0]) stays within 0.003 kg', () => {
-    // TrackerApp's trend on 2024-04-10 still carries the 2023 history (82.89 vs. scale 82.73);
+    // The imported trend on 2024-04-10 still carries the 2023 history (82.89 vs. scale 82.73);
     // that initial offset decays at 0.9^t and accounts for nearly all of the extra error.
     const { mae: err } = mae(computeTrendWeight(weights), ref)
     console.info(`[weightTrend] cold-start MAE = ${err.toFixed(5)} kg`)

@@ -551,7 +551,7 @@ test('backup reminder: shows when never backed up, "Later" hides it, export reme
   await expect(page.getByRole('button', { name: 'Share…' })).toBeVisible()
 })
 
-test('TrackerApp import: preview, then merge keeps your other days', async ({ page }) => {
+test('spreadsheet import: preview, then merge keeps your other days', async ({ page }) => {
   await seed(page) // entries on the last three days
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
   const csv = [
@@ -560,9 +560,7 @@ test('TrackerApp import: preview, then merge keeps your other days', async ({ pa
   ].join('\n')
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Import Data/ }).click()
-  await page
-    .locator('input[type=file][accept=".xlsx,.xls,.csv"]')
-    .setInputFiles({ name: 'TrackerApp-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'export-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   const preview = page.getByRole('group', { name: 'Import preview' })
   await expect(preview.getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
   await expect(preview.getByText(/3 of your entries on those dates are replaced/)).toBeVisible()

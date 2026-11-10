@@ -13,7 +13,7 @@ import { t, tn, type TKey } from '../i18n'
 type Kind = 'foods' | 'recipes' | 'meals'
 
 const SOURCE: Record<NonNullable<FoodItem['source']>, TKey> = {
-  TrackerApp: 'TrackerApp',
+  imported: 'Imported',
   custom: 'Custom',
   recipe: 'Recipe',
   openfoodfacts: 'Open Food Facts',

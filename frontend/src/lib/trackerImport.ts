@@ -4,15 +4,15 @@ import type { ISODate } from './types'
 
 /**
  * Imports from other trackers (Cronometer, MyFitnessPal, Lose It, or any similar CSV) by translating their
- * exports into the shapes the TrackerApp importer already understands: food rows with TrackerApp column
- * names, plus weigh-ins and daily totals. Preview, merge and undo then work exactly as for TrackerApp.
+ * exports into the shapes the spreadsheet importer already understands: food rows with the workbook column
+ * names, plus weigh-ins and daily totals. Preview, merge and undo then work exactly as for spreadsheet exports.
  *
  * Columns are matched loosely by name, so small format changes in those apps don't break the import:
  * - Cronometer: servings.csv (Day, Group, Food Name, Amount, Energy (kcal) …), dailysummary.csv, biometrics.csv
  * - MyFitnessPal: Nutrition-Summary (Date, Meal, Calories, Carbohydrates (g) …), Measurement-Summary (Date, Weight)
  * - Lose It: food log (Date, Name, Type, Quantity, Units, Calories …) and weights (Date, Weight)
  */
-export type TrackerFormat = 'TrackerApp' | 'cronometer' | 'myfitnesspal' | 'loseit' | 'other'
+export type TrackerFormat = 'workbook' | 'cronometer' | 'myfitnesspal' | 'loseit' | 'other'
 
 const LB_TO_KG = 0.45359237
 const MEAL_TIMES: [RegExp, string][] = [
@@ -31,13 +31,13 @@ function col(headers: string[], ...patterns: RegExp[]): string | null {
   return null
 }
 
-export function isTrackerAppCsv(headers: string[]): boolean {
+export function isWorkbookFoodCsv(headers: string[]): boolean {
   return headers.includes('Food Name') && headers.includes('Serving Weight (g)')
 }
 
 export function detectFormat(headers: string[]): TrackerFormat {
   const h = headers.map(norm)
-  if (isTrackerAppCsv(headers)) return 'TrackerApp'
+  if (isWorkbookFoodCsv(headers)) return 'workbook'
   if (h.includes('energy (kcal)') || (h.includes('metric') && h.includes('amount'))) return 'cronometer'
   if (h.includes('meal') && h.some((x) => x.startsWith('carbohydrates'))) return 'myfitnesspal'
   if (h.includes('name') && (h.includes('type') || h.includes('units'))) return 'loseit'
@@ -49,7 +49,7 @@ export interface TrackerData {
   weights: Map<ISODate, number>
   /** Daily totals from a summary file (MyFitnessPal meals are summed per day too). */
   totals: Map<ISODate, { calories: number; protein: number; carbs: number; fat: number }>
-  /** Food rows with TrackerApp column names. */
+  /** Food rows with the workbook column names. */
   foodRows: CsvRow[]
 }
 
@@ -134,7 +134,7 @@ export function parseTrackerRows(rows: CsvRow[]): TrackerData {
   return out
 }
 
-/** Adds translated tracker data to the TrackerApp workbook shape; day totals come from the food rows when no summary exists. */
+/** Adds translated tracker data to the workbook shape; day totals come from the food rows when no summary exists. */
 export function mergeIntoWorkbook(wb: WorkbookData, data: TrackerData): void {
   for (const [d, kg] of data.weights) if (!wb.weights.has(d)) wb.weights.set(d, { scaleWeight: kg, fatPercent: null })
   for (const [d, t] of data.totals) wb.macros.set(d, t)

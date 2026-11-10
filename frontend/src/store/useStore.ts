@@ -35,13 +35,13 @@ export const newId = (): string => globalThis.crypto?.randomUUID?.() ?? `${Date.
 export interface StoreActions {
   /** New user path 1: Mifflin-St Jeor onboarding. */
   completeOnboarding(input: OnboardingInput): void
-  /** New user path 2: the user's own TrackerApp .xlsx/.csv files, parsed in the browser. */
-  importTrackerApp(files: Iterable<File>): Promise<ImportedDataset['meta']>
+  /** New user path 2: the user's own export files (.xlsx/.csv), parsed in the browser. */
+  importTrackerFiles(files: Iterable<File>): Promise<ImportedDataset['meta']>
   /** New user path 3: local development seed (only offered when /local_seed.json exists). */
   loadDevSeed(fetchImpl?: typeof fetch): Promise<ImportedDataset['meta']>
   importDataset(ds: ImportedDataset, source: DataSource): void
-  /** Reads TrackerApp files without applying them (for the merge/replace choice). */
-  parseTrackerApp(files: Iterable<File>): Promise<ImportedDataset>
+  /** Reads export files without applying them (for the merge/replace choice). */
+  parseTrackerFiles(files: Iterable<File>): Promise<ImportedDataset>
   /** Adds an import to the existing data instead of replacing it (lib/importMerge). */
   mergeDataset(ds: ImportedDataset): void
   logDay(date: ISODate, patch: Partial<Omit<DayLog, 'date'>>): void
@@ -168,11 +168,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
 
-          importTrackerApp: async (files) => {
+          importTrackerFiles: async (files) => {
             // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
-            const { importTrackerAppFiles } = await import('../lib/importer')
-            const ds = await importTrackerAppFiles(files)
-            get().importDataset(ds, 'TrackerApp-import')
+            const { importExportFiles } = await import('../lib/importer')
+            const ds = await importExportFiles(files)
+            get().importDataset(ds, 'file-import')
             return ds.meta
           },
 
@@ -188,9 +188,9 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source)))
             writeNow()
           },
-          parseTrackerApp: async (files) => {
-            const { importTrackerAppFiles } = await import('../lib/importer')
-            return importTrackerAppFiles(files)
+          parseTrackerFiles: async (files) => {
+            const { importExportFiles } = await import('../lib/importer')
+            return importExportFiles(files)
           },
           mergeDataset: (ds) => {
             set((s) => mergeDataset(selectData(s), ds))

@@ -46,3 +46,44 @@ describe('schema migrations', () => {
     expect(() => migrateAppData({ ...current(), schemaVersion: 1 }, { migrations: {}, target: 2 })).toThrow(/No migration from data version 1 to 2/)
   })
 })
+
+describe('v3 → v4: neutral source names', () => {
+  const v3 = (extra: Record<string, unknown>) => ({ ...current(), schemaVersion: 3, ...extra })
+
+  it('turns an unknown data source into the generic file import', () => {
+    expect(migrateAppData(v3({ source: 'some-old-import' })).source).toBe('file-import')
+    expect(migrateAppData(v3({ source: 42 })).source).toBe('file-import')
+  })
+
+  it('turns unknown food sources into "imported"', () => {
+    const foods = [
+      { id: 'a', name: 'A', logCount: 0, lastLogged: '2026-11-01', source: 'some-old-app' },
+      { id: 'b', name: 'B', logCount: 0, lastLogged: '2026-11-01' },
+    ]
+    const out = migrateAppData(v3({ foods }))
+    expect(out.foods[0].source).toBe('imported')
+    expect(out.foods[1].source).toBeUndefined()
+  })
+
+  it('keeps known values as they are', () => {
+    const foods = (['custom', 'recipe', 'openfoodfacts', 'imported'] as const).map((source, i) => ({
+      id: `f${i}`,
+      name: 'F',
+      logCount: 0,
+      lastLogged: '2026-11-01',
+      source,
+    }))
+    for (const source of ['onboarding', 'file-import', 'dev-seed', 'backup', 'server'] as const) {
+      const out = migrateAppData(v3({ source, foods }))
+      expect(out.source).toBe(source)
+      expect(out.foods.map((f) => f.source)).toEqual(['custom', 'recipe', 'openfoodfacts', 'imported'])
+    }
+  })
+
+  it('restores a schema-3 backup to the current version', () => {
+    const backup = JSON.parse(JSON.stringify(v3({ source: 'backup' })))
+    const out = migrateAppData(backup)
+    expect(out.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(out.source).toBe('backup')
+  })
+})

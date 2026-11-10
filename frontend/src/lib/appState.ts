@@ -17,7 +17,7 @@ import type { DismissedActions } from './nextActions'
  * these functions to persistence; everything here is unit-testable without a browser.
  */
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export type SyncMode = 'local' | 'server'
 
@@ -37,7 +37,7 @@ export interface Settings {
   proteinGPerKg: number
   fatCalorieShare: number
   algorithm: Partial<ExpenditureParams>
-  /** Sex used for nutrient reference values when no profile exists (e.g. after a TrackerApp import). */
+  /** Sex used for nutrient reference values when no profile exists (e.g. after a file import). */
   referenceSex?: Sex
   /** Device-local: last JSON backup exported from this device (ms epoch). */
   lastBackupAt?: number
@@ -109,7 +109,7 @@ export interface CheckInRecord {
   basis: { tdee: number; trendWeight: number; goalRate: number }
 }
 
-export type DataSource = 'onboarding' | 'TrackerApp-import' | 'dev-seed' | 'backup' | 'server'
+export type DataSource = 'onboarding' | 'file-import' | 'dev-seed' | 'backup' | 'server'
 
 /** Everything that is persisted to IndexedDB and (in server mode) synced. */
 export interface AppData {
@@ -258,7 +258,7 @@ export function estimateInitialTdee(days: DayLog[]): number {
 }
 
 /**
- * Paths 2 & 3: TrackerApp import (browser) or local dev seed. Replaces all tracked data but keeps
+ * Paths 2 & 3: file import (browser) or local dev seed. Replaces all tracked data but keeps
  * profile and settings, so it works both for first launch and for a re-import from Settings.
  */
 export function initFromDataset(base: AppData, ds: ImportedDataset, source: DataSource, now = Date.now()): AppData {
