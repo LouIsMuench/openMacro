@@ -49,6 +49,7 @@ export function FoodDrawer() {
   const editor = useUI((s) => s.drawerEditor)
   const plate = useUI((s) => s.plate)
   const detailId = useUI((s) => s.drawerDetailId)
+  const detailInitial = useUI((s) => s.drawerDetailInitial)
   // Looked up live, so favorites/edits show at once and a deleted food closes its page.
   const detail = useStore((s) => (detailId ? s.foods.find((f) => f.id === detailId) : undefined)) ?? null
   const mealId = useUI((s) => s.drawerMealId)
@@ -203,7 +204,7 @@ export function FoodDrawer() {
         <FoodDetail
           key={detail.id}
           food={detail}
-          initial={defaultAmount(detail)}
+          initial={detailInitial?.foodId === detail.id ? detailInitial : defaultAmount(detail)}
           actions={foodActions(detail)}
           onBack={backToSearch}
           onAdd={(amount, portion) => {

@@ -7,7 +7,7 @@ import { daysUntilCheckIn } from '../lib/insights'
 import { actionKey, dismissActions, nextActions, visibleActions, type NextAction } from '../lib/nextActions'
 import { macroProgress } from '../lib/progress'
 import { useDayTargets, useDayTotals } from '../store/selectors'
-import { logUsualMeal, mealTitle, useUsualMeal } from '../store/usualMeal'
+import { logUsualMeal, mealTitle, openUsualMeal, useUsualMeal } from '../store/usualMeal'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { useCurrentHour } from '../store/clock'
@@ -79,7 +79,24 @@ export function TodayCard() {
 /**
  * One "Up next" line: × ticks it off for today, a swipe in either direction does the same.
  */
-function Row({ icon, title, sub, action, onDismiss }: { icon: ReactNode; title: string; sub: string; action?: ReactNode; onDismiss(): void }) {
+function Row({
+  icon,
+  title,
+  sub,
+  action,
+  onDismiss,
+  onOpen,
+  openLabel,
+}: {
+  icon: ReactNode
+  title: string
+  sub: string
+  action?: ReactNode
+  onDismiss(): void
+  /** Tapping the row itself (icon and text) opens this. */
+  onOpen?(): void
+  openLabel?: string
+}) {
   const swipe = useSwipe(() => onDismiss(), true)
   return (
     <div className="relative overflow-hidden">
@@ -95,11 +112,24 @@ function Row({ icon, title, sub, action, onDismiss }: { icon: ReactNode; title: 
         </div>
       )}
       <div ref={swipe.ref} {...swipe.handlers} className="relative flex touch-pan-y select-none items-center gap-3 bg-surface py-3 pl-4 pr-2">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold">{icon}</span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-body font-semibold">{title}</div>
-          <div className="truncate text-label text-muted">{sub}</div>
-        </div>
+        {(() => {
+          const content = (
+            <>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold">{icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-semibold">{title}</span>
+                <span className="block truncate text-label text-muted">{sub}</span>
+              </span>
+            </>
+          )
+          return onOpen ? (
+            <button className="pressable flex min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen} aria-label={openLabel}>
+              {content}
+            </button>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-3">{content}</div>
+          )
+        })()}
         {action}
         <button
           className="hit-44 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted"
@@ -175,6 +205,8 @@ export function NextActions() {
                 icon={<span className="text-xs tabular-nums">{hourToTime(a.meal.hour).slice(0, 2)}</span>}
                 title={t('As usual at {time}', { time: hourToTime(a.meal.hour) })}
                 sub={`${mealTitle(a.meal)} · ${fmtE(a.meal.totals.calories)} ${eu()}`}
+                onOpen={() => openUsualMeal(a.meal, today)}
+                openLabel={t('Adjust {name} before logging', { name: mealTitle(a.meal) })}
                 action={
                   <button
                     className="hit-44 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2"

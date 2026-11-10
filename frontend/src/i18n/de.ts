@@ -124,6 +124,8 @@ export const de = {
   // ---- dashboard
   'Previous week': 'Vorherige Woche',
   'Next week': 'Nächste Woche',
+  'Enter by': 'Eingabe nach',
+  'Adjust {name} before logging': '{name} vor dem Eintragen anpassen',
   'Imported data merged': 'Importierte Daten zusammengeführt',
   'Import complete': 'Import abgeschlossen',
   Imported: 'Importiert',

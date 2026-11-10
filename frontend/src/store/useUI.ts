@@ -79,6 +79,8 @@ export interface UIState {
   drawerTab: DrawerTab
   /** Food drawer pages on top of the tabs — each is a back-button layer. */
   drawerDetailId: string | null
+  /** Amount the open food page starts with instead of the food's default (e.g. its usual amount). */
+  drawerDetailInitial: { foodId: string; amount: number; portion: Portion } | null
   /** Saved meal whose page is open in the drawer. */
   drawerMealId: string | null
   drawerEditor: DrawerEditor | null
@@ -136,6 +138,7 @@ export const useUI = create<UIState>()((set) => ({
   drawerHour: null,
   drawerTab: 'search',
   drawerDetailId: null,
+  drawerDetailInitial: null,
   drawerMealId: null,
   drawerEditor: null,
   drawerPicking: false,
@@ -159,11 +162,12 @@ export const useUI = create<UIState>()((set) => ({
       drawerTab: tab,
       sheet: null,
       drawerDetailId: null,
+      drawerDetailInitial: null,
       drawerMealId: null,
       drawerPicking: false,
       drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
     }),
-  closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
+  closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerDetailInitial: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
   openSheet: (sheet) => set({ sheet }),
   setClipboard: (clipboard) => set({ clipboard }),
   toggleSelected: (id) =>

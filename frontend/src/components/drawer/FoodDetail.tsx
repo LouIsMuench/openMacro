@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerE
 import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
 import { useStore } from '../../store/useStore'
-import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
+import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, toEnergy } from '../../lib/format'
+import { amountForTarget, type EnterBy, nutrientAtGrams } from '../../lib/amountByNutrient'
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
 import { useUI } from '../../store/useUI'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
@@ -160,12 +161,47 @@ export function FoodDetail({
   const units = portionsFor(food)
   const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
   const step = portion.label === 'g' || portion.label === 'ml' ? 10 : 0.5
-  const bump = (times: number, dir: 1 | -1) =>
+  // Enter by: the amount itself, or the energy / protein / fat / carbs it should give (the amount follows).
+  const [by, setBy] = useState<EnterBy>('amount')
+  const [target, setTarget] = useState('')
+  const amountFrom = (raw: string, key: EnterBy, p: Portion) => {
+    if (key === 'amount') return
+    const v = parseNum(resolveExpression(raw))
+    if (v == null) return
+    const q = amountForTarget(food.per100g, key, key === 'calories' ? fromEnergy(v) : v, p.grams, p.label === 'g' || p.label === 'ml')
+    if (q != null) setAmount(String(q))
+  }
+  const chooseBy = (key: EnterBy) => {
+    if (key !== 'amount') {
+      const now = nutrientAtGrams(food.per100g, key, grams) ?? 0
+      setTarget(String(key === 'calories' ? Math.round(toEnergy(now) ?? 0) : Math.round(now * 10) / 10))
+    }
+    setBy(key)
+  }
+  const onTarget = (v: string) => {
+    setTarget(v)
+    amountFrom(v, by, portion)
+  }
+  const bump = (times: number, dir: 1 | -1) => {
+    if (by !== 'amount') {
+      const now = parseNum(resolveExpression(target)) ?? 0
+      onTarget(String(Math.max(0, Math.round((now + dir * (by === 'calories' ? 10 : 1) * times) * 10) / 10)))
+      return
+    }
     setAmount((a) => {
       const now = parseNum(resolveExpression(a)) ?? 0
       const next = Math.max(0, Math.round((now + dir * step * times) * 10) / 10)
       return String(next)
     })
+  }
+  const byOptions: { key: EnterBy; text: string; name: string }[] = [
+    { key: 'amount', text: unitText(portion.label), name: t('Amount') },
+    { key: 'calories', text: eu(), name: t('Calories') },
+    { key: 'protein', text: t('P'), name: t('Protein') },
+    { key: 'fat', text: t('F'), name: t('Fat') },
+    { key: 'carbs', text: t('C'), name: t('Carbs') },
+  ]
+  const byUnit = by === 'amount' ? unitText(portion.label) : by === 'calories' ? eu() : `g ${byOptions.find((o) => o.key === by)!.text}`
   // "As last time": the most recent amount of this food (only when it differs from what is shown).
   const lastTime = useMemo(() => {
     const known = portionsFor(food)
@@ -276,19 +312,19 @@ export function FoodDetail({
             <NumInput
               ref={amountInput}
               className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
-              value={amount}
-              aria-label={t('Amount')}
+              value={by === 'amount' ? amount : target}
+              aria-label={by === 'amount' ? t('Amount') : byOptions.find((o) => o.key === by)!.name}
               label={food.name}
-              unit={portion.label === 'g' ? 'g' : portionLabel(portion.label)}
-              onChange={setAmount}
+              unit={byUnit}
+              onChange={by === 'amount' ? setAmount : onTarget}
               onFocus={(e) => e.target.select()}
-              onBlur={() => setAmount(resolveExpression(amount))}
+              onBlur={() => (by === 'amount' ? setAmount(resolveExpression(amount)) : onTarget(resolveExpression(target)))}
             />
-            <ExpressionResult value={amount} />
-            <span className="ml-2 text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
+            <ExpressionResult value={by === 'amount' ? amount : target} />
+            <span className="ml-2 whitespace-nowrap text-muted">{byUnit}</span>
             {!appNumpad && (
               <span className="ml-2">
-                <OperatorKeys value={amount} onChange={setAmount} input={amountInput} />
+                <OperatorKeys value={by === 'amount' ? amount : target} onChange={by === 'amount' ? setAmount : onTarget} input={amountInput} />
               </span>
             )}
           </label>
@@ -296,10 +332,36 @@ export function FoodDetail({
             +
           </StepButton>
         </div>
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]" role="radiogroup" aria-label={t('Enter by')}>
+            {byOptions.map((o) => {
+              const none = o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0)
+              return (
+                <button
+                  key={o.key}
+                  role="radio"
+                  aria-checked={by === o.key}
+                  disabled={none}
+                  onClick={() => chooseBy(o.key)}
+                  className={`hit-44 shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium disabled:opacity-40 ${by === o.key ? 'chip-selected' : 'bg-surface-2'}`}
+                >
+                  <span aria-hidden>{o.text}</span>
+                  <span className="sr-only">{o.name}</span>
+                </button>
+              )
+            })}
+          </div>
+          {by !== 'amount' && (
+            <span className="shrink-0 text-label text-muted tabular-nums" data-testid="amount-from-target">
+              = {fmt1(qty)} {unitText(portion.label)}
+            </span>
+          )}
+        </div>
         <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Common sizes')}>
           {lastTime && (lastTime.qty !== qty || lastTime.portion.label !== portion.label) && (
             <button
               onClick={() => {
+                setBy('amount')
                 setPortion(lastTime.portion)
                 setAmount(String(lastTime.qty))
               }}
@@ -311,7 +373,10 @@ export function FoodDetail({
           {quickAmounts(portion.label).map((q) => (
             <button
               key={q}
-              onClick={() => setAmount(String(q))}
+              onClick={() => {
+                setBy('amount')
+                setAmount(String(q))
+              }}
               aria-pressed={qty === q}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm tabular-nums ${qty === q ? 'chip-selected' : 'bg-surface-2'}`}
             >
@@ -332,6 +397,8 @@ export function FoodDetail({
                   const whole = u.label === 'g' || u.label === 'ml'
                   setAmount(String(whole ? Math.round(q) : Math.round(q * 10) / 10))
                   setPortion(u)
+                  // Entering by a nutrient: the target stays, the amount is recalculated in the new unit.
+                  amountFrom(target, by, u)
                 }}
                 className={`shrink-0 rounded-full px-4 py-2 text-sm ${portion.label === u.label ? 'chip-selected' : 'bg-surface-2'}`}
               >

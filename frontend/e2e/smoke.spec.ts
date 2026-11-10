@@ -984,6 +984,34 @@ test.describe('motion', () => {
   })
 })
 
+test('up next: tapping the usual meal opens the logger to adjust it; amounts can be entered by kcal or a macro', async ({ page }) => {
+  const now = new Date()
+  now.setHours(8, 30, 0, 0)
+  await page.clock.setFixedTime(now)
+  await seed(page, new Date(now.getTime() - 86_400_000)) // yesterday: oats + milk at 08:00
+  await tab(page, 'Overview')
+  await page.getByRole('button', { name: /^Adjust .*Haferflocken.* before logging/ }).click()
+  const dlg = page.getByRole('dialog')
+  // Several foods: they wait on the plate with their usual amounts, nothing is logged yet
+  await expect(dlg.getByText(/Plate · 2 foods/)).toBeVisible()
+  await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(0)
+
+  // Enter by fat: the amount follows
+  await dlg.locator('input[type=search]').fill('haferflocken')
+  await dlg
+    .getByRole('button', { name: /^Haferflocken/ })
+    .first()
+    .click()
+  await dlg.getByRole('radio', { name: 'Fat', exact: true }).click()
+  const field = dlg.getByLabel('Fat', { exact: true })
+  await field.fill('7')
+  await expect(dlg.getByTestId('amount-from-target')).toContainText('g')
+  const grams = Number((await dlg.getByTestId('amount-from-target').innerText()).replace(/[^0-9.]/g, ''))
+  expect(grams).toBeGreaterThan(0)
+  await dlg.getByRole('radio', { name: 'Amount', exact: true }).click()
+  await expect(dlg.getByLabel('Amount', { exact: true })).toHaveValue(String(grams))
+})
+
 test('phase 10: usual meal, today card, up next, day afterwards, weight stepper, folded hours', async ({ page }) => {
   const now = new Date()
   now.setHours(8, 30, 0, 0)
