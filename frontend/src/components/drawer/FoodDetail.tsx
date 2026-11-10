@@ -11,6 +11,7 @@ import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCust
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t, tn } from '../../i18n'
 import { ExpressionResult, OperatorKeys, resolveExpression } from './OperatorKeys'
+import { NumInput, useAppNumpad } from '../Numpad'
 
 /** One macro of "Your day afterwards": eaten so far (solid) and this food (lighter), neutral above the target. */
 function DayAfterBar({ label, row, color, format, unit }: { label: string; row: DayAfterRow; color: string; format(n: number): string; unit: string }) {
@@ -150,6 +151,7 @@ export function FoodDetail({
   const eaten = useDayTotals(selectedDate)
   const [amount, setAmount] = useState(String(initial.amount))
   const amountInput = useRef<HTMLInputElement>(null)
+  const appNumpad = useAppNumpad()
   const [portion, setPortion] = useState(initial.portion)
   const qty = parseNum(amount) ?? 0
   const grams = qty * portion.grams
@@ -271,21 +273,24 @@ export function FoodDetail({
             −
           </StepButton>
           <label className="flex min-w-0 flex-1 items-center rounded-xl border border-text/80 bg-surface-2 px-3">
-            <input
+            <NumInput
               ref={amountInput}
               className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
-              inputMode="decimal"
               value={amount}
               aria-label={t('Amount')}
-              onChange={(e) => setAmount(e.target.value)}
+              label={food.name}
+              unit={portion.label === 'g' ? 'g' : portionLabel(portion.label)}
+              onChange={setAmount}
               onFocus={(e) => e.target.select()}
               onBlur={() => setAmount(resolveExpression(amount))}
             />
             <ExpressionResult value={amount} />
             <span className="ml-2 text-muted">{portion.label === 'g' ? 'g' : portionLabel(portion.label)}</span>
-            <span className="ml-2">
-              <OperatorKeys value={amount} onChange={setAmount} input={amountInput} />
-            </span>
+            {!appNumpad && (
+              <span className="ml-2">
+                <OperatorKeys value={amount} onChange={setAmount} input={amountInput} />
+              </span>
+            )}
           </label>
           <StepButton label={t('More')} onStep={(n) => bump(n, 1)}>
             +

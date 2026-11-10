@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { fileURLToPath } from 'node:url'
 
 const BUDGET_KB = {
   entry: 160, // code needed to show the first screen
@@ -11,7 +12,7 @@ const BUDGET_KB = {
   css: 15,
 }
 
-const dist = new URL('../dist/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const assets = join(dist, 'assets')
 const html = readFileSync(join(dist, 'index.html'), 'utf8')
 const entry = html.match(/<script[^>]+src="[^"]*\/assets\/([^"]+\.js)"/)?.[1]

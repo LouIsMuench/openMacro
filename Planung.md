@@ -478,6 +478,35 @@ Im Gewicht-Sheet (`components/Sheets.tsx`, `WeightSheet`):
 
 ---
 
+## Phase 12 – Navigation, Eingabe, Todos, lokale Sicherung (10.11.2026)
+
+### 12.1 Android-Zurück-Taste · M (Bug, Priorität 1) ✅
+- `store/backButton.ts` neu: `history.go(-n)` löst nur **ein** `popstate` aus – vorher wurden n ignoriert, die nächste Zurück-Geste lief ins Leere und die App schloss sich. Jetzt höchstens ein `go()` gleichzeitig, eigene Zählung der History-Einträge, Abgleich nach jedem Ereignis (auch bei Schließen + Öffnen kurz hintereinander).
+- Tabs außer „Tagebuch“ zählen als Ebene: Zurück → Tagebuch → App in den Hintergrund.
+- Komponenten-Overlays (`components/useBackLayer`): Numpad, Nährstoff-Verlauf, Zubereitungsmodus, aufgeklappter Teller schließen zuerst.
+- Native Taste ruft `backButton.back()` (Fallback ohne History) – Tests in `backButton.test.ts`.
+
+### 12.2 Eigener Ziffernblock · M (UX, Priorität 1) ✅
+- `components/Numpad.tsx` (`NumInput` + `NumpadHost`), Logik rein in `lib/numpad.ts` (Tests). Auf Touch-Geräten öffnet sich statt der Systemtastatur ein Ziffernblock mit Anzeige von Feld, Wert, Einheit und Rechenergebnis (× ÷ bleiben möglich). Erste Ziffer ersetzt den Wert. Zurück/„Fertig“/Tippen daneben schließt.
+- Eingebaut: Lebensmittelseite (Menge), Teller, gespeicherte Mahlzeit, Quick Add, Rezept (Portionen, Gewicht). Abschaltbar: Mehr → Zahleneingabe → System-Tastatur.
+
+### 12.3 „Als Nächstes“ abhaken · S ✅
+- Jede Zeile: × oder wischen (links/rechts) → für heute ausgeblendet (mit Rückgängig). „Alle erledigt“ blendet den ganzen Block für heute aus. Gespeichert gerätelokal in `settings.dismissedActions` (`lib/nextActions`: `visibleActions`, `dismissActions`, Tests).
+
+### 12.4 Sicherung lokal auf dem Gerät · S ✅
+- „Lokal auf Gerät speichern“: App → `Documents/openMacro/` (wie Auto-Backup); Browser → direkter Download. „Teilen…“ bleibt.
+- Wiederherstellen aus Datei oder (App) direkt aus der Liste der Sicherungen in `Documents/openMacro`. CSV-Export speichert ebenfalls lokal.
+
+### 12.5 Weekly Nutrition – Planungsmodell · TODO (Architektur, noch nicht begonnen)
+Ziel: Ernährung für die Woche **planen** (nicht nur loggen) – Grundlage für spätere Features (Wochenplan, Einkaufsliste, Vorkochen).
+- **Datenmodell (Vorschlag):** `PlannedEntry { id, date, hour, foodId | mealId, qty, portion, status: 'planned' | 'logged' | 'skipped' }` getrennt von `FoodLogEntry`, damit Plan-Einträge Trend, TDEE und Check-in **nie** beeinflussen. „Loggen“ wandelt einen Plan-Eintrag in einen `FoodLogEntry` um (Verweis `plannedId`).
+- **Wochensicht:** 7 Tage × Ziel des Tages (`program.ts`, inkl. High-Days) vs. geplante Summe; reine Funktion `weeklyPlanSummary(plan, targets)` in `src/lib/` mit Tests.
+- **Vorlagen:** Woche kopieren, „wie letzte Woche“, Wiederholung pro Wochentag.
+- **Sync:** eigener Schlüssel `plannedEntries` mit Löschmarken wie `foodLogs` (`syncMerge`).
+- Offene Fragen an den Nutzer: Plan im Tagebuch eingeblendet (ausgegraut) oder eigene Ansicht? Einkaufsliste Teil davon?
+
+---
+
 ## Offene Entscheidungen
 
 | # | Frage | Empfehlung |

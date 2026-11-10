@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { MiniBars } from '../components/charts'
 import { IconChevronLeft, IconChevronRight } from '../components/icons'
 import { Sheet } from '../components/Sheet'
+import { useBackLayer } from '../components/useBackLayer'
 import { addDays, todayISO } from '../lib/dates'
 import { logsByDate } from '../lib/foodLog'
 import { formatDayLabel } from '../lib/format'
@@ -178,6 +179,7 @@ export function NutrientHistorySheet({
   const foodLogs = useStore((s) => s.foodLogs)
   const byDate = useMemo(() => logsByDate(foodLogs), [foodLogs])
   const def = nutrientKey ? nutrientByKey(nutrientKey) : undefined
+  useBackLayer(def != null, onClose)
   if (!def) return null
   const days = Array.from({ length: 30 }, (_, i) => addDays(endDate, i - 29))
   const totals = days.map((d) => {

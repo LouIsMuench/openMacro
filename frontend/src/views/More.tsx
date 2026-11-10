@@ -148,6 +148,7 @@ export function More() {
             <WaterSettingsRow />
             <EnergyUnitRow />
             <UnitSystemRow />
+            <KeyboardRow />
             {I18N_READY && <LanguageRow />}
           </>
         )}
@@ -256,6 +257,25 @@ function UnitSystemRow() {
       >
         <option value="metric">{t('Metric (kg, cm)')}</option>
         <option value="imperial">{t('Imperial (lb, ft)')}</option>
+      </select>
+    </section>
+  )
+}
+
+/** Amount entry: in-app numpad (touch devices) or the system keyboard (device-local setting). */
+function KeyboardRow() {
+  const choice = useStore((s) => s.settings.keyboard) ?? 'app'
+  return (
+    <section className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+      <span className="text-base">{t('Number entry')}</span>
+      <select
+        className="field !w-auto !py-1.5"
+        aria-label={t('Number entry')}
+        value={choice}
+        onChange={(e) => useStore.getState().updateSettings({ keyboard: e.target.value === 'system' ? 'system' : undefined })}
+      >
+        <option value="app">{t('App numpad')}</option>
+        <option value="system">{t('System keyboard')}</option>
       </select>
     </section>
   )

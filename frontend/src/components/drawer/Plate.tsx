@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { useBackLayer } from '../useBackLayer'
+import { NumInput, useAppNumpad } from '../Numpad'
 import { nutrientsForGrams, portionLabel, portionsFor, sumNutrients } from '../../lib/foodLog'
 import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
@@ -30,18 +32,21 @@ export function AmountInput({
 }) {
   const options = portionsFor(food)
   const input = useRef<HTMLInputElement>(null)
+  const appNumpad = useAppNumpad()
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1">
-      <input
+      <NumInput
         ref={input}
-        className={`field shrink-0 !px-2 !py-1.5 text-right tabular-nums ${ops ? '!w-24' : '!w-16'}`}
-        inputMode="decimal"
+        className={`field shrink-0 !px-2 !py-1.5 text-right tabular-nums ${ops && !appNumpad ? '!w-24' : '!w-16'}`}
         value={amount}
         aria-label={t('Amount {name}', { name: label })}
-        onChange={(e) => onChange(e.target.value, portion)}
+        label={label}
+        unit={portion.label === 'g' ? 'g' : portionLabel(portion.label)}
+        onChange={(v) => onChange(v, portion)}
+        onFocus={(e) => e.target.select()}
         onBlur={() => onChange(resolveExpression(amount), portion)}
       />
-      {ops && <OperatorKeys value={amount} onChange={(v) => onChange(v, portion)} input={input} />}
+      {ops && !appNumpad && <OperatorKeys value={amount} onChange={(v) => onChange(v, portion)} input={input} />}
       {options.length > 1 ? (
         <select
           className="min-w-0 max-w-[9rem] flex-1 rounded-lg border border-line bg-surface-2 px-1.5 py-1.5 text-xs"
@@ -83,6 +88,7 @@ export function Plate({
 }) {
   const [expanded, setExpanded] = useState(false)
   const [mealName, setMealName] = useState<string | null>(null)
+  useBackLayer(expanded && items.length > 0, () => setExpanded(false))
   if (!items.length) return null
   const sum = plateNutrients(items)
 

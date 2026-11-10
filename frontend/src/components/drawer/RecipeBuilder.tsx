@@ -1,3 +1,4 @@
+import { NumInput } from '../Numpad'
 import { useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { buildRecipe, defaultAmount, foodAtGrams, GRAMS, nutrientsForGrams, portionsFor, type RecipeIngredient } from '../../lib/foodLog'
@@ -147,7 +148,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
           <input className="field" placeholder={t('Enter recipe name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initial} />
         </Field>
         <Field label={t('Serving Quantity')} required>
-          <input className="field tabular-nums" inputMode="decimal" value={servings} onChange={(e) => setServings(e.target.value)} />
+          <NumInput className="field tabular-nums" value={servings} onChange={setServings} label={t('Serving Quantity')} ops={false} />
         </Field>
         <Field
           label={t('Total Weight')}
@@ -158,12 +159,14 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
           }
         >
           <div className="relative">
-            <input
+            <NumInput
               className="field !pr-8 tabular-nums"
-              inputMode="decimal"
               placeholder={t('Enter weight after preparation')}
               value={weight}
-              onChange={(e) => setWeight(e.target.value)}
+              onChange={setWeight}
+              label={t('Total Weight')}
+              unit="g"
+              ops={false}
             />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted">g</span>
           </div>

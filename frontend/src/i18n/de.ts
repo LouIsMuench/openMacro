@@ -1142,4 +1142,29 @@ export const de = {
   'Average of the day': 'Durchschnitt des Tages',
   'Last of the day': 'Letzte des Tages',
   'Readings: {list}': 'Messungen: {list}',
+
+  // ---- numpad
+  Numpad: 'Ziffernblock',
+  'Delete last digit': 'Letzte Ziffer löschen',
+  'Decimal separator': 'Dezimaltrennzeichen',
+  'Number entry': 'Zahleneingabe',
+  'App numpad': 'App-Ziffernblock',
+  'System keyboard': 'System-Tastatur',
+
+  // ---- up next: tick off
+  'Hide for today: {name}': 'Für heute ausblenden: {name}',
+  'Hidden for today': 'Für heute ausgeblendet',
+  'Mark all as done': 'Alle als erledigt markieren',
+  'All done for today': 'Für heute alles erledigt',
+  'All done': 'Alle erledigt',
+
+  // ---- backup: save on device
+  'Downloads/{name}': 'Downloads/{name}',
+  'On this device (Documents/{dir})': 'Auf diesem Gerät (Documents/{dir})',
+  'Restore from file': 'Aus Datei wiederherstellen',
+  'Save on this device': 'Lokal auf Gerät speichern',
+  'Saved: {path}': 'Gespeichert: {path}',
+  'Share…': 'Teilen…',
+  'Show all ({n})': 'Alle anzeigen ({n})',
+  'Show fewer': 'Weniger anzeigen',
 } as const satisfies Record<string, string>

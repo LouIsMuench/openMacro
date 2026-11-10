@@ -505,9 +505,10 @@ test('backup reminder: shows when never backed up, "Later" hides it, export reme
   await expect(page.getByText('No backup from this device yet.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Choose folder' })).toBeVisible() // automatic backups (desktop Chromium)
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('button', { name: 'Save on this device' }).click()
   expect((await download).suggestedFilename()).toMatch(/^openmacro-backup-\d{4}-\d{2}-\d{2}\.json$/)
   await expect(page.getByText(/Last backup from this device:/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Share…' })).toBeVisible()
 })
 
 test('TrackerApp import: preview, then merge keeps your other days', async ({ page }) => {
@@ -797,13 +798,23 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum, dashboard
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await dlg.getByLabel('Amount', { exact: true }).fill('150')
-  await dlg.getByRole('button', { name: 'Divide' }).click()
-  await expect(dlg.getByLabel('Amount', { exact: true })).toBeFocused()
-  await expect(dlg.getByLabel('Amount', { exact: true })).toHaveValue('150 ÷ ')
-  await page.keyboard.type('2')
+  // Touch device: the in-app numpad opens instead of the system keyboard; × / ÷ live on the pad.
+  const amount = dlg.getByLabel('Amount', { exact: true })
+  await amount.click()
+  const pad = page.getByTestId('numpad')
+  await expect(pad).toBeVisible()
+  await expect(amount).toHaveAttribute('inputmode', 'none')
+  for (const k of ['1', '5', '0']) await pad.getByRole('button', { name: k, exact: true }).click()
+  await pad.getByRole('button', { name: 'Divide' }).click()
+  await expect(amount).toBeFocused()
+  await expect(amount).toHaveValue('150 ÷ ')
+  await pad.getByRole('button', { name: '2', exact: true }).click()
   await expect(dlg.getByTestId('amount-result')).toHaveText('= 75')
   await expect(dlg.getByTestId('day-total')).toContainText('(+279)') // 75 g × 3.72 kcal/g
+  // Back closes the pad first (the calculation becomes its result), then the food page.
+  await page.goBack()
+  await expect(pad).toHaveCount(0)
+  await expect(amount).toHaveValue('75')
   await dlg.getByRole('button', { name: 'Close' }).click()
 
   // Fat share cannot go below the 0.7 g/kg minimum

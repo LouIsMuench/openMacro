@@ -1,6 +1,7 @@
+import { NumInput } from '../Numpad'
 import { useState } from 'react'
 import { kcalFromMacros } from '../../lib/foodLog'
-import { fromEnergy, parseNum, roundE } from '../../lib/format'
+import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import { t } from '../../i18n'
 
 export interface QuickAddValues {
@@ -30,7 +31,7 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
   const macro = (label: string, value: string, set: (v: string) => void, color: string) => (
     <label className="block">
       <span className={`mb-1 block text-xs ${color}`}>{label} (g)</span>
-      <input className="field text-right tabular-nums" inputMode="decimal" placeholder="0" value={value} onChange={(e) => set(e.target.value)} />
+      <NumInput className="field text-right tabular-nums" placeholder="0" value={value} onChange={set} label={`${label} (g)`} unit="g" ops={false} />
     </label>
   )
 
@@ -58,12 +59,14 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
             <span>{t('= 4·P + 4·C + 9·F')}</span>
           )}
         </span>
-        <input
+        <NumInput
           className={`field text-right text-lg font-semibold tabular-nums ${kcalOverride != null ? 'border-accent' : ''}`}
           inputMode="numeric"
           value={kcalOverride ?? String(roundE(computed))}
-          onChange={(e) => setKcalOverride(e.target.value)}
+          onChange={setKcalOverride}
           aria-label={t('Calories')}
+          unit={eu()}
+          ops={false}
         />
       </label>
       <input className="field" placeholder={t('Name (optional)')} value={name} onChange={(e) => setName(e.target.value)} />

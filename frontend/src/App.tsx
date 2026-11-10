@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
+import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
@@ -209,6 +210,7 @@ export function App() {
       </OnDemand>
       <WeighInSheet />
       <NutritionDaySheet />
+      <NumpadHost />
       <Toast />
       <Intro />
     </div>

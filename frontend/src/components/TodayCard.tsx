@@ -4,14 +4,15 @@ import { todayISO } from '../lib/dates'
 import { hourToTime } from '../lib/foodLog'
 import { eu, fmt0, fmtE, formatDayLabel, fmtW } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
-import { nextActions } from '../lib/nextActions'
+import { actionKey, dismissActions, nextActions, visibleActions, type NextAction } from '../lib/nextActions'
 import { macroProgress } from '../lib/progress'
 import { useDayTargets, useDayTotals } from '../store/selectors'
 import { logUsualMeal, mealTitle, useUsualMeal } from '../store/usualMeal'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { useCurrentHour } from '../store/clock'
-import { IconCalendar, IconPlus, IconScale } from './icons'
+import { IconCalendar, IconCheck, IconClose, IconPlus, IconScale } from './icons'
+import { useSwipe } from './useSwipe'
 import { RollingNumber } from './RollingNumber'
 
 const MACROS = [
@@ -69,17 +70,49 @@ export function TodayCard() {
   )
 }
 
-function Row({ icon, title, sub, action }: { icon: ReactNode; title: string; sub: string; action?: ReactNode }) {
+/**
+ * One "Up next" line: × ticks it off for today, a swipe in either direction does the same.
+ */
+function Row({ icon, title, sub, action, onDismiss }: { icon: ReactNode; title: string; sub: string; action?: ReactNode; onDismiss(): void }) {
+  const swipe = useSwipe(() => onDismiss(), true)
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-[15px] font-bold">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px] font-semibold">{title}</div>
-        <div className="truncate text-[13px] text-muted">{sub}</div>
+    <div className="relative overflow-hidden">
+      {swipe.direction && (
+        <div
+          aria-hidden
+          className={`absolute inset-0 flex items-center bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
+        >
+          <span className="flex items-center gap-2">
+            <IconCheck width={18} height={18} />
+            {t('Done')}
+          </span>
+        </div>
+      )}
+      <div ref={swipe.ref} {...swipe.handlers} className="relative flex touch-pan-y select-none items-center gap-3 bg-surface py-3 pl-4 pr-2">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-[15px] font-bold">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-semibold">{title}</div>
+          <div className="truncate text-[13px] text-muted">{sub}</div>
+        </div>
+        {action}
+        <button
+          className="hit-44 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted"
+          aria-label={t('Hide for today: {name}', { name: title })}
+          onClick={onDismiss}
+        >
+          <IconClose width={16} height={16} />
+        </button>
       </div>
-      {action}
     </div>
   )
+}
+
+/** Hides "Up next" lines for today, with Undo. */
+function dismiss(keys: string[], today: string, text: string) {
+  const { settings, updateSettings } = useStore.getState()
+  const before = settings.dismissedActions
+  updateSettings({ dismissedActions: dismissActions(before, today, keys) })
+  useUI.getState().showToast(text, { label: t('Undo'), run: () => useStore.getState().updateSettings({ dismissedActions: before }) })
 }
 
 /** "Up next": weigh in, the usual meal, the check-in — each one tap. */
@@ -92,18 +125,32 @@ export function NextActions() {
     today,
     [now, now + 1, now + 2].filter((h) => h <= 23),
   )
-  const actions = nextActions({ days, today, meal, checkInDaysLeft: stored ? daysUntilCheckIn(stored.setOn, today) : null })
+  const dismissed = useStore((s) => s.settings.dismissedActions)
+  const all = nextActions({ days, today, meal, checkInDaysLeft: stored ? daysUntilCheckIn(stored.setOn, today) : null })
+  const actions = visibleActions(all, dismissed, today)
   if (!actions.length) return null
   const { openWeight, openSheet } = useUI.getState()
+  const hide = (a: NextAction) => dismiss([actionKey(a)], today, t('Hidden for today'))
   return (
     <>
-      <h2 className="mx-1 mb-2 mt-6 text-[22px] font-semibold">{t('Up next')}</h2>
-      <section className="divide-y divide-line rounded-2xl bg-surface" data-testid="next-actions">
+      <div className="mx-1 mb-2 mt-6 flex items-center justify-between">
+        <h2 className="text-[22px] font-semibold">{t('Up next')}</h2>
+        <button
+          className="hit-44 flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-sm text-muted"
+          title={t('Mark all as done')}
+          onClick={() => dismiss(actions.map(actionKey), today, t('All done for today'))}
+        >
+          <IconClose width={14} height={14} />
+          {t('All done')}
+        </button>
+      </div>
+      <section className="divide-y divide-line overflow-hidden rounded-2xl bg-surface" data-testid="next-actions">
         {actions.map((a) => {
           if (a.kind === 'weigh')
             return (
               <Row
                 key="weigh"
+                onDismiss={() => hide(a)}
                 icon={<IconScale width={20} height={20} />}
                 title={t('Not weighed in today')}
                 sub={a.last ? t('Last {kg} {wu} · {day}', { kg: fmtW(a.last.kg), day: formatDayLabel(a.last.date, today) }) : ''}
@@ -118,6 +165,7 @@ export function NextActions() {
             return (
               <Row
                 key="meal"
+                onDismiss={() => hide(a)}
                 icon={<span className="text-xs tabular-nums">{hourToTime(a.meal.hour).slice(0, 2)}</span>}
                 title={t('As usual at {time}', { time: hourToTime(a.meal.hour) })}
                 sub={`${mealTitle(a.meal)} · ${fmtE(a.meal.totals.calories)} ${eu()}`}
@@ -135,6 +183,7 @@ export function NextActions() {
           return (
             <Row
               key="checkin"
+              onDismiss={() => hide(a)}
               icon={a.daysLeft > 0 ? String(a.daysLeft) : <IconCalendar width={20} height={20} />}
               title={a.daysLeft > 0 ? tn(a.daysLeft, 'Check-in in {n} day', 'Check-in in {n} days') : t('Check-in is due')}
               sub={t('{n} of 7 days logged', { n: a.logged })}

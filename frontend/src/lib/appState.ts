@@ -10,6 +10,7 @@ import type { DietBreak, ProgramSettings } from './program'
 import type { ThemeChoice } from './theme'
 import type { UnitSystem } from './units'
 import type { ManualTargets } from './coachedProgram'
+import type { DismissedActions } from './nextActions'
 
 /**
  * Pure, framework-free application state model. The Zustand store (src/store/useStore.ts) only wires
@@ -78,6 +79,10 @@ export interface Settings {
   healthWrittenMemo?: Record<string, string>
   /** Device-local: UI language (default: the browser language). */
   language?: 'en' | 'de'
+  /** Device-local: "Up next" lines ticked off / swiped away today (lib/nextActions). */
+  dismissedActions?: DismissedActions
+  /** Device-local: amounts typed on the in-app numpad (default on touch devices) or the system keyboard. */
+  keyboard?: 'app' | 'system'
   /** Device-local: reminder times (Android app). */
   reminders?: ReminderSettings
 }
@@ -161,6 +166,8 @@ export const DEVICE_LOCAL_SETTINGS = [
   'healthWrittenMemo',
   'dashboardPage',
   'showAllHours',
+  'keyboard',
+  'dismissedActions',
 ] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {

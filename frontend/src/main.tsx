@@ -8,7 +8,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { installNativeBackButton, installUrlHandler, isNative } from './platform'
 import { parseShortcutUrl } from './lib/shortcuts'
 import { todayISO } from './lib/dates'
-import { countLayers, installBackButton } from './store/backButton'
+import { installBackButton } from './store/backButton'
 import { bootApp } from './store/boot'
 import { installErrorLog } from './store/errorLog'
 import { useStore, whenHydrated } from './store/useStore'
@@ -16,9 +16,9 @@ import { defaultLogHour, useUI } from './store/useUI'
 
 installErrorLog() // first, so errors during boot are captured too
 void bootApp()
-installBackButton(useUI)
+const backButton = installBackButton(useUI)
 // Android app: the hardware back button walks the same layers; with nothing open the app goes to the background.
-void installNativeBackButton(() => countLayers(useUI.getState()) > 0)
+void installNativeBackButton(() => backButton.back())
 if (isNative()) document.documentElement.classList.add('native')
 // Health Connect import at start and on every return to the app (no-op in the browser / when off).
 void whenHydrated(useStore).then(() => {

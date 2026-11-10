@@ -78,12 +78,12 @@ export async function shareFile(name: string, contents: string, mime = 'applicat
  * Android hardware back: step back through the app's own layers (sheets, drawer pages, detail pages —
  * each owns a history entry, see store/backButton.ts); with nothing open, send the app to the background.
  */
-export async function installNativeBackButton(hasOpenLayer: () => boolean) {
+export async function installNativeBackButton(back: () => boolean) {
   if (!isNative()) return
   const { App } = await import('@capacitor/app')
   await App.addListener('backButton', () => {
-    if (hasOpenLayer()) history.back()
-    else void App.minimizeApp()
+    if (back()) return
+    void App.minimizeApp()
   })
 }
 

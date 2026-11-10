@@ -9,9 +9,31 @@ import { useUI } from '../../store/useUI'
 import { IconBack, IconHeart, IconList, IconPencil, IconTrash } from '../icons'
 import { MacroHeader } from './FoodDetail'
 import { t } from '../../i18n'
+import { NumInput } from '../Numpad'
 
 const amountText = (qty: number, unit: string, unitGrams: number) =>
   unit === 'g' ? `${fmt1(qty)} g` : unit === 'ml' ? `${fmt1(qty)} ml` : `${fmt1(qty)} ${portionLabel(unit)} (${fmt0(qty * unitGrams)} g)`
+
+/** Amount of one meal item while editing; saved when the field is left (typed or via the numpad). */
+function QtyField({ qty, name, unit, onCommit }: { qty: number; name: string; unit: string; onCommit(q: number): void }) {
+  const [v, setV] = useState(String(qty))
+  return (
+    <NumInput
+      className="field !w-20 !py-1 text-right tabular-nums"
+      value={v}
+      onChange={setV}
+      aria-label={`Amount ${name}`}
+      label={name}
+      unit={unit}
+      onFocus={(e) => e.target.select()}
+      onBlur={() => {
+        const q = parseNum(v)
+        if (q != null && q > 0 && q !== qty) onCommit(q)
+        else setV(String(qty))
+      }}
+    />
+  )
+}
 
 /** Page of a saved meal in the drawer: what's in it, totals, rename / favorite / delete, add or log. */
 export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; onBack(): void; onAdd(): void; onLog(): void }) {
@@ -93,15 +115,11 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
               <span className="min-w-0 flex-1 truncate">{p.food.name}</span>
               {editing ? (
                 <>
-                  <input
-                    className="field !w-20 !py-1 text-right tabular-nums"
-                    inputMode="decimal"
-                    defaultValue={String(p.qty)}
-                    aria-label={`Amount ${p.food.name}`}
-                    onBlur={(e) => {
-                      const q = parseNum(e.target.value)
-                      if (q != null && q > 0 && q !== p.qty) saveMeal(withItemQty(meal, p.food.id, q))
-                    }}
+                  <QtyField
+                    qty={p.qty}
+                    name={p.food.name}
+                    unit={p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}
+                    onCommit={(q) => saveMeal(withItemQty(meal, p.food.id, q))}
                   />
                   <span className="w-14 shrink-0 truncate text-xs text-muted">{p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}</span>
                   <button className="p-1 text-muted" aria-label={`Remove ${p.food.name}`} onClick={() => saveMeal(withItemQty(meal, p.food.id, 0))}>

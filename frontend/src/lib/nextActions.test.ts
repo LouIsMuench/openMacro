@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { nextActions } from './nextActions'
+import { actionKey, dismissActions, nextActions, visibleActions, type NextAction } from './nextActions'
 import type { UsualMeal } from './suggestions'
 
 const day = (date: string, patch = {}) => ({ ...emptyDay(date), ...patch })
@@ -38,5 +38,22 @@ describe('last weigh-in', () => {
     }
     expect(lastWeighIn(days, '2026-11-06', 14)).toEqual({ date: '2026-11-04', kg: 86 }) // the day itself does not count
     expect(lastWeighIn(days, '2026-11-06', 1)).toBeNull()
+  })
+})
+
+describe('dismissing up-next lines', () => {
+  const weigh: NextAction = { kind: 'weigh', last: null }
+  const checkin: NextAction = { kind: 'checkin', daysLeft: 2, logged: 5 }
+  it('hides single lines for today only', () => {
+    const d = dismissActions(undefined, '2026-11-10', [actionKey(weigh)])
+    expect(visibleActions([weigh, checkin], d, '2026-11-10')).toEqual([checkin])
+    expect(visibleActions([weigh, checkin], d, '2026-11-11')).toEqual([weigh, checkin])
+  })
+  it('"all done" hides everything; a new day starts empty', () => {
+    let d = dismissActions(undefined, '2026-11-10', ['weigh'])
+    d = dismissActions(d, '2026-11-10', [actionKey(weigh), actionKey(checkin)])
+    expect(d.keys).toEqual(['weigh', 'checkin'])
+    expect(visibleActions([weigh, checkin], d, '2026-11-10')).toEqual([])
+    expect(dismissActions(d, '2026-11-11', ['checkin']).keys).toEqual(['checkin'])
   })
 })

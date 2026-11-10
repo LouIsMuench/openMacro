@@ -8,9 +8,10 @@ import { fmtE, parseNum } from '../lib/format'
 import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBackup } from '../store/autoBackup'
 import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
-import { isNative, shareFile } from '../platform'
+import { isNative, NATIVE_BACKUP_DIR } from '../platform'
+import { listLocalBackups, readLocalBackup, saveFileLocally } from '../platform/localFiles'
 import { todayISO } from '../lib/dates'
-import { exportBackupFile } from '../store/backup'
+import { exportBackupFile, saveBackupLocally } from '../store/backup'
 import { remindersOf, setReminders } from '../store/reminders'
 import { SUGGESTED_TIMES, type ReminderSettings } from '../lib/reminders'
 import {
@@ -545,6 +546,49 @@ export function ReminderSettingsPage() {
   )
 }
 
+/** Android app: backups in Documents/openMacro (saved by hand or automatically), newest first — tap to restore. */
+function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onError(msg: string): void }) {
+  const lastBackupAt = useStore((s) => s.settings.lastBackupAt)
+  const [files, setFiles] = useState<{ name: string; mtime: number }[]>([])
+  const [all, setAll] = useState(false)
+  useEffect(() => {
+    // Re-read after a new backup was saved.
+    void lastBackupAt
+    void listLocalBackups().then(setFiles)
+  }, [lastBackupAt])
+  if (!files.length) return null
+  const shown = all ? files : files.slice(0, 3)
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+      <p className="mb-2 text-xs text-muted">{t('On this device (Documents/{dir})', { dir: NATIVE_BACKUP_DIR })}</p>
+      <ul className="divide-y divide-line">
+        {shown.map((f) => (
+          <li key={f.name}>
+            <button
+              className="flex w-full items-center justify-between gap-2 py-2 text-left"
+              onClick={async () => {
+                try {
+                  onPick(JSON.parse(await readLocalBackup(f.name)))
+                } catch (err) {
+                  onError(err instanceof Error ? err.message : String(err))
+                }
+              }}
+            >
+              <span className="min-w-0 truncate">{f.name}</span>
+              <span className="shrink-0 text-xs text-accent">{t('Restore')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {files.length > 3 && (
+        <button className="mt-1 text-xs text-muted" onClick={() => setAll((a) => !a)}>
+          {all ? t('Show fewer') : t('Show all ({n})', { n: files.length })}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function Backup() {
   const lastBackupAt = useStore((s) => s.settings.lastBackupAt)
   const [pending, setPending] = useState<unknown>(null)
@@ -562,12 +606,15 @@ export function Backup() {
   return (
     <>
       <Section title={t('JSON Backup')} subtitle={t('Full backup of all data. Sync URL and token are not exported.')}>
+        <button className="btn btn-primary mb-2 w-full" onClick={() => void saveBackupLocally()}>
+          {t('Save on this device')}
+        </button>
         <div className="grid grid-cols-2 gap-2">
           <button className="btn" onClick={() => void exportBackupFile()}>
-            {t('Export')}
+            {t('Share…')}
           </button>
           <label className="btn cursor-pointer">
-            {t('Restore')}
+            {t('Restore from file')}
             <input
               type="file"
               accept="application/json,.json"
@@ -586,6 +633,13 @@ export function Backup() {
             />
           </label>
         </div>
+        <LocalBackupList
+          onPick={(data) => {
+            setPending(data)
+            setError(null)
+          }}
+          onError={setError}
+        />
         <AutoBackupSettings />
         <p className="mt-2 text-xs text-muted">
           {lastBackupAt
@@ -861,8 +915,8 @@ function CsvExportSection() {
   const foodLogs = useStore((s) => s.foodLogs)
   const { showToast } = useUI.getState()
   const save = async (name: string, contents: string) => {
-    const r = await shareFile(name, contents, 'text/csv')
-    if (r !== 'cancelled') showToast(t('{name} exported', { name }))
+    const where = await saveFileLocally(name, contents, 'text/csv')
+    if (where != null) showToast(t('Saved: {path}', { path: where }))
   }
   return (
     <Section title={t('CSV export')} subtitle={t('For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.')}>

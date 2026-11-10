@@ -1,5 +1,6 @@
 import { locale, t, tn } from '../../i18n'
 import { useEffect, useState } from 'react'
+import { useBackLayer } from '../useBackLayer'
 import { addUserPortion, correctNutrition, removeUserPortion, resetNutrition, scaledYield, scaleIngredients } from '../../lib/foodEdits'
 import { kcalFromMacros } from '../../lib/foodLog'
 import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, roundE } from '../../lib/format'
@@ -255,6 +256,7 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
     ...steps.map((s, k) => ({ title: t('Step {n} of {total}', { n: k + 1, total: steps.length }), body: [s] })),
   ]
   const [i, setI] = useState(0)
+  useBackLayer(true, onClose)
   useEffect(() => {
     let lock: WakeLockSentinel | null = null
     let alive = true

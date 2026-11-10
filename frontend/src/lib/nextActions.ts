@@ -52,3 +52,24 @@ export function nextActions({
   }
   return out.slice(0, 3)
 }
+
+/** Identity of an "Up next" line for hiding it: one per kind, the usual meal per hour. */
+export const actionKey = (a: NextAction) => (a.kind === 'meal' ? `meal:${a.meal.hour}` : a.kind)
+
+/** Lines the user ticked off / swiped away today (resets with the next day). */
+export interface DismissedActions {
+  date: ISODate
+  keys: string[]
+}
+
+/** Actions without the ones dismissed today. */
+export function visibleActions(actions: NextAction[], dismissed: DismissedActions | undefined, today: ISODate): NextAction[] {
+  const keys = dismissed?.date === today ? dismissed.keys : []
+  return actions.filter((a) => !keys.includes(actionKey(a)))
+}
+
+/** Adds keys to today's dismissed set (yesterday's are dropped). */
+export function dismissActions(dismissed: DismissedActions | undefined, today: ISODate, keys: string[]): DismissedActions {
+  const prev = dismissed?.date === today ? dismissed.keys : []
+  return { date: today, keys: [...new Set([...prev, ...keys])] }
+}

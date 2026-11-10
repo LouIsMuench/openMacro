@@ -5,6 +5,11 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Android back button: no longer closes the app unexpectedly. Closing several layers at once (e.g. the drawer with a food page open) used to swallow the next back press; quick close-then-open no longer desyncs the history. Back on Dashboard, Strategy or More returns to the Food Log first; local overlays (numpad, nutrient history, prepare mode, expanded plate) close before what is below them.
+- In-app numpad for amounts (food page, plate, saved meals, Quick Add, recipes) instead of the system keyboard on touch devices: shows the field, value, unit and the result of × / ÷; the first digit replaces the value. More → Number entry switches back to the system keyboard.
+- "Up next": tick off single lines (× or swipe) or the whole block ("All done") for today, with Undo.
+- Backup: "Save on this device" (app: Documents/openMacro; browser: direct download) next to "Share…"; the app lists the backups in that folder to restore with one tap. CSV exports are saved locally too.
+
 - Workouts from Health Connect: trainings (e.g. from openGym, which writes them there) arrive automatically, one summary per day; More → Health Connect offers the permission to existing connections.
 - Several weigh-ins a day with their time (smart scale, Health Connect, openGym): all are kept, the day value is the first of the day, the average or the last (More → Health Connect); a weight you type always counts.
 - Sync: deleted entries, foods and meals carry a deletion mark, so they no longer come back when a device syncs for the first time. App-only features load only in the app (smaller web start bundle).

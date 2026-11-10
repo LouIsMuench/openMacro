@@ -89,6 +89,8 @@ export interface UIState {
   clipboard: Clipboard | null
   /** Timeline multi-select: selected entry ids, `null` = not selecting (a back-button layer). */
   selection: string[] | null
+  /** Component-local overlays (numpad, local sheets) — each a back-button layer, topmost last. */
+  overlays: string[]
   /** Hour whose menu sheet (`sheet: 'hour'`) is open. */
   sheetHour: number | null
   toast: { id: number; text: string; action?: ToastAction } | null
@@ -140,6 +142,7 @@ export const useUI = create<UIState>()((set) => ({
   plate: [],
   clipboard: null,
   selection: null,
+  overlays: [],
   sheetHour: null,
   toast: null,
   sync: { state: 'local' },
