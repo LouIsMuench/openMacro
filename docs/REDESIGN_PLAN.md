@@ -618,18 +618,18 @@ Docker-Volumes umbenannt, GitHub-Pages-Variable `DEPLOY_PAGES` bewusst gesetzt o
 
 ## 8. Abschluss-Checkliste vor der Veröffentlichung
 
-- [ ] Alle Tasks T01–T23 `fertig`, „Offene Fragen" leer oder vom Projektinhaber entschieden
-- [ ] `npm run check`, `npm run build`, `npm run size` grün; Playwright komplett grün im Container
-- [ ] Prüfmuster aus 6.1 liefert im zu veröffentlichenden Stand keinen Treffer (dieser Plan ist dort gelöscht)
-- [ ] Keine Hex-Farben in `frontend/src/**/*.tsx`; Kontrasttest grün
-- [ ] Wochenansicht: kein Raster, kein Karussell, keine Seitenpunkte; alle Zustände aus 4.6 geprüft
-- [ ] Vier Themes durchgesehen (dark, light, navy, sand); Sand-Neutralfarben und `#4a6b82` unverändert
-- [ ] Screenreader-Durchgang Übersicht + Tagebuch (TalkBack oder NVDA)
+- [ ] Alle Tasks T01–T23 `fertig`, „Offene Fragen" leer oder vom Projektinhaber entschieden — *Tasks fertig; offen beim Projektinhaber: F2 (T20, Hinweis ohne Namen), F3 (Lizenz/openGym)*
+- [x] `npm run check`, `npm run build`, `npm run size` grün; Playwright komplett grün im Container (45/45)
+- [x] Prüfmuster aus 6.1 liefert im zu veröffentlichenden Stand keinen Treffer (dieser Plan ist dort gelöscht) — *auch keine Treffer mehr in Binärdateien*
+- [x] Keine Hex-Farben in `frontend/src/**/*.tsx`; Kontrasttest grün
+- [ ] Wochenansicht: kein Raster, kein Karussell, keine Seitenpunkte; alle Zustände aus 4.6 geprüft — *kein Raster/Karussell/Punkte ✓; gesehen: heute, gewählt, Vergangenheit, Zukunft, über Ziel, Vorwoche. Nicht sichtbar geprüft: „keine Ziele", „ganze Woche ohne Daten"*
+- [ ] Vier Themes durchgesehen (dark, light, navy, sand); Sand-Neutralfarben und `#4a6b82` unverändert — *Sand-Werte ✓ (Test + Diff); dark/light per Screenshot, navy/sand nur per Kontrasttest – Durchsicht am Gerät steht aus*
+- [ ] Screenreader-Durchgang Übersicht + Tagebuch (TalkBack oder NVDA) — *nur axe-Tests; echter Durchgang steht aus*
 - [ ] Projektinhaber hat die neue UI Seite für Seite neben die Original-App gelegt und sieht keine Verwechslungsgefahr
-- [ ] Altes Backup (Schema 3) lässt sich wiederherstellen; Sync zwischen zwei Geräten mit neuer Version funktioniert
-- [ ] `LICENSE` vorhanden (Entscheidung 6.4), `NOTICE.md` vollständig, `SKILL.md` entfernt
-- [ ] Keine privaten Daten: `data/`, `data_raw/`, `frontend/public/local_seed.json`, `dist-android/`, `*.jks` nicht im Stand
-- [ ] Keine absoluten lokalen Pfade, keine alten Container-/Volume-Namen
+- [ ] Altes Backup (Schema 3) lässt sich wiederherstellen; Sync zwischen zwei Geräten mit neuer Version funktioniert — *Schema 3 ✓ (Test `migrations.test.ts`); Sync zwischen zwei Geräten nicht geprüft*
+- [ ] `LICENSE` vorhanden (Entscheidung 6.4), `NOTICE.md` vollständig, `SKILL.md` entfernt — *NOTICE ✓, SKILL.md entfernt ✓, LICENSE fehlt (F3)*
+- [x] Keine privaten Daten: `data/`, `data_raw/`, `frontend/public/local_seed.json`, `dist-android/`, `*.jks` nicht im Stand
+- [ ] Keine absoluten lokalen Pfade, keine alten Container-/Volume-Namen — *in den Dateien ✓; lokal heißen Ordner, Compose-Projekt und Volume noch `TrackerApp20…` (Skripte nehmen sie per `OPENMACRO_CONTAINER` / `OPENMACRO_NODE_MODULES_VOLUME`)*
 - [ ] Namensrecherche „openMacro" (Marken, App-Stores, GitHub) durch den Projektinhaber
 - [ ] Veröffentlichungsweg nach Abschnitt 7 gewählt; altes Repo bleibt privat
 
@@ -661,7 +661,7 @@ Docker-Volumes umbenannt, GitHub-Pages-Variable `DEPLOY_PAGES` bewusst gesetzt o
 | T20 Dokumentation | fertig | `T20:` (git log) | README, claude.md (inkl. Abschnitt 4 an die neue UI angepasst), Planung.md, CHANGELOG.md neutral; Docker-Befehle mit `openmacro_frontend_node_modules` und `$PWD`. `privacypolicy.html` enthielt keine Bezüge. `SKILL.md` gelöscht, `NOTICE.md` neu. Hinweis im README ohne Namensnennung (F2/T20 bleibt beim Projektinhaber). |
 | T21 Icon, Splash, Widget | fertig | `T21:` (git log) | `icon.svg` und Widget-Farben neu; `pwa-assets-generator` und `make-app-icons.mjs` gelaufen. `make-app-icons.mjs` scheiterte am Leerzeichen im Projektpfad (`%20` in der URL) → `fileURLToPath`. `@capacitor/assets` ist nicht installiert (nicht nachinstalliert): stattdessen neues Skript `scripts/make-android-res.mjs`, das jede vorhandene Launcher-/Splash-PNG unter `android/app/src/main/res` in ihrer bisherigen Größe aus `assets/` neu zeichnet (nur `sharp`). |
 | T22 Tests, Screenshots | fertig | `T22:` (git log) | Vier Referenzbilder im Container `playwright:v1.64.1-noble` neu erzeugt (`node_modules` über das vorhandene Docker-Volume, damit die Windows-Installation unberührt bleibt). `npm run size` schlug zuerst fehl (Startbundle 162,8 kB > 160 kB durch Wochenliste/Diagramme) → Übersicht (`Dashboard`) wird wie `More` verzögert geladen und im Leerlauf vorgeladen (die App startet im Tagebuch): 154,0 kB. Danach im Container: Build, `npm run size` und alle 45 Playwright-Tests grün. Zusätzlich neuer Smoke-Test für „Up next“ antippen und Eingabe nach Nährwert. |
-| T23 Schlussprüfung | offen | | |
+| T23 Schlussprüfung | fertig | `T23:` (git log) | Checkliste Abschnitt 8 bearbeitet; was nur der Projektinhaber erledigen kann (Lizenz, Namensrecherche, Vergleich am Gerät, Screenreader, Sync, Veröffentlichungsweg) ist dort vermerkt. |
 
 Status-Werte: `offen`, `in Arbeit`, `fertig`, `blockiert`.
 
