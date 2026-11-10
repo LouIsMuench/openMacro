@@ -147,11 +147,7 @@ export function GoalSheet() {
         )}
         <div className="grid grid-cols-3 gap-2">
           {(Object.keys(GOALS) as GoalType[]).map((g) => (
-            <button
-              key={g}
-              onClick={() => pickType(g)}
-              className={`rounded-card py-3 text-body font-medium ${type === g ? 'bg-text text-bg' : 'bg-surface-2'}`}
-            >
+            <button key={g} onClick={() => pickType(g)} className={`rounded-card py-3 text-body font-medium ${type === g ? 'chip-selected' : 'bg-surface-2'}`}>
               {t(TYPE_LABEL[g])}
             </button>
           ))}

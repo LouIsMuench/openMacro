@@ -117,7 +117,7 @@ function WeekDistribution() {
             aria-pressed={high.has(i)}
             aria-label={formatDate(`2026-11-0${2 + i}`, 'dayName')}
             onClick={() => set(high.has(i) ? [...high].filter((x) => x !== i) : [...high, i], extra)}
-            className={`rounded-control py-2 text-sm font-medium ${high.has(i) ? 'bg-text text-bg' : 'bg-surface-2'}`}
+            className={`rounded-control py-2 text-sm font-medium ${high.has(i) ? 'chip-selected' : 'bg-surface-2'}`}
           >
             {d}
           </button>

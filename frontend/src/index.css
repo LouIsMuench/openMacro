@@ -378,6 +378,21 @@
   }
 }
 
+/*
+ * A chosen option among several (goal type, weekdays …): highlight fill with on-accent text. In navy white on the
+ * vibrant rust stays under 4.5 : 1, so there the chosen option is a raised surface with a highlight outline.
+ */
+@utility chip-selected {
+  background: var(--color-highlight);
+  color: var(--color-on-accent);
+  :root[data-theme="navy"] & {
+    background: var(--color-surface-3);
+    color: var(--color-text);
+    outline: 2px solid var(--color-highlight);
+    outline-offset: -2px;
+  }
+}
+
 @utility btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);

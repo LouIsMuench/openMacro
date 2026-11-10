@@ -13,46 +13,34 @@ import { distributeWeekly, highDayOffsets, UNIFORM } from '../lib/program'
 import { pct, ProgramBars, TYPE_LABEL } from './strategy/shared'
 
 const GOAL_LABEL: Record<GoalType, TKey> = { cut: 'Weight Loss Goal', maintain: 'Maintenance Goal', bulk: 'Weight Gain Goal' }
-function CheckInRing({ daysLeft }: { daysLeft: number }) {
-  const r = 92,
-    c = 2 * Math.PI * r
-  const frac = (7 - daysLeft) / 7
+/**
+ * Countdown to the next check-in as a strip of seven segments: the days since the last check-in are filled, the rest
+ * are empty. When it is due, a button starts the check-in.
+ */
+function CheckInStrip({ daysLeft, onCheckIn }: { daysLeft: number; onCheckIn(): void }) {
+  const passed = Math.min(7, Math.max(0, 7 - daysLeft))
   return (
-    <div className="relative mx-auto h-[220px] w-[220px]">
-      <svg width="220" height="220" viewBox="0 0 220 220" className="-rotate-90">
-        <circle cx="110" cy="110" r={r} fill="none" stroke="var(--color-surface-3)" strokeWidth="8" />
-        <circle
-          cx="110"
-          cy="110"
-          r={r}
-          fill="none"
-          stroke="var(--color-carbs)"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeDasharray={`${c * Math.max(0.02, frac)} ${c}`}
-        />
-        <circle cx="110" cy="110" r={r - 14} fill="none" stroke="var(--color-text)" strokeWidth="5" />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        {daysLeft > 0 ? (
-          <>
-            <div className="text-[34px] font-[650] leading-none">{tn(daysLeft, '{n} DAY', '{n} DAYS')}</div>
-            <div className="mt-1 text-sm">{t('until check-in')}</div>
-          </>
-        ) : (
-          <>
-            <div className="text-title font-[650] leading-none">{t('Check-in')}</div>
-            <div className="mt-1 text-sm">{t('is due')}</div>
-          </>
+    <section className="rounded-card bg-surface p-4">
+      <div className="flex gap-1" aria-hidden>
+        {Array.from({ length: 7 }, (_, i) => (
+          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < passed ? 'bg-highlight' : 'bg-track'}`} />
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className="text-body font-semibold">{daysLeft > 0 ? tn(daysLeft, 'Check-in in {n} day', 'Check-in in {n} days') : t('Check-in is due')}</p>
+        {daysLeft <= 0 && (
+          <button className="btn btn-primary text-sm" onClick={onCheckIn}>
+            {t('Check in')}
+          </button>
         )}
       </div>
-    </div>
+    </section>
   )
 }
 
 function PillButton({ children, onClick }: { children: ReactNode; onClick(): void }) {
   return (
-    <button onClick={onClick} className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-3.5 py-2 text-sm active:bg-surface-3">
+    <button onClick={onClick} className="btn whitespace-nowrap text-sm">
       {children}
     </button>
   )
@@ -78,11 +66,16 @@ export function Strategy() {
     <div className="min-h-dvh pb-dock-12">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-4 pb-2 pt-4">
-          <h1 className="flex-1 text-title font-[650] tracking-tight">{t('Plan')}</h1>
+          <div className="flex-1">
+            <div className="text-micro uppercase tracking-wider text-muted">{formatDate(today, 'long')}</div>
+            <h1 className="text-title font-[650] tracking-tight">{t('Plan')}</h1>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4">
-        <CheckInRing daysLeft={daysLeft} />
+        <div className="mt-2">
+          <CheckInStrip daysLeft={daysLeft} onCheckIn={() => openSheet('checkin')} />
+        </div>
         <div className="mt-2 flex justify-center gap-6">
           <button className="flex items-center gap-1.5 text-body" onClick={() => openSheet('goal')}>
             <IconTarget width={20} height={20} className="text-carbs" />
