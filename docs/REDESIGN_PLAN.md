@@ -669,6 +669,6 @@ Status-Werte: `offen`, `in Arbeit`, `fertig`, `blockiert`.
 
 | Nr. | Task | Frage | Entscheidung |
 |---|---|---|---|
-| F1 | T01 | Sand: Der unveränderliche Blauton `#4a6b82` ist jetzt die Fett-Farbe (wie Blau in allen anderen Themes), Kalorien nutzen das Rost `#9c4424`. Soll das Blau stattdessen bei den Kalorien bleiben? | offen (Projektinhaber) |
+| F1 | T01 | Sand: Der unveränderliche Blauton `#4a6b82` ist jetzt die Fett-Farbe (wie Blau in allen anderen Themes), Kalorien nutzen das Rost `#9c4424`. Soll das Blau stattdessen bei den Kalorien bleiben? | **entschieden:** Blau = Fett, wie in Tabelle 3.1 |
 | F2 | T20 | Der Hinweis im README nennt die Original-App nicht beim Namen. Ein namentlicher Hinweis wäre eindeutiger, widerspricht aber „kein Vorkommen in den Dateien". | offen (Projektinhaber) |
 | F3 | 6.4 | Lizenzwahl; wurde Code aus openGym (AGPL) übernommen? | offen (Projektinhaber) |
