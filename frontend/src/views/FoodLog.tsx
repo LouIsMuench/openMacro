@@ -152,7 +152,10 @@ export function FoodLog() {
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto max-w-xl">
           <div className="flex items-center gap-2 px-4 pb-2 pt-4">
-            <h1 className="flex-1 text-title font-[650] tracking-tight">{title}</h1>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-micro uppercase tracking-wider text-muted">{formatDate(date, 'long')}</div>
+              <h1 className="truncate text-title font-[650] tracking-tight">{title}</h1>
+            </div>
             {/* The hidden date input sits next to the button (not inside it: no nested controls). */}
             <span className="relative">
               <button
@@ -173,7 +176,7 @@ export function FoodLog() {
               />
             </span>
             <button
-              className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-text text-bg' : 'bg-surface-2'}`}
+              className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-surface-3 outline-2 outline-highlight' : 'bg-surface-2'}`}
               aria-label={mode === 'eaten' ? t('Show remaining') : t('Show eaten')}
               onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}
             >

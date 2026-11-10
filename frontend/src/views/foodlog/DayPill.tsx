@@ -2,7 +2,10 @@ import { formatDate, isoToLocalDate } from '../../lib/format'
 import type { ISODate } from '../../lib/types'
 import { t } from '../../i18n'
 
-/** Pill outline that fills clockwise with the day's calorie progress (neutral colour, also when over). */
+/**
+ * One day in the week strip: weekday, the day number in a circle (outlined when selected) and a short stroke that
+ * fills with the day's calorie progress (same colour when over).
+ */
 export function DayPill({
   date,
   selected,
@@ -18,42 +21,18 @@ export function DayPill({
 }) {
   const d = isoToLocalDate(date)
   return (
-    <button
-      onClick={onClick}
-      className="relative flex h-[66px] w-[42px] shrink-0 flex-col items-center justify-center"
-      aria-pressed={selected}
-      data-date={date}
-    >
-      <svg className="absolute inset-0" width="42" height="66" viewBox="0 0 42 66" aria-hidden>
-        <rect
-          x="2"
-          y="2"
-          width="38"
-          height="62"
-          rx="19"
-          fill={selected ? 'var(--color-surface-3)' : 'none'}
-          stroke="var(--color-surface-3)"
-          strokeWidth="2.5"
-        />
-        {fraction > 0 && (
-          <rect
-            x="2"
-            y="2"
-            width="38"
-            height="62"
-            rx="19"
-            fill="none"
-            stroke="var(--color-kcal)"
-            strokeWidth="2.5"
-            pathLength={100}
-            strokeDasharray={`${Math.min(1, fraction) * 100} 100`}
-            strokeLinecap="round"
-          />
-        )}
-      </svg>
-      <span className="relative text-lg font-semibold leading-none">{d.getDate()}</span>
-      <span className="relative mt-1 text-micro text-muted">{formatDate(date, 'dayName').slice(0, 2)}</span>
-      {isToday && <span className="relative mt-0.5 h-1 w-1 rounded-full bg-text" />}
+    <button onClick={onClick} className="pressable flex w-11 shrink-0 flex-col items-center gap-1 py-1" aria-pressed={selected} data-date={date}>
+      <span className={`text-micro ${isToday ? 'font-semibold text-highlight' : 'text-muted'}`} aria-hidden>
+        {formatDate(date, 'dayName').slice(0, 2)}
+      </span>
+      <span
+        className={`grid h-9 w-9 place-items-center rounded-full text-body font-semibold tabular-nums ${selected ? 'bg-surface-3 outline-2 outline-highlight' : ''}`}
+      >
+        {d.getDate()}
+      </span>
+      <span className="h-[3px] w-6 overflow-hidden rounded-full bg-track" aria-hidden>
+        <span className="block h-full w-full origin-left rounded-full bg-kcal" style={{ transform: `scaleX(${Math.min(1, Math.max(0, fraction))})` }} />
+      </span>
       {/* Full date for screen readers; the visible day number stays part of the name. */}
       <span className="sr-only">
         {formatDate(date, 'weekdayYear')}
