@@ -29,9 +29,9 @@ export function Legend({ items }: { items: [ReactNode, string][] }) {
     </div>
   )
 }
-export const swatch = (color: string, opacity = 1) => <span className="h-3 w-3 rounded-sm" style={{ background: color, opacity }} />
+export const swatch = (color: string, opacity = 1) => <span className="h-2.5 w-2.5 rounded-full" style={{ background: color, opacity }} aria-hidden />
 export const SourceBadge = ({ health }: { health: boolean }) => (
-  <span className={`rounded-md px-1.5 py-0.5 text-micro font-semibold ${health ? 'bg-kcal/20 text-kcal' : 'bg-surface-2 text-muted'}`}>
+  <span className={`rounded-control px-1.5 py-0.5 text-micro font-semibold ${health ? 'bg-kcal/20 text-kcal' : 'bg-surface-2 text-muted'}`}>
     {health ? t('Health Connect') : t('Manual / import')}
   </span>
 )

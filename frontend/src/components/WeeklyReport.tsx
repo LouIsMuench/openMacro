@@ -51,7 +51,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
         {stats.map(([label, value, sub]) => (
           <div key={label}>
             <dt className="text-xs text-muted">{label}</dt>
-            <dd className="text-[17px] font-semibold">{value}</dd>
+            <dd className="text-lg font-semibold">{value}</dd>
             {sub && <dd className="text-micro text-muted">{sub}</dd>}
           </div>
         ))}

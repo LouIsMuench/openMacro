@@ -81,7 +81,7 @@ export function ScaleDetail() {
           render={(d) => (
             <div key={d.date} className="flex items-center gap-3 px-4 py-3">
               <div className="flex-1">
-                <div className="text-[16px] font-medium tabular-nums">
+                <div className="text-base font-medium tabular-nums">
                   {fmtW(d.scaleWeight)} {wu()}
                   {d.fatPercent != null && <span className="ml-2 text-muted">{fmt1(d.fatPercent)} %</span>}
                 </div>

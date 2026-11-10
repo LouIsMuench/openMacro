@@ -112,7 +112,7 @@ export function BodyPage() {
         {[...rows].reverse().map((r) => (
           <button key={r.date} onClick={() => set({ editWeighIn: r.date })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
             <div className="min-w-0 flex-1">
-              <div className="text-[16px] font-medium tabular-nums">
+              <div className="text-base font-medium tabular-nums">
                 {kg1(r.pct)} %
                 {r.weight != null ? (
                   <span className="text-sm font-normal text-muted">

@@ -48,19 +48,19 @@ export function GoalDetail() {
       {!goal || goal.goalWeight == null ? (
         <div className="mx-4 rounded-card bg-surface p-4 text-body">
           <p className="mb-3">{t('Set a goal weight to see your progress week by week.')}</p>
-          <button className="btn btn-primary w-full !rounded-full" onClick={() => useUI.getState().openSheet('goal')}>
+          <button className="btn btn-primary w-full" onClick={() => useUI.getState().openSheet('goal')}>
             {t('Set goal weight')}
           </button>
         </div>
       ) : (
         <>
           <div className="px-5 pb-2">
-            <div className="text-body text-muted">{t('Distance')}</div>
-            <div className="text-[34px] font-semibold leading-tight tabular-nums" data-testid="goal-distance">
+            <div className="text-label text-muted">{t('Distance')}</div>
+            <div className="mt-0.5 text-display font-bold tabular-nums" data-testid="goal-distance">
               {wf ? fmt1(wf.current) : '–'}
-              <span className="ml-1 text-base font-normal">{wu()}</span>
+              <span className="ml-1 text-body font-normal text-muted">{wu()}</span>
             </div>
-            <div className="text-body text-muted">
+            <div className="mt-1.5 text-label text-muted">
               {formatDate(goal.start, 'medium')} – {t('Today')}
             </div>
           </div>
@@ -72,7 +72,7 @@ export function GoalDetail() {
           <Legend
             items={[
               [swatch(color), t('Away')],
-              [swatch(`color-mix(in srgb, ${color} 45%, #000)`), t('Towards')],
+              [swatch(`color-mix(in srgb, ${color} 45%, var(--color-bg))`), t('Towards')],
             ]}
           />
           <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>

@@ -46,17 +46,17 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
     <Screen title={t(h.title)}>
       <div className="grid grid-cols-2 px-5 pb-3">
         <div>
-          <div className="text-body text-muted">{t('Today')}</div>
-          <div className="text-[34px] font-semibold leading-tight tabular-nums">
+          <div className="text-label text-muted">{t('Today')}</div>
+          <div className="mt-0.5 text-display font-bold tabular-nums">
             {todayValue}
-            <span className="ml-1 text-base font-normal">{kind === 'weighins' ? wu() : eu()}</span>
+            <span className="ml-1 text-body font-normal text-muted">{kind === 'weighins' ? wu() : eu()}</span>
           </div>
         </div>
         <div>
-          <div className="text-body text-muted">{t('Streak')}</div>
-          <div className="text-[34px] font-semibold leading-tight tabular-nums" data-testid="habit-streak">
+          <div className="text-label text-muted">{t('Streak')}</div>
+          <div className="mt-0.5 text-display font-bold tabular-nums" data-testid="habit-streak">
             {currentStreak(tracked, today)}
-            <span className="ml-1 text-base font-normal">{t('days')}</span>
+            <span className="ml-1 text-body font-normal text-muted">{t('days')}</span>
           </div>
         </div>
       </div>
@@ -130,8 +130,8 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
                     {col.map((d, k) => (
                       <span
                         key={k}
-                        className="aspect-square w-full rounded-[1px]"
-                        style={{ background: d == null ? 'transparent' : tracked(d) ? h.color : 'var(--color-surface-3)' }}
+                        className="aspect-square w-full rounded-full"
+                        style={{ background: d == null ? 'transparent' : tracked(d) ? h.color : 'var(--color-track)' }}
                       />
                     ))}
                   </div>

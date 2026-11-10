@@ -53,10 +53,10 @@ export function MacrosDetail() {
         <div className="grid grid-cols-[1fr_1fr_1fr_auto] items-start">
           {(['protein', 'fat', 'carbs'] as const).map((k) => (
             <div key={k}>
-              <div className="text-body text-muted">{t(MACROS[k].label)}</div>
-              <div className="text-[30px] font-semibold leading-tight tabular-nums">
+              <div className="text-label text-muted">{t(MACROS[k].label)}</div>
+              <div className="mt-0.5 text-title font-bold tabular-nums">
                 {grams(k, hover ?? undefined)}
-                <span className="ml-1 text-base font-normal">g</span>
+                <span className="ml-1 text-body font-normal text-muted">g</span>
               </div>
             </div>
           ))}

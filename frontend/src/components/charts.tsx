@@ -144,7 +144,7 @@ export function MiniBars({
 export interface DetailLine {
   values: (number | null)[]
   color: string
-  /** Per-point marker. Only 'square' / 'hollow' ("holding") are drawn, as an open ring; the line itself has no dots. */
+  /** Per-point marker. Only 'square' ("holding") is drawn, as an open ring; the line itself has no dots. */
   marker?: (i: number) => 'circle' | 'square' | 'hollow' | null
   width?: number
 }
@@ -231,7 +231,7 @@ export function DetailChart({
   const marker = (line: DetailLine, i: number, key: string) => {
     const v = line.values[i]
     const kind = v == null ? null : line.marker?.(i)
-    if (v == null || (kind !== 'square' && kind !== 'hollow')) return null
+    if (v == null || kind !== 'square') return null
     return <circle key={key} cx={x(i)} cy={y(v)} r={3} fill="var(--color-surface)" stroke={line.color} strokeWidth={1.5} />
   }
   const mainPath = linePath(main.values, x, y)

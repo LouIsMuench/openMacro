@@ -40,7 +40,7 @@ export function StepsDetail() {
           render={(d) => (
             <div key={d.date} className="flex items-center justify-between px-4 py-3">
               <div>
-                <div className="text-[16px] font-medium tabular-nums">
+                <div className="text-base font-medium tabular-nums">
                   {fmt0(d.steps)} {t('steps')}
                 </div>
                 <div className="text-sm text-muted">{formatDate(d.date, 'weekday')}</div>

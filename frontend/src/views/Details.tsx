@@ -2,6 +2,7 @@ import { locale, t, type TKey } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import { DetailChart, Sparkline } from '../components/charts'
 import { MonthList } from '../components/MonthList'
+import { Segmented } from '../components/Segmented'
 import { IconArrowDown, IconArrowRight, IconArrowUp, IconAxis, IconBack, IconBurger, IconChevron, IconScale } from '../components/icons'
 import { aggregateAny, aggregateMean, bucketDates, interpolateGaps, RANGES, rangeStart, type Buckets, type Granularity, type RangeKey } from '../lib/analytics'
 import { DEFAULT_EXPENDITURE_PARAMS } from '../lib/expenditure'
@@ -21,7 +22,7 @@ export function Screen({ title, children, action }: { title: string; children: R
           <button className="rounded-full p-2" onClick={closeDetail} aria-label={t('Back')}>
             <IconBack width={26} height={26} />
           </button>
-          <h1 className={`flex-1 text-center text-xl font-semibold ${action ? '' : 'pr-10'}`}>{title}</h1>
+          <h1 className="min-w-0 flex-1 truncate pl-1 text-section font-semibold">{title}</h1>
           {action}
         </div>
       </header>
@@ -46,25 +47,24 @@ export function Header({
   right?: ReactNode
 }) {
   return (
-    <div className="px-5 pb-2">
-      <div className="grid grid-cols-[1fr_1fr_auto] items-start">
-        <div>
-          <div className="text-body text-muted">{label[0]}</div>
-          <div className="text-[34px] font-semibold leading-tight tabular-nums">
-            {value}
-            <span className="ml-1 text-base font-normal">{unit}</span>
-          </div>
+    <div className="flex items-start justify-between gap-3 px-5 pb-2">
+      <div className="min-w-0">
+        <div className="text-label text-muted">{label[0]}</div>
+        <div className="mt-0.5 text-display font-bold tabular-nums">
+          {value}
+          <span className="ml-1 text-body font-normal text-muted">{unit}</span>
         </div>
-        <div>
-          <div className="text-body text-muted">{label[1]}</div>
-          <div className="text-[34px] font-semibold leading-tight tabular-nums">
+        {/* The second figure (difference or status) and the period on one line. */}
+        <div className="mt-1.5 text-label text-muted tabular-nums">
+          {label[1]}{' '}
+          <span className="font-semibold text-text">
             {diff}
-            {diff && <span className="ml-1 text-base font-normal">{unit}</span>}
-          </div>
+            {diff && diff !== '–' && unit ? ` ${unit}` : ''}
+          </span>
+          {sub && ` · ${sub}`}
         </div>
-        {right}
       </div>
-      <div className="mt-1 text-body text-muted">{sub}</div>
+      {right}
     </div>
   )
 }
@@ -79,20 +79,8 @@ const GRANULARITY: { key: Granularity; short: string; label: TKey }[] = [
 export function ChartControls({ c }: { c: ReturnType<typeof useChartControls> }) {
   return (
     <div className="mx-4 mt-3 flex gap-2">
-      <div className="segmented flex flex-1 rounded-full bg-surface-2 p-1" role="radiogroup" aria-label={t('Range')}>
-        {RANGES.map((r) => (
-          <button
-            key={r.key}
-            role="radio"
-            aria-checked={c.range === r.key}
-            onClick={() => c.setRange(r.key)}
-            className={`flex-1 rounded-full py-2 text-body font-medium ${c.range === r.key ? 'bg-text text-bg' : 'text-text'}`}
-          >
-            {r.key}
-          </button>
-        ))}
-      </div>
-      <label className="relative flex items-center gap-1 rounded-full bg-surface-2 px-4 text-body font-medium">
+      <Segmented label={t('Range')} stretch className="flex-1" value={c.range} onChange={c.setRange} options={RANGES.map((r) => [r.key, r.key] as const)} />
+      <label className="relative flex items-center gap-1 rounded-control bg-surface-2 px-4 text-body font-medium">
         {GRANULARITY.find((g) => g.key === c.granularity)!.short}
         <IconChevron width={14} height={14} className="rotate-90" />
         <select
@@ -118,7 +106,7 @@ export function AxisButton({ c }: { c: ReturnType<typeof useChartControls> }) {
       onClick={() => c.setAxis(c.axis === 'fit' ? 'expanded' : 'fit')}
       aria-pressed={c.axis === 'expanded'}
       aria-label={c.axis === 'fit' ? t('Expand axis') : t('Fit axis')}
-      className={`mt-2 grid h-12 w-12 place-items-center rounded-full ${c.axis === 'expanded' ? 'bg-text text-bg' : 'bg-surface-2'}`}
+      className={`mt-2 grid h-12 w-12 place-items-center rounded-full ${c.axis === 'expanded' ? 'chip-selected' : 'bg-surface-2'}`}
     >
       <IconAxis />
     </button>
@@ -145,7 +133,7 @@ function Direction({ v, threshold, color }: { v: number | null; threshold: numbe
   if (v == null) return <span className="text-muted">–</span>
   const [Icon, text] = Math.abs(v) < threshold ? [IconArrowRight, t('No change')] : v < 0 ? [IconArrowDown, t('Decrease')] : [IconArrowUp, t('Increase')]
   return (
-    <span className="flex items-center gap-1.5 text-[14px]">
+    <span className="flex items-center gap-1.5 text-sm">
       <Icon width={16} height={16} style={{ color }} />
       {text}
     </span>
@@ -239,7 +227,7 @@ export function DailyList({ rows }: { rows: { date: ISODate; value: string; righ
       render={(r) => (
         <div key={r.date} className="flex items-center justify-between px-4 py-3">
           <div>
-            <div className="text-[16px] font-medium tabular-nums">{r.value}</div>
+            <div className="text-base font-medium tabular-nums">{r.value}</div>
             <div className="text-sm text-muted">{formatDate(r.date, 'weekday')}</div>
           </div>
           <div className="text-sm">{r.right}</div>
@@ -343,15 +331,15 @@ export function ExpenditureDetail() {
       <ChartControls c={c} />
       <div className="mx-4 mt-6 flex justify-around rounded-card bg-surface px-3 py-4 text-body">
         <span className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded-sm bg-tdee/40" />
+          <span className="h-2.5 w-2.5 rounded-full bg-tdee/40" aria-hidden />
           {t('Range of uncertainty')}
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full border-2 border-tdee" />
+          <span className="h-0.5 w-4 rounded-full bg-tdee" aria-hidden />
           {t('Expenditure')}
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 border-2 border-tdee" />
+          <span className="h-2.5 w-2.5 rounded-full border-2 border-tdee bg-surface" aria-hidden />
           {t('Holding')}
         </span>
       </div>
@@ -416,7 +404,7 @@ export function WeightDetail() {
   const b = useBuckets(dailyDates, g)
   const dates = b.dates
   const trend = aggregateMean(dailyTrend, b)
-  // Mean of the actual weigh-ins per bucket; drawn as a continuous line between them (like the reference UI).
+  // Mean of the actual weigh-ins per bucket, drawn as one continuous line between them (gaps are bridged).
   const scale = aggregateMean(
     s.grid.slice(start).map((d) => toW(d.scaleWeight)),
     b,
@@ -481,17 +469,17 @@ export function WeightDetail() {
         axis={c.axis}
         granularity={g}
         target={target}
-        secondary={{ values: scaleLine, color: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)', width: 2 }}
-        main={{ values: trend, color: 'var(--color-trend)', marker: () => 'hollow', width: 2 }}
+        secondary={{ values: scaleLine, color: 'color-mix(in srgb, var(--color-trend) 45%, var(--color-muted))', width: 2 }}
+        main={{ values: trend, color: 'var(--color-trend)' }}
       />
       <ChartControls c={c} />
       <div className="mx-4 mt-6 flex justify-around rounded-card bg-surface px-3 py-4 text-body">
         <span className="flex items-center gap-2">
-          <span className="h-0.5 w-5 rounded" style={{ background: 'color-mix(in srgb, var(--color-trend) 55%, #5a3fb0)' }} />
+          <span className="h-0.5 w-4 rounded-full" style={{ background: 'color-mix(in srgb, var(--color-trend) 45%, var(--color-muted))' }} aria-hidden />
           {t('Scale weight')}
         </span>
         <span className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full border-2 border-trend" />
+          <span className="h-0.5 w-4 rounded-full bg-trend" aria-hidden />
           {t('Trend weight')}
         </span>
       </div>
