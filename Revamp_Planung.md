@@ -1650,6 +1650,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R06 – Meldungen unten, Rückgängig für jede schreibende Aktion
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Jede Bestätigung erscheint über dem Dock und bietet „Rückgängig“.
 - Abhängig von: R05
 - Dateien: `App.tsx` (Komponente `Toast`), `index.css` (`toast-in`), `components/FoodDrawer.tsx`, `components/Sheets.tsx`, `views/strategy/CheckInSheet.tsx`, `views/strategy/GoalSheet.tsx`, `store/undo.ts`
@@ -1664,6 +1666,13 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Nach dem Eintragen steht unten über dem Dock „1 Eintrag um 11:00“ mit „Rückgängig“; ein Tap entfernt den Eintrag wieder und die Tagessumme stimmt. Nach „Änderungen übernehmen“ im Check-in stellt „Rückgängig“ die alten Ziele und das alte Check-in-Datum wieder her. Die Meldung überdeckt weder Dock noch den Kopf.
 - Tests: `e2e/smoke.spec.ts`: Fall „deleting an entry can be undone from the toast“ um „logging can be undone“ und „check-in can be undone“ erweitern.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Die beiden neuen Fälle stehen als eigene Tests neben „deleting an entry …“ („logging can be undone from the toast at the bottom“ prüft zusätzlich, dass die Meldung über dem Dock endet; „check-in can be undone from the toast“).
+  - Schnelleintrag: Schlüssel `Logged {n} {unit} at {time}` → `{n} {unit} at {time}` („{n} {unit} um {time}“), analog zu Schritt 5.
+  - „Mahlzeit eintragen“ (`logMeal`) markiert die Mahlzeit innerhalb derselben Rückgängig-Aktion als benutzt, damit „Rückgängig“ auch diese Markierung zurücknimmt.
+  - Gewicht-Sheet ohne Gewicht (nur Schritte/Körperfett) meldet weiter „Gespeichert“, ebenfalls mit „Rückgängig“.
+  - Rückgängig nach dem Eintragen legt den Teller nicht wieder zurück (Teller ist UI-Zustand); das regelt R12.
+  - Visual-Baselines neu erzeugen.
 
 ### R07 – Gemeinsame Bausteine
 

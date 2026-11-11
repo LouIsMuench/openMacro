@@ -102,7 +102,7 @@ export function WeightSheet() {
   }, [open, presetDate])
   const day = useStore((s) => s.days[date])
   const { logDay } = useStore.getState()
-  const { openSheet, showToast } = useUI.getState()
+  const { openSheet } = useUI.getState()
   const [w, setW] = useState('')
   const [steps, setSteps] = useState('')
   const [fat, setFat] = useState('')
@@ -143,13 +143,13 @@ export function WeightSheet() {
     const st = parseNum(steps)
     const f = parseNum(fat)
     const scaleWeight = w === shown.current && day?.scaleWeight != null ? day.scaleWeight : kgNow != null ? Math.round(kgNow * 100) / 100 : null
-    logDay(date, {
+    const patch = {
       scaleWeight,
       // Body fat belongs to a weigh-in (same as the data manager).
       fatPercent: scaleWeight != null && f != null && f > 0 && f < 70 ? Math.round(f * 10) / 10 : null,
       steps: st != null && st >= 1000 ? Math.round(st) : null,
-    })
-    showToast(t('Saved'))
+    }
+    undoable(scaleWeight != null ? t('Weight {kg} {wu} saved', { kg: fmtW(scaleWeight) }) : t('Saved'), () => logDay(date, patch))
     openSheet(null)
   }
   // Removes the weigh-in of this day (scale weight and body fat); steps stay.
@@ -444,11 +444,12 @@ export function DaySheet() {
           Icon={IconMove}
           label={t('Copy to tomorrow')}
           onClick={() => {
-            copyFoodLogs(
-              logs.map((l) => l.id),
-              addDays(date, 1),
+            undoable(t('Copied to the next day'), () =>
+              copyFoodLogs(
+                logs.map((l) => l.id),
+                addDays(date, 1),
+              ),
             )
-            showToast(t('Copied to the next day'))
             close()
           }}
         />

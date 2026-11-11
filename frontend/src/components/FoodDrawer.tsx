@@ -117,12 +117,14 @@ export function FoodDrawer() {
   if (!open) return null
   const time = hourToTime(hour)
 
-  /** Logs the plate (plus an item chosen on a food page) at the selected hour and empties it. */
-  const logPlate = (extra: PlateItem[] = []) => {
+  /** Logs the plate (plus an item chosen on a food page) at the selected hour and empties it; "Undo" removes the entries again. */
+  const logPlate = (extra: PlateItem[] = [], alsoUndoable?: () => void) => {
     const entries = [...plate, ...extra].map((i) => entryFromFood(i.food, parseNum(i.amount)!, date, time, newId(), i.portion))
-    addFoodLogs(entries)
+    undoable(t('{items} at {time}', { items: tn(entries.length, '{n} entry', '{n} entries'), time }), () => {
+      alsoUndoable?.()
+      addFoodLogs(entries)
+    })
     setUI({ plate: [] })
-    showToast(t('Logged {items} at {time}', { items: tn(entries.length, '{n} entry', '{n} entries'), time }))
     closeDrawer()
   }
 
@@ -152,8 +154,10 @@ export function FoodDrawer() {
 
   const logMeal = (m: SavedMeal) => {
     const { parts } = mealToParts(m, useStore.getState().foods)
-    markMealLogged(m.id, date, hour ?? undefined)
-    logPlate(parts.map((p) => ({ key: newId(), food: p.food, amount: String(p.qty), portion: p.portion })))
+    logPlate(
+      parts.map((p) => ({ key: newId(), food: p.food, amount: String(p.qty), portion: p.portion })),
+      () => markMealLogged(m.id, date, hour ?? undefined),
+    )
   }
 
   const savePlateAsMeal = (name: string) => {
@@ -307,8 +311,7 @@ export function FoodDrawer() {
           {!editor && tab === 'quick' && (
             <QuickAdd
               onSubmit={(v) => {
-                addFoodLogs([quickAddEntry(v, date, time, newId())])
-                showToast(t('Logged {n} {unit} at {time}', { n: fmtE(v.calories), time }))
+                undoable(t('{n} {unit} at {time}', { n: fmtE(v.calories), time }), () => addFoodLogs([quickAddEntry(v, date, time, newId())]))
                 closeDrawer()
               }}
             />

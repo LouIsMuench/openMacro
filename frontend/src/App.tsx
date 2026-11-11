@@ -85,26 +85,36 @@ function Loading() {
   return <div className="grid min-h-dvh place-items-center text-muted">{visible ? (I18N_READY && isLangLoaded(detectLang()) ? t('Loading…') : '…') : null}</div>
 }
 
-/** Short status message; with an action (e.g. "Undo") it stays longer and the button is tappable. */
+/**
+ * Short status message at the bottom, above the dock (above a sheet's footer while one is open).
+ * With an action (e.g. "Undo") it stays longer, and it waits while that button has the focus.
+ */
 function Toast() {
   const toast = useUI((s) => s.toast)
   const set = useUI((s) => s.set)
+  const overSheet = useUI((s) => s.sheet != null || s.drawerHour != null || s.editEntryId != null)
+  const [focused, setFocused] = useState(false)
   useEffect(() => {
-    if (!toast) return
+    if (!toast || focused) return
     const t = setTimeout(() => set({ toast: null }), toast.action ? 5000 : 2600)
     return () => clearTimeout(t)
-  }, [toast, set])
+  }, [toast, set, focused])
+  useEffect(() => {
+    if (!toast) setFocused(false)
+  }, [toast])
   if (!toast) return null
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4" role="status">
-      <div
-        key={toast.id}
-        className="toast-in flex items-center gap-3 rounded-full bg-surface-3/80 py-2 pl-4 pr-2 text-body font-medium backdrop-blur-xl backdrop-saturate-150 material-edge-top"
-      >
-        <span className="py-0.5 pr-2">{toast.text}</span>
+    <div
+      className={`pointer-events-none fixed inset-x-0 z-50 px-4 pb-2 ${overSheet ? 'bottom-[calc(env(safe-area-inset-bottom)+6rem)]' : 'bottom-dock'}`}
+      role="status"
+    >
+      <div key={toast.id} className="toast-in mx-auto flex max-w-xl items-center gap-3 rounded-control bg-text px-4 py-2.5 text-body font-medium text-bg">
+        <span className="min-w-0 flex-1">{toast.text}</span>
         {toast.action && (
           <button
-            className="pressable pointer-events-auto rounded-full bg-text px-3 py-1 text-body font-semibold text-bg"
+            className="pointer-events-auto -my-1 min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onClick={() => {
               toast.action!.run()
               set({ toast: null })

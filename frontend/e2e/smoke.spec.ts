@@ -390,6 +390,35 @@ test('deleting an entry can be undone from the toast', async ({ page }) => {
   await expect(noon.getByText('Toast')).toBeVisible()
 })
 
+test('logging can be undone from the toast at the bottom', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 20:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.getByRole('tab', { name: 'Quick Add' }).click()
+  await dlg.getByLabel('Calories').fill('432')
+  await dlg.getByRole('button', { name: 'Log 432 kcal' }).click()
+  const evening = page.locator('[data-hour="20"]')
+  await expect(evening.getByText('Quick Add')).toBeVisible()
+  const toast = page.getByRole('status').filter({ hasText: '432 kcal at 20:00' })
+  await expect(toast).toBeVisible()
+  // Above the dock, not over it
+  const [t, nav] = await Promise.all([toast.boundingBox(), page.locator('nav').boundingBox()])
+  expect(t!.y + t!.height).toBeLessThanOrEqual(nav!.y)
+  await toast.getByRole('button', { name: 'Undo' }).click()
+  await expect(evening.getByText('Quick Add')).toHaveCount(0)
+})
+
+test('check-in can be undone from the toast', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Plan')
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Check-In', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
+})
+
 test('English number input: "1,500" kcal in Quick Add means fifteen hundred', async ({ page }) => {
   await seed(page)
   await page.getByLabel('Log food at 20:00').click()

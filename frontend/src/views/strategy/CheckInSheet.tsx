@@ -10,6 +10,7 @@ import { change } from '../../lib/goalPlan'
 import { useBasis } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
+import { undoable } from '../../store/undo'
 import { distributeWeekly, highDayOffsets, UNIFORM } from '../../lib/program'
 import type { MacroTargets } from '../../lib/coachedProgram'
 import { pct, ProgramBars } from './shared'
@@ -40,7 +41,7 @@ export function CheckInSheet() {
   const targets = useStore((s) => s.targets)
   const basis = useBasis()
   const { checkIn, declineCheckIn } = useStore.getState()
-  const { openSheet, showToast } = useUI.getState()
+  const { openSheet } = useUI.getState()
   const next =
     basis &&
     computeCoachedTargets({
@@ -117,8 +118,7 @@ export function CheckInSheet() {
                 <button
                   className="btn w-full !py-3 text-body"
                   onClick={() => {
-                    declineCheckIn(todayISO())
-                    showToast(t('Targets unchanged until the next check-in'))
+                    undoable(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))
                     close()
                   }}
                 >
@@ -128,8 +128,7 @@ export function CheckInSheet() {
               <button
                 className="btn btn-primary w-full !py-3 text-body"
                 onClick={() => {
-                  checkIn(todayISO())
-                  showToast(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`)
+                  undoable(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => checkIn(todayISO()))
                   close()
                 }}
               >

@@ -10,6 +10,7 @@ import { WeightRuler } from '../../components/WeightRuler'
 import { useBasis } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
+import { undoable } from '../../store/undo'
 import { Segmented } from '../../components/Segmented'
 import { IconInfo } from '../../components/icons'
 import { pct, Slider, TYPE_LABEL } from './shared'
@@ -57,7 +58,7 @@ export function GoalSheet() {
   const settings = useStore((s) => s.settings)
   const basis = useBasis()
   const { startGoal, editGoal } = useStore.getState()
-  const { openSheet, showToast } = useUI.getState()
+  const { openSheet } = useUI.getState()
   const current = goals.at(-1)
   const [mode, setMode] = useState<'new' | 'edit'>('edit')
   const [type, setType] = useState<GoalType>('maintain')
@@ -120,9 +121,7 @@ export function GoalSheet() {
 
   const save = () => {
     const patch = { rate: type === 'maintain' ? 0 : rate, goalWeight: type === 'maintain' ? null : goalWeight }
-    if (mode === 'new') startGoal(patch, today)
-    else editGoal(patch)
-    showToast(mode === 'new' ? t('New goal started') : t('Goal saved'))
+    undoable(mode === 'new' ? t('New goal started') : t('Goal saved'), () => (mode === 'new' ? startGoal(patch, today) : editGoal(patch)))
     openSheet(null)
   }
 
