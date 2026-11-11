@@ -29,7 +29,7 @@ export function BackupReminder({ className = '' }: { className?: string }) {
                 ? t('Last backup today')
                 : tn(r.daysSince, 'Last backup {n} day ago', 'Last backup {n} days ago')}
           </div>
-          <p className="text-sm text-muted">{t('Your data lives only in this browser. Save a copy to Drive, mail or Files.')}</p>
+          <p className="text-label text-muted">{t('Your data lives only in this browser. Save a copy to Drive, mail or Files.')}</p>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">

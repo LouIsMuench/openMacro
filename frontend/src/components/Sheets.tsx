@@ -34,7 +34,7 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
 function RoundAction({ Icon, label, onClick }: { Icon: Icon; label: string; onClick(): void }) {
   return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1.5 text-sm">
+    <button onClick={onClick} className="flex flex-col items-center gap-1.5 text-body">
       <span className="grid h-14 w-14 place-items-center rounded-full bg-surface-2 active:bg-surface-3">
         <Icon />
       </span>
@@ -47,9 +47,9 @@ function ListRow({ Icon, label, onClick, hint }: { Icon: Icon; label: string; on
   return (
     <button onClick={onClick} className="flex w-full items-center gap-4 border-b border-line py-4 text-left last:border-0 active:bg-surface-2">
       <Icon width={24} height={24} />
-      <span className="flex-1 text-base">{label}</span>
-      {hint && <span className="text-sm text-muted">{hint}</span>}
-      <IconChevron width={18} height={18} className="text-muted" />
+      <span className="flex-1 text-body">{label}</span>
+      {hint && <span className="text-label text-muted">{hint}</span>}
+      <IconChevron width={20} height={20} className="text-muted" />
     </button>
   )
 }
@@ -170,13 +170,13 @@ export function WeightSheet() {
         <div className="relative flex justify-center">
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium"
+            className="flex items-center gap-1.5 rounded-full bg-surface-2 px-4 py-2 text-body font-medium"
             aria-label={t('Date: {date}', { date: formatDate(date, 'weekdayYear') })}
             onClick={() => picker.current?.showPicker?.()}
           >
             <IconCalendar width={16} height={16} />
             {formatDayLabel(date, today)}
-            <IconChevron width={14} height={14} className="rotate-90" />
+            <IconChevron width={16} height={16} className="rotate-90" />
           </button>
           <input
             ref={picker}
@@ -194,17 +194,17 @@ export function WeightSheet() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-2xl"
+              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-value"
               aria-label={t('0.1 {wu} less')}
               onClick={() => nudge(-0.1)}
             >
               −
             </button>
             <label className="flex min-w-0 flex-1 flex-col items-center">
-              <span className="text-sm text-muted">{t('Scale weight')}</span>
+              <span className="text-label text-muted">{t('Scale weight')}</span>
               <span className="flex items-baseline gap-1">
                 <input
-                  className="w-32 bg-transparent text-center text-4xl font-semibold tabular-nums outline-none placeholder:text-muted/60"
+                  className="w-32 bg-transparent text-center text-hero font-semibold tabular-nums outline-none placeholder:text-muted/60"
                   inputMode="decimal"
                   placeholder={last ? fmtW(last.kg) : '–'}
                   value={w}
@@ -212,19 +212,19 @@ export function WeightSheet() {
                   aria-label={t('Scale weight')}
                   autoFocus
                 />
-                <span className="text-lg text-muted">{wu()}</span>
+                <span className="text-body text-muted">{wu()}</span>
               </span>
             </label>
             <button
               type="button"
-              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-2xl"
+              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-value"
               aria-label={t('0.1 {wu} more')}
               onClick={() => nudge(0.1)}
             >
               +
             </button>
           </div>
-          <p className="mt-2 text-center text-xs text-muted" data-testid="weight-hint">
+          <p className="mt-2 text-center text-label text-muted" data-testid="weight-hint">
             {preview
               ? t('Trend afterwards {kg} {wu} · {change} {wu}', {
                   kg: fmtW(preview.after),
@@ -238,16 +238,16 @@ export function WeightSheet() {
                 : ''}
           </p>
           {day?.weighIns && day.weighIns.length > 1 && (
-            <p className="mt-1 text-center text-xs text-muted tabular-nums" data-testid="weight-readings">
+            <p className="mt-1 text-center text-label text-muted tabular-nums" data-testid="weight-readings">
               {t('Readings: {list}', { list: readingsText(day.weighIns) })}
             </p>
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block rounded-card bg-surface-2 p-4">
-            <span className="text-sm text-muted">{t('Body fat (%)')}</span>
+            <span className="text-label text-muted">{t('Body fat (%)')}</span>
             <input
-              className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
+              className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
               inputMode="decimal"
               placeholder="–"
               value={fat}
@@ -255,12 +255,12 @@ export function WeightSheet() {
             />
           </label>
           <label className="block rounded-card bg-surface-2 p-4">
-            <span className="text-sm text-muted">
+            <span className="text-label text-muted">
               {t('Steps')}
               {day?.sources?.steps === 'health' ? ` · ${t('Health Connect')}` : ''}
             </span>
             <input
-              className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
+              className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
               inputMode="numeric"
               placeholder="–"
               value={steps}
@@ -268,12 +268,12 @@ export function WeightSheet() {
             />
           </label>
         </div>
-        <button type="submit" className="btn btn-primary w-full !rounded-full !py-3 text-base">
+        <button type="submit" className="btn btn-primary w-full !py-3 text-body">
           {t('Save')}
         </button>
         {day?.scaleWeight != null && (
-          <button type="button" className="btn w-full !rounded-full !py-3 text-base" onClick={remove}>
-            <IconTrash width={18} height={18} />
+          <button type="button" className="btn w-full !py-3 text-body" onClick={remove}>
+            <IconTrash width={20} height={20} />
             {t('Delete weigh-in')}
           </button>
         )}
@@ -317,7 +317,7 @@ export function HourSheet() {
   return (
     <Sheet open onClose={close} title={time} size="auto">
       <div className="px-5 py-3">
-        <p className="pb-2 text-center text-sm text-muted">
+        <p className="pb-2 text-center text-label text-muted">
           {formatDayLabel(date, todayISO())} · {tn(entries.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
         {name == null ? (
@@ -390,7 +390,7 @@ export function DaySheet() {
   return (
     <Sheet open={open} onClose={close} title={t('Edit Day')} size="auto">
       <div className="px-5 py-3">
-        <p className="pb-2 text-center text-sm text-muted">
+        <p className="pb-2 text-center text-label text-muted">
           {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
         <ListRow
@@ -496,8 +496,8 @@ export function EntrySheet() {
     <Sheet open onClose={close} title={t('Entry')} size="auto">
       <div className="space-y-4 p-5">
         <div>
-          <div className="text-lg font-semibold">{entry.foodName}</div>
-          <div className="text-sm text-muted tabular-nums">
+          <div className="text-section font-semibold">{entry.foodName}</div>
+          <div className="text-label text-muted tabular-nums">
             {fmtE(entry.calories)} {eu()} ·{' '}
             <span className="text-protein">
               {fmt0(entry.protein)}
@@ -517,7 +517,7 @@ export function EntrySheet() {
         <div className="grid grid-cols-2 gap-3">
           {editable && (
             <div className="rounded-card bg-surface-2 p-3">
-              <span className="text-xs text-muted">{t('Amount')}</span>
+              <span className="text-label text-muted">{t('Amount')}</span>
               <div className="mt-1">
                 <AmountInput
                   food={unitSource}
@@ -534,9 +534,9 @@ export function EntrySheet() {
             </div>
           )}
           <label className="block rounded-card bg-surface-2 p-3">
-            <span className="text-xs text-muted">{t('Time')}</span>
+            <span className="text-label text-muted">{t('Time')}</span>
             <select
-              className="w-full bg-transparent text-2xl font-semibold tabular-nums outline-none"
+              className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
               value={hour}
               onChange={(e) => moveFoodLogs([entry.id], entry.date, hourToTime(Number(e.target.value)))}
             >
@@ -550,41 +550,41 @@ export function EntrySheet() {
         </div>
         <div className="grid grid-cols-3 gap-2">
           <button
-            className="btn flex-col !gap-1 text-xs"
+            className="btn flex-col !gap-1 text-label"
             onClick={() => {
               setClipboard({ ids: [entry.id], mode: 'copy', label: entry.foodName })
               showToast(t('Copied – paste at an hour'))
               close()
             }}
           >
-            <IconCopy width={18} height={18} />
+            <IconCopy width={20} height={20} />
             {t('Copy')}
           </button>
           <button
-            className="btn flex-col !gap-1 text-xs"
+            className="btn flex-col !gap-1 text-label"
             onClick={() => {
               setClipboard({ ids: [entry.id], mode: 'move', label: entry.foodName })
               showToast(t('Pick the target hour or day'))
               close()
             }}
           >
-            <IconMove width={18} height={18} />
+            <IconMove width={20} height={20} />
             {t('Move')}
           </button>
           <button
-            className="btn flex-col !gap-1 text-xs"
+            className="btn flex-col !gap-1 text-label"
             onClick={() => {
               undoable(t('{name} deleted', { name: entry.foodName }), () => deleteFoodLogs([entry.id]))
               close()
             }}
           >
-            <IconTrash width={18} height={18} />
+            <IconTrash width={20} height={20} />
             {t('Delete')}
           </button>
         </div>
         {editable && (
           <button
-            className="btn btn-primary w-full !rounded-full !py-3 text-base"
+            className="btn btn-primary w-full !py-3 text-body"
             onClick={() => {
               const q = parseNum(qty)
               if (q && q > 0 && (q !== entry.servingQty || portion.label !== current.label || portion.grams !== current.grams)) {

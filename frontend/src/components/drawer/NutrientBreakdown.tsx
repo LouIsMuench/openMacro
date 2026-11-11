@@ -15,7 +15,7 @@ function NutrientLine({ row }: { row: Row }) {
   const scale = Math.max(row.amount ?? 0, row.target?.value ?? 0, 1e-9) * 1.1
   return (
     <div className="py-2">
-      <div className="flex items-baseline gap-2 text-sm">
+      <div className="flex items-baseline gap-2 text-body">
         <span className={`flex-1 ${row.core ? 'font-semibold' : ''} ${none ? 'text-muted' : ''}`}>{row.label}</span>
         <span className="tabular-nums">
           {none ? <span className="text-muted">–</span> : fmtAmount(row.amount!, row.unit)}
@@ -27,7 +27,7 @@ function NutrientLine({ row }: { row: Row }) {
             </span>
           )}
         </span>
-        <span className="w-16 text-right text-xs tabular-nums text-muted">{pct != null ? `${pct} %` : 'no target'}</span>
+        <span className="w-16 text-right text-label tabular-nums text-muted">{pct != null ? `${pct} %` : 'no target'}</span>
       </div>
       {row.target && (
         <div className="relative mt-1 h-1.5 rounded-full bg-surface-3">
@@ -119,7 +119,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     <div className="space-y-4">
       {visible.map((s) => (
         <section key={s.title}>
-          <h4 className="mb-1 text-lg font-semibold">{s.title}</h4>
+          <h4 className="mb-1 text-section font-semibold">{s.title}</h4>
           <div className="divide-y divide-line">
             {s.rows.map((r) => (
               <NutrientLine key={r.key} row={r} />
@@ -128,7 +128,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
         </section>
       ))}
       {hidden > 0 && (
-        <button className="w-full rounded-card bg-surface-2 px-4 py-3 text-left text-sm" onClick={() => setAllRows((v) => !v)}>
+        <button className="w-full rounded-card bg-surface-2 px-4 py-3 text-left text-body" onClick={() => setAllRows((v) => !v)}>
           {allRows ? t('Show only nutrients with data') : t('{n} nutrients without data hidden – show', { n: hidden })}
         </button>
       )}

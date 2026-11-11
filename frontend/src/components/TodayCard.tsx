@@ -39,10 +39,10 @@ function Row({
       {swipe.direction && (
         <div
           aria-hidden
-          className={`absolute inset-0 flex items-center bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
+          className={`absolute inset-0 flex items-center bg-surface-3 px-5 text-body font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
         >
           <span className="flex items-center gap-2">
-            <IconCheck width={18} height={18} />
+            <IconCheck width={20} height={20} />
             {t('Done')}
           </span>
         </div>
@@ -108,11 +108,11 @@ export function NextActions() {
       <div className="mx-1 mb-2 mt-6 flex items-center justify-between">
         <h2 className="text-section font-semibold">{t('Up next')}</h2>
         <button
-          className="hit-44 flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-sm text-muted"
+          className="hit-44 flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-label text-muted"
           title={t('Mark all as done')}
           onClick={() => dismiss(actions.map(actionKey), today, t('All done for today'))}
         >
-          <IconClose width={14} height={14} />
+          <IconClose width={16} height={16} />
           {t('All done')}
         </button>
       </div>
@@ -127,7 +127,7 @@ export function NextActions() {
                 title={t('Not weighed in today')}
                 sub={a.last ? t('Last {kg} {wu} · {day}', { kg: fmtW(a.last.kg), day: formatDayLabel(a.last.date, today) }) : ''}
                 action={
-                  <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => openWeight()}>
+                  <button className="btn btn-primary !px-4 !py-2.5 text-body" onClick={() => openWeight()}>
                     {t('Log weight')}
                   </button>
                 }
@@ -138,7 +138,7 @@ export function NextActions() {
               <Row
                 key="meal"
                 onDismiss={() => hide(a)}
-                icon={<span className="text-xs tabular-nums">{hourToTime(a.meal.hour).slice(0, 2)}</span>}
+                icon={<span className="text-label tabular-nums">{hourToTime(a.meal.hour).slice(0, 2)}</span>}
                 title={t('As usual at {time}', { time: hourToTime(a.meal.hour) })}
                 sub={`${mealTitle(a.meal)} · ${fmtE(a.meal.totals.calories)} ${eu()}`}
                 onOpen={() => openUsualMeal(a.meal, today)}
@@ -149,7 +149,7 @@ export function NextActions() {
                     aria-label={t('Log {name} at {time}', { name: mealTitle(a.meal), time: hourToTime(a.meal.hour) })}
                     onClick={() => logUsualMeal(a.meal, today)}
                   >
-                    <IconPlus width={18} height={18} />
+                    <IconPlus width={20} height={20} />
                   </button>
                 }
               />
@@ -163,7 +163,7 @@ export function NextActions() {
               sub={t('{n} of 7 days logged', { n: a.logged })}
               action={
                 a.daysLeft === 0 ? (
-                  <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => openSheet('checkin')}>
+                  <button className="btn btn-primary !px-4 !py-2.5 text-body" onClick={() => openSheet('checkin')}>
                     {t('Check in')}
                   </button>
                 ) : undefined

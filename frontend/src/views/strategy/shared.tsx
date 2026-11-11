@@ -28,7 +28,7 @@ export function ProgramBars({ days }: { days: MacroTargets[] }) {
             <span className="grid place-items-center rounded-control bg-carbs text-on-carbs" style={{ height: h(4 * c) }}>
               {c} {t('C')}
             </span>
-            <span className="mt-1 text-sm font-medium text-text">{d}</span>
+            <span className="mt-1 text-body font-medium text-text">{d}</span>
           </div>
         )
       })}
@@ -70,7 +70,7 @@ export function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      {hint && <p className="text-xs text-muted">{hint}</p>}
+      {hint && <p className="text-label text-muted">{hint}</p>}
     </label>
   )
 }

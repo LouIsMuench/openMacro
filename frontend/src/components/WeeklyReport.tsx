@@ -42,16 +42,16 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
   return (
     <section className={`rounded-card bg-surface p-4 ${className}`} aria-label={t('Weekly report')}>
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">{t('Last week')}</h2>
-        <span className="text-sm text-muted">
+        <h2 className="text-section font-semibold">{t('Last week')}</h2>
+        <span className="text-label text-muted">
           {formatDate(report.start, 'short')} – {formatDate(report.end, 'short')}
         </span>
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-3 tabular-nums">
         {stats.map(([label, value, sub]) => (
           <div key={label}>
-            <dt className="text-xs text-muted">{label}</dt>
-            <dd className="text-lg font-semibold">{value}</dd>
+            <dt className="text-label text-muted">{label}</dt>
+            <dd className="text-body font-semibold">{value}</dd>
             {sub && <dd className="text-micro text-muted">{sub}</dd>}
           </div>
         ))}

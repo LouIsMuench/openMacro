@@ -8,7 +8,7 @@ import { isoWeekNumber, type MacroKey, type WeekDay, weekSummary } from '../lib/
 import { useTargetsFor } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { IconChevron } from './icons'
+import { IconChevron, IconSwap } from './icons'
 import { RollingNumber } from './RollingNumber'
 import { usePageSwipe } from './usePageSwipe'
 
@@ -261,7 +261,7 @@ export function WeekList() {
           ) : (
             <div className="flex items-baseline justify-between gap-3">
               <p className="tabular-nums">
-                <span className="text-2xl font-semibold">
+                <span className="text-value font-semibold">
                   <RollingNumber value={s.eaten.calories} format={fmtE} />
                 </span>{' '}
                 <span className="text-label text-muted">{s.target ? `/ ${fmtE(s.target.calories)} ${eu()}` : eu()}</span>
@@ -313,7 +313,7 @@ export function WeekList() {
             >
               <span className="sr-only">{mode === 'eaten' ? t('Show remaining') : t('Show eaten')}</span>
               <span aria-hidden>{mode === 'eaten' ? t('eaten') : t('left')}</span>
-              <span aria-hidden>⇄</span>
+              <IconSwap width={16} height={16} />
             </button>
           </div>
         )}

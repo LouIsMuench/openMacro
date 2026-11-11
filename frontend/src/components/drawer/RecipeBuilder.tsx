@@ -7,7 +7,7 @@ import type { FoodItem, Portion } from '../../lib/types'
 import { useTargets } from '../../store/selectors'
 import { newId, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { IconBack, IconFlame, IconPlus, IconTrash } from '../icons'
+import { IconBack, IconPlus, IconTrash } from '../icons'
 import { CatalogSearch } from './CatalogSearch'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { AmountInput } from './Plate'
@@ -42,10 +42,10 @@ function Field({ label, required, children, hint }: { label: string; required?: 
     <label className="block">
       <span className="mb-1.5 flex justify-between text-body font-medium">
         {label}
-        {required && <span className="text-sm font-normal text-muted">{t('Required')}</span>}
+        {required && <span className="text-label font-normal text-muted">{t('Required')}</span>}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      {hint && <span className="mt-1 block text-label text-muted">{hint}</span>}
     </label>
   )
 }
@@ -70,7 +70,7 @@ function MacroCard({
   return (
     <div className="rounded-control border border-line p-3">
       <div className="text-body font-medium">{label}</div>
-      <div className="text-xs text-muted tabular-nums">
+      <div className="text-label text-muted tabular-nums">
         {unit === eu() ? fmtE(v) : fmt1(v)} {unit} {per}
       </div>
       <div className="relative mt-2 h-1.5 rounded-full bg-surface-3">
@@ -120,7 +120,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
           <button className="rounded-full p-2" onClick={() => setPicking(false)} aria-label={t('Back to recipe')}>
             <IconBack />
           </button>
-          <h3 className="flex-1 pr-10 text-center text-lg font-semibold">{t('Add Ingredient')}</h3>
+          <h3 className="flex-1 pr-10 text-center text-section font-semibold">{t('Add Ingredient')}</h3>
         </div>
         <CatalogSearch
           onPick={(food) => {
@@ -140,7 +140,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         <button className="rounded-full p-2" onClick={onCancel} aria-label={t('Cancel recipe')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 pr-10 text-center text-lg font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
+        <h3 className="flex-1 pr-10 text-center text-section font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
       </div>
 
       <div className="space-y-5 px-5 pb-6 pt-3">
@@ -176,13 +176,15 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
           <div className="flex items-center justify-between">
             <div>
               <div className="text-body font-medium">{t('Ingredients')}</div>
-              <div className="text-xs text-muted tabular-nums">{t('Weight of ingredients is {n} g', { n: fmt0(rawWeight) })}</div>
+              <div className="text-label text-muted tabular-nums">{t('Weight of ingredients is {n} g', { n: fmt0(rawWeight) })}</div>
             </div>
             <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" onClick={() => setPicking(true)} aria-label={t('Add ingredient')}>
               <IconPlus />
             </button>
           </div>
-          {restored.missing.length > 0 && <p className="mt-2 text-xs text-muted">No longer in your catalog (removed on save): {restored.missing.join(', ')}</p>}
+          {restored.missing.length > 0 && (
+            <p className="mt-2 text-label text-muted">No longer in your catalog (removed on save): {restored.missing.join(', ')}</p>
+          )}
           <ul className="mt-2 divide-y divide-line">
             {items.map((it) => {
               const g = (parseNum(it.amount) ?? 0) * it.portion.grams
@@ -190,13 +192,12 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
               return (
                 <li key={it.key} className="flex items-center gap-2 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">
+                    <div className="truncate text-body font-medium">
                       {it.food.name}
                       {it.food.brand ? ` by ${it.food.brand}` : ''}
                     </div>
-                    <div className="truncate text-xs text-muted tabular-nums">
-                      {fmtE(m.calories)}
-                      <IconFlame width={10} height={10} className="mb-0.5 inline" /> {fmt0(m.protein)}P {fmt0(m.fat)}F {fmt0(m.carbs)}C • {fmt0(g)} g
+                    <div className="truncate text-label text-muted tabular-nums">
+                      {fmtE(m.calories)} {eu()} {fmt0(m.protein)}P {fmt0(m.fat)}F {fmt0(m.carbs)}C • {fmt0(g)} g
                     </div>
                   </div>
                   <AmountInput
@@ -216,8 +217,8 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         </section>
 
         <section>
-          <h4 className="mb-1.5 text-lg font-semibold">
-            {t('Steps')} <span className="text-sm font-normal text-muted">{t('optional · one per line')}</span>
+          <h4 className="mb-1.5 text-section font-semibold">
+            {t('Steps')} <span className="text-label font-normal text-muted">{t('optional · one per line')}</span>
           </h4>
           <textarea
             className="field min-h-24 text-body"
@@ -231,7 +232,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         {shown && (
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-lg font-semibold">{t('Nutrition')}</h4>
+              <h4 className="text-section font-semibold">{t('Nutrition')}</h4>
               <Segmented
                 label={t('Nutrition for')}
                 size="sm"
@@ -263,7 +264,7 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
 
       <div className="pb-safe sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
         <button
-          className="btn btn-primary w-full !rounded-control !py-3 text-base"
+          className="btn btn-primary w-full !rounded-control !py-3 text-body"
           disabled={!valid}
           onClick={() => {
             const lines = steps

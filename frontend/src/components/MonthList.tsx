@@ -19,7 +19,7 @@ export function MonthList<T extends { date: ISODate }>({
   pageSize?: number
 }) {
   const [limit, setLimit] = useState(pageSize)
-  if (!rows.length) return empty ? <p className="mx-5 py-8 text-center text-sm text-muted">{empty}</p> : null
+  if (!rows.length) return empty ? <p className="mx-5 py-8 text-center text-label text-muted">{empty}</p> : null
   const groups: { month: string; items: T[] }[] = []
   for (const r of rows.slice(0, limit)) {
     const m = formatDate(r.date, 'month')
@@ -30,7 +30,7 @@ export function MonthList<T extends { date: ISODate }>({
     <div className="space-y-4">
       {groups.map((g) => (
         <div key={g.month}>
-          <h3 className="mb-2 px-5 text-xl font-semibold">{g.month}</h3>
+          <h3 className="mb-2 px-5 text-section font-semibold">{g.month}</h3>
           <div className="mx-4 divide-y divide-line rounded-card bg-surface">{g.items.map(render)}</div>
         </div>
       ))}

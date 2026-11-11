@@ -20,9 +20,9 @@ function ChangeRow({ icon, what, before, after, unit }: { icon: ReactNode; what:
   const amount = `${c.by} ${unit}`
   return (
     <li className="flex items-center gap-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-sm font-bold">{icon}</span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold">{icon}</span>
       <span>
-        <span className="block text-xs text-muted">{t('Average {what} next week', { what })}</span>
+        <span className="block text-label text-muted">{t('Average {what} next week', { what })}</span>
         <span className="font-semibold">
           {c.dir === 'up' ? t('Increases by {n}', { n: amount }) : c.dir === 'down' ? t('Decreases by {n}', { n: amount }) : t('Remains the same')}
         </span>
@@ -69,19 +69,19 @@ export function CheckInSheet() {
     <Sheet open={open} onClose={close} title={t('Program Update')}>
       <div className="space-y-6 p-5 pb-8">
         {settings.manualTargets && (
-          <p className="rounded-control bg-surface-2 p-3 text-sm" data-testid="manual-note">
+          <p className="rounded-control bg-surface-2 p-3 text-body" data-testid="manual-note">
             {t('You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.')}
           </p>
         )}
         {basis && next && week ? (
           <>
-            <h3 className="text-center text-2xl font-[650]">{t('Your program update is here!')}</h3>
+            <h3 className="text-center text-section font-[650]">{t('Your program update is here!')}</h3>
             <ProgramBars days={week} />
             <section>
-              <h3 className="mb-3 text-lg font-bold">{t('What changed?')}</h3>
+              <h3 className="mb-3 text-section font-bold">{t('What changed?')}</h3>
               <ul className="space-y-3" data-testid="checkin-changes">
                 <ChangeRow
-                  icon={<IconFlame width={18} height={18} />}
+                  icon={<IconFlame width={20} height={20} />}
                   what={t('calories')}
                   before={avg(before, 'kcal') == null ? null : roundE(avg(before, 'kcal')!)}
                   after={roundE(average(week, 'kcal'))}
@@ -92,11 +92,11 @@ export function CheckInSheet() {
                 <ChangeRow icon={t('C')} what={t('carbs')} before={avg(before, 'carbsG')} after={average(week, 'carbsG')} unit="g" />
               </ul>
               {why && (
-                <p className="mt-4 rounded-control bg-surface-2 p-3 text-sm" data-testid="checkin-why">
+                <p className="mt-4 rounded-control bg-surface-2 p-3 text-body" data-testid="checkin-why">
                   {why}
                 </p>
               )}
-              <p className="mt-2 text-xs text-muted">
+              <p className="mt-2 text-label text-muted">
                 {t('Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week', {
                   tdee: fmtE(basis.tdee),
                   kg: fmtW1(basis.trendWeight),
@@ -105,7 +105,7 @@ export function CheckInSheet() {
               </p>
             </section>
             <section>
-              <h3 className="mb-1 text-lg font-bold">{t('What’s next?')}</h3>
+              <h3 className="mb-1 text-section font-bold">{t('What’s next?')}</h3>
               <p className="text-body">
                 {t(
                   'Keep logging your food and weight. At the next weekly check-in the coach uses that data to review your program and keep your targets in line with your goal.',
@@ -115,7 +115,7 @@ export function CheckInSheet() {
             <div className="space-y-2">
               {targets && (
                 <button
-                  className="btn w-full !rounded-full !py-3 text-base"
+                  className="btn w-full !py-3 text-body"
                   onClick={() => {
                     declineCheckIn(todayISO())
                     showToast(t('Targets unchanged until the next check-in'))
@@ -126,7 +126,7 @@ export function CheckInSheet() {
                 </button>
               )}
               <button
-                className="btn btn-primary w-full !rounded-full !py-3 text-base"
+                className="btn btn-primary w-full !py-3 text-body"
                 onClick={() => {
                   checkIn(todayISO())
                   showToast(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`)
@@ -138,7 +138,7 @@ export function CheckInSheet() {
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted">{t('Log a weight first so trend and expenditure can be calculated.')}</p>
+          <p className="text-label text-muted">{t('Log a weight first so trend and expenditure can be calculated.')}</p>
         )}
       </div>
     </Sheet>

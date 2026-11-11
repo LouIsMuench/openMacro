@@ -33,7 +33,7 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
           setGrams('')
         }}
       >
-        <span className="text-sm text-muted">1</span>
+        <span className="text-label text-muted">1</span>
         <input
           className="field !py-1.5"
           placeholder={t('e.g. slice')}
@@ -42,7 +42,7 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
           aria-label={t('Unit name')}
           autoFocus
         />
-        <span className="text-sm text-muted">=</span>
+        <span className="text-label text-muted">=</span>
         <input
           className="field !w-20 !py-1.5 text-right tabular-nums"
           inputMode="decimal"
@@ -51,13 +51,13 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
           onChange={(e) => setGrams(e.target.value)}
           aria-label={t('Grams per unit')}
         />
-        <span className="text-sm text-muted">g</span>
+        <span className="text-label text-muted">g</span>
         <button type="submit" className="btn btn-primary !px-3 !py-1.5" disabled={!valid}>
           {t('Add')}
         </button>
       </form>
       {(food.userPortions?.length ?? 0) > 0 && (
-        <ul className="divide-y divide-line text-sm">
+        <ul className="divide-y divide-line text-body">
           {food.userPortions!.map((p) => (
             <li key={p.label} className="flex items-center justify-between py-1.5">
               <span>
@@ -74,7 +74,7 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
           ))}
         </ul>
       )}
-      <p className="text-xs text-muted">{t('Your units stay when the product is loaded again from Open Food Facts.')}</p>
+      <p className="text-label text-muted">{t('Your units stay when the product is loaded again from Open Food Facts.')}</p>
       <button className="btn w-full" onClick={onDone}>
         {t('Done')}
       </button>
@@ -99,12 +99,12 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
   return (
     <section className="mx-4 mt-4 space-y-3 rounded-card bg-surface-2 p-4" aria-label={t('Edit nutrition')}>
       <h4 className="font-semibold">
-        Edit nutrition <span className="text-sm font-normal text-muted">per 100 g</span>
+        Edit nutrition <span className="text-label font-normal text-muted">per 100 g</span>
       </h4>
       <div className="grid grid-cols-4 gap-2">
         {fields.map(([k, label, cls]) => (
           <label key={k} className="block">
-            <span className={`mb-1 block text-xs text-muted ${cls}`}>{label}</span>
+            <span className={`mb-1 block text-label text-muted ${cls}`}>{label}</span>
             <input
               className="field text-right tabular-nums"
               inputMode="decimal"
@@ -117,7 +117,7 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
         ))}
       </div>
       {orig && (
-        <p className="text-xs text-muted">
+        <p className="text-label text-muted">
           {t('Original:')} {fmtE(orig.calories)} {eu()} · {fmt1(orig.protein)} {t('P')} · {fmt1(orig.carbs)} {t('C')} · {fmt1(orig.fat)} {t('F')}
         </p>
       )}
@@ -151,7 +151,7 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
 export function EditedNote({ food }: { food: FoodItem }) {
   if (!food.originalNutrition) return null
   return (
-    <p className="mt-1 text-center text-xs text-muted" data-testid="edited-note">
+    <p className="mt-1 text-center text-label text-muted" data-testid="edited-note">
       {t('Nutrition edited by you')} ·{' '}
       <button className="underline underline-offset-2" onClick={() => save(resetNutrition(food), t('Original nutrition restored'))}>
         {t('Reset')}
@@ -175,7 +175,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
   return (
     <section>
       <div className="mb-1 flex items-center justify-between gap-2">
-        <h4 className="text-lg font-semibold">{t('Ingredients')}</h4>
+        <h4 className="text-section font-semibold">{t('Ingredients')}</h4>
         <div className="flex items-center gap-1" role="radiogroup" aria-label={t('Batch size')}>
           {FACTORS.map((f) => (
             <button
@@ -186,13 +186,13 @@ export function RecipeSection({ food }: { food: FoodItem }) {
                 setFactor(f)
                 setCustom('')
               }}
-              className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${factor === f && !custom ? 'chip-selected' : 'bg-surface-2'}`}
+              className={`rounded-full px-2.5 py-1 text-label tabular-nums ${factor === f && !custom ? 'chip-selected' : 'bg-surface-2'}`}
             >
               ×{f.toLocaleString(locale())}
             </button>
           ))}
           <input
-            className="field !w-14 !rounded-full !px-2 !py-1 text-center text-xs"
+            className="field !w-14 !px-2 !py-1 text-center text-label"
             inputMode="decimal"
             placeholder="×"
             aria-label={t('Custom batch size')}
@@ -205,7 +205,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
           />
         </div>
       </div>
-      <ul className="divide-y divide-line text-sm">
+      <ul className="divide-y divide-line text-body">
         {ingredients.map((i, k) => (
           <li key={k} className="flex justify-between gap-3 py-2">
             <span className="truncate">{i.name}</span>
@@ -214,7 +214,7 @@ export function RecipeSection({ food }: { food: FoodItem }) {
         ))}
       </ul>
       {(y.servings || y.weightG) && (
-        <p className="mt-1 text-xs text-muted">
+        <p className="mt-1 text-label text-muted">
           {y.servings ? tn(y.servings, 'Makes {n} serving', 'Makes {n} servings') : t('Makes')}
           {y.servings && y.weightG ? ' · ' : ''}
           {y.weightG ? `${fmt0(y.weightG)} g` : ''}
@@ -222,8 +222,8 @@ export function RecipeSection({ food }: { food: FoodItem }) {
       )}
       {steps.length > 0 && (
         <>
-          <h4 className="mb-1 mt-4 text-lg font-semibold">{t('Steps')}</h4>
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
+          <h4 className="mb-1 mt-4 text-section font-semibold">{t('Steps')}</h4>
+          <ol className="list-decimal space-y-1 pl-5 text-body">
             {steps.map((s, k) => (
               <li key={k}>{s}</li>
             ))}
@@ -288,12 +288,12 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
         <button className="rounded-full p-2" onClick={onClose} aria-label={t('Close prepare mode')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 truncate pr-10 text-center text-lg font-semibold">{name}</h3>
+        <h3 className="flex-1 truncate pr-10 text-center text-section font-semibold">{name}</h3>
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="mb-3 text-sm text-muted">{page.title}</div>
+        <div className="mb-3 text-label text-muted">{page.title}</div>
         {i === 0 ? (
-          <ul className="space-y-2 text-xl">
+          <ul className="space-y-2 text-value">
             {page.body.map((b, k) => (
               <li key={k}>{b}</li>
             ))}
@@ -301,7 +301,7 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
         ) : (
           <p className="text-title leading-snug">{page.body[0]}</p>
         )}
-        {steps.length === 0 && <p className="mt-6 text-sm text-muted">{t('No steps yet – add them in the recipe editor.')}</p>}
+        {steps.length === 0 && <p className="mt-6 text-label text-muted">{t('No steps yet – add them in the recipe editor.')}</p>}
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-line px-4 py-3">
         <button className="btn !py-3" disabled={i === 0} onClick={() => setI(i - 1)}>

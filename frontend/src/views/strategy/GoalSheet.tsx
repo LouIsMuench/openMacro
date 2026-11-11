@@ -44,7 +44,7 @@ function RateField({ value, unit, onCommit, label }: { value: number; unit: stri
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
-      <span className="shrink-0 text-sm text-muted">{unit}</span>
+      <span className="shrink-0 text-label text-muted">{unit}</span>
     </label>
   )
 }
@@ -156,26 +156,26 @@ export function GoalSheet() {
 
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-card bg-surface-2 p-3.5">
-            <div className="text-lg font-bold tabular-nums" data-testid="goal-budget">
+            <div className="text-body font-bold tabular-nums" data-testid="goal-budget">
               {budget != null ? `${fmtE(budget)} ${eu()}` : '–'}
             </div>
-            <div className="text-xs text-muted">{t('initial daily budget')}</div>
+            <div className="text-label text-muted">{t('initial daily budget')}</div>
           </div>
           <div className="rounded-card bg-surface-2 p-3.5">
-            <div className="text-lg font-bold" data-testid="goal-end">
+            <div className="text-body font-bold" data-testid="goal-end">
               {end ? formatDate(end, 'medium') : '–'}
             </div>
-            <div className="text-xs text-muted">{t('projected end date')}</div>
+            <div className="text-label text-muted">{t('projected end date')}</div>
           </div>
         </div>
 
         {type !== 'maintain' && (
           <>
             <section>
-              <h3 className="text-lg font-bold">{t('What is your target weight?')}</h3>
+              <h3 className="text-section font-bold">{t('What is your target weight?')}</h3>
               <label className="mx-auto mt-2 flex w-36 items-baseline justify-center gap-1">
                 <input
-                  className="w-20 bg-transparent text-center text-2xl font-bold tabular-nums outline-none"
+                  className="w-20 bg-transparent text-center text-value font-bold tabular-nums outline-none"
                   inputMode="decimal"
                   aria-label={t('Goal weight')}
                   placeholder="–"
@@ -204,7 +204,7 @@ export function GoalSheet() {
             </section>
 
             <section className="space-y-3">
-              <h3 className="text-lg font-bold">{t('What is your target goal rate?')}</h3>
+              <h3 className="text-section font-bold">{t('What is your target goal rate?')}</h3>
               <div className="flex justify-center">
                 <span className="flex items-center gap-1.5 rounded-control bg-surface-2 px-3 py-1.5 text-label text-text" data-testid="goal-pace">
                   {paceOf(rate) === 'caution' && <IconInfo width={16} height={16} />}
@@ -221,12 +221,12 @@ export function GoalSheet() {
                 display={
                   <>
                     {pct(rate)}
-                    <span className="text-xs font-normal text-muted"> {t('/week')}</span>
+                    <span className="text-label font-normal text-muted"> {t('/week')}</span>
                   </>
                 }
               />
               {kgWeek != null && (
-                <div className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 text-sm">
+                <div className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2 text-body">
                   {periods.map(([f, label]) => (
                     <div key={f} className="contents">
                       <span className="text-muted">{sign < 0 ? '−' : '+'}</span>
@@ -251,7 +251,7 @@ export function GoalSheet() {
           </>
         )}
 
-        <button className="btn btn-primary w-full !rounded-full !py-3 text-base" onClick={save}>
+        <button className="btn btn-primary w-full !py-3 text-body" onClick={save}>
           {mode === 'new' ? t('Start goal') : t('Save')}
         </button>
       </div>

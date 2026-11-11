@@ -23,7 +23,7 @@ export function Segmented<T extends string>({
   const index = options.findIndex(([v]) => v === value)
   return (
     <div
-      className={`segmented relative grid grid-flow-col auto-cols-fr rounded-control bg-surface-2 p-0.5 text-sm ${stretch ? 'w-full' : 'w-fit'} ${className}`}
+      className={`segmented relative grid grid-flow-col auto-cols-fr rounded-control bg-surface-2 p-0.5 ${size === 'sm' ? 'text-label' : 'text-body'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
       role="radiogroup"
       aria-label={label}
     >

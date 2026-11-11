@@ -87,7 +87,7 @@ export function OpenGymImportSheet() {
       }
     >
       <div className="space-y-3 p-5">
-        <p className="text-sm text-muted">{t('Weigh-ins and workouts from an OpenGym backup (.json). The file is read on this device only.')}</p>
+        <p className="text-label text-muted">{t('Weigh-ins and workouts from an OpenGym backup (.json). The file is read on this device only.')}</p>
         <label className={`btn hit-44 w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
           <IconUpload />
           {busy ? t('Reading…') : pending ? t('Choose another file') : t('Choose OpenGym backup')}
@@ -104,13 +104,13 @@ export function OpenGymImportSheet() {
           />
         </label>
         {error && (
-          <p className="rounded-control bg-surface-2 p-3 text-sm" role="alert">
+          <p className="rounded-control bg-surface-2 p-3 text-body" role="alert">
             {error}
           </p>
         )}
         {pending && (
-          <div className="space-y-1 rounded-control bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
-            <div className="truncate text-xs text-muted">{pending.name}</div>
+          <div className="space-y-1 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Import preview')}>
+            <div className="truncate text-label text-muted">{pending.name}</div>
             <div className="font-medium">
               {t('Found {weights} and {workouts}.', {
                 weights: tn(pending.data.weights.length, '{n} weigh-in', '{n} weigh-ins'),

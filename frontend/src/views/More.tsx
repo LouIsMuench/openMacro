@@ -78,7 +78,7 @@ export function More() {
           {current ? (
             <>
               <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label={t('Back')}>
-                <IconBack width={26} height={26} />
+                <IconBack width={24} height={24} />
               </button>
               <h1 className="min-w-0 flex-1 truncate pl-1 text-section font-semibold">{t(current.title)}</h1>
             </>
@@ -97,7 +97,7 @@ export function More() {
           <>
             <HealthStatusRow />
             <BackupReminder />
-            <h2 className="px-1 pt-1 text-sm font-semibold text-muted">{t('Your Data')}</h2>
+            <h2 className="px-1 pt-1 text-label font-semibold text-muted">{t('Your Data')}</h2>
             <section className="divide-y divide-line rounded-card bg-surface">
               {(
                 [
@@ -114,10 +114,10 @@ export function More() {
                     <Icon width={20} height={20} />
                   </span>
                   <span className="flex-1">
-                    <span className="block text-base">{title}</span>
-                    <span className="block text-sm text-muted">{subtitle}</span>
+                    <span className="block text-body">{title}</span>
+                    <span className="block text-label text-muted">{subtitle}</span>
                   </span>
-                  <IconChevron width={18} height={18} className="text-muted" />
+                  <IconChevron width={20} height={20} className="text-muted" />
                 </button>
               ))}
               {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
@@ -126,14 +126,14 @@ export function More() {
                     <Icon width={20} height={20} />
                   </span>
                   <span className="flex-1">
-                    <span className="block text-base">{t(title)}</span>
-                    <span className="block text-sm text-muted">{t(subtitle)}</span>
+                    <span className="block text-body">{t(title)}</span>
+                    <span className="block text-label text-muted">{t(subtitle)}</span>
                   </span>
-                  <IconChevron width={18} height={18} className="text-muted" />
+                  <IconChevron width={20} height={20} className="text-muted" />
                 </button>
               ))}
             </section>
-            <h2 className="px-1 pt-3 text-sm font-semibold text-muted">{t('Settings')}</h2>
+            <h2 className="px-1 pt-3 text-label font-semibold text-muted">{t('Settings')}</h2>
             <section className="divide-y divide-line rounded-card bg-surface">
               {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
                 <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
@@ -141,10 +141,10 @@ export function More() {
                     <Icon width={20} height={20} />
                   </span>
                   <span className="flex-1">
-                    <span className="block text-base">{t(title)}</span>
-                    <span className="block text-sm text-muted">{t(subtitle)}</span>
+                    <span className="block text-body">{t(title)}</span>
+                    <span className="block text-label text-muted">{t(subtitle)}</span>
                   </span>
-                  <IconChevron width={18} height={18} className="text-muted" />
+                  <IconChevron width={20} height={20} className="text-muted" />
                 </button>
               ))}
             </section>
@@ -183,14 +183,14 @@ function HealthStatusRow() {
     >
       <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-text' : 'border-2 border-text'}`} />
       <span className="min-w-0 flex-1">
-        <span className="block text-base">{ok ? t('Health Connect connected') : t('Health Connect: check permissions')}</span>
-        <span className="block truncate text-sm text-muted">
+        <span className="block text-body">{ok ? t('Health Connect connected') : t('Health Connect: check permissions')}</span>
+        <span className="block truncate text-label text-muted">
           {ok
             ? [when ? t('Synced {time}', { time: when }) : t('not imported yet'), status?.text].filter(Boolean).join(' · ')
             : t('The last import did not work. Tap to check the connection.')}
         </span>
       </span>
-      <IconChevron width={18} height={18} className="text-muted" />
+      <IconChevron width={20} height={20} className="text-muted" />
     </button>
   )
 }
@@ -200,7 +200,7 @@ function LanguageRow() {
   const current = useStore((s) => s.settings.language)
   return (
     <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-base">{t('Language')}</span>
+      <span className="text-body">{t('Language')}</span>
       <select
         className="field !w-auto !py-1.5"
         aria-label={t('Language')}
@@ -223,7 +223,7 @@ function ThemeRow() {
   const current = useStore((s) => s.settings.theme) ?? 'system'
   return (
     <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-base">{t('Appearance')}</span>
+      <span className="text-body">{t('Appearance')}</span>
       <select
         className="field !w-auto !py-1.5"
         aria-label={t('Appearance')}
@@ -252,9 +252,9 @@ function WaterSettingsRow() {
   const { updateSettings } = useStore.getState()
   return (
     <section className="flex items-center gap-3 rounded-card bg-surface px-4 py-3">
-      <span className="flex-1 text-base">{t('Water tracking')}</span>
+      <span className="flex-1 text-body">{t('Water tracking')}</span>
       {enabled && (
-        <label className="flex items-center gap-1 text-sm text-muted">
+        <label className="flex items-center gap-1 text-label text-muted">
           <input
             className="field !w-20 !py-1 text-right tabular-nums"
             inputMode="numeric"
@@ -286,7 +286,7 @@ function UnitSystemRow() {
   const system = useStore((s) => s.settings.unitSystem) ?? 'metric'
   return (
     <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-base">{t('Units')}</span>
+      <span className="text-body">{t('Units')}</span>
       <select
         className="field !w-auto !py-1.5"
         aria-label={t('Units')}
@@ -305,7 +305,7 @@ function KeyboardRow() {
   const choice = useStore((s) => s.settings.keyboard) ?? 'app'
   return (
     <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-base">{t('Number entry')}</span>
+      <span className="text-body">{t('Number entry')}</span>
       <select
         className="field !w-auto !py-1.5"
         aria-label={t('Number entry')}
@@ -324,7 +324,7 @@ function EnergyUnitRow() {
   const unit = useStore((s) => s.settings.energyUnit) ?? 'kcal'
   return (
     <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-base">{t('Energy unit')}</span>
+      <span className="text-body">{t('Energy unit')}</span>
       <select
         className="field !w-auto !py-1.5"
         aria-label={t('Energy unit')}

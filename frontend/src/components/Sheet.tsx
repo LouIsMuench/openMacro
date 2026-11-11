@@ -235,7 +235,7 @@ export function Sheet({
             >
               <IconClose width={20} height={20} />
             </button>
-            <div id={titleId} className="min-w-0 flex-1 text-center text-lg font-semibold tracking-[-0.01em]">
+            <div id={titleId} className="min-w-0 flex-1 text-center text-section font-semibold tracking-[-0.01em]">
               {title}
             </div>
             <div className="min-w-[36px]">{right}</div>

@@ -84,7 +84,7 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
             )
           })}
         {weekdayNames.map((n) => (
-          <span key={n} className="text-sm text-muted">
+          <span key={n} className="text-label text-muted">
             {n}
           </span>
         ))}
@@ -98,14 +98,14 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
             <IconChevronRight width={20} height={20} />
           </button>
         </div>
-        <select className="field !w-auto flex-1 !rounded-full" aria-label={t('Month')} value={month} onChange={(e) => setYm([year, Number(e.target.value)])}>
+        <select className="field !w-auto flex-1" aria-label={t('Month')} value={month} onChange={(e) => setYm([year, Number(e.target.value)])}>
           {Array.from({ length: 12 }, (_, i) => (
             <option key={i} value={i + 1}>
               {monthName(i + 1)}
             </option>
           ))}
         </select>
-        <select className="field !w-auto !rounded-full" aria-label={t('Year')} value={year} onChange={(e) => setYm([Number(e.target.value), month])}>
+        <select className="field !w-auto" aria-label={t('Year')} value={year} onChange={(e) => setYm([Number(e.target.value), month])}>
           {years.map((y) => (
             <option key={y} value={y}>
               {y}
@@ -122,7 +122,7 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
       <div className="mt-6 space-y-6">
         {years.map((y) => (
           <div key={y}>
-            <h3 className="mb-2 px-5 text-xl font-semibold">{y}</h3>
+            <h3 className="mb-2 px-5 text-section font-semibold">{y}</h3>
             <div className="mx-4 rounded-card bg-surface p-3">
               <div className="grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${yearGrid(y).length}, minmax(0, 1fr))` }}>
                 {yearGrid(y).map((col, i) => (

@@ -78,7 +78,7 @@ export function MacrosDetail() {
               <div key={d.date} className="px-4 py-3">
                 <div className="mb-1.5 flex items-baseline justify-between text-body">
                   <span className="font-medium">{formatDate(d.date, 'weekday')}</span>
-                  <span className="text-sm tabular-nums">
+                  <span className="text-body tabular-nums">
                     {pct(m.protein)}% {t('P')} • {pct(m.fat)}% {t('F')} • {pct(m.carbs)}% {t('C')}
                   </span>
                 </div>

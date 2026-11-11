@@ -121,7 +121,7 @@ export function WeightRuler({
             }}
           />
           {LABELS.map((k) => (
-            <span key={k} className="absolute top-1 -translate-x-1/2 text-xs tabular-nums text-muted" style={{ left: leftFor(k) }} aria-hidden>
+            <span key={k} className="absolute top-1 -translate-x-1/2 text-label tabular-nums text-muted" style={{ left: leftFor(k) }} aria-hidden>
               {k}
             </span>
           ))}

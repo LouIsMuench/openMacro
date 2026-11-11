@@ -99,12 +99,12 @@ function Toast() {
     <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-4" role="status">
       <div
         key={toast.id}
-        className="toast-in flex items-center gap-3 rounded-full bg-surface-3/80 py-2 pl-4 pr-2 text-sm font-medium backdrop-blur-xl backdrop-saturate-150 material-edge-top"
+        className="toast-in flex items-center gap-3 rounded-full bg-surface-3/80 py-2 pl-4 pr-2 text-body font-medium backdrop-blur-xl backdrop-saturate-150 material-edge-top"
       >
         <span className="py-0.5 pr-2">{toast.text}</span>
         {toast.action && (
           <button
-            className="pressable pointer-events-auto rounded-full bg-text px-3 py-1 text-sm font-semibold text-bg"
+            className="pressable pointer-events-auto rounded-full bg-text px-3 py-1 text-body font-semibold text-bg"
             onClick={() => {
               toast.action!.run()
               set({ toast: null })

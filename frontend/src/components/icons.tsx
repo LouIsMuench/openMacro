@@ -2,8 +2,8 @@ import type { SVGProps } from 'react'
 
 type P = SVGProps<SVGSVGElement>
 const base = (p: P) => ({
-  width: 22,
-  height: 22,
+  width: 20,
+  height: 20,
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
@@ -21,7 +21,7 @@ const base = (p: P) => ({
 const material = (d: string) => (p: P) => {
   const { strokeWidth: _w, ...rest } = p
   return (
-    <svg width={22} height={22} viewBox="0 -960 960 960" fill="currentColor" aria-hidden {...rest}>
+    <svg width={20} height={20} viewBox="0 -960 960 960" fill="currentColor" aria-hidden {...rest}>
       <path d={d} />
     </svg>
   )
@@ -256,5 +256,71 @@ export const IconInfo = (p: P) => (
   <svg {...base(p)}>
     <circle cx="12" cy="12" r="9" />
     <path d="M12 11v5.5M12 7.6v.1" />
+  </svg>
+)
+export const IconChevronDown = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+)
+export const IconChevronUp = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 15l6-6 6 6" />
+  </svg>
+)
+/** Switch between two views (eaten ⇄ left). */
+export const IconSwap = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />
+  </svg>
+)
+/** Back to the computed value. */
+export const IconReset = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" />
+    <path d="M4.5 4.5V9H9" />
+  </svg>
+)
+export const IconStar = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3.8l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z" />
+  </svg>
+)
+/** "More": three dots side by side. */
+export const IconMoreH = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="5" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.2" fill="currentColor" />
+  </svg>
+)
+export const IconMic = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+  </svg>
+)
+export const IconCamera = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2.5h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+)
+/** Describe in words: a speech bubble with two lines of text. */
+export const IconDescribe = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v9a1.5 1.5 0 0 1-1.5 1.5h-7L7.5 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z" />
+    <path d="M7.5 9h9M7.5 12.5h6" />
+  </svg>
+)
+export const IconFootprints = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M7 3.5c1.7 0 2.7 1.8 2.7 4.3S8.8 12 7.3 12 4.5 10.6 4.5 8.2 5.4 3.5 7 3.5zM5 15h4.5M17 7.5c1.6 0 2.5 1.8 2.5 4.3s-.9 4.2-2.4 4.2-2.6-1.4-2.6-3.8.9-4.7 2.5-4.7zM14.8 19h4.5" />
+  </svg>
+)
+/** Water: a single drop. */
+export const IconDrop = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3.5s6 6.4 6 10.8a6 6 0 0 1-12 0c0-4.4 6-10.8 6-10.8z" />
   </svg>
 )

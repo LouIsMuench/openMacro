@@ -29,7 +29,7 @@ function DayAfterStrip({ after, added }: { after: DayAfter; added: number }) {
   )
   return (
     <section className="rounded-control bg-surface-2 px-3 py-2" aria-label={t('Today after logging')}>
-      <div className="flex items-baseline justify-between gap-2 text-sm tabular-nums">
+      <div className="flex items-baseline justify-between gap-2 text-body tabular-nums">
         <h4 className="text-micro font-semibold uppercase tracking-wide text-muted">{t('Today after logging')}</h4>
         <span aria-hidden>
           <strong>{fmtE(c.after)}</strong>
@@ -50,7 +50,7 @@ function DayAfterStrip({ after, added }: { after: DayAfter; added: number }) {
           style={{ left: `${c.fracBefore * 100}%`, width: `${Math.max(0, c.fracAfter - c.fracBefore) * 100}%` }}
         />
       </div>
-      <p className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
+      <p className="mt-1.5 flex justify-between text-label text-muted tabular-nums">
         {macro(t('P'), after.protein)}
         {macro(t('F'), after.fat)}
         {macro(t('C'), after.carbs)}
@@ -94,7 +94,7 @@ function StepButton({ label, onStep, children }: { label: string; onStep(times: 
     <button
       type="button"
       aria-label={label}
-      className="pressable grid h-12 w-12 shrink-0 select-none place-items-center rounded-full bg-surface-2 text-2xl"
+      className="pressable grid h-12 w-12 shrink-0 select-none place-items-center rounded-full bg-surface-2 text-value"
       onPointerDown={start}
       onPointerUp={stop}
       onPointerLeave={stop}
@@ -116,7 +116,7 @@ export function MacroHeader({ core }: { core: Nutrients }) {
     <div className="grid grid-cols-4 items-end gap-2">
       <div>
         <div className="text-display font-bold leading-none tabular-nums">{fmtE(core.calories)}</div>
-        <div className="text-sm text-muted">{eu() === 'kJ' ? 'kJ' : t('Calories')}</div>
+        <div className="text-label text-muted">{eu() === 'kJ' ? 'kJ' : t('Calories')}</div>
       </div>
       {(
         [
@@ -126,9 +126,9 @@ export function MacroHeader({ core }: { core: Nutrients }) {
         ] as const
       ).map(([k, label, pill]) => (
         <div key={k} className="text-center">
-          <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-xs tabular-nums ${pill}`}>{shares[k]}%</span>
-          <div className="text-xl font-semibold tabular-nums">{fmt1(core[k])}</div>
-          <div className="text-sm text-muted">{label}</div>
+          <span className={`mb-1 inline-block rounded-full px-2 py-0.5 text-label tabular-nums ${pill}`}>{shares[k]}%</span>
+          <div className="text-value font-semibold tabular-nums">{fmt1(core[k])}</div>
+          <div className="text-label text-muted">{label}</div>
         </div>
       ))}
     </div>
@@ -262,7 +262,7 @@ export function FoodDetail({
           <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
             <IconBack />
           </button>
-          <h3 className="flex-1 truncate pr-8 text-center text-lg font-semibold">
+          <h3 className="flex-1 truncate pr-8 text-center text-section font-semibold">
             {food.name}
             {food.brand ? <span className="font-normal text-muted"> {t('by {brand}', { brand: food.brand })}</span> : ''}
           </h3>
@@ -303,7 +303,7 @@ export function FoodDetail({
       <div className="mt-5 space-y-4 px-5 pb-6">
         {food.source === 'recipe' && food.ingredients?.length ? <RecipeSection food={food} /> : null}
         <NutrientBreakdown core={core} micros={micros} />
-        {food.source === 'openfoodfacts' && <p className="text-center text-xs text-muted">{t('Data from Open Food Facts (community contributions)')}</p>}
+        {food.source === 'openfoodfacts' && <p className="text-center text-label text-muted">{t('Data from Open Food Facts (community contributions)')}</p>}
       </div>
 
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
@@ -314,7 +314,7 @@ export function FoodDetail({
           <label className="flex min-w-0 flex-1 items-center rounded-control border border-focus bg-surface-2 px-3">
             <NumInput
               ref={amountInput}
-              className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
+              className="w-full bg-transparent py-2.5 text-body tabular-nums outline-none"
               value={by === 'amount' ? amount : target}
               aria-label={by === 'amount' ? t('Amount') : byOptions.find((o) => o.key === by)!.name}
               label={food.name}
@@ -338,7 +338,7 @@ export function FoodDetail({
         {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour), so it
             reads as a different kind of choice than the amounts below. */}
         <div className="flex items-center gap-2">
-          <span className="shrink-0 text-xs text-muted">{t('Enter in')}</span>
+          <span className="shrink-0 text-label text-muted">{t('Enter in')}</span>
           <div className="segmented flex min-w-0 flex-1 rounded-control bg-surface-2 p-0.5" role="radiogroup" aria-label={t('Enter by')}>
             {byOptions.map((o) => {
               const none = o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0)
@@ -350,7 +350,7 @@ export function FoodDetail({
                   aria-checked={by === o.key}
                   disabled={none}
                   onClick={() => chooseBy(o.key)}
-                  className={`min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] py-1.5 text-sm disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text shadow-sm' : 'text-muted'}`}
+                  className={`min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] py-1.5 text-body disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text shadow-sm' : 'text-muted'}`}
                 >
                   <span aria-hidden>{o.text}</span>
                   <span className="sr-only">{o.name}</span>
@@ -372,7 +372,7 @@ export function FoodDetail({
                 setPortion(lastTime.portion)
                 setAmount(String(lastTime.qty))
               }}
-              className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-sm tabular-nums"
+              className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-body tabular-nums"
             >
               {t('As last time · {amount}', { amount: `${fmt1(lastTime.qty)} ${unitText(lastTime.portion.label)}` })}
             </button>
@@ -385,7 +385,7 @@ export function FoodDetail({
                 setAmount(String(q))
               }}
               aria-pressed={qty === q}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm tabular-nums ${qty === q ? 'chip-selected' : 'bg-surface-2'}`}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-body tabular-nums ${qty === q ? 'chip-selected' : 'bg-surface-2'}`}
             >
               {fmt1(q)}
               <span aria-hidden className={qty === q ? 'opacity-80' : 'text-muted'}>
@@ -411,7 +411,7 @@ export function FoodDetail({
                   // Entering by a nutrient: the target stays, the amount is recalculated in the new unit.
                   amountFrom(target, by, u)
                 }}
-                className={`shrink-0 rounded-full border px-4 py-2 text-sm ${portion.label === u.label ? 'chip-selected border-transparent font-semibold' : 'border-transparent bg-surface-2 text-muted'}`}
+                className={`shrink-0 rounded-full border px-4 py-2 text-body ${portion.label === u.label ? 'chip-selected border-transparent font-semibold' : 'border-transparent bg-surface-2 text-muted'}`}
               >
                 {u.label === 'g' ? 'g' : portionLabel(u.label)}
                 {u.label !== 'g' && u.label !== 'ml' ? <span className="font-normal opacity-70"> {fmt1(u.grams)} g</span> : ''}

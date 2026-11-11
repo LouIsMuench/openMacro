@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { IconTrash } from '../components/icons'
+import { IconStar, IconTrash } from '../components/icons'
 import { Segmented } from '../components/Segmented'
 import { findDuplicates, isEdited } from '../lib/foodEdits'
 import { searchFoods } from '../lib/foodLog'
@@ -73,20 +73,20 @@ export function FoodManager() {
       {kind !== 'meals' && dupes.length > 0 && !query.trim() && (
         <section className="rounded-card bg-surface p-4" aria-label={t('Possible duplicates')}>
           <h3 className="font-semibold">{t('Possible duplicates')}</h3>
-          <p className="mb-2 text-xs text-muted">
+          <p className="mb-2 text-label text-muted">
             {t('Same name and brand. Merging keeps the most used one; logged entries, meals and recipes then point to it.')}
           </p>
           <ul className="divide-y divide-line">
             {dupes.map((g) => (
               <li key={g[0].id} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm">
+                  <div className="truncate text-body">
                     {g[0].name}
                     {g[0].brand ? <span className="text-muted"> · {g[0].brand}</span> : ''}
                   </div>
-                  <div className="text-xs text-muted">{t('{n} items · {uses} used', { n: g.length, uses: g.map((f) => `${f.logCount}×`).join(' / ') })}</div>
+                  <div className="text-label text-muted">{t('{n} items · {uses} used', { n: g.length, uses: g.map((f) => `${f.logCount}×`).join(' / ') })}</div>
                 </div>
-                <button className="btn !px-3 !py-1.5 text-sm" onClick={() => mergeGroup(g)}>
+                <button className="btn !px-3 !py-1.5 text-body" onClick={() => mergeGroup(g)}>
                   {t('Merge')}
                 </button>
               </li>
@@ -102,7 +102,7 @@ export function FoodManager() {
               <div key={m.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-body">{m.name}</div>
-                  <div className="text-xs text-muted">
+                  <div className="text-label text-muted">
                     {tn(m.items.length, '{n} food', '{n} foods')} · {t('logged {n}×', { n: m.logCount })}
                   </div>
                 </div>
@@ -111,12 +111,12 @@ export function FoodManager() {
                   aria-label={t('Delete {name}', { name: m.name })}
                   onClick={() => undoable(t('{name} deleted', { name: m.name }), () => deleteMeal(m.id))}
                 >
-                  <IconTrash width={18} height={18} />
+                  <IconTrash width={20} height={20} />
                 </button>
               </div>
             ))
           ) : (
-            <p className="p-4 text-sm text-muted">{query ? t('No saved meals found.') : t('No saved meals yet.')}</p>
+            <p className="p-4 text-label text-muted">{query ? t('No saved meals found.') : t('No saved meals yet.')}</p>
           )
         ) : list.length ? (
           list.slice(0, limit).map((f) => (
@@ -126,10 +126,16 @@ export function FoodManager() {
                   {f.name}
                   {f.brand ? <span className="text-muted"> · {f.brand}</span> : ''}
                 </div>
-                <div className="truncate text-xs text-muted">
+                <div className="truncate text-label text-muted">
                   {fmtE(f.per100g?.calories)} {eu()}/100 g · {t(f.source ? SOURCE[f.source] : 'Food')} · {t('used {n}×', { n: f.logCount })}
                   {isEdited(f) ? ` · ${t('edited')}` : ''}
-                  {f.favorite ? ' · ★' : ''}
+                  {f.favorite && (
+                    <>
+                      {' · '}
+                      <IconStar width={16} height={16} className="mb-0.5 inline" />
+                      <span className="sr-only">{t('Favorite')}</span>
+                    </>
+                  )}
                 </div>
               </div>
               <button
@@ -137,12 +143,12 @@ export function FoodManager() {
                 aria-label={t('Delete {name}', { name: f.name })}
                 onClick={() => undoable(t('{name} deleted', { name: f.name }), () => deleteFood(f.id))}
               >
-                <IconTrash width={18} height={18} />
+                <IconTrash width={20} height={20} />
               </button>
             </div>
           ))
         ) : (
-          <p className="p-4 text-sm text-muted">{query ? t('Nothing found.') : t('Nothing here yet.')}</p>
+          <p className="p-4 text-label text-muted">{query ? t('Nothing found.') : t('Nothing here yet.')}</p>
         )}
       </section>
       {kind !== 'meals' && list.length > limit && (
@@ -150,7 +156,7 @@ export function FoodManager() {
           {t('Show more ({n} left)', { n: list.length - limit })}
         </button>
       )}
-      <p className="px-1 text-xs text-muted">{t('Deleting removes an item from search; days you already logged keep their values.')}</p>
+      <p className="px-1 text-label text-muted">{t('Deleting removes an item from search; days you already logged keep their values.')}</p>
     </>
   )
 }

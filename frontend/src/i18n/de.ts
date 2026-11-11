@@ -350,7 +350,7 @@ export const de = {
   'Clear plate': 'Teller leeren',
   'Meal name, e.g. Breakfast': 'Name der Mahlzeit, z. B. Frühstück',
   'Calories ({unit})': 'Kalorien ({unit})',
-  '↺ from macros ({n})': '↺ aus Makros ({n})',
+  'from macros ({n})': 'aus Makros ({n})',
   '= 4·P + 4·C + 9·F': '= 4·P + 4·K + 9·F',
   'Name (optional)': 'Name (optional)',
   'Log {n} {unit}': '{n} {unit} loggen',

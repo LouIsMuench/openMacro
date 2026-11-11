@@ -1,3 +1,4 @@
+import { IconReset } from '../icons'
 import { NumInput } from '../Numpad'
 import { useState } from 'react'
 import { kcalFromMacros } from '../../lib/foodLog'
@@ -30,7 +31,7 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
 
   const macro = (label: string, value: string, set: (v: string) => void, color: string) => (
     <label className="block">
-      <span className={`mb-1 block text-xs ${color}`}>{label} (g)</span>
+      <span className={`mb-1 block text-label ${color}`}>{label} (g)</span>
       <NumInput className="field text-right tabular-nums" placeholder="0" value={value} onChange={set} label={`${label} (g)`} unit="g" ops={false} />
     </label>
   )
@@ -49,18 +50,19 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
         {macro(t('Fat'), f, setF, 'text-fat')}
       </div>
       <label className="block">
-        <span className="mb-1 flex items-center justify-between text-xs text-muted">
+        <span className="mb-1 flex items-center justify-between text-label text-muted">
           <span>{t('Calories ({unit})')}</span>
           {kcalOverride != null ? (
-            <button type="button" className="text-accent" onClick={() => setKcalOverride(null)}>
-              {t('↺ from macros ({n})', { n: roundE(computed) })}
+            <button type="button" className="flex items-center gap-1 text-accent" onClick={() => setKcalOverride(null)}>
+              <IconReset width={16} height={16} />
+              {t('from macros ({n})', { n: roundE(computed) })}
             </button>
           ) : (
             <span>{t('= 4·P + 4·C + 9·F')}</span>
           )}
         </span>
         <NumInput
-          className={`field text-right text-lg font-semibold tabular-nums ${kcalOverride != null ? 'border-focus' : ''}`}
+          className={`field text-right text-body font-semibold tabular-nums ${kcalOverride != null ? 'border-focus' : ''}`}
           inputMode="numeric"
           value={kcalOverride ?? String(roundE(computed))}
           onChange={setKcalOverride}

@@ -20,7 +20,7 @@ export function Screen({ title, children, action }: { title: string; children: R
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-2 py-3">
           <button className="rounded-full p-2" onClick={closeDetail} aria-label={t('Back')}>
-            <IconBack width={26} height={26} />
+            <IconBack width={24} height={24} />
           </button>
           <h1 className="min-w-0 flex-1 truncate pl-1 text-section font-semibold">{title}</h1>
           {action}
@@ -82,7 +82,7 @@ export function ChartControls({ c }: { c: ReturnType<typeof useChartControls> })
       <Segmented label={t('Range')} stretch className="flex-1" value={c.range} onChange={c.setRange} options={RANGES.map((r) => [r.key, r.key] as const)} />
       <label className="relative flex items-center gap-1 rounded-control bg-surface-2 px-4 text-body font-medium">
         {GRANULARITY.find((g) => g.key === c.granularity)!.short}
-        <IconChevron width={14} height={14} className="rotate-90" />
+        <IconChevron width={16} height={16} className="rotate-90" />
         <select
           className="absolute inset-0 cursor-pointer opacity-0"
           value={c.granularity}
@@ -123,7 +123,7 @@ export function bucketLabel(date: ISODate, g: Granularity): string {
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="mx-4 rounded-card bg-surface p-4">
-      {title && <h3 className="mb-2 text-lg font-semibold">{title}</h3>}
+      {title && <h3 className="mb-2 text-section font-semibold">{title}</h3>}
       {children}
     </section>
   )
@@ -133,7 +133,7 @@ function Direction({ v, threshold, color }: { v: number | null; threshold: numbe
   if (v == null) return <span className="text-muted">–</span>
   const [Icon, text] = Math.abs(v) < threshold ? [IconArrowRight, t('No change')] : v < 0 ? [IconArrowDown, t('Decrease')] : [IconArrowUp, t('Increase')]
   return (
-    <span className="flex items-center gap-1.5 text-sm">
+    <span className="flex items-center gap-1.5 text-body">
       <Icon width={16} height={16} style={{ color }} />
       {text}
     </span>
@@ -182,18 +182,18 @@ export function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] 
   const rows = { nutrition: [IconBurger, t('Nutrition Data')], weights: [IconScale, t('Scale Weight')] } as const
   return (
     <div>
-      <h3 className="mx-5 mb-2 text-xl font-semibold">{t('Data Sources')}</h3>
+      <h3 className="mx-5 mb-2 text-section font-semibold">{t('Data Sources')}</h3>
       <section className="mx-4 divide-y divide-line rounded-card bg-surface">
         {sources.map((k) => {
           const [Icon, label] = rows[k]
           return (
             <button key={k} onClick={() => openDetail(k)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left active:bg-surface-2">
-              <Icon width={22} height={22} />
+              <Icon width={20} height={20} />
               <span className="flex-1">
                 <span className="block text-body font-medium">{label}</span>
-                <span className="block text-sm text-muted">{t('Manage data')}</span>
+                <span className="block text-label text-muted">{t('Manage data')}</span>
               </span>
-              <IconChevron width={18} height={18} className="text-muted" />
+              <IconChevron width={20} height={20} className="text-muted" />
             </button>
           )
         })}
@@ -207,13 +207,13 @@ export function Tile({ value, unit, title, text }: { value: string; unit?: strin
     <div className="flex gap-4 py-3">
       <div className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-control bg-surface-2 text-center">
         <div>
-          <div className="text-2xl font-semibold tabular-nums">{value}</div>
-          {unit && <div className="text-xs text-muted">{unit}</div>}
+          <div className="text-value font-semibold tabular-nums">{value}</div>
+          {unit && <div className="text-label text-muted">{unit}</div>}
         </div>
       </div>
       <div>
-        <div className="text-lg font-semibold">{title}</div>
-        <p className="text-sm text-muted">{text}</p>
+        <div className="text-section font-semibold">{title}</div>
+        <p className="text-label text-muted">{text}</p>
       </div>
     </div>
   )
@@ -227,10 +227,10 @@ export function DailyList({ rows }: { rows: { date: ISODate; value: string; righ
       render={(r) => (
         <div key={r.date} className="flex items-center justify-between px-4 py-3">
           <div>
-            <div className="text-base font-medium tabular-nums">{r.value}</div>
-            <div className="text-sm text-muted">{formatDate(r.date, 'weekday')}</div>
+            <div className="text-body font-medium tabular-nums">{r.value}</div>
+            <div className="text-label text-muted">{formatDate(r.date, 'weekday')}</div>
           </div>
-          <div className="text-sm">{r.right}</div>
+          <div className="text-body">{r.right}</div>
         </div>
       )}
     />
@@ -343,7 +343,7 @@ export function ExpenditureDetail() {
           {t('Holding')}
         </span>
       </div>
-      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
+      <h2 className="mx-5 mb-3 mt-8 text-section font-semibold">{t('Insights & Data')}</h2>
       <div className="space-y-4">
         <ChangesCard
           title={t('Expenditure Change')}
@@ -483,7 +483,7 @@ export function WeightDetail() {
           {t('Trend weight')}
         </span>
       </div>
-      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
+      <h2 className="mx-5 mb-3 mt-8 text-section font-semibold">{t('Insights & Data')}</h2>
       <div className="space-y-4">
         <ChangesCard title={t('Weight Change')} values={trendShown} color="var(--color-trend)" unit={wu()} threshold={0.05} fmt={fmt1} />
         <DataSources sources={['weights']} />

@@ -121,13 +121,13 @@ export function NutrientDetail() {
       />
       {ABOUT[key] && (
         <>
-          <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('About {name}', { name: label })}</h2>
+          <h2 className="mx-5 mb-3 mt-8 text-section font-semibold">{t('About {name}', { name: label })}</h2>
           <Card>
             <p className="text-body leading-relaxed">{t(ABOUT[key]!)}</p>
           </Card>
         </>
       )}
-      <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('{name} Today', { name: label })}</h2>
+      <h2 className="mx-5 mb-3 mt-8 text-section font-semibold">{t('{name} Today', { name: label })}</h2>
       <Card>
         <div className="mb-1.5 flex items-baseline justify-between text-body" data-testid="nutrient-today">
           <span>{label}</span>
@@ -142,15 +142,15 @@ export function NutrientDetail() {
         <TargetBar amount={todayRow?.amount ?? 0} target={todayRow?.target ?? null} color={color} />
         {top.length > 0 && (
           <>
-            <h3 className="mb-1 mt-4 text-sm font-semibold">{t('Top {n} Contributors', { n: top.length })}</h3>
+            <h3 className="mb-1 mt-4 text-body font-semibold">{t('Top {n} Contributors', { n: top.length })}</h3>
             <ul className="divide-y divide-line">
               {top.map((x) => (
                 <li key={x.name} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0">
                     <span className="block truncate text-body">{x.name}</span>
-                    <span className="text-sm text-muted">{key === 'calories' ? `${fmtE(x.amount)} ${eu()}` : `${fmt1(x.amount)} ${unit}`}</span>
+                    <span className="text-label text-muted">{key === 'calories' ? `${fmtE(x.amount)} ${eu()}` : `${fmt1(x.amount)} ${unit}`}</span>
                   </span>
-                  <span className="text-sm tabular-nums">{Math.round(x.share * 100)} %</span>
+                  <span className="text-body tabular-nums">{Math.round(x.share * 100)} %</span>
                 </li>
               ))}
             </ul>

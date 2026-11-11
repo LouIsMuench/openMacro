@@ -7,7 +7,7 @@ import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
 import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
-import { IconCheck, IconPlus, IconSearch } from '../icons'
+import { IconCheck, IconInfo, IconPlus, IconSearch, IconStar } from '../icons'
 import { t, tn } from '../../i18n'
 
 function FoodRow({
@@ -39,12 +39,12 @@ function FoodRow({
     <li className="flex items-center gap-1 rounded-control active:bg-surface-2">
       <button onClick={onOpen ?? onPick} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm">
+          <div className="truncate text-body">
             {f.name}
             {f.source === 'recipe' && <span className="ml-1 text-micro text-muted">{t('Recipe')}</span>}
             {badge && <span className="ml-1 text-micro text-muted">{badge}</span>}
           </div>
-          <div className="truncate text-xs text-muted">
+          <div className="truncate text-label text-muted">
             {f.brand ? `${f.brand} · ` : ''}
             {amountText} · {fmtE(n.calories)} {eu()} ·{' '}
             <span className="text-protein">
@@ -179,7 +179,7 @@ export function CatalogSearch({
             void searchOnline()
           }}
         >
-          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={18} height={18} />
+          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={20} height={20} />
           <input
             className="field !pl-9"
             type="search"
@@ -193,13 +193,13 @@ export function CatalogSearch({
         {(onCreateFood || onCreateRecipe) && (
           <div className="grid grid-cols-2 gap-2">
             {onCreateFood && (
-              <button className="btn !py-1.5 text-sm" onClick={onCreateFood}>
+              <button className="btn !py-1.5 text-body" onClick={onCreateFood}>
                 <IconPlus width={16} height={16} />
                 {t('Food')}
               </button>
             )}
             {onCreateRecipe && (
-              <button className="btn !py-1.5 text-sm" onClick={onCreateRecipe}>
+              <button className="btn !py-1.5 text-body" onClick={onCreateRecipe}>
                 <IconPlus width={16} height={16} />
                 {t('Recipe')}
               </button>
@@ -211,11 +211,11 @@ export function CatalogSearch({
       {!query.trim() && !recipesOnly && yesterday && yesterday.count > 0 && (
         <div className="px-4 pb-1">
           <button
-            className="flex w-full items-center justify-between rounded-control bg-surface-2 px-3 py-2.5 text-left text-sm active:bg-surface-3"
+            className="flex w-full items-center justify-between rounded-control bg-surface-2 px-3 py-2.5 text-left text-body active:bg-surface-3"
             onClick={yesterday.onCopy}
           >
             <span>{yesterday.label}</span>
-            <span className="text-xs tabular-nums text-muted">
+            <span className="text-label tabular-nums text-muted">
               {yesterday.count} {yesterday.count === 1 ? 'entry' : 'entries'} · {fmtE(yesterday.kcal)} {eu()}
             </span>
           </button>
@@ -249,11 +249,11 @@ export function CatalogSearch({
                 <li key={m.id} className="flex items-center gap-1 rounded-control active:bg-surface-2">
                   <button onClick={() => onOpenMeal?.(m)} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm">
+                      <div className="truncate text-body">
                         {m.name}
-                        {m.favorite && <span className="ml-1 text-micro text-muted">★</span>}
+                        {m.favorite && <IconStar width={16} height={16} className="mb-0.5 ml-1 inline text-muted" />}
                       </div>
-                      <div className="truncate text-xs text-muted">
+                      <div className="truncate text-label text-muted">
                         {tn(m.items.length, '{n} food', '{n} foods')} · {fmtE(mt.calories)} {eu()} ·{' '}
                         <span className="text-protein">
                           {fmt0(mt.protein)}
@@ -295,7 +295,7 @@ export function CatalogSearch({
         </>
       )}
       {!results.length && !canSearchOnline && (
-        <p className="px-6 pb-2 text-center text-sm text-muted">
+        <p className="px-6 pb-2 text-center text-label text-muted">
           {recipesOnly
             ? t('No recipes yet – create a new recipe above.')
             : localCount
@@ -322,13 +322,18 @@ export function CatalogSearch({
                 ))}
               </ul>
             ) : (
-              <p className="px-2 py-3 text-sm text-muted">{t('No products with nutrition data found for “{q}”.', { q: online.query })}</p>
+              <p className="px-2 py-3 text-label text-muted">{t('No products with nutrition data found for “{q}”.', { q: online.query })}</p>
             )
           ) : null}
           {online?.state === 'done' && online.result.status === 'ok' ? (
             online.result.more && (
               <>
-                {online.moreError && <p className="px-2 py-2 text-sm">⚠️ {online.moreError}</p>}
+                {online.moreError && (
+                  <p className="flex items-start gap-2 px-2 py-2 text-body">
+                    <IconInfo width={20} height={20} className="shrink-0" />
+                    {online.moreError}
+                  </p>
+                )}
                 <button className="btn mt-1 w-full" onClick={() => void loadMore()} disabled={online.loadingMore}>
                   {online.loadingMore ? t('Loading…') : t('Load more')}
                 </button>
@@ -336,7 +341,12 @@ export function CatalogSearch({
             )
           ) : (
             <>
-              {online?.state === 'done' && online.result.status === 'error' && <p className="px-2 py-2 text-sm">⚠️ {online.result.error}</p>}
+              {online?.state === 'done' && online.result.status === 'error' && (
+                <p className="flex items-start gap-2 px-2 py-2 text-body">
+                  <IconInfo width={20} height={20} className="shrink-0" />
+                  {online.result.error}
+                </p>
+              )}
               <button className="btn mt-1 w-full" onClick={() => void searchOnline()} disabled={online?.state === 'loading'}>
                 <IconSearch width={16} height={16} />
                 {online?.state === 'loading' ? t('Searching Open Food Facts…') : t('Search “{q}” online', { q: query.trim() })}

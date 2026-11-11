@@ -1574,6 +1574,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R03 – Typografie-Skala, Ecken, Symbole
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Schriftgrößen, Radien und Symbole folgen überall derselben Skala; keine Textzeichen als Symbole.
 - Abhängig von: R02
 - Dateien: `index.css`, `components/icons.tsx`, alle `.tsx` unter `components/` und `views/`
@@ -1588,6 +1590,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Suche nach `text-xs|text-sm|text-base|text-lg|text-xl|text-2xl|text-4xl` in `.tsx` liefert 0 Treffer. Suche nach `rounded-lg|rounded-md|rounded-xl|!rounded-full` liefert 0 Treffer. Im Tagebuch steht am Eintrag „350 kcal“ (kein Flammen-Symbol). Kein Text läuft bei 375 px über oder bricht in Knöpfen um.
 - Tests: `e2e/smoke.spec.ts`: Stellen anpassen, die „▾/▴/⇄“ im Text erwarten.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Ersetzung per Skript (439 Stellen). Abweichend von der reinen Tabelle, nach 4.4 „Typografie pro Seitentyp“: `text-xl`/`text-2xl` an Überschriften (`h2`–`h4`) → `text-section`, an `h1` (Onboarding, Fehlerseite) → `text-title`; `text-lg` an Kartenüberschriften ohne `h`-Element (Plan-Karten, Detail-Kacheln, Eintrag-Sheet, Sheet-Titel) → `text-section`; `text-lg` an Eingabefeldern, grauen Einheiten und dem Intro-Absatz → nur `text-body` (ohne `font-semibold`). `text-3xl` (zwei Eingabefelder in `DataManager.tsx`) → `text-value`.
+  - `!rounded-full` auch an zwei Auswahlfeldern (`HabitDetail.tsx`) und einem Feld in `FoodCustomize.tsx` entfernt (Akzeptanzkriterium: 0 Treffer).
+  - `Segmented` Größe `sm` nutzt `text-label`, sonst `text-body`: mit `text-body` brach in der Tageskarte „Gegessen · Heute“ um.
+  - Symbolgrößen: Vorgabe in `icons.tsx` 22 → 20; Dock-Symbole 22 → 24 (Icon-Regel „Dock 24 px“) statt 20; übrige 26er (Zurück in Detailseiten und „Mehr“, Plus in „Waagengewicht“) → 24.
+  - Zusätzlich ersetzt: „★“ in `FoodManager.tsx` und „⚠️“ in `Settings.tsx` (zwei Stellen). „✓“ in `Settings.tsx` (Sync-Test) bleibt, weil die Regel es nicht nennt.
+  - Text `↺ from macros ({n})` → `from macros ({n})` mit `IconReset` davor (de: „aus Makros ({n})“).
+  - Mit „kcal“ statt Flamme wird die Unterzeile eines Eintrags im Tagebuch bei 375 px abgeschnitten („• 80…“). Kein Überlauf, aber die Menge ist nicht mehr ganz sichtbar; die Eintragszeile wird in R16 neu aufgebaut.
+  - Visual-Baselines neu erzeugen.
 
 ### R04 – App-Icon, Splash, Benachrichtigungsfarbe, Widget
 

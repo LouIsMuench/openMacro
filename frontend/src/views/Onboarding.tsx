@@ -5,7 +5,7 @@ import { todayISO } from '../lib/dates'
 import { eu, fmtE, parseNum, kg1 } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { IconUpload } from '../components/icons'
+import { IconInfo, IconUpload } from '../components/icons'
 import { I18N_READY, LANGS, t, type TKey } from '../i18n'
 
 const ACTIVITY_LABELS: Record<ActivityLevel, TKey> = {
@@ -25,8 +25,8 @@ const GOALS: { value: number; label: TKey; hint: TKey }[] = [
 function Card({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <section className="rounded-card border border-line bg-surface p-4">
-      <h2 className="text-base font-semibold">{title}</h2>
-      <p className="mb-3 text-sm text-muted">{subtitle}</p>
+      <h2 className="text-body font-semibold">{title}</h2>
+      <p className="mb-3 text-label text-muted">{subtitle}</p>
       {children}
     </section>
   )
@@ -36,7 +36,7 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: the input is passed in as children
     <label className="block">
-      <span className="mb-1 block text-xs text-muted">{label}</span>
+      <span className="mb-1 block text-label text-muted">{label}</span>
       {children}
     </label>
   )
@@ -121,10 +121,10 @@ export function Onboarding() {
     <main className="pt-safe pb-safe mx-auto max-w-xl space-y-4 px-4 py-6">
       <header className="mb-2">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold">openMacro</h1>
+          <h1 className="text-title font-semibold">openMacro</h1>
           {I18N_READY && (
             <select
-              className="field !w-auto !py-1 text-sm"
+              className="field !w-auto !py-1 text-body"
               aria-label={t('Language')}
               value={language ?? ''}
               onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
@@ -138,10 +138,15 @@ export function Onboarding() {
             </select>
           )}
         </div>
-        <p className="text-sm text-muted">{t('Your data stays on this device. Choose how you want to start.')}</p>
+        <p className="text-label text-muted">{t('Your data stays on this device. Choose how you want to start.')}</p>
       </header>
 
-      {error && <p className="rounded-control border border-line bg-surface-2 p-3 text-sm">⚠️ {error}</p>}
+      {error && (
+        <p className="flex items-start gap-2 rounded-control border border-line bg-surface-2 p-3 text-body">
+          <IconInfo width={20} height={20} className="shrink-0" />
+          {error}
+        </p>
+      )}
 
       <Card title={t('Start fresh')} subtitle={t('Initial expenditure via Mifflin-St Jeor – it then adapts to your data.')}>
         <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Sex')}>
@@ -164,7 +169,7 @@ export function Onboarding() {
           </Labeled>
           {imperial ? (
             <fieldset className="min-w-0">
-              <legend className="mb-1 block text-xs text-muted">{t('Height (ft, in)')}</legend>
+              <legend className="mb-1 block text-label text-muted">{t('Height (ft, in)')}</legend>
               <div className="grid grid-cols-2 gap-1">
                 <input
                   className="field !px-2"
@@ -225,9 +230,9 @@ export function Onboarding() {
           ))}
         </div>
         <div className="mt-4 flex items-center justify-between gap-3">
-          <div className="text-sm text-muted">
+          <div className="text-label text-muted">
             {t('Initial expenditure')}
-            <div className="text-lg font-semibold text-text tabular-nums">{tdee ? `${fmtE(tdee)} ${eu()}` : '–'}</div>
+            <div className="text-body font-semibold text-text tabular-nums">{tdee ? `${fmtE(tdee)} ${eu()}` : '–'}</div>
           </div>
           <button
             className="btn btn-primary"
@@ -247,7 +252,7 @@ export function Onboarding() {
           </button>
         </div>
         {!valid && (
-          <p className="mt-2 text-right text-xs text-muted" data-testid="onboarding-hint">
+          <p className="mt-2 text-right text-label text-muted" data-testid="onboarding-hint">
             {missing
               ? t('Enter age, height and weight to start.')
               : t('Check the values: age 14–100, height {height}, weight {weight}.', {

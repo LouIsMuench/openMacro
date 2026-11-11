@@ -50,17 +50,17 @@ function SelectionBar({ ids }: { ids: string[] }) {
   return (
     <div className="fixed inset-x-0 bottom-dock z-30 material-thick material-edge-top" role="toolbar" aria-label={t('Selected entries')}>
       <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
-        <span className="flex-1 text-sm font-medium tabular-nums">{n ? t('{label} selected', { label }) : t('Tap entries to select')}</span>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('copy')}>
+        <span className="flex-1 text-body font-medium tabular-nums">{n ? t('{label} selected', { label }) : t('Tap entries to select')}</span>
+        <button className="btn !px-3 !py-2 text-body" disabled={!n} onClick={() => toClipboard('copy')}>
           <IconCopy width={16} height={16} />
           {t('Copy')}
         </button>
-        <button className="btn !px-3 !py-2 text-sm" disabled={!n} onClick={() => toClipboard('move')}>
+        <button className="btn !px-3 !py-2 text-body" disabled={!n} onClick={() => toClipboard('move')}>
           <IconMove width={16} height={16} />
           {t('Move')}
         </button>
         <button
-          className="btn !px-3 !py-2 text-sm"
+          className="btn !px-3 !py-2 text-body"
           disabled={!n}
           aria-label={t('Delete selected')}
           onClick={() => {
@@ -70,7 +70,7 @@ function SelectionBar({ ids }: { ids: string[] }) {
         >
           <IconTrash width={16} height={16} />
         </button>
-        <button className="btn !px-3 !py-2 text-sm" onClick={() => set({ selection: null })}>
+        <button className="btn !px-3 !py-2 text-body" onClick={() => set({ selection: null })}>
           {t('Done')}
         </button>
       </div>
@@ -231,7 +231,7 @@ export function FoodLog() {
       <main ref={dayPage} className="mx-auto max-w-xl pb-dock-28">
         <div ref={dayContent}>
           {clipboard && (
-            <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-xs text-muted">
+            <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-label text-muted">
               <span className="truncate">
                 {clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}
               </span>
@@ -242,7 +242,7 @@ export function FoodLog() {
           )}
           {date === today && !clipboard && selection == null && <NextMealCard date={date} hour={nowHour} />}
           {logs.length === 0 && !clipboard && (
-            <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-3 text-sm">
+            <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-3 text-body">
               <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
               <div className="text-muted">{t('Tap + next to an hour, or search, scan or add a recipe with the buttons below.')}</div>
             </div>
@@ -267,14 +267,14 @@ export function FoodLog() {
                         {r.to > r.from ? `– ${hourToTime(r.to)} · ` : ''}
                         {t('empty')}
                       </span>
-                      <IconChevron width={14} height={14} className="rotate-90" aria-hidden />
+                      <IconChevron width={16} height={16} className="rotate-90" aria-hidden />
                     </button>
                     {clipboard && (
                       <button
-                        className="relative z-10 col-start-3 row-start-1 mr-6 flex items-center gap-1 justify-self-end rounded-full bg-surface-2 px-2.5 py-1 text-xs"
+                        className="relative z-10 col-start-3 row-start-1 mr-6 flex items-center gap-1 justify-self-end rounded-full bg-surface-2 px-2.5 py-1 text-label"
                         onClick={() => paste(r.from)}
                       >
-                        <IconPaste width={14} height={14} />
+                        <IconPaste width={16} height={16} />
                         {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                       </button>
                     )}
@@ -306,8 +306,8 @@ export function FoodLog() {
                       <IconPlus width={16} height={16} />
                     </button>
                     {clipboard && (
-                      <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(h)}>
-                        <IconPaste width={14} height={14} />
+                      <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-label" onClick={() => paste(h)}>
+                        <IconPaste width={16} height={16} />
                         {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                       </button>
                     )}
@@ -341,7 +341,7 @@ export function FoodLog() {
             })}
           </ol>
           {!drag && logs.length > 0 && (
-            <p className="px-6 pt-4 text-center text-xs text-muted">
+            <p className="px-6 pt-4 text-center text-label text-muted">
               {t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}
             </p>
           )}
@@ -401,7 +401,7 @@ function WaterRow({ date }: { date: ISODate }) {
         <div className="h-full rounded-full bg-text/60" style={{ width: `${waterFraction(ml, goal) * 100}%` }} />
       </div>
       <button
-        className="rounded-full bg-surface-2 px-2.5 py-1 text-xs"
+        className="rounded-full bg-surface-2 px-2.5 py-1 text-label"
         disabled={!ml}
         onClick={() => change(-WATER_STEP_ML)}
         aria-label={t('Remove {n} ml water', { n: WATER_STEP_ML })}
@@ -409,7 +409,7 @@ function WaterRow({ date }: { date: ISODate }) {
         −
       </button>
       <button
-        className="rounded-full bg-surface-2 px-2.5 py-1 text-xs"
+        className="rounded-full bg-surface-2 px-2.5 py-1 text-label"
         onClick={() => change(WATER_STEP_ML)}
         aria-label={t('Add {n} ml water', { n: WATER_STEP_ML })}
       >

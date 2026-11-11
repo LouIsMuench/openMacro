@@ -178,9 +178,9 @@ export function FoodDrawer() {
       title={
         <div className="flex items-center gap-2">
           <span className="font-semibold">{t('Log')}</span>
-          <span className="whitespace-nowrap text-sm text-muted">{formatDayLabel(date, todayISO())} ·</span>
+          <span className="whitespace-nowrap text-label text-muted">{formatDayLabel(date, todayISO())} ·</span>
           <select
-            className="rounded-control border border-line bg-surface-2 px-2 py-1 text-sm tabular-nums"
+            className="rounded-control border border-line bg-surface-2 px-2 py-1 text-body tabular-nums"
             value={hour}
             onChange={(e) => setUI({ drawerHour: Number(e.target.value) })}
             aria-label={t('Time')}
@@ -192,7 +192,7 @@ export function FoodDrawer() {
             ))}
           </select>
           {targets && (
-            <span className="ml-auto rounded-full border-2 border-kcal px-2.5 py-0.5 text-xs font-semibold tabular-nums" title={t('Eaten today / target')}>
+            <span className="ml-auto rounded-full border-2 border-kcal px-2.5 py-0.5 text-label font-semibold tabular-nums" title={t('Eaten today / target')}>
               {roundE(dayTotals.calories)} / {roundE(targets.kcal)}
             </span>
           )}
@@ -236,9 +236,9 @@ export function FoodDrawer() {
                   setUI({ drawerEditor: null })
                   setRecipesOnly(false)
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-control py-2 text-sm ${tab === id && !editor ? 'bg-surface-2 text-text' : 'text-muted'}`}
+                className={`flex items-center justify-center gap-1.5 rounded-control py-2 text-body ${tab === id && !editor ? 'bg-surface-2 text-text' : 'text-muted'}`}
               >
-                <Icon width={18} height={18} />
+                <Icon width={20} height={20} />
                 {t(label)}
               </button>
             ))}
@@ -260,16 +260,16 @@ export function FoodDrawer() {
                 <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
               ) : (
                 <div className="space-y-3 rounded-card border border-line p-4">
-                  {scan.state === 'looking' && <p className="text-sm text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
+                  {scan.state === 'looking' && <p className="text-label text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
                   {scan.state === 'found' && (
-                    <p className="text-sm">
+                    <p className="text-body">
                       <span className="font-medium">{scan.food.name}</span>
                       {scan.food.brand ? ` · ${scan.food.brand}` : ''} {t('is on your plate')}
-                      <span className="block text-xs text-muted">
+                      <span className="block text-label text-muted">
                         {scan.from === 'catalog' ? t('From your catalog') : t('From Open Food Facts – saved locally')}
                       </span>
                       <button
-                        className="mt-2 text-sm underline underline-offset-4"
+                        className="mt-2 text-body underline underline-offset-4"
                         onClick={() => {
                           // Show the scanned product's page; it is already on the plate, so take it off again.
                           const items = useUI.getState().plate
@@ -284,14 +284,14 @@ export function FoodDrawer() {
                   )}
                   {scan.state === 'not_found' && (
                     <>
-                      <p className="text-sm">{t('Barcode {code} is unknown.', { code: scan.code })}</p>
+                      <p className="text-body">{t('Barcode {code} is unknown.', { code: scan.code })}</p>
                       <button className="btn w-full" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
                         {t('Create as custom food')}
                       </button>
                     </>
                   )}
                   {scan.state === 'error' && (
-                    <p className="text-sm">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>
+                    <p className="text-body">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>
                   )}
                   {scan.state !== 'looking' && (
                     <button className="btn btn-primary w-full" onClick={rescan}>
@@ -300,7 +300,7 @@ export function FoodDrawer() {
                   )}
                 </div>
               )}
-              <p className="text-xs text-muted">{t('Your local catalog first, then Open Food Facts (directly from the browser).')}</p>
+              <p className="text-label text-muted">{t('Your local catalog first, then Open Food Facts (directly from the browser).')}</p>
             </div>
           )}
 

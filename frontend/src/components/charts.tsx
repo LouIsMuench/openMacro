@@ -199,7 +199,7 @@ export function DetailChart({
   )
   if (!dom || !n)
     return (
-      <div ref={ref} className="grid place-items-center text-sm text-muted" style={{ height }}>
+      <div ref={ref} className="grid place-items-center text-label text-muted" style={{ height }}>
         {t('No data yet')}
       </div>
     )
@@ -259,7 +259,7 @@ export function DetailChart({
         {target && target.value >= dom[0] && target.value <= dom[1] && (
           <g data-testid="chart-target">
             <line x1={0} x2={width} y1={y(target.value)} y2={y(target.value)} stroke="var(--color-text)" strokeOpacity={0.6} strokeWidth={1.5} />
-            <text x={width - 4} y={y(target.value) - 5} textAnchor="end" className="text-xs" fill={target.color}>
+            <text x={width - 4} y={y(target.value) - 5} textAnchor="end" className="text-label" fill={target.color}>
               {target.label}
             </text>
           </g>

@@ -15,7 +15,7 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
   return (
     <section className="mx-4 mb-3 mt-1 rounded-card bg-surface-2 p-4" aria-label={t('Usual at this time')} data-testid="next-meal">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Now {time} · usual at this time', { time })}</span>
+        <span className="text-label font-semibold uppercase tracking-wide text-muted">{t('Now {time} · usual at this time', { time })}</span>
         <button
           className="hit-44 -mr-1 grid h-7 w-7 place-items-center rounded-full text-muted"
           aria-label={t('Hide for now')}
@@ -26,13 +26,13 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
       </div>
       <div className="mt-1 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-base font-semibold">{mealTitle(meal)}</div>
+          <div className="truncate text-body font-semibold">{mealTitle(meal)}</div>
           <div className="truncate text-label text-muted tabular-nums">
             {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')} ·{' '}
             {t('{n}× in {d} days', { n: meal.days, d: meal.window })}
           </div>
         </div>
-        <button className="btn btn-primary !rounded-full !px-4 !py-2.5 text-sm" onClick={() => logUsualMeal(meal, date)}>
+        <button className="btn btn-primary !px-4 !py-2.5 text-body" onClick={() => logUsualMeal(meal, date)}>
           {t('Log')}
         </button>
       </div>

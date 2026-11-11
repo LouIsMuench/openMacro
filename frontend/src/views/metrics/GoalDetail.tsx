@@ -67,7 +67,7 @@ export function GoalDetail() {
           {wf ? (
             <WaterfallChart wf={wf} color={color} direction={goal.goalWeight < goal.startWeight ? 'lose' : 'gain'} />
           ) : (
-            <p className="mx-5 py-10 text-center text-sm text-muted">{t('No data yet')}</p>
+            <p className="mx-5 py-10 text-center text-label text-muted">{t('No data yet')}</p>
           )}
           <Legend
             items={[
@@ -75,7 +75,7 @@ export function GoalDetail() {
               [swatch(color, 0.45), t('Towards')],
             ]}
           />
-          <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
+          <h2 className="mx-5 mb-3 mt-8 text-section font-semibold">{t('Insights & Data')}</h2>
           <Card>
             <Tile value={fmtW1(goal.goalWeight)} unit={wu()} title={t('Target Weight')} text={t('The target you selected for this goal.')} />
             <Tile

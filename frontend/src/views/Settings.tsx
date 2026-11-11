@@ -1,6 +1,6 @@
 import { DAILY_WEIGHTS, type DailyWeight } from '../lib/weighIns'
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
-import { IconUpload } from '../components/icons'
+import { IconInfo, IconUpload } from '../components/icons'
 import { checkServer, isInsecureSyncUrl, type HealthResult } from '../lib/api'
 import { DEFAULT_EXPENDITURE_PARAMS, type ExpenditureParams } from '../lib/expenditure'
 import { formatErrorLog } from '../lib/errorLog'
@@ -37,8 +37,8 @@ import { daysCsv, foodLogCsv } from '../lib/csvExport'
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <section className="rounded-card border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      {subtitle && <p className="mb-3 text-xs text-muted">{subtitle}</p>}
+      <h2 className="text-body font-semibold">{title}</h2>
+      {subtitle && <p className="mb-3 text-label text-muted">{subtitle}</p>}
       <div className={subtitle ? '' : 'mt-3'}>{children}</div>
     </section>
   )
@@ -126,7 +126,7 @@ export function TrackerImport() {
         }}
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-focus text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-body ${drag ? 'border-focus text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
       >
         <IconUpload />
         {busy ? t('Importing…') : t('Drop files here or tap to choose')}
@@ -143,18 +143,18 @@ export function TrackerImport() {
         />
       </label>
       {pending && (
-        <div className="mt-3 space-y-3 rounded-control bg-surface-2 p-3 text-sm" role="group" aria-label={t('Import preview')}>
+        <div className="mt-3 space-y-3 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Import preview')}>
           <div className="font-medium">
             {t('{days} days · {entries} entries · {foods} new foods', {
               days: pending.preview.importedDays,
               entries: pending.preview.importedEntries,
               foods: pending.preview.newFoods,
             })}
-            <span className="block text-xs font-normal text-muted">
+            <span className="block text-label font-normal text-muted">
               {pending.preview.range[0]} – {pending.preview.range[1]}
             </span>
           </div>
-          <p className="text-xs text-muted">
+          <p className="text-label text-muted">
             {t(
               "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.",
               {
@@ -182,7 +182,7 @@ export function TrackerImport() {
           </div>
         </div>
       )}
-      {result && <p className="mt-2 text-xs text-muted">{result}</p>}
+      {result && <p className="mt-2 text-label text-muted">{result}</p>}
       {devSeedAvailable && (
         <button
           className="btn mt-3 w-full"
@@ -227,40 +227,40 @@ function AutoBackupSettings() {
     )
   if (!isAutoBackupSupported()) {
     return (
-      <p className="mt-3 text-xs text-muted">
+      <p className="mt-3 text-label text-muted">
         {t('Automatic backups to a folder need a desktop browser (Chrome or Edge). On phones, use Export – the reminder tells you when it is time.')}
       </p>
     )
   }
   return (
     <div className="mt-3 rounded-control bg-surface-2 p-3">
-      <div className="text-sm font-medium">{t('Automatic backup')}</div>
+      <div className="text-body font-medium">{t('Automatic backup')}</div>
       {folder ? (
         <>
-          <p className="text-xs text-muted">
+          <p className="text-label text-muted">
             {t('Weekly into “{folder}” (newest 8 are kept)', { folder })}
             {lastAt ? ` · ${t('last {date}', { date: new Date(lastAt).toLocaleDateString(locale()) })}` : ''}
           </p>
-          {status === 'needs-permission' && <p className="mt-1 text-xs">{t('The browser needs your permission again to write into the folder.')}</p>}
-          {status === 'error' && <p className="mt-1 text-xs">{t('The last automatic backup failed. Choose the folder again.')}</p>}
+          {status === 'needs-permission' && <p className="mt-1 text-label">{t('The browser needs your permission again to write into the folder.')}</p>}
+          {status === 'error' && <p className="mt-1 text-label">{t('The last automatic backup failed. Choose the folder again.')}</p>}
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <button className="btn !py-1.5 text-sm" onClick={async () => report(await runAutoBackup({ interactive: true, force: true }))}>
+            <button className="btn !py-1.5 text-body" onClick={async () => report(await runAutoBackup({ interactive: true, force: true }))}>
               {status === 'needs-permission' ? t('Allow access') : t('Back up now')}
             </button>
-            <button className="btn !py-1.5 text-sm" onClick={() => void disableAutoBackup()}>
+            <button className="btn !py-1.5 text-body" onClick={() => void disableAutoBackup()}>
               {t('Turn off')}
             </button>
           </div>
         </>
       ) : (
         <>
-          <p className="text-xs text-muted">
+          <p className="text-label text-muted">
             {isNative()
               ? t('openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled.')
               : t('Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.')}
           </p>
           <button
-            className="btn mt-2 w-full !py-1.5 text-sm"
+            className="btn mt-2 w-full !py-1.5 text-body"
             onClick={async () => {
               const r = await chooseBackupFolder()
               if (r !== 'cancelled') report(r)
@@ -310,7 +310,7 @@ function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
   }, [])
   if (allowed !== false) return null
   return (
-    <div className="mt-3 rounded-control bg-surface-2 p-3 text-sm">
+    <div className="mt-3 rounded-control bg-surface-2 p-3 text-body">
       <p>{t('Workouts are not imported yet – for example your openGym trainings.')}</p>
       <button
         className="btn hit-44 mt-2 w-full"
@@ -358,10 +358,10 @@ export function HealthSettings() {
         subtitle={t('Imports steps, weigh-ins, body fat and workouts from Health Connect (e.g. a smart scale, your watch or openGym).')}
       >
         {!isNative() ? (
-          <p className="text-sm text-muted">{t('Health Connect is available in the Android app. In the browser, import a CSV file below.')}</p>
+          <p className="text-label text-muted">{t('Health Connect is available in the Android app. In the browser, import a CSV file below.')}</p>
         ) : availability && !availability.available ? (
           <>
-            <p className="text-sm text-muted">
+            <p className="text-label text-muted">
               {t('Health Connect is not available on this phone{reason}. On Android 13 and older, install the Health Connect app first.', {
                 reason: availability.reason ? ` (${availability.reason})` : '',
               })}
@@ -372,10 +372,10 @@ export function HealthSettings() {
           </>
         ) : enabled ? (
           <>
-            <p className="text-sm">
+            <p className="text-body">
               {t('Connected')} · {lastAt ? t('last import {date}', { date: new Date(lastAt).toLocaleString(locale()) }) : t('not imported yet')}
             </p>
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-1 text-label text-muted">
               {t('Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.')}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -404,7 +404,7 @@ export function HealthSettings() {
             <WorkoutsPermission onMessage={setMsg} />
             <NutritionWriteToggle onMessage={setMsg} />
             <button
-              className="mt-2 w-full text-xs text-muted underline underline-offset-4"
+              className="mt-2 w-full text-label text-muted underline underline-offset-4"
               onClick={() => void import('@capgo/capacitor-health').then((m) => m.Health.openHealthConnectSettings())}
             >
               {t('Manage permissions in Health Connect')}
@@ -426,7 +426,7 @@ export function HealthSettings() {
             {t('Connect Health Connect')}
           </button>
         )}
-        {msg && <p className="mt-2 text-xs text-muted">{msg}</p>}
+        {msg && <p className="mt-2 text-label text-muted">{msg}</p>}
       </Section>
       <Section
         title={t('Import from a CSV file')}
@@ -456,7 +456,7 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
   const on = useStore((s) => !!s.settings.healthWriteNutrition)
   const [busy, setBusy] = useState(false)
   return (
-    <label className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-sm">
+    <label className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-body">
       <input
         type="checkbox"
         role="switch"
@@ -482,7 +482,7 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
       />
       <span>
         {t('Write nutrition to Health Connect')}
-        <span className="block text-xs text-muted">
+        <span className="block text-label text-muted">
           {t('Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.')}
         </span>
       </span>
@@ -506,7 +506,7 @@ export function ReminderSettingsPage() {
   if (!isNative()) {
     return (
       <Section title={t('Reminders')} subtitle={t("Reminders need the Android app – a web page can't send reliable notifications without a push server.")}>
-        <p className="text-sm text-muted">{t('Install the openMacro APK to get reminders for weighing in, logging and your check-in.')}</p>
+        <p className="text-label text-muted">{t('Install the openMacro APK to get reminders for weighing in, logging and your check-in.')}</p>
       </Section>
     )
   }
@@ -519,7 +519,7 @@ export function ReminderSettingsPage() {
             <div key={key} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <div className="text-body">{title}</div>
-                <div className="text-xs text-muted">{sub}</div>
+                <div className="text-label text-muted">{sub}</div>
               </div>
               {on && (
                 <input
@@ -543,7 +543,7 @@ export function ReminderSettingsPage() {
           )
         })}
       </div>
-      {msg && <p className="mt-2 text-sm">{msg}</p>}
+      {msg && <p className="mt-2 text-body">{msg}</p>}
     </Section>
   )
 }
@@ -561,8 +561,8 @@ function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onE
   if (!files.length) return null
   const shown = all ? files : files.slice(0, 3)
   return (
-    <div className="mt-3 rounded-control bg-surface-2 p-3 text-sm">
-      <p className="mb-2 text-xs text-muted">{t('On this device (Documents/{dir})', { dir: NATIVE_BACKUP_DIR })}</p>
+    <div className="mt-3 rounded-control bg-surface-2 p-3 text-body">
+      <p className="mb-2 text-label text-muted">{t('On this device (Documents/{dir})', { dir: NATIVE_BACKUP_DIR })}</p>
       <ul className="divide-y divide-line">
         {shown.map((f) => (
           <li key={f.name}>
@@ -577,13 +577,13 @@ function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onE
               }}
             >
               <span className="min-w-0 truncate">{f.name}</span>
-              <span className="shrink-0 text-xs text-accent">{t('Restore')}</span>
+              <span className="shrink-0 text-label text-accent">{t('Restore')}</span>
             </button>
           </li>
         ))}
       </ul>
       {files.length > 3 && (
-        <button className="mt-1 text-xs text-muted" onClick={() => setAll((a) => !a)}>
+        <button className="mt-1 text-label text-muted" onClick={() => setAll((a) => !a)}>
           {all ? t('Show fewer') : t('Show all ({n})', { n: files.length })}
         </button>
       )}
@@ -643,14 +643,14 @@ export function Backup() {
           onError={setError}
         />
         <AutoBackupSettings />
-        <p className="mt-2 text-xs text-muted">
+        <p className="mt-2 text-label text-muted">
           {lastBackupAt
             ? t('Last backup from this device: {date}', { date: new Date(lastBackupAt).toLocaleString(locale()) })
             : t('No backup from this device yet.')}
         </p>
         {pending != null && (
-          <div className="mt-3 space-y-2 rounded-control bg-surface-2 p-3 text-sm" role="group" aria-label={t('Restore backup')}>
-            <p className="text-xs text-muted">
+          <div className="mt-3 space-y-2 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Restore backup')}>
+            <p className="text-label text-muted">
               {t(
                 'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.',
               )}
@@ -668,7 +668,12 @@ export function Backup() {
             </div>
           </div>
         )}
-        {error && <p className="mt-2 text-xs">⚠️ {error}</p>}
+        {error && (
+          <p className="mt-2 flex items-start gap-1.5 text-label">
+            <IconInfo width={16} height={16} className="mt-px shrink-0" />
+            {error}
+          </p>
+        )}
       </Section>
       <CsvExportSection />
     </>
@@ -707,7 +712,7 @@ export function Algorithm() {
       <div className="grid grid-cols-2 gap-2">
         {PARAMS.map((p) => (
           <label key={p.key} className="block">
-            <span className="block text-xs">{t(p.label)}</span>
+            <span className="block text-label">{t(p.label)}</span>
             <input
               className={`field !py-1.5 tabular-nums ${algorithm[p.key] != null ? 'border-focus' : ''}`}
               inputMode="decimal"
@@ -757,14 +762,14 @@ export function SyncSettings() {
             onClick={() => updateSettings(mode === 'server' ? { syncMode: 'server', serverUrl: url, syncToken: token } : { syncMode: 'local' })}
             className={`rounded-control border p-3 text-left ${settings.syncMode === mode ? 'chip-selected border-transparent' : 'border-line'}`}
           >
-            <div className={`text-sm font-medium ${settings.syncMode === mode ? 'text-accent' : ''}`}>{title}</div>
-            <div className="text-xs text-muted">{desc}</div>
+            <div className={`text-body font-medium ${settings.syncMode === mode ? 'text-accent' : ''}`}>{title}</div>
+            <div className="text-label text-muted">{desc}</div>
           </button>
         ))}
       </div>
       <div className="space-y-2">
         <label className="block">
-          <span className="text-xs text-muted">{t('Server URL')}</span>
+          <span className="text-label text-muted">{t('Server URL')}</span>
           <input
             className="field"
             placeholder="/api or https://pi.tailnet.ts.net/api"
@@ -777,7 +782,7 @@ export function SyncSettings() {
           />
         </label>
         <label className="block">
-          <span className="text-xs text-muted">{t('Sync token (optional)')}</span>
+          <span className="text-label text-muted">{t('Sync token (optional)')}</span>
           <input
             className="field"
             type="password"
@@ -803,18 +808,18 @@ export function SyncSettings() {
           </button>
         </div>
         {test && test !== 'busy' && (
-          <p className="text-xs">
+          <p className="text-label">
             {test.ok ? `✓ ${t('Connected')} – ${test.hasState ? t('server already has data') : t('server is still empty')}` : `⚠️ ${test.error}`}
           </p>
         )}
-        <p className="text-xs text-muted">
+        <p className="text-label text-muted">
           {t('Status:')} {sync.state === 'local' ? t('local') : sync.state}
           {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · ${t('last {date}', { date: new Date(sync.lastSyncedAt).toLocaleTimeString(locale()) })}` : ''}
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
         {isInsecureSyncUrl(url) && (
-          <p className="rounded-control bg-surface-2 p-2 text-xs" role="alert">
-            ⚠️{' '}
+          <p className="flex items-start gap-1.5 rounded-control bg-surface-2 p-2 text-label" role="alert">
+            <IconInfo width={16} height={16} className="mt-px shrink-0" />
             {t(
               'This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.',
             )}
@@ -847,7 +852,7 @@ export function DeviceSettings() {
 
   return (
     <Section title={t('Device & Data')}>
-      <p className="text-xs text-muted">
+      <p className="text-label text-muted">
         {t('{days} days · {logs} food logs · {foods} foods · Source: {source}', {
           days: counts.days,
           logs: counts.logs,
@@ -872,12 +877,12 @@ export function ErrorLogSettings() {
   return (
     <Section title={t('Error log')} subtitle={t('The last errors on this device. Stays here – nothing is sent anywhere.')}>
       {entries.length === 0 ? (
-        <p className="text-sm text-muted">{t('No errors recorded.')}</p>
+        <p className="text-label text-muted">{t('No errors recorded.')}</p>
       ) : (
         <>
           <ul className="max-h-60 space-y-2 overflow-y-auto">
             {[...entries].reverse().map((e) => (
-              <li key={`${e.at}-${e.message}`} className="rounded-control bg-surface-2 p-2 text-xs">
+              <li key={`${e.at}-${e.message}`} className="rounded-control bg-surface-2 p-2 text-label">
                 <div className="text-muted">
                   {new Date(e.at).toLocaleString(locale())} · {e.kind}
                   {e.count > 1 ? ` ×${e.count}` : ''}

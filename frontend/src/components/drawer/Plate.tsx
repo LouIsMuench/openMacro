@@ -5,7 +5,7 @@ import { nutrientsForGrams, portionLabel, portionsFor, sumNutrients } from '../.
 import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import type { PlateItem } from '../../store/useUI'
-import { IconTrash } from '../icons'
+import { IconChevronDown, IconChevronUp, IconTrash } from '../icons'
 import { t, tn } from '../../i18n'
 import { OperatorKeys, resolveExpression } from './OperatorKeys'
 
@@ -49,7 +49,7 @@ export function AmountInput({
       {ops && !appNumpad && <OperatorKeys value={amount} onChange={(v) => onChange(v, portion)} input={input} />}
       {options.length > 1 ? (
         <select
-          className="min-w-0 max-w-[9rem] flex-1 rounded-control border border-line bg-surface-2 px-1.5 py-1.5 text-xs"
+          className="min-w-0 max-w-[9rem] flex-1 rounded-control border border-line bg-surface-2 px-1.5 py-1.5 text-label"
           value={portion.label}
           aria-label={t('Unit {name}', { name: label })}
           onChange={(e) => {
@@ -67,7 +67,7 @@ export function AmountInput({
           ))}
         </select>
       ) : (
-        <span className="text-xs text-muted">g</span>
+        <span className="text-label text-muted">g</span>
       )}
     </div>
   )
@@ -98,7 +98,7 @@ export function Plate({
         <ul className="max-h-56 space-y-1.5 overflow-y-auto px-4 pt-3">
           {items.map((it) => (
             <li key={it.key} className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-sm">{it.food.name}</span>
+              <span className="min-w-0 flex-1 truncate text-body">{it.food.name}</span>
               <AmountInput
                 food={it.food}
                 amount={it.amount}
@@ -113,11 +113,11 @@ export function Plate({
           ))}
           <li className="flex justify-end gap-4">
             {onSaveMeal && mealName == null && (
-              <button className="px-1 py-1 text-xs underline underline-offset-4" onClick={() => setMealName('')}>
+              <button className="px-1 py-1 text-label underline underline-offset-4" onClick={() => setMealName('')}>
                 {t('Save as meal')}
               </button>
             )}
-            <button className="px-1 py-1 text-xs text-muted underline underline-offset-4" onClick={() => onChange([])}>
+            <button className="px-1 py-1 text-label text-muted underline underline-offset-4" onClick={() => onChange([])}>
               {t('Clear plate')}
             </button>
           </li>
@@ -133,14 +133,14 @@ export function Plate({
                 }}
               >
                 <input
-                  className="field !py-1.5 text-sm"
+                  className="field !py-1.5 text-body"
                   placeholder={t('Meal name, e.g. Breakfast')}
                   value={mealName}
                   aria-label={t('Meal name')}
                   onChange={(e) => setMealName(e.target.value)}
                   autoFocus
                 />
-                <button type="submit" className="btn !py-1.5 text-sm" disabled={!mealName.trim()}>
+                <button type="submit" className="btn !py-1.5 text-body" disabled={!mealName.trim()}>
                   {t('Save')}
                 </button>
               </form>
@@ -150,10 +150,11 @@ export function Plate({
       )}
       <div className="flex items-center gap-3 px-4 py-3">
         <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
-          <div className="text-sm font-medium">
-            {t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })} {expanded ? '▾' : '▴'}
+          <div className="flex items-center gap-1 text-body font-medium">
+            {t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })}
+            {expanded ? <IconChevronDown width={16} height={16} /> : <IconChevronUp width={16} height={16} />}
           </div>
-          <div className="text-xs tabular-nums text-muted">
+          <div className="text-label tabular-nums text-muted">
             {fmtE(sum.calories)} {eu()} ·{' '}
             <span className="text-protein">
               {fmt0(sum.protein)}

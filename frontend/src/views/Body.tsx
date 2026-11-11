@@ -56,25 +56,25 @@ export function BodyPage() {
               <div className="text-label text-muted">{t('Body fat')}</div>
               <div className="text-title font-semibold tabular-nums">
                 {kg1(shown.pct)}
-                <span className="text-sm font-normal"> %</span>
+                <span className="text-body font-normal"> %</span>
               </div>
             </div>
             <div>
               <div className="text-label text-muted">{t('Fat mass')}</div>
               <div className="text-title font-semibold tabular-nums">
                 {shown.fatMass != null ? fmtW(shown.fatMass) : '–'}
-                <span className="text-sm font-normal"> {wu()}</span>
+                <span className="text-body font-normal"> {wu()}</span>
               </div>
             </div>
             <div>
               <div className="text-label text-muted">{t('Lean mass')}</div>
               <div className="text-title font-semibold tabular-nums">
                 {shown.leanMass != null ? fmtW(shown.leanMass) : '–'}
-                <span className="text-sm font-normal"> {wu()}</span>
+                <span className="text-body font-normal"> {wu()}</span>
               </div>
             </div>
           </div>
-          <p className="px-5 pb-2 text-sm text-muted">
+          <p className="px-5 pb-2 text-label text-muted">
             {hover != null && shown !== last ? (
               <>
                 {formatDate(shown.date, 'weekdayYear')}
@@ -95,15 +95,15 @@ export function BodyPage() {
             onHover={setHover}
             main={{ values: line, color: 'var(--color-muted)', marker: (i) => (raw[i] != null ? 'hollow' : null), width: 2 }}
           />
-          <p className="mx-5 mt-1 text-xs text-muted">{t('Scale readings fluctuate a lot – watch the trend.')}</p>
+          <p className="mx-5 mt-1 text-label text-muted">{t('Scale readings fluctuate a lot – watch the trend.')}</p>
         </>
       ) : (
-        <p className="mx-5 py-8 text-center text-sm text-muted">{t('No body-fat measurements yet. Enter the value when you weigh in.')}</p>
+        <p className="mx-5 py-8 text-center text-label text-muted">{t('No body-fat measurements yet. Enter the value when you weigh in.')}</p>
       )}
 
       <div className="mx-4 mb-3 mt-6 flex items-center justify-between">
-        <h2 className="text-xl font-semibold">{t('Measurements')}</h2>
-        <button className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-sm" onClick={() => set({ editWeighIn: 'new' })}>
+        <h2 className="text-section font-semibold">{t('Measurements')}</h2>
+        <button className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-body" onClick={() => set({ editWeighIn: 'new' })}>
           <IconPlus width={16} height={16} />
           {t('Measurement')}
         </button>
@@ -112,10 +112,10 @@ export function BodyPage() {
         {[...rows].reverse().map((r) => (
           <button key={r.date} onClick={() => set({ editWeighIn: r.date })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
             <div className="min-w-0 flex-1">
-              <div className="text-base font-medium tabular-nums">
+              <div className="text-body font-medium tabular-nums">
                 {kg1(r.pct)} %
                 {r.weight != null ? (
-                  <span className="text-sm font-normal text-muted">
+                  <span className="text-label font-normal text-muted">
                     {' '}
                     · {fmtW(r.weight)} {wu()}
                   </span>
@@ -123,9 +123,9 @@ export function BodyPage() {
                   ''
                 )}
               </div>
-              <div className="text-sm text-muted">{formatDate(r.date, 'weekdayYear')}</div>
+              <div className="text-label text-muted">{formatDate(r.date, 'weekdayYear')}</div>
             </div>
-            {r.leanMass != null && <span className="text-sm text-muted tabular-nums">{t('{n} {wu} lean', { n: fmtW(r.leanMass) })}</span>}
+            {r.leanMass != null && <span className="text-label text-muted tabular-nums">{t('{n} {wu} lean', { n: fmtW(r.leanMass) })}</span>}
             <IconChevron width={16} height={16} className="text-muted" />
           </button>
         ))}

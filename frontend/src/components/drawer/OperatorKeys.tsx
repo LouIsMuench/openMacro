@@ -24,7 +24,7 @@ export function OperatorKeys({ value, onChange, input }: { value: string; onChan
     <span className="flex shrink-0 gap-1">
       <button
         type="button"
-        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-base"
+        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-body"
         aria-label={t('Multiply')}
         onClick={() => add('×')}
       >
@@ -32,7 +32,7 @@ export function OperatorKeys({ value, onChange, input }: { value: string; onChan
       </button>
       <button
         type="button"
-        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-base"
+        className="hit-44 grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-body"
         aria-label={t('Divide')}
         onClick={() => add('÷')}
       >
@@ -47,7 +47,7 @@ export function ExpressionResult({ value }: { value: string }) {
   if (!isExpression(value)) return null
   const n = parseNum(value)
   return (
-    <span className="shrink-0 text-sm tabular-nums text-muted" data-testid="amount-result">
+    <span className="shrink-0 text-label tabular-nums text-muted" data-testid="amount-result">
       = {n == null ? '?' : fmt1(n)}
     </span>
   )

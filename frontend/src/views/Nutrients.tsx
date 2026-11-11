@@ -72,7 +72,7 @@ function NutrientRow({
     <button onClick={onClick} className="block w-full px-4 py-3 text-left active:bg-surface-2">
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className={`text-body ${none ? 'text-muted' : ''}`}>{nutrientLabel(def)}</span>
-        <span className="text-sm tabular-nums">
+        <span className="text-body tabular-nums">
           {none ? <span className="text-muted">no data</span> : fmtAmount(amount, def.unit)}
           {target && (
             <span className="text-muted">
@@ -116,7 +116,7 @@ export function NutrientsPage() {
           <IconChevronRight />
         </button>
       </div>
-      <div className="mx-4 mb-4 flex items-center justify-between text-sm">
+      <div className="mx-4 mb-4 flex items-center justify-between text-body">
         <span className="text-muted">{t('Reference values for')}</span>
         <Segmented
           label={t('Reference values for')}
@@ -129,11 +129,11 @@ export function NutrientsPage() {
           ]}
         />
       </div>
-      {!referenceSex && <p className="mx-5 -mt-2 mb-4 text-xs text-muted">{t('Taken from your profile (or the default) – change it here.')}</p>}
+      {!referenceSex && <p className="mx-5 -mt-2 mb-4 text-label text-muted">{t('Taken from your profile (or the default) – change it here.')}</p>}
       <div className="space-y-5">
         {NUTRIENT_GROUPS.map((g) => (
           <section key={g}>
-            <h2 className="mb-2 px-5 text-xl font-semibold">{nutrientGroupLabel(g)}</h2>
+            <h2 className="mb-2 px-5 text-section font-semibold">{nutrientGroupLabel(g)}</h2>
             <div className="mx-4 divide-y divide-line rounded-card bg-surface">
               {NUTRIENTS.filter((n) => n.group === g).map((def) => {
                 const total = sumNutrient(logs, def.key)
@@ -151,7 +151,7 @@ export function NutrientsPage() {
             </div>
           </section>
         ))}
-        <p className="mx-5 text-xs text-muted">
+        <p className="mx-5 text-label text-muted">
           {t(
             'Reference values: NIH values for adults (19–50 y), amino acids per WHO/FAO per kg body weight, added sugars and saturated fat max. 10 % of calories. General guidance, not medical advice.',
           )}
@@ -194,18 +194,18 @@ export function NutrientHistorySheet({
       <div className="space-y-4 p-5">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-card bg-surface-2 p-3">
-            <div className="text-xs text-muted">{t('Avg. per day (30 days)')}</div>
-            <div className="text-2xl font-semibold tabular-nums">{avg == null ? '–' : fmtAmount(avg, def.unit)}</div>
+            <div className="text-label text-muted">{t('Avg. per day (30 days)')}</div>
+            <div className="text-value font-semibold tabular-nums">{avg == null ? '–' : fmtAmount(avg, def.unit)}</div>
           </div>
           <div className="rounded-card bg-surface-2 p-3">
-            <div className="text-xs text-muted">{t('Reference')}</div>
-            <div className="text-2xl font-semibold tabular-nums">
+            <div className="text-label text-muted">{t('Reference')}</div>
+            <div className="text-value font-semibold tabular-nums">
               {target ? `${target.kind === 'max' ? '≤ ' : ''}${fmtAmount(target.value, def.unit)}` : '–'}
             </div>
           </div>
         </div>
         <MiniBars values={totals.map((t) => (t && t.coverage > 0 ? t.amount : null))} color={GROUP_COLOR[def.group]} height={110} />
-        <p className="text-xs text-muted">
+        <p className="text-label text-muted">
           {t('{n} of 30 days with data', { n: withData.length })}
           {withData.length ? `, ${t('known for {n} % of calories on average', { n: Math.round(avgCoverage * 100) })}` : ''}.
         </p>

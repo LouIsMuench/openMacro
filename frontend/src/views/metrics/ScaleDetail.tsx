@@ -40,7 +40,7 @@ export function ScaleDetail() {
       title={t('Scale Weight')}
       action={
         <button className="rounded-full p-2" onClick={() => openWeight()} aria-label={t('Add weigh-in')}>
-          <IconPlus width={26} height={26} />
+          <IconPlus width={24} height={24} />
         </button>
       }
     >
@@ -81,16 +81,16 @@ export function ScaleDetail() {
           render={(d) => (
             <div key={d.date} className="flex items-center gap-3 px-4 py-3">
               <div className="flex-1">
-                <div className="text-base font-medium tabular-nums">
+                <div className="text-body font-medium tabular-nums">
                   {fmtW(d.scaleWeight)} {wu()}
                   {d.fatPercent != null && <span className="ml-2 text-muted">{fmt1(d.fatPercent)} %</span>}
                 </div>
                 {d.weighIns && d.weighIns.length > 1 && (
-                  <div className="text-xs text-muted tabular-nums" data-testid="weigh-in-readings">
+                  <div className="text-label text-muted tabular-nums" data-testid="weigh-in-readings">
                     {readingsText(d.weighIns)}
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-sm text-muted">
+                <div className="flex items-center gap-2 text-label text-muted">
                   {formatDate(d.date, 'weekday')}
                   {d.sources?.scaleWeight === 'health' && <SourceBadge health />}
                 </div>

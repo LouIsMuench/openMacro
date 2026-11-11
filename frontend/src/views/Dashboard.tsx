@@ -53,7 +53,7 @@ function MetricTile({
     <div className="min-w-0">
       <div className="text-micro uppercase tracking-wider text-muted">{title}</div>
       <div className="mt-1 text-section font-semibold tabular-nums">{value}</div>
-      <div className="mt-0.5 text-xs text-muted">{subtitle}</div>
+      <div className="mt-0.5 text-label text-muted">{subtitle}</div>
     </div>
   )
   return (
@@ -89,7 +89,7 @@ function HabitCard({ title, days, color, thisWeek, onClick }: { title: string; d
       <div className="mt-1 text-section font-semibold tabular-nums">
         {thisWeek}/7 <span className="text-label font-normal text-muted">{t('this week')}</span>
       </div>
-      <div className="mt-0.5 text-xs text-muted">{t('Last 30 days')}</div>
+      <div className="mt-0.5 text-label text-muted">{t('Last 30 days')}</div>
       {/* One stroke per day: full height on days that count, a short stub on the others. */}
       <div className="mt-3 flex h-8 items-end gap-0.5" aria-hidden>
         {days.map((ok, i) => (
@@ -335,7 +335,7 @@ export function Dashboard() {
             {lastFat.length ? (
               <Sparkline values={lastFat} color="var(--color-muted)" dots />
             ) : (
-              <div className="flex h-11 items-center text-xs text-muted">{t('Add it when you weigh in')}</div>
+              <div className="flex h-11 items-center text-label text-muted">{t('Add it when you weigh in')}</div>
             )}
           </MetricTile>
         </div>

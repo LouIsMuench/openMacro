@@ -58,7 +58,7 @@ export function BarChart({
   const peak = Math.max(0, ...sums, ...(target ?? []).map((v) => v ?? 0), ...(band ?? []).map((b) => (b && Number.isFinite(b.hi) ? b.hi : (b?.lo ?? 0))))
   if (!n || peak <= 0)
     return (
-      <div ref={ref} className="grid place-items-center text-sm text-muted" style={{ height }}>
+      <div ref={ref} className="grid place-items-center text-label text-muted" style={{ height }}>
         {t('No data yet')}
       </div>
     )
@@ -230,7 +230,7 @@ export function WaterfallChart({
       </svg>
       {s && (
         <div
-          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-text px-2.5 py-1.5 text-sm text-bg"
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-control bg-text px-2.5 py-1.5 text-body text-bg"
           style={{ left: Math.min(width - 90, Math.max(90, x(sel!))), top: y(Math.max(s.from, s.to)) - 8 }}
           data-testid="waterfall-tip"
         >

@@ -9,7 +9,7 @@ import { t } from '../../i18n'
 
 const numField = (label: string, value: string, set: (v: string) => void, extra = '') => (
   <label className="block">
-    <span className={`mb-1 block text-xs text-muted ${extra}`}>{label}</span>
+    <span className={`mb-1 block text-label text-muted ${extra}`}>{label}</span>
     <input className="field text-right tabular-nums" inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} placeholder="0" />
   </label>
 )
@@ -84,13 +84,13 @@ export function CustomFoodEditor({
         <input className="field" placeholder={t('Brand (optional)')} value={brand} onChange={(e) => setBrand(e.target.value)} />
         <input className="field" placeholder={t('Barcode (optional)')} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
       </div>
-      <p className="text-xs text-muted">{t('Nutrition per 100 g')}</p>
+      <p className="text-label text-muted">{t('Nutrition per 100 g')}</p>
       <div className="grid grid-cols-4 gap-2">
         {numField(t('Protein'), p, setP, '!text-protein')}
         {numField(t('Carbs'), c, setC, '!text-carbs')}
         {numField(t('Fat'), f, setF, '!text-fat')}
         <label className="block">
-          <span className="mb-1 block text-xs text-muted">{eu()}</span>
+          <span className="mb-1 block text-label text-muted">{eu()}</span>
           <input
             className="field text-right tabular-nums"
             inputMode="decimal"
@@ -102,7 +102,7 @@ export function CustomFoodEditor({
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-xs text-muted">{t('Units (weight of one unit) – grams are always available')}</p>
+        <p className="text-label text-muted">{t('Units (weight of one unit) – grams are always available')}</p>
         {units.map((u, i) => (
           <div key={i} className="flex items-center gap-2">
             <input
@@ -112,7 +112,7 @@ export function CustomFoodEditor({
               aria-label={t('Unit')}
               onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
             />
-            <span className="text-sm text-muted">=</span>
+            <span className="text-label text-muted">=</span>
             <input
               className="field !w-20 !py-1.5 text-right tabular-nums"
               inputMode="decimal"
@@ -120,21 +120,21 @@ export function CustomFoodEditor({
               aria-label={t('Grams per {name}', { name: u.label || t('unit') })}
               onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: e.target.value } : x)))}
             />
-            <span className="text-sm text-muted">g</span>
+            <span className="text-label text-muted">g</span>
             <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label={t('Remove unit')}>
               <IconTrash width={16} height={16} />
             </button>
           </div>
         ))}
-        <button type="button" className="flex items-center gap-1 text-sm text-muted" onClick={() => setUnits([...units, { label: '', grams: '' }])}>
-          <IconPlus width={14} height={14} />
+        <button type="button" className="flex items-center gap-1 text-label text-muted" onClick={() => setUnits([...units, { label: '', grams: '' }])}>
+          <IconPlus width={16} height={16} />
           {t('Add unit')}
         </button>
-        <label className="flex items-center gap-2 pt-1 text-sm">
+        <label className="flex items-center gap-2 pt-1 text-body">
           <input type="checkbox" checked={liquid} onChange={(e) => setLiquid(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
           {t('Liquid – log in ml')}
           {liquid && (
-            <span className="ml-auto flex items-center gap-1 text-xs text-muted">
+            <span className="ml-auto flex items-center gap-1 text-label text-muted">
               1 ml =
               <input
                 className="field !w-16 !py-1 text-right"

@@ -46,10 +46,10 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
   }, [])
   return (
     <div className="space-y-3">
-      <button className="btn btn-primary w-full !py-4 text-base" onClick={() => void start()} disabled={state === 'scanning'}>
+      <button className="btn btn-primary w-full !py-4 text-body" onClick={() => void start()} disabled={state === 'scanning'}>
         {state === 'scanning' ? t('Scanning…') : t('Scan barcode')}
       </button>
-      {state === 'error' && <p className="text-sm text-muted">{t('The scanner could not start. Enter the barcode below.')}</p>}
+      {state === 'error' && <p className="text-label text-muted">{t('The scanner could not start. Enter the barcode below.')}</p>}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -172,7 +172,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
           <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-control border-2 border-accent/80" />
         )}
         {status !== 'scanning' && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted">
+          <div className="absolute inset-0 grid place-items-center p-6 text-center text-label text-muted">
             {status === 'starting' && t('Starting camera…')}
             {status === 'denied' && t('Camera access denied. Allow the camera in your browser settings or enter the barcode below.')}
             {status === 'unsupported' && t('No camera available (or no secure connection/HTTPS). Enter the barcode below.')}

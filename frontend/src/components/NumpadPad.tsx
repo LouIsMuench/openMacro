@@ -26,7 +26,7 @@ function Key({ k, children, className = '', label }: { k: NumpadKey | 'done'; ch
     <button
       type="button"
       aria-label={label}
-      className={`pressable grid h-12 place-items-center rounded-control text-xl font-medium tabular-nums active:bg-surface-3 ${className}`}
+      className={`pressable grid h-12 place-items-center rounded-control text-value font-medium tabular-nums active:bg-surface-3 ${className}`}
       onPointerDown={keepFocus}
       onMouseDown={keepFocus}
       onClick={press}
@@ -55,16 +55,16 @@ export function NumpadPad() {
       data-testid="numpad"
     >
       <div className="flex items-baseline gap-2 px-1 pb-2">
-        <span className="min-w-0 flex-1 truncate text-sm text-muted">{target.label}</span>
-        <span className="text-xl font-semibold tabular-nums">{value || '0'}</span>
-        {target.unit && <span className="text-sm text-muted">{target.unit}</span>}
-        {isCalc && <span className="text-sm tabular-nums text-muted">= {result == null ? '?' : fmt1(result)}</span>}
+        <span className="min-w-0 flex-1 truncate text-label text-muted">{target.label}</span>
+        <span className="text-value font-semibold tabular-nums">{value || '0'}</span>
+        {target.unit && <span className="text-label text-muted">{target.unit}</span>}
+        {isCalc && <span className="text-label tabular-nums text-muted">= {result == null ? '?' : fmt1(result)}</span>}
       </div>
       <div className="grid grid-cols-4 gap-1.5 pb-2">
         <Key k="7">7</Key>
         <Key k="8">8</Key>
         <Key k="9">9</Key>
-        <Key k="back" label={t('Delete last digit')} className="bg-surface-2 text-lg">
+        <Key k="back" label={t('Delete last digit')} className="bg-surface-2 text-body font-semibold">
           ⌫
         </Key>
         <Key k="4">4</Key>
@@ -91,10 +91,10 @@ export function NumpadPad() {
           {sep}
         </Key>
         <Key k="0">0</Key>
-        <Key k="clear" label={t('Clear')} className="text-base text-muted">
+        <Key k="clear" label={t('Clear')} className="text-body text-muted">
           C
         </Key>
-        <Key k="done" className="bg-accent text-base font-semibold text-on-accent">
+        <Key k="done" className="bg-accent text-body font-semibold text-on-accent">
           {t('Done')}
         </Key>
       </div>

@@ -1,6 +1,6 @@
-import { IconCheck, IconCopy, IconFlame, IconPencil, IconTrash } from '../../components/icons'
+import { IconCheck, IconCopy, IconPencil, IconTrash } from '../../components/icons'
 import { entryGrams, formatEntryAmount, isGramEditable } from '../../lib/foodLog'
-import { fmt0, fmtE } from '../../lib/format'
+import { eu, fmt0, fmtE } from '../../lib/format'
 import type { useEntryDrag } from '../../components/useEntryDrag'
 import { useSwipe } from '../../components/useSwipe'
 import type { FoodLogEntry } from '../../lib/types'
@@ -16,7 +16,7 @@ export function EntryAvatar({ e }: { e: FoodLogEntry }) {
     f = 9 * (e.fat ?? 0)
   const color = p >= c && p >= f ? 'text-protein' : c >= f ? 'text-carbs' : 'text-fat'
   return (
-    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-base font-bold ${color}`}>
+    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold ${color}`}>
       {e.foodName.trim().charAt(0).toUpperCase() || '?'}
     </span>
   )
@@ -25,8 +25,7 @@ export function EntryAvatar({ e }: { e: FoodLogEntry }) {
 function MacroLine({ n }: { n: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
   return (
     <span className="tabular-nums">
-      {fmtE(n.calories)}
-      <IconFlame width={11} height={11} className="mb-0.5 inline" /> {fmt0(n.protein)}
+      {fmtE(n.calories)} {eu()} {fmt0(n.protein)}
       {t('P')} {fmt0(n.fat)}
       {t('F')} {fmt0(n.carbs)}
       {t('C')}
@@ -73,16 +72,16 @@ export function EntryCard({
       {swipe.direction && (
         <div
           aria-hidden
-          className={`absolute inset-0 flex items-center rounded-card bg-surface-3 px-5 text-sm font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
+          className={`absolute inset-0 flex items-center rounded-card bg-surface-3 px-5 text-body font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}
         >
           {swipe.direction === 'left' ? (
             <span className="flex items-center gap-2">
-              <IconTrash width={18} height={18} />
+              <IconTrash width={20} height={20} />
               {t('Delete')}
             </span>
           ) : (
             <span className="flex items-center gap-2">
-              <IconCopy width={18} height={18} />
+              <IconCopy width={20} height={20} />
               {t('Copy')}
             </span>
           )}
@@ -112,7 +111,7 @@ export function EntryCard({
         >
           {selecting ? (
             <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-accent bg-select text-accent' : 'border-line'}`}>
-              {selected && <IconCheck width={18} height={18} />}
+              {selected && <IconCheck width={20} height={20} />}
             </span>
           ) : (
             <EntryAvatar e={e} />

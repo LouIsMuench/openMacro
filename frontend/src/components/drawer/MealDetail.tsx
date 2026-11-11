@@ -71,7 +71,7 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
         <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
           <IconBack />
         </button>
-        <h3 className="flex-1 truncate pr-8 text-center text-lg font-semibold">{meal.name}</h3>
+        <h3 className="flex-1 truncate pr-8 text-center text-section font-semibold">{meal.name}</h3>
       </div>
       <div className="px-5 pt-4">
         <MacroHeader core={totals} />
@@ -106,10 +106,10 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
       )}
 
       <section className="mt-5 px-5 pb-6">
-        <h4 className="mb-1 text-lg font-semibold">
+        <h4 className="mb-1 text-section font-semibold">
           {meal.items.length} {meal.items.length === 1 ? 'food' : 'foods'}
         </h4>
-        <ul className="divide-y divide-line text-sm">
+        <ul className="divide-y divide-line text-body">
           {parts.map((p) => (
             <li key={p.food.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0 flex-1 truncate">{p.food.name}</span>
@@ -121,7 +121,7 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
                     unit={p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}
                     onCommit={(q) => saveMeal(withItemQty(meal, p.food.id, q))}
                   />
-                  <span className="w-14 shrink-0 truncate text-xs text-muted">{p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}</span>
+                  <span className="w-14 shrink-0 truncate text-label text-muted">{p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}</span>
                   <button className="p-1 text-muted" aria-label={`Remove ${p.food.name}`} onClick={() => saveMeal(withItemQty(meal, p.food.id, 0))}>
                     <IconTrash width={16} height={16} />
                   </button>
@@ -134,12 +134,12 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
           {missing.map((n) => (
             <li key={n} className="flex justify-between gap-3 py-2 text-muted">
               <span className="truncate">{n}</span>
-              <span className="shrink-0 text-xs">no longer in your foods</span>
+              <span className="shrink-0 text-label">no longer in your foods</span>
             </li>
           ))}
         </ul>
         {meal.logCount > 0 && (
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 text-label text-muted">
             Used {meal.logCount}× {meal.lastLogged ? `· last on ${formatDate(meal.lastLogged, 'medium')}` : ''}
           </p>
         )}
