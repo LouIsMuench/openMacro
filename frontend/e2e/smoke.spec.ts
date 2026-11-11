@@ -51,7 +51,7 @@ test('new user: onboarding and every tab', async ({ page }) => {
   await page.getByRole('dialog').getByText('Protein (g)').locator('..').locator('input').fill('30')
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: /^Log \d+ kcal/ })
+    .getByRole('button', { name: /^Log · \d\d:00$/ })
     .click()
   await expect(page.getByText('Quick Add').first()).toBeVisible()
 })
@@ -167,7 +167,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await page.getByRole('dialog').locator('ul li button').first().click()
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: /^Log .+ at \d\d:00$/ })
+    .getByRole('button', { name: /^Log · \d\d:00$/ })
     .click()
 
   // Strategy: check-in and goal
@@ -226,13 +226,16 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
   await dlg.getByLabel('Amount').fill('100')
   await expect(dlg.getByText('260', { exact: true })).toBeVisible() // kcal for 100 g
   await dlg.getByRole('button', { name: 'Add to Plate' }).click()
-  await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
 
   await dlg
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await dlg.getByRole('button', { name: /^Log .+ at \d\d:00$/ }).click() // logs plate + this food
+  // With something on the plate the food page only adds to it; the plate footer below logs everything
+  await expect(dlg.getByRole('button', { name: /^Log · / })).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Add to plate (2)' }).click()
+  await dlg.getByRole('button', { name: 'Log 2 · 18:00' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const evening = page.locator('[data-hour="18"]')
   await expect(evening.getByText('Toast')).toBeVisible()
@@ -292,14 +295,8 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await dlg.getByRole('radio', { name: 'Recipe' }).click()
   await expect(dlg.getByText(/kcal per recipe/)).toBeVisible()
   await dlg.getByRole('button', { name: 'Create Recipe' }).click()
-  await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
-
-  // Detail page of the new recipe: actions
-  await dlg.locator('input[type=search]').fill('toast bowl')
-  await dlg
-    .getByRole('button', { name: /^Toast Bowl/ })
-    .first()
-    .click()
+  // The new recipe opens on its own page, ready to log
+  await expect(dlg.getByRole('heading', { name: /^Toast Bowl/ })).toBeVisible()
   await expect(dlg.getByText('Ingredients', { exact: true })).toBeVisible()
   await dlg.getByRole('button', { name: 'Favorite' }).click()
   await expect(dlg.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true')
@@ -325,7 +322,7 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(prep).toHaveCount(0)
   await dlg.getByRole('radio', { name: '×1' }).click()
   await dlg.getByRole('button', { name: 'Explode' }).click()
-  await expect(dlg.getByText(/Plate · 3 foods/)).toBeVisible() // recipe + its two ingredients
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible() // its two ingredients
 
   await dlg
     .getByRole('button', { name: /^Toast Bowl/ })
@@ -410,24 +407,30 @@ test('food drawer: back steps through its pages and an accidental close keeps th
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
   await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
-  await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
   await dlg.locator('input[type=search]').fill('hafer')
   await dlg
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Today after logging (with plate)', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible() // the plate footer stays on the food page
 
   await page.goBack() // food page → search, drawer stays open
-  await expect(dlg.getByText('Today after logging', { exact: true })).toHaveCount(0)
-  await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
-  await page.goBack() // closes the drawer, the plate is kept
+  await expect(dlg.getByText('Today after logging (with plate)', { exact: true })).toHaveCount(0)
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
+  // The plate page is a layer of its own
+  await dlg.getByRole('button', { name: /^Plate · 1/ }).click()
+  await expect(dlg.getByRole('heading', { name: 'Plate · 1 food' })).toBeVisible()
+  await page.goBack()
+  await expect(dlg.getByRole('heading', { name: 'Plate · 1 food' })).toHaveCount(0)
+  await page.goBack() // closes the drawer, the plate is kept: "+" shows its count
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByText('Plate kept · 1 food')).toBeVisible()
+  await expect(plusButton(page)).toHaveAccessibleName('Log food, plate: 1')
 
   await page.getByLabel('Log food at 19:00').click()
-  await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
-  await dlg.getByRole('button', { name: 'Log', exact: true }).click()
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Log 1 · 19:00' }).click()
   await expect(page.locator('[data-hour="19"]').getByText('Toast')).toBeVisible()
 })
 
@@ -447,7 +450,7 @@ test('logging can be undone from the toast at the bottom', async ({ page }) => {
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: 'Quick entry' }).click()
   await dlg.getByLabel('Calories').fill('432')
-  await dlg.getByRole('button', { name: 'Log 432 kcal' }).click()
+  await dlg.getByRole('button', { name: 'Log · 20:00' }).click()
   const evening = page.locator('[data-hour="20"]')
   await expect(evening.getByText('Quick Add')).toBeVisible()
   const toast = page.getByRole('status').filter({ hasText: '432 kcal at 20:00' })
@@ -470,13 +473,42 @@ test('check-in can be undone from the toast', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
 })
 
+test('quick entry joins the plate and is logged with it; a plate line can be changed on its own page', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 20:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+  await dlg.getByRole('button', { name: 'Quick entry' }).click()
+  await dlg.getByLabel('Calories').fill('300')
+  await dlg.getByRole('button', { name: 'Add to plate (2)' }).click()
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible()
+  // Plate page: change the toast amount there, remove nothing
+  await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
+  await dlg.getByRole('button', { name: /^Toast/ }).click()
+  await dlg.getByRole('group', { name: 'Common sizes' }).getByRole('button', { name: '1', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Apply' }).click()
+  await expect(dlg.getByRole('button', { name: /^Toast 1 serving/ })).toBeVisible()
+  // Remove with undo (trash ≥ 44 px)
+  const trash = dlg.getByRole('button', { name: 'Remove Toast' })
+  const box = await trash.boundingBox()
+  expect(box!.width).toBeGreaterThanOrEqual(44)
+  expect(box!.height).toBeGreaterThanOrEqual(44)
+  await trash.click()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await dlg.getByRole('button', { name: 'Log 2 · 20:00' }).click()
+  const evening = page.locator('[data-hour="20"]')
+  await expect(evening.getByText('Toast')).toBeVisible()
+  await expect(evening.getByText('Quick Add')).toBeVisible()
+})
+
 test('English number input: "1,500" kcal in Quick Add means fifteen hundred', async ({ page }) => {
   await seed(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: 'Quick entry' }).click()
   await dlg.getByLabel('Calories').fill('1,500')
-  await dlg.getByRole('button', { name: 'Log 1500 kcal' }).click()
+  await dlg.getByRole('button', { name: 'Log · 20:00' }).click()
   await expect(page.locator('[data-hour="20"]').getByText(/1,500/).first()).toBeVisible() // hour total + entry
 })
 
@@ -501,11 +533,18 @@ test('saved meals: save the plate or an hour, then log the meal with one tap', a
   await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
   await dlg.locator('input[type=search]').fill('milch')
   await dlg.getByRole('button', { name: /Milch.*to plate/ }).click()
-  await dlg.getByRole('button', { name: /Plate · 2 foods/ }).click()
+  await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
   await dlg.getByRole('button', { name: 'Save as meal' }).click()
+  await expect(dlg.getByLabel('Meal name')).toHaveValue('Dinner') // suggested from the hour
   await dlg.getByLabel('Meal name').fill('Toast & milk')
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Meal “Toast & milk” saved')).toBeVisible()
+  // Clearing the plate can be undone
+  await dlg.getByRole('button', { name: 'Clear plate' }).click()
+  await expect(dlg.getByText(/^Plate · /)).toHaveCount(0)
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
   await dlg.getByRole('button', { name: 'Clear plate' }).click()
   await closeSheet(page)
 
@@ -533,7 +572,7 @@ test('saved meals: save the plate or an hour, then log the meal with one tap', a
   // 4) "+" on a meal puts its foods on the plate
   await page.getByLabel('Log food at 20:00').click()
   await dlg.getByRole('button', { name: 'Add meal Breakfast to plate' }).click()
-  await expect(dlg.getByText(/Plate · 2 foods/)).toBeVisible()
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible()
 })
 
 test('logger: chips filter the list, "+" turns into "✓" and back, the time chip changes day and hour', async ({ page }) => {
@@ -581,7 +620,7 @@ test('logger: chips filter the list, "+" turns into "✓" and back, the time chi
   await expect(chip).toHaveText(/Yesterday · 08:00/)
   await dlg.locator('input[type=search]').fill('toast')
   await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
-  await dlg.getByRole('button', { name: 'Log', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Log 1 · 08:00' }).click()
   await expect(page.getByRole('heading', { name: 'Yesterday', exact: true })).toBeVisible()
   await expect(page.locator('[data-hour="8"]').getByText('Toast')).toBeVisible()
 })
@@ -592,8 +631,9 @@ test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
   const dlg = page.getByRole('dialog')
   await expect(dlg.getByRole('heading', { name: 'Usually at 08:00' })).toBeVisible()
   await dlg.getByRole('button', { name: 'Add Haferflocken to plate' }).first().click()
-  await dlg.getByRole('button', { name: /Plate · 1 food/ }).click()
-  await expect(dlg.getByLabel('Amount Haferflocken')).toHaveValue('80') // the usual amount at this time
+  await dlg.getByRole('button', { name: /^Plate · 1/ }).click()
+  await expect(dlg.getByRole('button', { name: /^Haferflocken 80 g/ })).toBeVisible() // the usual amount at this time
+  await dlg.getByRole('button', { name: 'Back', exact: true }).click()
 
   await dlg.getByRole('button', { name: /^Same as yesterday at 08:00/ }).click()
   const morning = page.locator('[data-hour="8"]')
@@ -1146,7 +1186,7 @@ test('up next: tapping the usual meal opens the logger to adjust it; amounts can
   await page.getByRole('button', { name: /^Adjust .*Haferflocken.* before logging/ }).click()
   const dlg = page.getByRole('dialog')
   // Several foods: they wait on the plate with their usual amounts, nothing is logged yet
-  await expect(dlg.getByText(/Plate · 2 foods/)).toBeVisible()
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible()
   await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(0)
 
   // Enter by fat: the amount follows
@@ -1199,18 +1239,19 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   const before = Number(await amount.inputValue())
   await dlg.getByRole('button', { name: 'More', exact: true }).click()
   await expect(amount).toHaveValue(String(before + 10))
-  await expect(dlg.getByRole('button', { name: `Log ${before + 10} g at 18:00` })).toBeVisible()
+  await expect(dlg.getByRole('button', { name: 'Log · 18:00' })).toBeVisible()
   // Activation without a pointer (keyboard, TalkBack, switch access) steps once too
   await dlg.getByRole('button', { name: 'More', exact: true }).press('Enter')
   await expect(amount).toHaveValue(String(before + 20))
-  // With something on the plate, the button says that the plate is logged too
+  // With something on the plate, the food page only adds to it (and counts the plate in the day afterwards)
   await dlg.getByRole('button', { name: 'Add to Plate' }).click()
   await dlg.locator('input[type=search]').fill('milch')
   await dlg
     .getByRole('button', { name: /^Milch/ })
     .first()
     .click()
-  await expect(dlg.getByRole('button', { name: 'Log 2 foods at 18:00' })).toBeVisible()
+  await expect(dlg.getByRole('button', { name: 'Add to plate (2)' })).toBeVisible()
+  await expect(dlg.getByText('Today after logging (with plate)', { exact: true })).toBeVisible()
   await closeSheet(page)
 
   // Weight sheet: + starts at the last weigh-in, with the trend afterwards

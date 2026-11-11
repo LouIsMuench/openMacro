@@ -304,7 +304,6 @@ export const de = {
   // ---- food drawer
   '{n} food': '{n} Lebensmittel',
   '{n} foods': '{n} Lebensmittel',
-  'Plate kept · {items}': 'Teller behalten · {items}',
   '{items} at {time}': '{items} um {time}',
   '{name} added to plate': '{name} auf den Teller gelegt',
   '{n} no longer in your foods': '{n} nicht mehr in deinen Lebensmitteln',
@@ -346,14 +345,12 @@ export const de = {
   'Search “{q}” online': '„{q}“ online suchen',
   'Amount {name}': 'Menge {name}',
   'Unit {name}': 'Einheit {name}',
-  'Remove from plate': 'Vom Teller nehmen',
   'Clear plate': 'Teller leeren',
   'Meal name, e.g. Breakfast': 'Name der Mahlzeit, z. B. Frühstück',
   'Calories ({unit})': 'Kalorien ({unit})',
   'from macros ({n})': 'aus Makros ({n})',
   '= 4·P + 4·C + 9·F': '= 4·P + 4·K + 9·F',
   'Name (optional)': 'Name (optional)',
-  'Log {n} {unit}': '{n} {unit} eintragen',
   serving: 'Portion',
 
   // ---- plate
@@ -459,7 +456,6 @@ export const de = {
   'e.g. slice': 'z. B. Scheibe',
   'Remove unit': 'Einheit entfernen',
   'Grams per ml': 'Gramm pro ml',
-  'Save & add to plate': 'Speichern & auf den Teller',
   'Add unit': 'Einheit hinzufügen',
   'Liquid – log in ml': 'Flüssig – in ml eintragen',
 
@@ -1054,7 +1050,6 @@ export const de = {
   'Enter in': 'Eingabe in',
   Less: 'Weniger',
   'As last time · {amount}': 'Wie zuletzt · {amount}',
-  'Log {amount} at {time}': '{amount} um {time} eintragen',
 
   // ---- phase 10: dashboard
   'Left today': 'Heute noch übrig',
@@ -1084,8 +1079,6 @@ export const de = {
   'Fold empty hours': 'Leere Stunden zusammenfassen',
 
   // ---- review fixes
-  'Log {n} food at {time}': '{n} Lebensmittel um {time} eintragen',
-  'Log {n} foods at {time}': '{n} Lebensmittel um {time} eintragen',
   '{n}× in {d} days': '{n}× in {d} Tagen',
 
   // ---- wording fixes
@@ -1195,4 +1188,18 @@ export const de = {
   'Date …': 'Datum …',
   Hour: 'Stunde',
   'Earlier (00–05)': 'Früher (00–05)',
+
+  // ---- plate (R12)
+  'Add to plate ({n})': 'Auf den Teller ({n})',
+  Apply: 'Übernehmen',
+  'Log {n} · {time}': '{n} eintragen · {time}',
+  'Log · {time}': 'Eintragen · {time}',
+  'Plate cleared': 'Teller geleert',
+  'Plate · {n}': 'Teller · {n}',
+  'Remove {name}': '{name} entfernen',
+  'Today after logging (with plate)': 'Heute nach dem Eintragen (mit Teller)',
+  '{name} removed': '{name} entfernt',
+
+  // ---- dock
+  'Log food, plate: {n}': 'Essen eintragen, Teller: {n}',
 } as const satisfies Record<string, string>

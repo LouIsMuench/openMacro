@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { defaultAmount, entryFromFood, foodAtGrams, hourToTime, quickAddEntry, sumNutrients } from '../lib/foodLog'
-import { mealFromParts, mealToParts } from '../lib/meals'
+import { defaultAmount, hourToTime, quickAddEntry } from '../lib/foodLog'
+import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
@@ -15,8 +15,8 @@ import { foodActions } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
 import { MealDetail } from './drawer/MealDetail'
 import { CustomFoodEditor } from './drawer/FoodEditor'
-import { Plate } from './drawer/Plate'
-import { addToPlate } from './drawer/plateActions'
+import { PlateFooter, PlateLogButton, PlatePage } from './drawer/Plate'
+import { addQuickToPlate, addToPlate, plateEntry, plateNutrients } from './drawer/plateActions'
 import { QuickAdd } from './drawer/QuickAdd'
 import { RecipeBuilder } from './drawer/RecipeBuilder'
 import { IconBack } from './icons'
@@ -57,6 +57,9 @@ export function FoodDrawer() {
   const drawerTab = useUI((s) => s.drawerTab)
   const editor = useUI((s) => s.drawerEditor)
   const plate = useUI((s) => s.plate)
+  const plateOpen = useUI((s) => s.drawerPlateOpen)
+  const plateEditKey = useUI((s) => s.drawerPlateEdit)
+  const plateEdit = plateEditKey ? plate.find((i) => i.key === plateEditKey) : undefined
   const detailId = useUI((s) => s.drawerDetailId)
   const detailInitial = useUI((s) => s.drawerDetailInitial)
   // Looked up live, so favorites/edits show at once and a deleted food closes its page.
@@ -71,10 +74,10 @@ export function FoodDrawer() {
   const [filter, setFilter] = useState<CatalogFilter>('all')
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
-  const plateTotals = useMemo(() => sumNutrients(plate.map((i) => foodAtGrams(i.food, (parseNum(i.amount) ?? 0) * i.portion.grams).core)), [plate])
+  const plateTotals = useMemo(() => plateNutrients(plate), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
-  const onPlate = useMemo(() => new Set(plate.map((p) => p.food.id)), [plate])
+  const onPlate = useMemo(() => new Set(plate.flatMap((p) => (p.food ? [p.food.id] : []))), [plate])
   const suggestions = useMemo(
     () => (hour == null ? [] : suggestFoods(foodLogs, foods, hour, date, { exclude: onPlate })),
     [foodLogs, foods, hour, date, onPlate],
@@ -82,24 +85,18 @@ export function FoodDrawer() {
   const yesterdayEntries = useMemo(() => (hour == null ? [] : sameHourYesterday(foodLogs, date, hour)), [foodLogs, date, hour])
 
   const open = hour != null
-  const wasOpen = useRef(open)
   useEffect(() => {
     if (open) {
       // Entry point chosen with "+", its long-press quick actions or an app shortcut.
       setFilter(drawerTab === 'recipes' ? 'recipes' : 'all')
       setMode(drawerTab === 'scan' ? 'scan' : drawerTab === 'quick' ? 'quick' : 'search')
-    } else {
-      setScan({ state: 'scanning' })
-      const items = useUI.getState().plate.length
-      // Don't push away an "Undo" that the closing action just offered.
-      if (wasOpen.current && items && !useUI.getState().toast?.action) showToast(t('Plate kept · {items}', { items: tn(items, '{n} food', '{n} foods') }))
-    }
-    wasOpen.current = open
-  }, [open, drawerTab, showToast])
+    } else setScan({ state: 'scanning' })
+    // A kept plate shows as a count on "+" in the dock ([T-06]), so closing needs no message.
+  }, [open, drawerTab])
 
   const setPlate = (items: PlateItem[]) => setUI({ plate: items })
   // Scan and quick entry are pages on top of the search: back returns to it.
-  useBackLayer(open && mode !== 'search' && !detailId && !mealId && !editor, () => setMode('search'))
+  useBackLayer(open && mode !== 'search' && !detailId && !mealId && !editor && !plateOpen && !plateEditKey, () => setMode('search'))
   const openFood = (f: FoodItem) => setUI({ drawerDetailId: f.id })
   const backToSearch = () => setUI({ drawerDetailId: null })
 
@@ -126,22 +123,23 @@ export function FoodDrawer() {
   if (!open) return null
   const time = hourToTime(hour)
 
-  /** Logs the plate (plus an item chosen on a food page) at the selected hour and empties it; "Undo" removes the entries again. */
-  const logPlate = (extra: PlateItem[] = [], alsoUndoable?: () => void) => {
-    const entries = [...plate, ...extra].map((i) => entryFromFood(i.food, parseNum(i.amount)!, date, time, newId(), i.portion))
+  /** Logs these lines at the selected hour and closes the logger; "Undo" removes the entries again. */
+  const logItems = (items: PlateItem[], { clearPlate = false, alsoUndoable }: { clearPlate?: boolean; alsoUndoable?: () => void } = {}) => {
+    const entries = items.map((i) => plateEntry(i, date, time))
     undoable(t('{items} at {time}', { items: tn(entries.length, '{n} entry', '{n} entries'), time }), () => {
       alsoUndoable?.()
       addFoodLogs(entries)
     })
-    setUI({ plate: [] })
+    if (clearPlate) setUI({ plate: [] })
     closeDrawer()
   }
+  /** The plate is the only thing that logs several foods at once ([E-05]). */
+  const logPlate = () => logItems(plate, { clearPlate: true })
 
-  /** New food / recipe: save it and put it on the plate. */
+  /** New food / recipe: save it and open its page, ready to log. */
   const saveNew = (food: FoodItem) => {
     saveFood(food)
-    addToPlate(food)
-    setUI({ drawerEditor: null })
+    setUI({ drawerEditor: null, drawerDetailId: food.id, drawerDetailInitial: null })
     setMode('search')
   }
 
@@ -163,14 +161,15 @@ export function FoodDrawer() {
 
   const logMeal = (m: SavedMeal) => {
     const { parts } = mealToParts(m, useStore.getState().foods)
-    logPlate(
+    logItems(
       parts.map((p) => ({ key: newId(), food: p.food, amount: String(p.qty), portion: p.portion })),
-      () => markMealLogged(m.id, date, hour ?? undefined),
+      { alsoUndoable: () => markMealLogged(m.id, date, hour ?? undefined) },
     )
   }
 
   const savePlateAsMeal = (name: string) => {
-    const parts = plate.map((i) => ({ food: i.food, qty: parseNum(i.amount) ?? 0, portion: i.portion }))
+    // Quick entries have no food, so they can't be part of a saved meal.
+    const parts = plate.flatMap((i) => (i.food ? [{ food: i.food, qty: parseNum(i.amount) ?? 0, portion: i.portion }] : []))
     saveMeal(mealFromParts(newId(), name, parts))
     showToast(t('Meal “{name}” saved', { name }))
   }
@@ -182,7 +181,33 @@ export function FoodDrawer() {
     setScanKey((k) => k + 1)
   }
 
-  const page = detail ? 'detail' : meal ? 'meal' : editor?.kind === 'recipe' ? 'recipe' : 'search'
+  const page = plateEdit
+    ? plateEdit.quick
+      ? 'plateQuick'
+      : 'plateFood'
+    : plateOpen && plate.length
+      ? 'plate'
+      : detail
+        ? 'detail'
+        : meal
+          ? 'meal'
+          : editor?.kind === 'recipe'
+            ? 'recipe'
+            : 'search'
+  const updatePlateItem = (patch: Partial<PlateItem>) => {
+    setUI({ plate: useUI.getState().plate.map((i) => (i.key === plateEditKey ? { ...i, ...patch } : i)), drawerPlateEdit: null })
+  }
+  const others = plateEdit ? plate.filter((i) => i.key !== plateEdit.key) : plate
+  // The plate footer shows on every logger page while something is on it — not in editors and not while one of its
+  // lines is being changed (that page has its own "Apply").
+  const footer =
+    page === 'plate' ? (
+      <div className="px-4 py-3">
+        <PlateLogButton items={plate} time={time} onLog={logPlate} className="w-full" />
+      </div>
+    ) : page === 'plateFood' || page === 'plateQuick' || page === 'recipe' || editor ? undefined : (
+      <PlateFooter items={plate} time={time} onOpen={() => setUI({ drawerPlateOpen: true })} onLog={logPlate} />
+    )
 
   return (
     <Sheet
@@ -190,7 +215,7 @@ export function FoodDrawer() {
       onClose={closeDrawer}
       title={t('Log food')}
       right={<TimeChip date={date} hour={hour} onChange={(d, h) => setUI({ selectedDate: d, drawerHour: h, selection: null })} />}
-      footer={page === 'search' ? <Plate items={plate} onChange={setPlate} onLog={() => logPlate()} onSaveMeal={savePlateAsMeal} /> : undefined}
+      footer={plate.length ? footer : undefined}
     >
       {page === 'detail' && detail && (
         <FoodDetail
@@ -204,9 +229,41 @@ export function FoodDrawer() {
             backToSearch()
             showToast(t('{name} added to plate', { name: detail.name }))
           }}
-          onLog={(amount, portion) => logPlate([{ key: newId(), food: detail, amount: String(amount), portion }])}
+          onLog={(amount, portion) => logItems([{ key: newId(), food: detail, amount: String(amount), portion }])}
           plate={{ count: plate.length, totals: plateTotals }}
         />
+      )}
+
+      {page === 'plate' && (
+        <PlatePage
+          items={plate}
+          onBack={() => setUI({ drawerPlateOpen: false })}
+          onEdit={(it) => setUI({ drawerPlateEdit: it.key })}
+          onSaveMeal={savePlateAsMeal}
+          defaultMealName={defaultMealName(hour)}
+        />
+      )}
+
+      {page === 'plateFood' && plateEdit?.food && (
+        <FoodDetail
+          key={plateEdit.key}
+          mode="plate"
+          food={plateEdit.food}
+          initial={{ amount: parseNum(plateEdit.amount) ?? 0, portion: plateEdit.portion }}
+          actions={foodActions(plateEdit.food)}
+          onBack={() => setUI({ drawerPlateEdit: null })}
+          onAdd={() => {}}
+          onLog={() => {}}
+          onApply={(amount, portion) => updatePlateItem({ amount: String(amount), portion })}
+          plate={{ count: others.length, totals: plateNutrients(others) }}
+        />
+      )}
+
+      {page === 'plateQuick' && plateEdit?.quick && (
+        <>
+          <SubHeader title={t('Quick entry')} onBack={() => setUI({ drawerPlateEdit: null })} />
+          <QuickAdd key={plateEdit.key} initial={plateEdit.quick} submitLabel={t('Apply')} onSubmit={(quick) => updatePlateItem({ quick })} />
+        </>
       )}
 
       {page === 'meal' && meal && (
@@ -249,7 +306,7 @@ export function FoodDrawer() {
                           onClick={() => {
                             // Show the scanned product's page; it is already on the plate, so take it off again.
                             const items = useUI.getState().plate
-                            const last = items.map((x) => x.food.id).lastIndexOf(scan.food.id)
+                            const last = items.map((x) => x.food?.id).lastIndexOf(scan.food.id)
                             setPlate(items.filter((_, i) => i !== last))
                             openFood(scan.food)
                           }}
@@ -285,7 +342,15 @@ export function FoodDrawer() {
             <>
               <SubHeader title={t('Quick entry')} onBack={() => setMode('search')} />
               <QuickAdd
+                submitLabel={plate.length ? t('Add to plate ({n})', { n: plate.length + 1 }) : t('Log · {time}', { time })}
                 onSubmit={(v) => {
+                  if (plate.length) {
+                    // With a plate, the quick entry becomes one of its lines and is logged with it ([E-05], [Q-02]).
+                    addQuickToPlate(v)
+                    setMode('search')
+                    showToast(t('{name} added to plate', { name: v.name.trim() || t('Quick Add') }))
+                    return
+                  }
                   undoable(t('{n} {unit} at {time}', { n: fmtE(v.calories), time }), () => addFoodLogs([quickAddEntry(v, date, time, newId())]))
                   closeDrawer()
                 }}
@@ -296,7 +361,7 @@ export function FoodDrawer() {
           {!editor && mode === 'search' && (
             <CatalogSearch
               onPick={(f) => addToPlate(f)}
-              onUnpick={(f) => setPlate(useUI.getState().plate.filter((i) => i.food.id !== f.id))}
+              onUnpick={(f) => setPlate(useUI.getState().plate.filter((i) => i.food?.id !== f.id))}
               onOpen={openFood}
               onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
               onAddMeal={addMeal}

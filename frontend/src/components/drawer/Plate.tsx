@@ -1,118 +1,169 @@
 import { useState } from 'react'
-import { useBackLayer } from '../useBackLayer'
-import { AmountField } from '../AmountField'
-import { nutrientsForGrams, sumNutrients } from '../../lib/foodLog'
+import { formatEntryAmount } from '../../lib/foodLog'
+import { dayAfter } from '../../lib/progress'
 import { eu, fmt0, fmtE, parseNum } from '../../lib/format'
+import { useDayTargets, useDayTotals } from '../../store/selectors'
 import type { PlateItem } from '../../store/useUI'
-import { IconChevronDown, IconChevronUp, IconTrash } from '../icons'
+import { useUI } from '../../store/useUI'
+import { IconBack, IconChevronUp, IconTrash } from '../icons'
+import { IconButton } from '../ui/IconButton'
 import { t, tn } from '../../i18n'
+import { DayAfterStrip } from './FoodDetail'
+import { itemNutrients, itemValid, plateNutrients } from './plateActions'
 
-export const plateGrams = (i: PlateItem) => (parseNum(i.amount) ?? 0) * i.portion.grams
+export { plateGrams, plateNutrients } from './plateActions'
 
-export const plateNutrients = (items: PlateItem[]) => sumNutrients(items.map((i) => nutrientsForGrams(i.food.per100g!, plateGrams(i))))
+const itemName = (i: PlateItem) => i.food?.name ?? (i.quick?.name.trim() || t('Quick Add'))
 
-/** Multi-Add Plate: collects foods from scan/search, adjust amounts, then log all at once. */
-export function Plate({
+/** "502 kcal · 11 P · 3 F · 111 K" for a set of plate lines. */
+function SumLine({ items }: { items: PlateItem[] }) {
+  const sum = plateNutrients(items)
+  return (
+    <span className="text-label tabular-nums text-muted">
+      {fmtE(sum.calories)} {eu()} · {fmt0(sum.protein)} {t('P')} · {fmt0(sum.fat)} {t('F')} · {fmt0(sum.carbs)} {t('C')}
+    </span>
+  )
+}
+
+/** The one button that logs the plate: it always names how many and when ([T-01]). */
+export function PlateLogButton({ items, time, onLog, className = '' }: { items: PlateItem[]; time: string; onLog(): void; className?: string }) {
+  return (
+    <button className={`btn btn-primary shrink-0 whitespace-nowrap ${className}`} onClick={onLog} disabled={!items.every(itemValid)}>
+      {t('Log {n} · {time}', { n: items.length, time })}
+    </button>
+  )
+}
+
+/**
+ * Plate footer of the logger (visible on every logger page while the plate has something on it): left the plate with
+ * its total (opens the plate page), right the button that logs it.
+ */
+export function PlateFooter({ items, time, onOpen, onLog }: { items: PlateItem[]; time: string; onOpen(): void; onLog(): void }) {
+  if (!items.length) return null
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <button className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left" onClick={onOpen} aria-expanded={false}>
+        <span className="flex items-center gap-1 text-body font-medium">
+          {t('Plate · {n}', { n: items.length })}
+          <IconChevronUp width={16} height={16} aria-hidden />
+        </span>
+        <SumLine items={items} />
+      </button>
+      <PlateLogButton items={items} time={time} onLog={onLog} />
+    </div>
+  )
+}
+
+/**
+ * The plate as its own page ([T-02]): one row per line (tap → change it on its own page), remove with undo, the total
+ * and the day afterwards, save as a meal, clear with undo.
+ */
+export function PlatePage({
   items,
-  onChange,
-  onLog,
+  onBack,
+  onEdit,
   onSaveMeal,
+  defaultMealName,
 }: {
   items: PlateItem[]
-  onChange(items: PlateItem[]): void
-  onLog(): void
-  /** Saves the plate as a reusable meal. */
-  onSaveMeal?(name: string): void
+  onBack(): void
+  onEdit(item: PlateItem): void
+  /** Saves the food lines of the plate as a reusable meal. */
+  onSaveMeal(name: string): void
+  defaultMealName: string
 }) {
-  const [expanded, setExpanded] = useState(false)
+  const date = useUI((s) => s.selectedDate)
+  const targets = useDayTargets(date)
+  const eaten = useDayTotals(date)
   const [mealName, setMealName] = useState<string | null>(null)
-  useBackLayer(expanded && items.length > 0, () => setExpanded(false))
-  if (!items.length) return null
+  const { set, showToast } = useUI.getState()
   const sum = plateNutrients(items)
+  const after = targets ? dayAfter(eaten, sum, targets) : null
+
+  /** Changes the plate and offers to undo it (the plate is UI state: no store checkpoint needed). */
+  const change = (next: PlateItem[], text: string) => {
+    const prev = useUI.getState().plate
+    set({ plate: next, ...(next.length ? {} : { drawerPlateOpen: false }) })
+    showToast(text, { label: t('Undo'), run: () => set({ plate: prev }) })
+  }
 
   return (
-    <div className="bg-surface-2/60">
-      {expanded && (
-        <ul className="max-h-56 space-y-1.5 overflow-y-auto px-4 pt-3">
-          {items.map((it) => (
-            <li key={it.key} className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-body">{it.food.name}</span>
-              <AmountField
-                className="w-40 shrink-0"
-                steppers={false}
-                food={it.food}
-                amount={it.amount}
-                portion={it.portion}
-                label={it.food.name}
-                onChange={(amount, portion) => onChange(items.map((x) => (x.key === it.key ? { ...x, amount, portion } : x)))}
-              />
-              <button className="p-1 text-muted" onClick={() => onChange(items.filter((x) => x.key !== it.key))} aria-label={t('Remove from plate')}>
-                <IconTrash width={16} height={16} />
+    <div className="flex min-h-full flex-col">
+      <div className="flex items-center gap-2 px-2 pt-1">
+        <IconButton label={t('Back')} onClick={onBack} on="bg">
+          <IconBack width={20} height={20} />
+        </IconButton>
+        <h3 className="min-w-0 flex-1 truncate text-section font-semibold">{t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })}</h3>
+      </div>
+      <ul className="divide-y divide-line px-4 pt-2">
+        {items.map((it) => {
+          const name = itemName(it)
+          const n = itemNutrients(it)
+          return (
+            <li key={it.key} className="flex min-h-14 items-center gap-2">
+              <button className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left" onClick={() => onEdit(it)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body">{name}</span>
+                  <span className="block truncate text-label text-muted">
+                    {it.quick
+                      ? t('Quick entry')
+                      : formatEntryAmount({ servingSize: it.portion.label, servingQty: parseNum(it.amount) ?? 0, servingWeightG: it.portion.grams })}
+                  </span>
+                </span>
+                <span className="shrink-0 text-label tabular-nums text-muted">
+                  {fmtE(n.calories)} {eu()}
+                </span>
               </button>
+              <IconButton
+                label={t('Remove {name}', { name })}
+                onClick={() =>
+                  change(
+                    items.filter((x) => x.key !== it.key),
+                    t('{name} removed', { name }),
+                  )
+                }
+              >
+                <IconTrash width={20} height={20} />
+              </IconButton>
             </li>
-          ))}
-          <li className="flex justify-end gap-4">
-            {onSaveMeal && mealName == null && (
-              <button className="px-1 py-1 text-label underline underline-offset-4" onClick={() => setMealName('')}>
-                {t('Save as meal')}
-              </button>
-            )}
-            <button className="px-1 py-1 text-label text-muted underline underline-offset-4" onClick={() => onChange([])}>
+          )
+        })}
+      </ul>
+      <div className="space-y-3 px-4 pb-4 pt-3">
+        <SumLine items={items} />
+        {after && <DayAfterStrip after={after} added={sum.calories ?? 0} />}
+        {mealName == null ? (
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn" onClick={() => setMealName(defaultMealName)} disabled={!items.some((i) => i.food)}>
+              {t('Save as meal')}
+            </button>
+            <button className="btn" onClick={() => change([], t('Plate cleared'))}>
               {t('Clear plate')}
             </button>
-          </li>
-          {onSaveMeal && mealName != null && (
-            <li>
-              <form
-                className="flex gap-2 pb-1"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (!mealName.trim()) return
-                  onSaveMeal(mealName.trim())
-                  setMealName(null)
-                }}
-              >
-                <input
-                  className="field !py-1.5 text-body"
-                  placeholder={t('Meal name, e.g. Breakfast')}
-                  value={mealName}
-                  aria-label={t('Meal name')}
-                  onChange={(e) => setMealName(e.target.value)}
-                  autoFocus
-                />
-                <button type="submit" className="btn !py-1.5 text-body" disabled={!mealName.trim()}>
-                  {t('Save')}
-                </button>
-              </form>
-            </li>
-          )}
-        </ul>
-      )}
-      <div className="flex items-center gap-3 px-4 py-3">
-        <button className="min-w-0 flex-1 text-left" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded}>
-          <div className="flex items-center gap-1 text-body font-medium">
-            {t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })}
-            {expanded ? <IconChevronDown width={16} height={16} /> : <IconChevronUp width={16} height={16} />}
           </div>
-          <div className="text-label tabular-nums text-muted">
-            {fmtE(sum.calories)} {eu()} ·{' '}
-            <span className="text-protein">
-              {fmt0(sum.protein)}
-              {t('P')}
-            </span>{' '}
-            <span className="text-carbs">
-              {fmt0(sum.carbs)}
-              {t('C')}
-            </span>{' '}
-            <span className="text-fat">
-              {fmt0(sum.fat)}
-              {t('F')}
-            </span>
-          </div>
-        </button>
-        <button className="btn btn-primary" onClick={onLog} disabled={items.some((i) => !(plateGrams(i) > 0))}>
-          {t('Log')}
-        </button>
+        ) : (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!mealName.trim()) return
+              onSaveMeal(mealName.trim())
+              setMealName(null)
+            }}
+          >
+            <input
+              className="field"
+              placeholder={t('Meal name, e.g. Breakfast')}
+              value={mealName}
+              aria-label={t('Meal name')}
+              onChange={(e) => setMealName(e.target.value)}
+              autoFocus
+            />
+            <button type="submit" className="btn" disabled={!mealName.trim()}>
+              {t('Save')}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   )

@@ -4,22 +4,22 @@ import { useState } from 'react'
 import { kcalFromMacros } from '../../lib/foodLog'
 import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import { t } from '../../i18n'
+import type { QuickValues } from '../../store/useUI'
 
-export interface QuickAddValues {
-  name: string
-  calories: number
-  protein: number
-  carbs: number
-  fat: number
-}
+export type { QuickValues as QuickAddValues } from '../../store/useUI'
 
 /** Direct macro entry. Calories follow 4P + 4C + 9F live until the user types their own value. */
-export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
-  const [name, setName] = useState('')
-  const [p, setP] = useState('')
-  const [c, setC] = useState('')
-  const [f, setF] = useState('')
-  const [kcalOverride, setKcalOverride] = useState<string | null>(null)
+export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: QuickValues): void; submitLabel: string; initial?: QuickValues }) {
+  const str = (v: number | undefined) => (v ? String(v) : '')
+  const [name, setName] = useState(initial?.name ?? '')
+  const [p, setP] = useState(str(initial?.protein))
+  const [c, setC] = useState(str(initial?.carbs))
+  const [f, setF] = useState(str(initial?.fat))
+  const [kcalOverride, setKcalOverride] = useState<string | null>(() =>
+    initial && Math.round(initial.calories) !== Math.round(kcalFromMacros(initial.protein, initial.carbs, initial.fat))
+      ? String(roundE(initial.calories))
+      : null,
+  )
 
   const protein = parseNum(p) ?? 0
   const carbs = parseNum(c) ?? 0
@@ -73,7 +73,7 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
       </label>
       <input className="field" placeholder={t('Name (optional)')} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn btn-primary w-full" type="submit" disabled={!valid}>
-        {t('Log {n} {unit}', { n: roundE(calories) })}
+        {submitLabel}
       </button>
     </form>
   )

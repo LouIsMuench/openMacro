@@ -30,7 +30,7 @@ type UI = Pick<
   | 'prevDetail'
   | 'morePage'
 > &
-  Partial<Pick<UIState, 'view' | 'overlays'>>
+  Partial<Pick<UIState, 'view' | 'overlays' | 'drawerPlateOpen' | 'drawerPlateEdit'>>
 
 /** The tab the app starts on; back on any other tab returns here before leaving the app. */
 export const HOME_VIEW = 'foodlog'
@@ -39,7 +39,15 @@ export const HOME_VIEW = 'foodlog'
 export function countLayers(s: UI): number {
   return (
     (s.overlays?.length ?? 0) +
-    (s.drawerHour != null ? 1 + (s.drawerDetailId ? 1 : 0) + (s.drawerMealId ? 1 : 0) + (s.drawerEditor ? 1 : 0) + (s.drawerPicking ? 1 : 0) : 0) +
+    (s.drawerHour != null
+      ? 1 +
+        (s.drawerDetailId ? 1 : 0) +
+        (s.drawerMealId ? 1 : 0) +
+        (s.drawerEditor ? 1 : 0) +
+        (s.drawerPicking ? 1 : 0) +
+        (s.drawerPlateOpen ? 1 : 0) +
+        (s.drawerPlateEdit ? 1 : 0)
+      : 0) +
     (s.sheet ? 1 : 0) +
     (s.editEntryId ? 1 : 0) +
     (s.editWeighIn ? 1 : 0) +
@@ -61,9 +69,11 @@ export function closeTopLayer(s: UI): Partial<UIState> | null {
   if (s.editNutritionDay) return { editNutritionDay: null }
   if (s.sheet) return { sheet: null }
   if (s.drawerHour != null) {
-    // Inside the drawer: ingredient picker → editor (back to the edited food's page) → food page → drawer.
+    // Inside the drawer: ingredient picker → editor (back to the edited food's page) → plate line → plate → food page → drawer.
     if (s.drawerPicking) return { drawerPicking: false }
     if (s.drawerEditor) return { drawerEditor: null, drawerDetailId: s.drawerEditor.foodId ?? null }
+    if (s.drawerPlateEdit) return { drawerPlateEdit: null }
+    if (s.drawerPlateOpen) return { drawerPlateOpen: false }
     if (s.drawerDetailId) return { drawerDetailId: null }
     if (s.drawerMealId) return { drawerMealId: null }
     return { drawerHour: null }

@@ -30,12 +30,25 @@ export interface Clipboard {
   label: string
 }
 
-/** A food waiting on the plate (multi-add) with its amount as typed and its unit. */
+/** Values of a quick entry (no food, just energy and macros). */
+export interface QuickValues {
+  name: string
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+}
+
+/**
+ * A line on the plate (multi-add): a food with its amount as typed and its unit, or a quick entry (`quick`, then
+ * `food` is absent and amount/portion are unused).
+ */
 export interface PlateItem {
   key: string
-  food: FoodItem
+  food?: FoodItem
   amount: string
   portion: Portion
+  quick?: QuickValues
 }
 
 /** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
@@ -86,6 +99,10 @@ export interface UIState {
   drawerEditor: DrawerEditor | null
   /** Ingredient picker on top of the recipe builder. */
   drawerPicking: boolean
+  /** The plate as its own page in the logger (a back-button layer). */
+  drawerPlateOpen: boolean
+  /** Plate line being changed (its food page or quick entry, with one "Apply" button). */
+  drawerPlateEdit: string | null
   /** Survives closing the drawer (until logged or cleared), so an accidental close loses nothing. */
   plate: PlateItem[]
   clipboard: Clipboard | null
@@ -146,6 +163,8 @@ export const useUI = create<UIState>()((set, get) => ({
   drawerMealId: null,
   drawerEditor: null,
   drawerPicking: false,
+  drawerPlateOpen: false,
+  drawerPlateEdit: null,
   plate: [],
   clipboard: null,
   selection: null,
@@ -170,6 +189,8 @@ export const useUI = create<UIState>()((set, get) => ({
       drawerDetailInitial: null,
       drawerMealId: null,
       drawerPicking: false,
+      drawerPlateOpen: false,
+      drawerPlateEdit: null,
       drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
     }),
   logFood: (tab, hour) => {
@@ -178,7 +199,17 @@ export const useUI = create<UIState>()((set, get) => ({
     s.setView('foodlog')
     get().openDrawer(hour ?? defaultLogHour(), tab)
   },
-  closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerDetailInitial: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
+  closeDrawer: () =>
+    set({
+      drawerHour: null,
+      drawerDetailId: null,
+      drawerDetailInitial: null,
+      drawerMealId: null,
+      drawerEditor: null,
+      drawerPicking: false,
+      drawerPlateOpen: false,
+      drawerPlateEdit: null,
+    }),
   openSheet: (sheet) => set({ sheet }),
   setClipboard: (clipboard) => set({ clipboard }),
   toggleSelected: (id) =>

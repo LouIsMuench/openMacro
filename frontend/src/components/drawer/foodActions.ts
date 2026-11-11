@@ -48,7 +48,7 @@ export function foodActions(food: FoodItem): FoodAction[] {
       const undo = checkpoint()
       const plate = ui.plate
       deleteFood(food.id)
-      ui.set({ drawerDetailId: null, plate: plate.filter((i) => i.food.id !== food.id) })
+      ui.set({ drawerDetailId: null, plate: plate.filter((i) => i.food?.id !== food.id) })
       ui.showToast(t('{name} deleted', { name: food.name }), {
         label: t('Undo'),
         run: () => {

@@ -12,7 +12,7 @@ import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { IconBack, IconPencil, IconRuler } from '../icons'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
-import { t, tn } from '../../i18n'
+import { t } from '../../i18n'
 import { resolveExpression } from './OperatorKeys'
 import { AmountField } from '../AmountField'
 
@@ -20,17 +20,18 @@ import { AmountField } from '../AmountField'
  * "Today after logging": one compact strip pinned above the food's own numbers, so it never hides behind the
  * numpad. Calories as text + a thin bar (eaten solid, this food lighter), P/F/C as one line. Neutral above the target.
  */
-function DayAfterStrip({ after, added }: { after: DayAfter; added: number }) {
+export function DayAfterStrip({ after, added, withPlate = false }: { after: DayAfter; added: number; withPlate?: boolean }) {
   const c = after.calories
+  const title = withPlate ? t('Today after logging (with plate)') : t('Today after logging')
   const macro = (label: string, r: DayAfterRow) => (
     <span>
       {label} <strong className="font-semibold text-text">{fmt0(r.after)}</strong>/{fmt0(r.target)}
     </span>
   )
   return (
-    <section className="rounded-control bg-surface-2 px-3 py-2" aria-label={t('Today after logging')}>
+    <section className="rounded-control bg-surface-2 px-3 py-2" aria-label={title}>
       <div className="flex items-baseline justify-between gap-2 text-body tabular-nums">
-        <h4 className="text-micro font-semibold uppercase tracking-wide text-muted">{t('Today after logging')}</h4>
+        <h4 className="text-micro font-semibold uppercase tracking-wide text-muted">{title}</h4>
         <span aria-hidden>
           <strong>{fmtE(c.after)}</strong>
           <span className="text-muted">
@@ -105,6 +106,8 @@ export function FoodDetail({
   onBack,
   onAdd,
   onLog,
+  onApply,
+  mode = 'log',
   plate,
 }: {
   food: FoodItem
@@ -113,7 +116,13 @@ export function FoodDetail({
   onBack(): void
   onAdd(amount: number, portion: Portion): void
   onLog(amount: number, portion: Portion): void
-  /** What is already on the plate: logged together with this food, so it counts for "Today after logging". */
+  /** `plate`: changes a line on the plate — one "Apply" button instead of add / log. */
+  onApply?(amount: number, portion: Portion): void
+  mode?: 'log' | 'plate'
+  /**
+   * The (other) lines on the plate: they will be logged together with this food, so they count for "Today after
+   * logging". With any, the page only adds to the plate ([E-05]): the plate footer logs.
+   */
   plate?: { count: number; totals: MacroTotals }
 }) {
   const selectedDate = useUI((s) => s.selectedDate)
@@ -205,7 +214,7 @@ export function FoodDetail({
 
         {after && (
           <div className="px-4 pt-2">
-            <DayAfterStrip after={after} added={core.calories ?? 0} />
+            <DayAfterStrip after={after} added={core.calories ?? 0} withPlate={!!plate?.count} />
           </div>
         )}
         <div className="px-5 pt-3">
@@ -319,18 +328,25 @@ export function FoodDetail({
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-[2fr_3fr] gap-2">
-          <button className="btn !rounded-control !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>
-            {t('Add to Plate')}
+        {/* One save rule ([E-05]): with an empty plate add or log just this food; otherwise only onto the plate. */}
+        {mode === 'plate' ? (
+          <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onApply?.(qty, portion)}>
+            {t('Apply')}
           </button>
-          <button className="btn btn-primary !rounded-control !py-3" disabled={!valid} onClick={() => onLog(qty, portion)}>
-            {hour == null || !valid
-              ? t('Log')
-              : plate?.count
-                ? tn(plate.count + 1, 'Log {n} food at {time}', 'Log {n} foods at {time}', { time: hourToTime(hour) })
-                : t('Log {amount} at {time}', { amount: `${fmt1(qty)} ${unitText(portion.label)}`, time: hourToTime(hour) })}
+        ) : plate?.count ? (
+          <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+            {t('Add to plate ({n})', { n: plate.count + 1 })}
           </button>
-        </div>
+        ) : (
+          <div className="grid grid-cols-[2fr_3fr] gap-2">
+            <button className="btn" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+              {t('Add to Plate')}
+            </button>
+            <button className="btn btn-primary" disabled={!valid} onClick={() => onLog(qty, portion)}>
+              {t('Log · {time}', { time: hourToTime(hour ?? 12) })}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

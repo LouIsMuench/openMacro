@@ -1823,6 +1823,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R12 – Eine Speicherregel; Teller neu
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich sehe immer, was eingetragen wird, und nur der Teller trägt mehrere Lebensmittel ein.
 - Abhängig von: R11, R08
 - Dateien: `components/FoodDrawer.tsx`, `components/drawer/Plate.tsx`, `components/drawer/FoodDetail.tsx`, `components/drawer/QuickAdd.tsx`, `components/TabBar.tsx`, `store/useUI.ts`, `i18n/de.ts`
@@ -1841,6 +1843,16 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Mit zwei Lebensmitteln auf dem Teller zeigt die Detailseite eines dritten nur „Auf den Teller (3)“ und darunter den Teller-Fuß „2 eintragen · 12:00“. Schnelleintrag bei gefülltem Teller landet als Zeile auf dem Teller und wird mit eingetragen. „Teller leeren“ → „Rückgängig“ stellt den Teller wieder her. Logger schließen mit Teller: am „+“ steht „2“. Papierkorb misst ≥ 44 px.
 - Tests: `e2e/smoke.spec.ts`: „food detail page … add to plate and log“, „food drawer … accidental close keeps the plate“, „saved meals …“, „recipe builder … explode“ anpassen; neuer Fall „quick entry joins the plate“. `store/undo.test.ts` unverändert grün.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Neue Store-Felder `drawerPlateOpen` (Teller-Seite) und `drawerPlateEdit` (Teller-Zeile wird geändert); beide sind Zurück-Ebenen (`backButton.ts`, im Typ optional, damit bestehende Tests unverändert bleiben).
+  - Teller-Fuß ist auf Such-, Detail-, Mahlzeit-, Scan- und Schnelleintrag-Seite sichtbar, aber nicht in den Editoren (Rezept, eigenes Lebensmittel) und nicht, während eine Teller-Zeile geändert wird: dort gibt es eigene Speichern-/„Übernehmen“-Knöpfe, ein zweiter Hauptknopf würde mit veraltetem Stand eintragen.
+  - Auf der Teller-Seite ist der Fuß nur der Hauptknopf über volle Breite („2 eintragen · 12:00“).
+  - Mahlzeit-Seite „Eintragen“ trägt nur die Mahlzeit ein und lässt den Teller unberührt (vorher wurde der Teller mit eingetragen und geleert).
+  - Neues Rezept und neues Lebensmittel öffnen nach dem Speichern ihre Detailseite (auch das Rezept, nicht nur das Lebensmittel).
+  - „Als Mahlzeit speichern“ übernimmt nur Teller-Zeilen mit Lebensmittel (Schnelleinträge haben keins); der Knopf ist gesperrt, wenn nur Schnelleinträge auf dem Teller liegen. Namensvorschlag `defaultMealName(hour)` ist wie im Stunden-Menü der englische Name („Dinner“).
+  - Teller-Zeilen-Detail (`mode="plate"`): „Heute danach“ rechnet die übrigen Teller-Zeilen plus die neue Menge.
+  - Nicht mehr benutzte Schlüssel entfernt (`Plate kept · {items}`, `Remove from plate`, `Log {n} {unit}`, `Save & add to plate`, `Log {amount} at {time}`, `Log {n} food(s) at {time}`); `lib/format.test.ts` prüft den Platzhalter `{unit}` jetzt an `{n} {unit} at {time}` (nur Testtext, keine Logik).
+  - Visual-Baselines neu erzeugen.
 
 ### R13 – Lebensmittel-Detail: Menge zuerst
 

@@ -145,7 +145,7 @@ export function CustomFoodEditor({
           {t('Cancel')}
         </button>
         <button type="submit" className="btn btn-primary" disabled={!valid}>
-          {initial ? t('Save') : t('Save & add to plate')}
+          {t('Save')}
         </button>
       </div>
     </form>

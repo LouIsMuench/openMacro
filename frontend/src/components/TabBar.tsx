@@ -32,6 +32,8 @@ export function TabBar() {
   const view = useUI((s) => s.view)
   const setView = useUI((s) => s.setView)
   const { logFood, openSheet } = useUI.getState()
+  // A kept plate shows as a count on "+" while the logger is closed ([T-06]).
+  const plateCount = useUI((s) => (s.drawerHour == null ? s.plate.length : 0))
   // Long press (500 ms) on "+" opens the quick actions; the click that follows the release is swallowed.
   const timer = useRef<number | null>(null)
   const longPressed = useRef(false)
@@ -101,10 +103,18 @@ export function TabBar() {
             logFood()
           }}
           aria-haspopup="menu"
-          className="pressable pointer-events-auto grid h-[var(--dock-height)] w-[var(--dock-height)] shrink-0 place-items-center rounded-full bg-accent text-on-accent [-webkit-touch-callout:none] select-none"
-          aria-label={t('Log food')}
+          className="pressable pointer-events-auto relative grid h-[var(--dock-height)] w-[var(--dock-height)] shrink-0 place-items-center rounded-full bg-accent text-on-accent [-webkit-touch-callout:none] select-none"
+          aria-label={plateCount ? t('Log food, plate: {n}', { n: plateCount }) : t('Log food')}
         >
           <IconPlus width={26} height={26} strokeWidth={2.2} />
+          {plateCount > 0 && (
+            <span
+              aria-hidden
+              className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-text px-1 text-micro font-semibold tabular-nums text-bg"
+            >
+              {plateCount}
+            </span>
+          )}
         </button>
       </div>
     </nav>

@@ -103,7 +103,7 @@ describe('energy unit', () => {
     expect(roundE(100)).toBe(418)
     expect(toEnergy(null)).toBeNull()
     expect(Math.round(fromEnergy(8368))).toBe(2000)
-    expect(t('Log {n} {unit}', { n: 5 })).toBe('Log 5 kJ')
+    expect(t('{n} {unit} at {time}', { n: 5, time: '08:00' })).toBe('5 kJ at 08:00')
   })
 })
 
