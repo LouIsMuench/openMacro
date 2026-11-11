@@ -16,11 +16,11 @@ const MACROS = ['kcal', 'protein', 'carbs', 'fat'] as const
 /**
  * Pairs that are deliberately not checked.
  * - navy `--color-line` / `--color-edge` are `transparent` (depth comes from surfaces, not lines).
- * - navy `--color-accent` (#732f16) is only ever a fill behind `--color-on-accent`, never a line or text on a surface.
- * - sand `--color-fat` (#4a6b82) is a fixed brand value that must not be adjusted; as text on the sand background it
- *   stays below 4.5 : 1.
+ * - sand `--color-fat` (#3f62a6) is a fixed value; as text on the sand background it stays at 4.0 : 1, so fat text in
+ *   sand sits on surface only (on bg the number is `text` and only the letter carries the fat colour).
+ * - navy `--color-surface-3` is translucent and not checked as a background.
  */
-const EXCEPTIONS = new Set<string>(['navy:accent-on-surface', 'sand:fat-text-on-bg'])
+const EXCEPTIONS = new Set<string>(['sand:fat-text-on-bg'])
 
 function block(selector: string): string {
   const start = css.indexOf(selector)
@@ -107,9 +107,20 @@ describe.each(THEMES)('contrast: %s', (theme) => {
     for (const m of MACROS) expect(ratio(theme, `on-${m}`, m), `on-${m} on ${m}`).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('accent as graphic on surface reaches 3 : 1 (except documented cases)', () => {
-    if (EXCEPTIONS.has(`${theme}:accent-on-surface`)) return
-    expect(ratio(theme, 'accent', 'surface')).toBeGreaterThanOrEqual(3)
+  it('accent as text on bg, surface and surface-2 reaches 4.5 : 1', () => {
+    for (const bg of ['bg', 'surface', 'surface-2']) expect(ratio(theme, 'accent', bg), `accent on ${bg}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('text and accent on select reach 4.5 : 1', () => {
+    for (const fg of ['text', 'on-select', 'accent']) expect(ratio(theme, fg, 'select'), `${fg} on select`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('border on bg, surface and surface-2 reaches 3 : 1', () => {
+    for (const bg of ['bg', 'surface', 'surface-2']) expect(ratio(theme, 'border', bg), `border on ${bg}`).toBeGreaterThanOrEqual(3)
+  })
+
+  it('calories are neutral: kcal resolves to text', () => {
+    expect(c(theme, 'kcal')).toBe(c(theme, 'text'))
   })
 })
 
@@ -118,6 +129,10 @@ describe('token table', () => {
     for (const theme of THEMES) for (const m of MACROS) expect(c(theme, `on-${m}`)).toBe(c(theme, 'ink'))
   })
   it('sand keeps its fixed fat blue', () => {
-    expect(c('sand', 'fat').toLowerCase()).toBe('#4a6b82')
+    expect(c('sand', 'fat').toLowerCase()).toBe('#3f62a6')
+  })
+  it('the media-query light block matches the explicit light theme', () => {
+    const media = declarations(block(':root:not([data-theme])'))
+    expect(media).toEqual(overrides.light)
   })
 })

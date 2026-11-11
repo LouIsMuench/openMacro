@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 /*
- * "Glut auf Tinte": warm charcoal surfaces, an ember accent as the signature in every theme, calm planes.
- * Adherence-neutral: nothing ever turns red for "over". Data colours are fixed per meaning in all themes:
- * calories = ember, protein = teal, carbs = gold, fat = blue, trend weight = moss, expenditure = rose.
+ * "Pflaume auf Sand": warm neutral surfaces, one deep plum accent for actions in every theme, calm planes.
+ * Roles are told apart by colour: action = accent fill, selection = tinted select fill with an accent edge,
+ * measured value = data colour. Adherence-neutral: nothing ever turns red for "over". Data colours are fixed per
+ * meaning in all themes: calories = neutral ink, protein = teal, carbs = gold, fat = blue, trend weight = moss,
+ * expenditure = rose.
  */
 @theme {
   --color-bg: #151312;
@@ -13,18 +15,28 @@
   --color-line: #302b28;
   --color-muted: #a39b94;
   --color-text: #f4efe9;
-  --color-accent: #f0764a;
-  /* Data colours of the classic dark theme. */
-  --color-kcal: #f0764a;
+  /* Primary action: fill of the main button and the +; as text/icon: active tab, text buttons, links. */
+  --color-accent: #d6a8e4;
+  /* A chosen option (chip, weekday, filter, row): tinted fill, always with a 1.5 px accent edge. */
+  --color-select: #3b3239;
+  --color-on-select: var(--color-text);
+  /* Focus ring, edge of the active field, drop target while dragging. */
+  --color-focus: var(--color-accent);
+  /* Edge of input fields and of controls lying directly on bg (≥ 3 : 1). */
+  --color-border: #7a7068;
+  /* Dimmed backdrop behind sheets. */
+  --color-scrim: rgb(0 0 0 / 0.55);
+  /* Data colours of the classic dark theme. Calories are neutral: the day total needs no colour. */
+  --color-kcal: var(--color-text);
   --color-protein: #45b8ac;
   --color-carbs: #e3b341;
   --color-fat: #7c9cf0;
   --color-trend: #8fc47a;
   --color-tdee: #e58aa5;
-  /* Active progress, focus and interactive highlights (a brighter accent where the theme has one). */
+  /* Temporary alias for the old highlight role; removed once every use is mapped to accent/focus. */
   --color-highlight: var(--color-accent);
   /* Text on the accent colour (primary buttons, the + button). */
-  --color-on-accent: #1a0f0a;
+  --color-on-accent: #1d1020;
   /* Dark text on data-coloured chips in the dark themes, white in the light ones. */
   --color-ink: #151312;
   --color-on-kcal: var(--color-ink);
@@ -76,9 +88,11 @@
     --color-line: #e1e4ea;
     --color-muted: #5d626c;
     --color-text: #16181d;
-    --color-accent: #b8481a;
+    --color-accent: #6a2f7a;
     --color-on-accent: #ffffff;
-    --color-kcal: #b8481a;
+    --color-select: #e7deea;
+    --color-border: #80858f;
+    --color-scrim: rgb(0 0 0 / 0.4);
     --color-protein: #0f766e;
     --color-carbs: #8a6400;
     --color-fat: #3b5fc4;
@@ -97,9 +111,11 @@
   --color-line: #e1e4ea;
   --color-muted: #5d626c;
   --color-text: #16181d;
-  --color-accent: #b8481a;
+  --color-accent: #6a2f7a;
   --color-on-accent: #ffffff;
-  --color-kcal: #b8481a;
+  --color-select: #e7deea;
+  --color-border: #80858f;
+  --color-scrim: rgb(0 0 0 / 0.4);
   --color-protein: #0f766e;
   --color-carbs: #8a6400;
   --color-fat: #3b5fc4;
@@ -124,10 +140,10 @@
   --color-line: transparent;
   --color-muted: #a69c94; /* Muted Taupe */
   --color-text: #ffffff;
-  --color-accent: #732f16; /* Rust: primary brand touchpoints */
-  --color-on-accent: #ffffff;
-  --color-highlight: #e06a3b; /* Vibrant Rust: active progress, focus, interactive highlights */
-  --color-kcal: #e8875c;
+  --color-accent: #d9b0e6; /* light plum button with dark text */
+  --color-on-accent: #1a1226;
+  --color-select: #393f55;
+  --color-border: #7f8a98;
   --color-protein: #5fbfb3;
   --color-carbs: #dcb556;
   --color-fat: #8fa8ee;
@@ -177,12 +193,14 @@
   --color-line: #c4b9ad;
   --color-muted: #5a524c;
   --color-text: #233445;
-  --color-accent: #732f16;
+  --color-accent: #55306b;
   --color-on-accent: #ffffff;
-  --color-kcal: #944022;
+  --color-select: #dcd3d8;
+  --color-border: #7d7167;
+  --color-scrim: rgb(0 0 0 / 0.4);
   --color-protein: #29615b;
   --color-carbs: #755214;
-  --color-fat: #4a6b82;
+  --color-fat: #3f62a6;
   --color-trend: #3b6247;
   --color-tdee: #8c3e57;
   --color-ink: #ffffff;
@@ -230,6 +248,11 @@
   textarea {
     font-size: 16px; /* prevents iOS zoom on focus */
   }
+  /* One visible focus ring for every control reached by keyboard. */
+  :is(button, a, select, [role="radio"], [role="tab"], [role="switch"]):focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
   input[type="number"]::-webkit-inner-spin-button,
   input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -261,13 +284,14 @@
 @utility field {
   width: 100%;
   border-radius: var(--radius-control);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-border);
   background: var(--color-surface-2);
   padding: 0.6rem 0.75rem;
   color: var(--color-text);
   outline: none;
   &:focus {
-    border-color: var(--color-highlight);
+    border-color: var(--color-focus);
+    box-shadow: 0 0 0 1px var(--color-focus);
   }
   /* Examples, not values: clearly weaker than entered text in every theme. */
   &::placeholder {
@@ -375,24 +399,39 @@
 }
 
 /*
- * A chosen option among several (goal type, weekdays …): highlight fill with on-accent text. In navy white on the
- * vibrant rust stays under 4.5 : 1, so there the chosen option is a raised surface with a highlight outline.
+ * A chosen option among several (goal type, weekdays …): a tinted fill with an accent edge, never the accent fill —
+ * so a selection never looks like the primary button. Same in every theme.
  */
 @utility chip-selected {
-  background: var(--color-highlight);
-  color: var(--color-on-accent);
-  :root[data-theme="navy"] & {
-    background: var(--color-surface-3);
-    color: var(--color-text);
-    outline: 2px solid var(--color-highlight);
-    outline-offset: -2px;
-  }
+  background: var(--color-select);
+  color: var(--color-on-select);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 
 @utility btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-on-accent);
+}
+
+/* Side paths ("Keep old targets", "Clear plate"): no fill, accent text, still a 44 px target. */
+@utility btn-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.75rem;
+  font-weight: 500;
+  color: var(--color-accent);
+  border-radius: var(--radius-control);
+}
+
+/* A control lying directly on the page background: a surface with a visible edge (≥ 3 : 1). */
+@utility on-bg {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
 /* Horizontal scrollers without a visible scrollbar (weight ruler). */

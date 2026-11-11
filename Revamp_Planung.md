@@ -1518,6 +1518,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R01 – Neue Palette und Tokens
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Die App zeigt in allen vier Themes Pflaume statt Orange; Flächen bleiben wie bisher.
 - Abhängig von: –
 - Dateien: `index.css`, `theme.contrast.test.ts`
@@ -1532,6 +1534,12 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: In keinem Theme ist Orange zu sehen (Tagebuch, Übersicht, Plan, Mehr, Logger). Hauptknopf sand: Füllung `#55306b`, Schrift weiß. Kalorienbalken hat die Textfarbe. `getComputedStyle(document.documentElement).getPropertyValue('--color-accent')` liefert je Theme den Wert aus 4.3. Der gewählte Zieltyp im Ziel-Sheet hat eine getönte Fläche mit Rand und unterscheidet sich vom Knopf „Speichern“.
 - Tests: `theme.contrast.test.ts` (neue Paare `accent` auf `bg`/`surface`/`surface-2` ≥ 4,5; `text` und `accent` auf `select` ≥ 4,5; `border` auf `bg`/`surface`/`surface-2` ≥ 3; `kcal` = `text`; Ausnahme `navy:accent-on-surface` entfernt; sand-`fat` = `#3f62a6`).
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `toast-in` (4.3 Punkt 9) bleibt noch nach oben gerichtet; die Umkehr kommt mit der Verlegung der Meldungen nach unten in R06 (sonst fährt die Meldung oben aus der falschen Richtung ein).
+  - Zusätzlicher Test: der Media-Query-Light-Block muss dem `[data-theme="light"]`-Block gleichen (beide Blöcke werden doppelt gepflegt).
+  - `--color-scrim` steht im CSS, Tailwind gibt es aber erst aus, wenn `bg-scrim` benutzt wird (R05).
+  - Gold (`carbs`) steckt noch im Ziel-Lineal und im Tempo-Regler des Ziel-Sheets und als Statusfarbe an mehreren Stellen; das ordnet R02 zu.
+  - Visual-Baselines neu erzeugen.
 
 ### R02 – Farben nach Rolle, Alias `highlight` entfernen
 
