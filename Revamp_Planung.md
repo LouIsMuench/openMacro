@@ -1543,6 +1543,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R02 – Farben nach Rolle, Alias `highlight` entfernen
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Aktion, Auswahl, aktiver Ort und Messwert sind an der Farbe unterscheidbar; keine Datenfarbe wird zweckentfremdet.
 - Abhängig von: R01
 - Dateien: alle `.tsx` unter `components/` und `views/`, `index.css`, `theme.contrast.test.ts`
@@ -1560,6 +1562,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Suche nach `highlight` in `src/` liefert 0 Treffer. Suche nach `color-mix` in `.tsx` liefert 0 Treffer. Auf dem Plan-Bildschirm hat nur der Hauptknopf und das „+“ eine Akzent-Füllung. Wasserbalken und Schritte-Balken sind neutral grau.
 - Tests: `theme.contrast.test.ts` (Zeichenfolge `highlight` fehlt). `e2e/smoke.spec.ts` anpassen, falls Selektoren auf Klassen wie `outline-highlight` zielen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `index.css` enthält `-webkit-tap-highlight-color` (Browser-Eigenschaft, keine Farbrolle). Der Test prüft deshalb „kein `highlight` außer dieser Eigenschaft“.
+  - `IconInfo` schon hier angelegt (für den „Vorsicht“-Hinweis in Schritt 8); R03 legt die übrigen Symbole an.
+  - Über Schritt 6 hinaus neutral (`muted`) gesetzt, weil dort Datenfarben für Fremdes standen: Körperfett-Sparkline und -Verlauf (Fett-Blau), Waage-Verlauf und Wiegungen in den Detailseiten (Gold), Schritte-Detail (Rosa). Ziel-Linie im Gewichtsdiagramm, Ziel-Lineal und Tempo-Regler → `accent`/`select`.
+  - Budget-Kachel im Ziel-Sheet (`bg-carbs/15`) → `bg-surface-2` statt `bg-select`, weil sie keine Auswahl ist (Regel 4.4 „Hervorgehobene Bereiche“).
+  - Auswahlzustände außerhalb der Tabelle ebenfalls auf die Rolle „Auswahl“ gebracht: gewählter Eintrag und sein Haken im Tagebuch, Umschalter „Verbleibend“, gewählte Einheit auf der Detailseite, gewählter Sync-Weg.
+  - `color-mix` in `.tsx` ersetzt: „Richtung Ziel“-Balken über `fillOpacity` bzw. `swatch(color, 0.45)`, Waage-Linie im Gewichtsdiagramm `muted`.
+  - Nicht geändert (Datenbedeutung in Diagrammen): Farben der Nährstoffgruppen (`views/Nutrients.tsx` `GROUP_COLOR`).
+  - Visual-Baselines neu erzeugen.
 
 ### R03 – Typografie-Skala, Ecken, Symbole
 

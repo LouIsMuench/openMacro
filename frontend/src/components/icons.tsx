@@ -251,3 +251,10 @@ export const IconList = (p: P) => (
     <circle cx="4.5" cy="18" r="1" />
   </svg>
 )
+/** Information: a circle with an "i" (notices, "check this value"). */
+export const IconInfo = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.5M12 7.6v.1" />
+  </svg>
+)

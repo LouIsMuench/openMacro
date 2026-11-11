@@ -11,7 +11,7 @@ import { Screen } from '../Details'
 import { Legend } from './shared'
 
 const HABITS = {
-  weighins: { title: 'Weigh-In', color: 'var(--color-carbs)', has: (d?: DayLog) => d?.scaleWeight != null },
+  weighins: { title: 'Weigh-In', color: 'var(--color-muted)', has: (d?: DayLog) => d?.scaleWeight != null },
   logging: { title: 'Food Logging', color: 'var(--color-kcal)', has: (d?: DayLog) => !!d && hasValidCalories(d) },
 } as const satisfies Record<string, { title: TKey; color: string; has(d?: DayLog): boolean }>
 

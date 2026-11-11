@@ -175,8 +175,7 @@ export function WaterfallChart({
   const barW = Math.max(3, Math.min(30, slot * 0.8))
   const x = (i: number) => PAD.left + slot * i + slot / 2
   const y = (v: number) => PAD.top + (1 - v / top) * innerH
-  const fill = (k: (typeof bars)[number]['kind']) =>
-    k === 'now' ? 'var(--color-surface-3)' : k === 'towards' ? `color-mix(in srgb, ${color} 45%, var(--color-bg))` : color
+  const fill = (k: (typeof bars)[number]['kind']) => (k === 'now' ? 'var(--color-surface-3)' : color)
   const labelIdx = [0, Math.round((n - 1) / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i)
   const s = sel != null ? bars[sel] : null
   const change = s && (s.kind === 'towards' || s.kind === 'away') ? Math.abs(s.to - s.from) : null
@@ -215,6 +214,7 @@ export function WaterfallChart({
                 height={Math.max(1, y(lo) - y(hi))}
                 rx={Math.min(4, barW / 2, Math.max(1, y(lo) - y(hi)) / 2)}
                 fill={fill(b.kind)}
+                fillOpacity={b.kind === 'towards' ? 0.45 : 1}
                 style={grow(shown)}
               />
               {i < n - 1 && <line x1={x(i) + barW / 2} x2={x(i + 1) - barW / 2} y1={y(b.to)} y2={y(b.to)} stroke="var(--color-muted)" strokeOpacity={0.5} />}

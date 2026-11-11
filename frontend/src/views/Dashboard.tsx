@@ -229,7 +229,7 @@ export function Dashboard() {
             onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : openDetail('goal'))}
           >
             <div className="flex h-11 flex-col justify-center gap-1.5">
-              <Bar fraction={progress ?? 0} color="var(--color-carbs)" />
+              <Bar fraction={progress ?? 0} color="var(--color-muted)" />
               {goal?.goalWeight != null && trendNow != null && (
                 <span className="text-micro tabular-nums text-muted">
                   {/* Progress only counts towards the goal (a move the other way is 0, as in the bar). */}
@@ -258,7 +258,7 @@ export function Dashboard() {
           <HabitCard
             title={t('Weigh-ins')}
             days={weighIns}
-            color="var(--color-carbs)"
+            color="var(--color-muted)"
             thisWeek={countThisWeek(daysMap, today, (d) => d.scaleWeight != null)}
             onClick={() => openDetail('weighins')}
           />
@@ -324,7 +324,7 @@ export function Dashboard() {
             value={lastScale.length ? `${fmtW1(lastScale.at(-1))} ${wu()}` : '–'}
             onClick={() => openDetail('scale')}
           >
-            <Sparkline values={lastScale} color="var(--color-carbs)" dots />
+            <Sparkline values={lastScale} color="var(--color-muted)" dots />
           </MetricTile>
           <MetricTile
             title={t('Body Fat')}
@@ -333,7 +333,7 @@ export function Dashboard() {
             onClick={() => openDetail('body')}
           >
             {lastFat.length ? (
-              <Sparkline values={lastFat} color="var(--color-fat)" dots />
+              <Sparkline values={lastFat} color="var(--color-muted)" dots />
             ) : (
               <div className="flex h-11 items-center text-xs text-muted">{t('Add it when you weigh in')}</div>
             )}
@@ -343,7 +343,7 @@ export function Dashboard() {
         <SectionTitle>{t('Activity')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
           <MetricTile title={t('Steps')} subtitle={t('Last 7 days')} value={`${fmt0(steps.at(-1) ?? 0)} ${t('steps')}`} onClick={() => openDetail('steps')}>
-            <MiniBars values={steps} color="var(--color-tdee)" />
+            <MiniBars values={steps} color="var(--color-muted)" />
           </MetricTile>
         </div>
 

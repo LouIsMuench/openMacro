@@ -206,7 +206,7 @@ export function WeekList() {
   }
 
   const weekBtn =
-    'sr-only rounded-full px-2 py-1 text-label text-muted focus-visible:not-sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight pointer-fine:not-sr-only disabled:opacity-30'
+    'sr-only rounded-full px-2 py-1 text-label text-muted focus-visible:not-sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-fine:not-sr-only disabled:opacity-30'
 
   return (
     <section ref={surface} className="overflow-hidden rounded-card bg-surface p-4">
@@ -216,7 +216,7 @@ export function WeekList() {
             <div className="text-micro uppercase tracking-wider text-muted">{t('Calendar week {n}', { n: isoWeekNumber(week[0]) })}</div>
             <h3 className="relative">
               <button
-                className="flex items-center gap-1.5 text-left text-section font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
+                className="flex items-center gap-1.5 text-left text-section font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onClick={() => picker.current?.showPicker?.()}
               >
                 <span>
@@ -246,7 +246,7 @@ export function WeekList() {
             </button>
             {!s.isCurrentWeek && (
               <button
-                className="pressable hit-44 rounded-full bg-surface-2 px-3 py-1 text-label font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
+                className="pressable hit-44 rounded-full bg-surface-2 px-3 py-1 text-label font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onClick={() => selectDate(today)}
               >
                 {t('Today')}
@@ -307,7 +307,7 @@ export function WeekList() {
         {s.target && (
           <div className="flex justify-end pt-1">
             <button
-              className="hit-44 flex items-center gap-1 px-1 py-1 text-micro uppercase tracking-wider text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
+              className="hit-44 flex items-center gap-1 px-1 py-1 text-micro uppercase tracking-wider text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               aria-pressed={mode === 'remaining'}
               onClick={() => setMode(mode === 'eaten' ? 'remaining' : 'eaten')}
             >
@@ -329,17 +329,17 @@ export function WeekList() {
                 className={`-mx-2 grid grid-cols-[0.1875rem_3.25rem_1fr_4rem] gap-x-3 px-2 ${isSelected ? 'rounded-control bg-surface-2' : ''}`}
               >
                 <button
-                  className={`col-span-4 grid min-h-11 grid-cols-subgrid items-center py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight`}
+                  className={`col-span-4 grid min-h-11 grid-cols-subgrid items-center py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
                   onClick={() => tap(day.date)}
                   aria-expanded={open}
                   aria-current={day.isToday ? 'date' : undefined}
                   data-date={day.date}
                 >
                   <span className="sr-only">{rowLabel(day)}</span>
-                  <span className={`h-full w-full rounded-full ${day.isToday ? 'bg-highlight' : ''}`} aria-hidden />
+                  <span className={`h-full w-full rounded-full ${day.isToday ? 'bg-accent' : ''}`} aria-hidden />
                   <span className={`text-label ${day.isFuture ? 'text-muted' : ''}`} aria-hidden>
                     {day.isToday ? (
-                      <span className="font-semibold text-highlight">{t('Today')}</span>
+                      <span className="font-semibold text-accent">{t('Today')}</span>
                     ) : (
                       <>
                         {dayName(day.date)} <span className="text-muted">{dayNumber(day.date)}</span>

@@ -131,6 +131,10 @@ describe('token table', () => {
   it('sand keeps its fixed fat blue', () => {
     expect(c('sand', 'fat').toLowerCase()).toBe('#3f62a6')
   })
+  it('the old highlight role is gone (accent for actions, focus for rings)', () => {
+    // The browser's own tap-highlight property is not a colour role of the app.
+    expect(css.replaceAll('-webkit-tap-highlight-color', '')).not.toContain('highlight')
+  })
   it('the media-query light block matches the explicit light theme', () => {
     const media = declarations(block(':root:not([data-theme])'))
     expect(media).toEqual(overrides.light)

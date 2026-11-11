@@ -196,7 +196,7 @@ export function FoodLog() {
               />
             </span>
             <button
-              className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'bg-surface-3 outline-2 outline-highlight' : 'bg-surface-2'}`}
+              className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'chip-selected' : 'bg-surface-2'}`}
               aria-label={mode === 'eaten' ? t('Show remaining') : t('Show eaten')}
               onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}
             >
@@ -253,7 +253,7 @@ export function FoodLog() {
                 // A folded run acts as its first hour for "+", paste and drop.
                 const isTarget = drag?.hour === r.from
                 return (
-                  <li key={`gap-${r.from}`} data-hour={r.from} className={`${ROW} !py-0.5 ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''}`}>
+                  <li key={`gap-${r.from}`} data-hour={r.from} className={`${ROW} !py-0.5 ${isTarget ? 'bg-surface-2/70 outline-2 outline-focus' : ''}`}>
                     <Guide filled={false} />
                     <button
                       className="hit-44 col-span-3 col-start-1 row-start-1 flex items-center gap-2 text-left text-label tabular-nums text-muted opacity-60"
@@ -288,7 +288,7 @@ export function FoodLog() {
               // An opened past hour without entries stays slightly greyed: it is history, not planning space.
               const faded = !entries.length && h < before && !showAll
               return (
-                <li key={h} data-hour={h} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''} ${faded ? 'opacity-60' : ''}`}>
+                <li key={h} data-hour={h} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-focus' : ''} ${faded ? 'opacity-60' : ''}`}>
                   <button
                     className="hit-44 w-11 text-left text-label tabular-nums text-muted"
                     aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
@@ -351,7 +351,7 @@ export function FoodLog() {
       {/* Floating copy of the dragged entry, following the finger. */}
       {drag && dragged && (
         <div className="pointer-events-none fixed inset-x-0 z-50 px-4" style={{ top: drag.y - 32 }}>
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-card bg-surface-3 px-3 py-3 outline-2 outline-highlight">
+          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-card bg-surface-3 px-3 py-3 outline-2 outline-focus">
             <EntryAvatar e={dragged} />
             <div className="min-w-0 flex-1">
               <div className="truncate text-body font-semibold">{dragged.foodName}</div>
@@ -398,7 +398,7 @@ function WaterRow({ date }: { date: ISODate }) {
         <span className="font-normal text-muted"> / {fmt0(goal)} ml</span>
       </span>
       <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-tdee" style={{ width: `${waterFraction(ml, goal) * 100}%` }} />
+        <div className="h-full rounded-full bg-text/60" style={{ width: `${waterFraction(ml, goal) * 100}%` }} />
       </div>
       <button
         className="rounded-full bg-surface-2 px-2.5 py-1 text-xs"

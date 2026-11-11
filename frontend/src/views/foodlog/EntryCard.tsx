@@ -9,17 +9,14 @@ import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { t } from '../../i18n'
 
-/** Avatar tinted by the entry's dominant macro (by calories). */
+/** Avatar: a neutral circle; the letter carries the colour of the entry's dominant macro (by calories). */
 export function EntryAvatar({ e }: { e: FoodLogEntry }) {
   const p = 4 * (e.protein ?? 0),
     c = 4 * (e.carbs ?? 0),
     f = 9 * (e.fat ?? 0)
-  const color = p >= c && p >= f ? 'var(--color-protein)' : c >= f ? 'var(--color-carbs)' : 'var(--color-fat)'
+  const color = p >= c && p >= f ? 'text-protein' : c >= f ? 'text-carbs' : 'text-fat'
   return (
-    <span
-      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
-      style={{ background: `color-mix(in srgb, ${color} 22%, transparent)`, color }}
-    >
+    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-base font-bold ${color}`}>
       {e.foodName.trim().charAt(0).toUpperCase() || '?'}
     </span>
   )
@@ -101,7 +98,7 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-surface-3 outline-2 -outline-offset-2 outline-highlight' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
       >
         {/* The avatar starts multi-select (and toggles while selecting). */}
         <button
@@ -114,9 +111,7 @@ export function EntryCard({
           }}
         >
           {selecting ? (
-            <span
-              className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-highlight bg-highlight text-on-accent' : 'border-line'}`}
-            >
+            <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-accent bg-select text-accent' : 'border-line'}`}>
               {selected && <IconCheck width={18} height={18} />}
             </span>
           ) : (

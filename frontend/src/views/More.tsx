@@ -181,7 +181,7 @@ function HealthStatusRow() {
       onClick={() => useUI.getState().set({ morePage: 'health' })}
       className="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left active:bg-surface-2"
     >
-      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-protein' : 'bg-kcal'}`} />
+      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-text' : 'border-2 border-text'}`} />
       <span className="min-w-0 flex-1">
         <span className="block text-base">{ok ? t('Health Connect connected') : t('Health Connect: check permissions')}</span>
         <span className="block truncate text-sm text-muted">
@@ -274,7 +274,7 @@ function WaterSettingsRow() {
         aria-checked={enabled}
         checked={enabled}
         aria-label={t('Water tracking')}
-        className="h-5 w-5 accent-[var(--color-kcal)]"
+        className="h-5 w-5 accent-[var(--color-accent)]"
         onChange={(e) => updateSettings({ waterEnabled: e.target.checked })}
       />
     </section>

@@ -126,7 +126,7 @@ export function TrackerImport() {
         }}
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-accent text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-focus text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
       >
         <IconUpload />
         {busy ? t('Importing…') : t('Drop files here or tap to choose')}
@@ -463,7 +463,7 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
         aria-checked={on}
         checked={on}
         disabled={busy}
-        className="mt-0.5 h-5 w-5 accent-[var(--color-kcal)]"
+        className="mt-0.5 h-5 w-5 accent-[var(--color-accent)]"
         onChange={async (e) => {
           if (!e.target.checked) return disableNutritionWrite()
           setBusy(true)
@@ -534,7 +534,7 @@ export function ReminderSettingsPage() {
                 type="checkbox"
                 role="switch"
                 aria-checked={on}
-                className="h-5 w-5 accent-[var(--color-kcal)]"
+                className="h-5 w-5 accent-[var(--color-accent)]"
                 checked={on}
                 aria-label={title}
                 onChange={(e) => void update({ [key]: e.target.checked ? SUGGESTED_TIMES[key] : null })}
@@ -709,7 +709,7 @@ export function Algorithm() {
           <label key={p.key} className="block">
             <span className="block text-xs">{t(p.label)}</span>
             <input
-              className={`field !py-1.5 tabular-nums ${algorithm[p.key] != null ? 'border-accent' : ''}`}
+              className={`field !py-1.5 tabular-nums ${algorithm[p.key] != null ? 'border-focus' : ''}`}
               inputMode="decimal"
               placeholder={String(DEFAULT_EXPENDITURE_PARAMS[p.key])}
               defaultValue={algorithm[p.key] ?? ''}
@@ -755,7 +755,7 @@ export function SyncSettings() {
             role="radio"
             aria-checked={settings.syncMode === mode}
             onClick={() => updateSettings(mode === 'server' ? { syncMode: 'server', serverUrl: url, syncToken: token } : { syncMode: 'local' })}
-            className={`rounded-control border p-3 text-left ${settings.syncMode === mode ? 'border-accent' : 'border-line'}`}
+            className={`rounded-control border p-3 text-left ${settings.syncMode === mode ? 'chip-selected border-transparent' : 'border-line'}`}
           >
             <div className={`text-sm font-medium ${settings.syncMode === mode ? 'text-accent' : ''}`}>{title}</div>
             <div className="text-xs text-muted">{desc}</div>

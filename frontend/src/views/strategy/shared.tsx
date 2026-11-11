@@ -63,7 +63,7 @@ export function Slider({
       </div>
       <input
         type="range"
-        className="w-full accent-[var(--color-carbs)]"
+        className="w-full accent-[var(--color-accent)]"
         min={min}
         max={max}
         step={step}

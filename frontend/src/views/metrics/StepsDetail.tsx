@@ -31,9 +31,9 @@ export function StepsDetail() {
         sub={hover != null && b.dates[hover] ? bucketLabel(b.dates[hover], c.granularity) : range(dates)}
         right={<AxisButton c={c} />}
       />
-      <BarChart dates={b.dates} stacks={[{ values, color: 'var(--color-tdee)' }]} format={fmt0} onHover={setHover} axis={c.axis} granularity={c.granularity} />
+      <BarChart dates={b.dates} stacks={[{ values, color: 'var(--color-muted)' }]} format={fmt0} onHover={setHover} axis={c.axis} granularity={c.granularity} />
       <ChartControls c={c} />
-      <Legend items={[[swatch('var(--color-tdee)'), t('Steps')]]} />
+      <Legend items={[[swatch('var(--color-muted)'), t('Steps')]]} />
       <div className="mt-8">
         <MonthList
           rows={rows}

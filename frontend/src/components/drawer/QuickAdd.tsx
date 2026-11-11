@@ -60,7 +60,7 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
           )}
         </span>
         <NumInput
-          className={`field text-right text-lg font-semibold tabular-nums ${kcalOverride != null ? 'border-accent' : ''}`}
+          className={`field text-right text-lg font-semibold tabular-nums ${kcalOverride != null ? 'border-focus' : ''}`}
           inputMode="numeric"
           value={kcalOverride ?? String(roundE(computed))}
           onChange={setKcalOverride}

@@ -11,6 +11,7 @@ import { useBasis } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { Segmented } from '../../components/Segmented'
+import { IconInfo } from '../../components/icons'
 import { pct, Slider, TYPE_LABEL } from './shared'
 
 const PACE_LABEL: Record<Pace, TKey> = {
@@ -154,7 +155,7 @@ export function GoalSheet() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-card bg-carbs/15 p-3.5">
+          <div className="rounded-card bg-surface-2 p-3.5">
             <div className="text-lg font-bold tabular-nums" data-testid="goal-budget">
               {budget != null ? `${fmtE(budget)} ${eu()}` : '–'}
             </div>
@@ -205,10 +206,8 @@ export function GoalSheet() {
             <section className="space-y-3">
               <h3 className="text-lg font-bold">{t('What is your target goal rate?')}</h3>
               <div className="flex justify-center">
-                <span
-                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${paceOf(rate) === 'caution' ? 'bg-fat/20 text-fat' : 'bg-surface-2'}`}
-                  data-testid="goal-pace"
-                >
+                <span className="flex items-center gap-1.5 rounded-control bg-surface-2 px-3 py-1.5 text-label text-text" data-testid="goal-pace">
+                  {paceOf(rate) === 'caution' && <IconInfo width={16} height={16} />}
                   {t(PACE_LABEL[paceOf(rate)])}
                 </span>
               </div>

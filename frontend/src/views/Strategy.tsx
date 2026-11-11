@@ -23,7 +23,7 @@ function CheckInStrip({ daysLeft, onCheckIn }: { daysLeft: number; onCheckIn(): 
     <section className="rounded-card bg-surface p-4">
       <div className="flex gap-1" aria-hidden>
         {Array.from({ length: 7 }, (_, i) => (
-          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < passed ? 'bg-highlight' : 'bg-track'}`} />
+          <span key={i} className={`h-1.5 flex-1 rounded-full ${i < passed ? 'bg-text' : 'bg-track'}`} />
         ))}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
@@ -78,7 +78,7 @@ export function Strategy() {
         </div>
         <div className="mt-2 flex justify-center gap-6">
           <button className="flex items-center gap-1.5 text-body" onClick={() => openSheet('goal')}>
-            <IconTarget width={20} height={20} className="text-carbs" />
+            <IconTarget width={20} height={20} className="text-accent" />
             {t('Goal')}
           </button>
           <button className="flex items-center gap-1.5 text-body" onClick={() => openSheet('checkin')}>

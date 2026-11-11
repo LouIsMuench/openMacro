@@ -93,7 +93,7 @@ export function BodyPage() {
             minSpan={2}
             granularity={grid.length > 120 ? 'M' : 'D'}
             onHover={setHover}
-            main={{ values: line, color: 'var(--color-fat)', marker: (i) => (raw[i] != null ? 'hollow' : null), width: 2 }}
+            main={{ values: line, color: 'var(--color-muted)', marker: (i) => (raw[i] != null ? 'hollow' : null), width: 2 }}
           />
           <p className="mx-5 mt-1 text-xs text-muted">{t('Scale readings fluctuate a lot – watch the trend.')}</p>
         </>

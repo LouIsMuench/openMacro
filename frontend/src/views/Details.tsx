@@ -417,7 +417,7 @@ export function WeightDetail() {
       goal?.goalWeight != null
         ? {
             value: toW(goal.goalWeight)!,
-            color: 'var(--color-carbs)',
+            color: 'var(--color-accent)',
             label: `${t('Goal {n} {wu}', { n: fmtW1(goal.goalWeight) })}${goal.projection.status === 'on-track' && goalText ? ` · ${goalText}` : ''}`,
           }
         : undefined,
@@ -469,13 +469,13 @@ export function WeightDetail() {
         axis={c.axis}
         granularity={g}
         target={target}
-        secondary={{ values: scaleLine, color: 'color-mix(in srgb, var(--color-trend) 45%, var(--color-muted))', width: 2 }}
+        secondary={{ values: scaleLine, color: 'var(--color-muted)', width: 2 }}
         main={{ values: trend, color: 'var(--color-trend)' }}
       />
       <ChartControls c={c} />
       <div className="mx-4 mt-6 flex justify-around rounded-card bg-surface px-3 py-4 text-body">
         <span className="flex items-center gap-2">
-          <span className="h-0.5 w-4 rounded-full" style={{ background: 'color-mix(in srgb, var(--color-trend) 45%, var(--color-muted))' }} aria-hidden />
+          <span className="h-0.5 w-4 rounded-full" style={{ background: 'var(--color-muted)' }} aria-hidden />
           {t('Scale weight')}
         </span>
         <span className="flex items-center gap-2">

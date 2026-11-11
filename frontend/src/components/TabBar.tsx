@@ -39,7 +39,7 @@ export function TabBar() {
         key={v}
         onClick={() => setView(v)}
         aria-current={active ? 'page' : undefined}
-        className={`pressable flex h-full flex-1 p-1 text-micro ${active ? 'font-semibold text-highlight' : 'text-muted'}`}
+        className={`pressable flex h-full flex-1 p-1 text-micro ${active ? 'font-semibold text-accent' : 'text-muted'}`}
       >
         <span className={`flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full ${active ? 'bg-surface-2' : ''}`}>
           {active ? <Active width={22} height={22} /> : <Icon width={22} height={22} />}

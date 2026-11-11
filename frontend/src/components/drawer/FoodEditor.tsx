@@ -131,7 +131,7 @@ export function CustomFoodEditor({
           {t('Add unit')}
         </button>
         <label className="flex items-center gap-2 pt-1 text-sm">
-          <input type="checkbox" checked={liquid} onChange={(e) => setLiquid(e.target.checked)} className="h-4 w-4 accent-[var(--color-kcal)]" />
+          <input type="checkbox" checked={liquid} onChange={(e) => setLiquid(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
           {t('Liquid – log in ml')}
           {liquid && (
             <span className="ml-auto flex items-center gap-1 text-xs text-muted">

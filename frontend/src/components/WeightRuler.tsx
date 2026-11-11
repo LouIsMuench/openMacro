@@ -108,7 +108,7 @@ export function WeightRuler({
         <div className="shrink-0 basis-1/2" />
         <div className="relative h-[84px] shrink-0" style={{ width: (MAX - MIN) * PX_PER_KG }}>
           {lo != null && hi != null && hi > lo && (
-            <div className="absolute bottom-0 h-[44px] bg-carbs/25" style={{ left: leftFor(lo), width: (clamp(hi) - clamp(lo)) * PX_PER_KG }} aria-hidden />
+            <div className="absolute bottom-0 h-[44px] bg-select" style={{ left: leftFor(lo), width: (clamp(hi) - clamp(lo)) * PX_PER_KG }} aria-hidden />
           )}
           <div
             className="absolute inset-x-0 bottom-0 h-[44px]"
@@ -128,7 +128,7 @@ export function WeightRuler({
         </div>
         <div className="shrink-0 basis-1/2" />
       </div>
-      <div className="pointer-events-none absolute bottom-0 left-1/2 h-[64px] w-[3px] -translate-x-1/2 rounded-full bg-carbs" aria-hidden />
+      <div className="pointer-events-none absolute bottom-0 left-1/2 h-[64px] w-[3px] -translate-x-1/2 rounded-full bg-accent" aria-hidden />
     </div>
   )
 }

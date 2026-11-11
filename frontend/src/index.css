@@ -33,8 +33,6 @@
   --color-fat: #7c9cf0;
   --color-trend: #8fc47a;
   --color-tdee: #e58aa5;
-  /* Temporary alias for the old highlight role; removed once every use is mapped to accent/focus. */
-  --color-highlight: var(--color-accent);
   /* Text on the accent colour (primary buttons, the + button). */
   --color-on-accent: #1d1020;
   /* Dark text on data-coloured chips in the dark themes, white in the light ones. */

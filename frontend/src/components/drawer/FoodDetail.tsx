@@ -311,7 +311,7 @@ export function FoodDetail({
           <StepButton label={t('Less')} onStep={(n) => bump(n, -1)}>
             −
           </StepButton>
-          <label className="flex min-w-0 flex-1 items-center rounded-control border border-highlight bg-surface-2 px-3">
+          <label className="flex min-w-0 flex-1 items-center rounded-control border border-focus bg-surface-2 px-3">
             <NumInput
               ref={amountInput}
               className="w-full bg-transparent py-2.5 text-lg tabular-nums outline-none"
@@ -411,7 +411,7 @@ export function FoodDetail({
                   // Entering by a nutrient: the target stays, the amount is recalculated in the new unit.
                   amountFrom(target, by, u)
                 }}
-                className={`shrink-0 rounded-full border px-4 py-2 text-sm ${portion.label === u.label ? 'border-highlight bg-surface-2 font-semibold' : 'border-transparent bg-surface-2 text-muted'}`}
+                className={`shrink-0 rounded-full border px-4 py-2 text-sm ${portion.label === u.label ? 'chip-selected border-transparent font-semibold' : 'border-transparent bg-surface-2 text-muted'}`}
               >
                 {u.label === 'g' ? 'g' : portionLabel(u.label)}
                 {u.label !== 'g' && u.label !== 'ml' ? <span className="font-normal opacity-70"> {fmt1(u.grams)} g</span> : ''}

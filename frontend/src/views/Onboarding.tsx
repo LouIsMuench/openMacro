@@ -146,20 +146,14 @@ export function Onboarding() {
       <Card title={t('Start fresh')} subtitle={t('Initial expenditure via Mifflin-St Jeor – it then adapts to your data.')}>
         <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Sex')}>
           {(['male', 'female'] as const).map((s) => (
-            <button key={s} role="radio" aria-checked={sex === s} onClick={() => setSex(s)} className={`btn ${sex === s ? 'border-accent text-accent' : ''}`}>
+            <button key={s} role="radio" aria-checked={sex === s} onClick={() => setSex(s)} className={`btn ${sex === s ? 'chip-selected' : ''}`}>
               {s === 'male' ? t('Male') : t('Female')}
             </button>
           ))}
         </div>
         <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Units')}>
           {(['metric', 'imperial'] as const).map((u) => (
-            <button
-              key={u}
-              role="radio"
-              aria-checked={units === u}
-              onClick={() => switchUnits(u)}
-              className={`btn ${units === u ? 'border-accent text-accent' : ''}`}
-            >
+            <button key={u} role="radio" aria-checked={units === u} onClick={() => switchUnits(u)} className={`btn ${units === u ? 'chip-selected' : ''}`}>
               {u === 'metric' ? t('Metric (kg, cm)') : t('Imperial (lb, ft)')}
             </button>
           ))}
@@ -223,7 +217,7 @@ export function Onboarding() {
               role="radio"
               aria-checked={goal === g.value}
               onClick={() => setGoal(g.value)}
-              className={`btn flex-col !gap-0 ${goal === g.value ? 'border-accent text-accent' : ''}`}
+              className={`btn flex-col !gap-0 ${goal === g.value ? 'chip-selected' : ''}`}
             >
               <span>{t(g.label)}</span>
               <span className="text-micro text-muted">{t(g.hint)}</span>

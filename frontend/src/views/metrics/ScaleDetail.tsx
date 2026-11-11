@@ -70,10 +70,10 @@ export function ScaleDetail() {
         onHover={setHover}
         axis={c.axis}
         granularity={c.granularity}
-        main={{ values: interpolateGaps(scale), color: 'var(--color-carbs)', marker: (i) => (scale[i] != null ? 'hollow' : null), width: 2 }}
+        main={{ values: interpolateGaps(scale), color: 'var(--color-muted)', marker: (i) => (scale[i] != null ? 'hollow' : null), width: 2 }}
       />
       <ChartControls c={c} />
-      <Legend items={[[<span key="m" className="h-2.5 w-2.5 rounded-full border-2 border-carbs" />, t('Scale weight')]]} />
+      <Legend items={[[<span key="m" className="h-2.5 w-2.5 rounded-full border-2 border-muted" />, t('Scale weight')]]} />
       <div className="mt-8 space-y-4">
         <DataSources sources={['weights']} />
         <MonthList

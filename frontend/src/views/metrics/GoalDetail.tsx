@@ -20,7 +20,7 @@ export function GoalDetail() {
   const today = todayISO()
   const dates = useMemo(() => s.grid.map((d) => d.date), [s.grid])
   const values = mode === 'scale' ? s.grid.map((d) => d.scaleWeight) : s.trendWeight
-  const color = mode === 'scale' ? 'var(--color-carbs)' : 'var(--color-trend)'
+  const color = mode === 'scale' ? 'var(--color-muted)' : 'var(--color-trend)'
   const wfKg = goal?.goalWeight != null ? goalWaterfall(dates, values, goal.start, goal.goalWeight) : null
   // Shown in the chosen weight unit (bars, axis and tooltip).
   const wf = wfKg && {
@@ -72,7 +72,7 @@ export function GoalDetail() {
           <Legend
             items={[
               [swatch(color), t('Away')],
-              [swatch(`color-mix(in srgb, ${color} 45%, var(--color-bg))`), t('Towards')],
+              [swatch(color, 0.45), t('Towards')],
             ]}
           />
           <h2 className="mx-5 mb-3 mt-8 text-2xl font-semibold">{t('Insights & Data')}</h2>
