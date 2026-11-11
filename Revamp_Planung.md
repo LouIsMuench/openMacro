@@ -1790,6 +1790,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R11 – Logger: Suchzustand ohne Tabs
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Der Logger startet in der Suche; Scannen, Schnelleintrag, Mahlzeiten, Rezepte und Favoriten sind von dort mit einem Tap erreichbar.
 - Abhängig von: R10, R09
 - Dateien: `components/FoodDrawer.tsx`, `components/drawer/CatalogSearch.tsx`, neu `components/drawer/TimeChip.tsx`, `store/useUI.ts`, `i18n/de.ts`
@@ -1808,6 +1810,16 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Logger bei 375 × 812: Kopf einzeilig „✕ · Essen eintragen · Heute · 12:00“, kein Umbruch. Darunter Suchfeld mit Scan-Knopf, eine Chip-Reihe, dann die Liste. Tippen auf „Rezepte“ zeigt nur Rezepte. „+“ wird zu „✓“; erneuter Tap nimmt das Lebensmittel vom Teller. Stunde über den Chip auf 08:00 ändern → Einträge landen um 08:00. Alle Ziele ≥ 44 px.
 - Tests: `e2e/smoke.spec.ts`: „food drawer: back steps through its pages …“, „suggestions for the hour …“, „saved meals …“, „recipe builder …“ auf Chips und Zeit-Chip umstellen; neuer Fall „time chip changes day and hour“.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `Chip` hat eine Option `radio` (`role="radio"` + `aria-checked` statt `aria-pressed`), damit die Filter-Chips und die Tag-Chips im „Wann?“-Sheet echte Einfachauswahl in einer `radiogroup` sind. Der Chip „Schnelleintrag“ steht in derselben scrollbaren Reihe, aber außerhalb der `radiogroup` (er öffnet eine Seite und ist nie gewählt).
+  - Unterseiten „Barcode scannen“ und „Schnelleintrag“: eigene Kopfzeile im Inhalt mit „‹“ (`Back to search`); das „✕“ des Sheets bleibt oben stehen (wie heute auf der Detailseite). Die Bereinigung auf genau einen Knopf links oben folgt mit R13.
+  - Die Zeile „Wie gestern um {time}“ ist eine ganze Zeile (ein Ziel) mit „+“-Symbol als Dekoration, statt eines zweiten Knopfs mit derselben Wirkung (Prinzip 1).
+  - Filter „Favoriten“ zeigt nur Lebensmittel (Mahlzeiten-Favoriten bleiben unter „Mahlzeiten“). Leere Filter haben einen Satz („Noch keine Rezepte.“ usw.); die ausführlichen Erklärungen kommen in R20.
+  - Makro-Reihenfolge in den Zeilen jetzt P · F · K (wie überall sonst), vorher P · K · F.
+  - Das „Wann?“-Sheet setzt Tag (sofort) und Stunde (schließt dabei); der gewählte Tag gilt auch für das Tagebuch dahinter (`selectedDate`), so bleiben Logger und Tagebuch beim selben Tag.
+  - Suchfeld hat jetzt den Namen `Search foods` (vorher nur Platzhalter).
+  - Nicht mehr benutzte Schlüssel entfernt: `Scan`, `Eaten today / target`, `Suggested for {time}`, `Suggested`, `Your Catalog`, `No recipes yet – create a new recipe above.`
+  - Visual-Baselines neu erzeugen.
 
 ### R12 – Eine Speicherregel; Teller neu
 

@@ -1,20 +1,47 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
-import { defaultAmount, formatEntryAmount, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
+import { defaultAmount, formatEntryAmount, hourToTime, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
 import { eu, fmt0, fmtE } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
 import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
 import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
-import { IconCheck, IconPlus, IconSearch, IconStar } from '../icons'
+import { IconBarcode, IconBolt, IconCheck, IconPlus, IconSearch, IconStar } from '../icons'
+import { Chip } from '../ui/Chip'
 import { Notice } from '../ui/Notice'
 import { useOnline } from '../../store/online'
-import { t, tn } from '../../i18n'
+import { t, tn, type TKey } from '../../i18n'
+
+/** Filter chips under the search field ([E-03]). */
+export type CatalogFilter = 'all' | 'favorites' | 'meals' | 'recipes'
+const FILTERS: { id: CatalogFilter; label: TKey }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'favorites', label: 'Favorites' },
+  { id: 'meals', label: 'Meals' },
+  { id: 'recipes', label: 'Recipes' },
+]
+
+const HEADING = 'px-4 pt-3 pb-1 text-micro uppercase tracking-wide text-muted'
+
+/** Round 44 px "+" that turns into a selected "✓" while the food is on the plate ([E-08]). */
+function PlateToggle({ picked, name, onClick }: { picked: boolean; name: string; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={picked}
+      aria-label={picked ? t('{name} is on the plate – tap to remove', { name }) : t('Add {name} to plate', { name })}
+      className={`pressable grid h-11 w-11 shrink-0 place-items-center rounded-full ${picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`}
+    >
+      {picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />}
+    </button>
+  )
+}
 
 function FoodRow({
   food: f,
-  picked,
+  picked = false,
   onPick,
   onOpen,
   badge,
@@ -31,105 +58,138 @@ function FoodRow({
   const { amount, portion } = chosen ? { amount: chosen.qty, portion: chosen.portion } : defaultAmount(f)
   const n = nutrientsForGrams(f.per100g!, amount * portion.grams)
   const amountText = formatEntryAmount({ servingSize: portion.label, servingQty: amount, servingWeightG: portion.grams })
-  const plus = (
-    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${picked ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted'}`}>
-      {picked ? <IconCheck width={16} height={16} /> : <IconPlus width={16} height={16} />}
-    </span>
+  const text = (
+    <div className="min-w-0 flex-1">
+      <div className="truncate text-body">
+        {f.name}
+        {f.source === 'recipe' && <span className="ml-1 text-micro text-muted">{t('Recipe')}</span>}
+        {badge && <span className="ml-1 text-micro text-muted">{badge}</span>}
+      </div>
+      <div className="truncate text-label text-muted">
+        {f.brand ? `${f.brand} · ` : ''}
+        {amountText} · {fmtE(n.calories)} {eu()} ·{' '}
+        <span className="text-protein">
+          {fmt0(n.protein)}
+          {t('P')}
+        </span>{' '}
+        <span className="text-fat">
+          {fmt0(n.fat)}
+          {t('F')}
+        </span>{' '}
+        <span className="text-carbs">
+          {fmt0(n.carbs)}
+          {t('C')}
+        </span>
+        {f.logCount > 0 && ` · ${f.logCount}×`}
+      </div>
+    </div>
   )
-  // With details: row → detail page, "+" → straight onto the plate. Without: the whole row adds.
-  return (
-    <li className="flex items-center gap-1 rounded-control active:bg-surface-2">
-      <button onClick={onOpen ?? onPick} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-body">
-            {f.name}
-            {f.source === 'recipe' && <span className="ml-1 text-micro text-muted">{t('Recipe')}</span>}
-            {badge && <span className="ml-1 text-micro text-muted">{badge}</span>}
-          </div>
-          <div className="truncate text-label text-muted">
-            {f.brand ? `${f.brand} · ` : ''}
-            {amountText} · {fmtE(n.calories)} {eu()} ·{' '}
-            <span className="text-protein">
-              {fmt0(n.protein)}
-              {t('P')}
-            </span>{' '}
-            <span className="text-carbs">
-              {fmt0(n.carbs)}
-              {t('C')}
-            </span>{' '}
-            <span className="text-fat">
-              {fmt0(n.fat)}
-              {t('F')}
-            </span>
-            {f.logCount > 0 && ` · ${f.logCount}×`}
-          </div>
-        </div>
-        {!onOpen && plus}
-      </button>
-      {onOpen && (
-        <button onClick={onPick} className="px-2 py-2" aria-label={t('Add {name} to plate', { name: f.name })}>
-          {plus}
+  // With details: row → detail page, "+" → onto the plate. Without (ingredient picker): the whole row adds.
+  if (!onOpen)
+    return (
+      <li>
+        <button onClick={onPick} className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left active:bg-surface-2">
+          {text}
+          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2">
+            <IconPlus width={20} height={20} />
+          </span>
         </button>
-      )}
+      </li>
+    )
+  return (
+    <li className="flex min-h-14 items-center gap-1 rounded-control active:bg-surface-2">
+      <button onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-2 py-1.5 text-left">
+        {text}
+      </button>
+      <PlateToggle picked={picked} name={f.name} onClick={onPick} />
     </li>
   )
 }
 
 /**
- * Instant search over the local catalog (most-logged first) plus an explicit Open Food Facts
- * full-text search. Picked online products are cached into the local catalog (IndexedDB).
+ * The logger's search state: a search field with a scan button, one row of filter chips, then the list — usual foods
+ * for this hour, saved meals, the local catalog (most-logged first) and an explicit Open Food Facts search. Picked
+ * online products are cached into the local catalog (IndexedDB).
  */
 export function CatalogSearch({
   onPick,
+  onUnpick,
   onOpen,
   onOpenMeal,
   onAddMeal,
   suggestions = [],
-  suggestLabel,
   onPickSuggestion,
   hour,
   yesterday,
   inPlate,
   onCreateFood,
   onCreateRecipe,
+  onScan,
+  onQuick,
+  filter = 'all',
+  onFilter,
   autoFocus = true,
-  recipesOnly = false,
 }: {
   onPick(food: FoodItem): void
+  /** Takes every plate line of this food off again ("✓" → "+"). */
+  onUnpick?(food: FoodItem): void
   /** Optional: saved meals are listed above the foods (tap → meal page, "+" → onto the plate). */
   onOpenMeal?(meal: SavedMeal): void
   onAddMeal?(meal: SavedMeal): void
   /** Shown while the search is empty: foods usually eaten at this hour, and "same as yesterday". */
   suggestions?: Suggestion[]
-  suggestLabel?: string
   onPickSuggestion?(s: Suggestion): void
-  yesterday?: { label: string; count: number; kcal: number; onCopy(): void }
+  yesterday?: { count: number; kcal: number; onCopy(): void }
   /** Hour being logged: meals usually eaten then come first. */
   hour?: number | null
   /** Optional: tapping a row opens the food's detail page ("+" still adds directly). */
   onOpen?(food: FoodItem): void
   inPlate?: Set<string>
-  onCreateFood?(): void
+  /** "New food", and "Create … as a food" with the search text as its name. */
+  onCreateFood?(name?: string): void
   onCreateRecipe?(): void
+  /** Scan button inside the search field. */
+  onScan?(): void
+  /** "Quick entry" chip at the end of the filter row (opens a page, is never shown as selected). */
+  onQuick?(): void
+  filter?: CatalogFilter
+  /** Without it there is no chip row (e.g. the ingredient picker). */
+  onFilter?(filter: CatalogFilter): void
   autoFocus?: boolean
-  /** "Rezepte" shortcut: only own recipes, no online search. */
-  recipesOnly?: boolean
 }) {
   const foods = useStore((s) => s.foods)
   const meals = useStore((s) => s.meals)
   const [query, setQuery] = useState('')
+  const input = useRef<HTMLInputElement>(null)
   const q = useDeferredValue(query)
+  const showMeals = !!onOpenMeal && (filter === 'all' || filter === 'meals')
   const mealHits = useMemo(
-    () => (onOpenMeal && !recipesOnly ? searchMeals(meals, q, hour ?? undefined).slice(0, q.trim() ? 20 : 5) : []),
-    [meals, q, onOpenMeal, recipesOnly, hour],
+    () => (showMeals ? searchMeals(meals, q, hour ?? undefined).slice(0, filter === 'meals' ? 60 : q.trim() ? 20 : 5) : []),
+    [meals, q, showMeals, filter, hour],
   )
-  const results = useMemo(() => searchFoods(recipesOnly ? foods.filter((f) => f.source === 'recipe') : foods, q, 60), [foods, q, recipesOnly])
+  const pool = useMemo(
+    () =>
+      filter === 'meals'
+        ? []
+        : filter === 'favorites'
+          ? foods.filter((f) => f.favorite)
+          : filter === 'recipes'
+            ? foods.filter((f) => f.source === 'recipe')
+            : foods,
+    [foods, filter],
+  )
+  const results = useMemo(() => searchFoods(pool, q, 60), [pool, q])
   const [online, setOnline] = useState<
     { query: string; state: 'loading' } | { query: string; state: 'done'; result: OffSearch; page: number; loadingMore?: boolean; moreError?: string } | null
   >(null)
   const localCount = foods.filter((f) => !f.isQuickAdd).length
-  const canSearchOnline = !recipesOnly && query.trim().length >= 2
+  const term = query.trim()
+  const canSearchOnline = filter === 'all' && term.length >= 2
   const isOnline = useOnline()
+  const usual = !term && filter === 'all'
+  const showYesterday = usual && !!yesterday && yesterday.count > 0
+  const shownSuggestions = usual ? suggestions : []
+  const time = hourToTime(hour ?? 12)
 
   // A new query invalidates old online results (the user re-triggers explicitly — OFF rate limits searches).
   useEffect(() => {
@@ -170,11 +230,30 @@ export function CatalogSearch({
     return (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
   }
 
+  /** "+" adds, "✓" takes the food off again; after adding, the search text is selected so typing replaces it ([E-07]). */
+  const toggle = (food: FoodItem, add: () => void) => {
+    if (onUnpick && inPlate?.has(food.id)) return onUnpick(food)
+    add()
+    if (input.current?.value) input.current.select()
+  }
+
   const knownBarcodes = new Set(results.map((f) => f.barcode).filter(Boolean))
+  const foodsHere = term ? results : results.filter((f) => !shownSuggestions.some((sg) => sg.food.id === f.id))
+  const emptyText =
+    filter === 'favorites'
+      ? t('No favorites yet – tap the heart on a food.')
+      : filter === 'recipes'
+        ? t('No recipes yet.')
+        : filter === 'meals'
+          ? t('No saved meals yet.')
+          : localCount
+            ? t('Nothing found.')
+            : t('Your catalog is still empty. Type a name and search Open Food Facts online, scan a barcode or create a custom food.')
+  const nothingHere = !foodsHere.length && !mealHits.length && !shownSuggestions.length && !showYesterday && !canSearchOnline
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-0 z-10 space-y-2 bg-surface p-4 pb-2">
+      <div className="sticky top-0 z-10 bg-surface px-4 pb-1 pt-2">
         <form
           className="relative"
           onSubmit={(e) => {
@@ -182,59 +261,77 @@ export function CatalogSearch({
             void searchOnline()
           }}
         >
-          <IconSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={20} height={20} />
+          <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={20} height={20} />
           <input
-            className="field !pl-9"
+            ref={input}
+            className={`field !pl-10 ${onScan ? '!pr-14' : ''}`}
             type="search"
             enterKeyHint="search"
+            aria-label={t('Search foods')}
             placeholder={localCount ? tn(localCount, 'Search {n} food…', 'Search {n} foods…') : t('Search foods…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus={autoFocus}
           />
+          {onScan && (
+            <button
+              type="button"
+              onClick={onScan}
+              aria-label={t('Scan barcode')}
+              className="pressable absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-control"
+            >
+              <IconBarcode width={20} height={20} />
+            </button>
+          )}
         </form>
-        {(onCreateFood || onCreateRecipe) && (
-          <div className="grid grid-cols-2 gap-2">
-            {onCreateFood && (
-              <button className="btn !py-1.5 text-body" onClick={onCreateFood}>
-                <IconPlus width={16} height={16} />
-                {t('Food')}
-              </button>
-            )}
-            {onCreateRecipe && (
-              <button className="btn !py-1.5 text-body" onClick={onCreateRecipe}>
-                <IconPlus width={16} height={16} />
-                {t('Recipe')}
-              </button>
+        {onFilter && (
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1.5">
+            <div role="radiogroup" aria-label={t('Show')} className="flex gap-2">
+              {FILTERS.map(({ id, label }) => (
+                <Chip key={id} radio selected={filter === id} onClick={() => onFilter(id)}>
+                  {t(label)}
+                </Chip>
+              ))}
+            </div>
+            {onQuick && (
+              <Chip onClick={onQuick}>
+                <IconBolt width={16} height={16} aria-hidden />
+                {t('Quick entry')}
+              </Chip>
             )}
           </div>
         )}
       </div>
 
-      {!query.trim() && !recipesOnly && yesterday && yesterday.count > 0 && (
-        <div className="px-4 pb-1">
-          <button
-            className="flex w-full items-center justify-between rounded-control bg-surface-2 px-3 py-2.5 text-left text-body active:bg-surface-3"
-            onClick={yesterday.onCopy}
-          >
-            <span>{yesterday.label}</span>
-            <span className="text-label tabular-nums text-muted">
-              {yesterday.count} {yesterday.count === 1 ? 'entry' : 'entries'} · {fmtE(yesterday.kcal)} {eu()}
-            </span>
-          </button>
-        </div>
-      )}
-      {!query.trim() && !recipesOnly && suggestions.length > 0 && (
+      {(showYesterday || shownSuggestions.length > 0) && (
         <>
-          <h3 className="px-4 pt-1 text-micro uppercase tracking-wide text-muted">{suggestLabel ?? t('Suggested')}</h3>
+          <h3 className={HEADING}>{t('Usually at {time}', { time })}</h3>
           <ul className="px-2">
-            {suggestions.map((sg) => (
+            {showYesterday && (
+              <li>
+                <button
+                  onClick={yesterday!.onCopy}
+                  className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left active:bg-surface-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-body">{t('Same as yesterday at {time}', { time })}</div>
+                    <div className="truncate text-label tabular-nums text-muted">
+                      {tn(yesterday!.count, '{n} entry', '{n} entries')} · {fmtE(yesterday!.kcal)} {eu()}
+                    </div>
+                  </div>
+                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2">
+                    <IconPlus width={20} height={20} />
+                  </span>
+                </button>
+              </li>
+            )}
+            {shownSuggestions.map((sg) => (
               <FoodRow
                 key={sg.food.id}
                 food={sg.food}
                 amount={sg}
                 picked={inPlate?.has(sg.food.id)}
-                onPick={() => (onPickSuggestion ? onPickSuggestion(sg) : onPick(sg.food))}
+                onPick={() => toggle(sg.food, () => (onPickSuggestion ? onPickSuggestion(sg) : onPick(sg.food)))}
                 onOpen={onOpen && (() => onOpen(sg.food))}
               />
             ))}
@@ -244,13 +341,13 @@ export function CatalogSearch({
 
       {mealHits.length > 0 && (
         <>
-          <h3 className="px-4 pt-1 text-micro uppercase tracking-wide text-muted">{t('Meals')}</h3>
+          <h3 className={HEADING}>{t('Meals')}</h3>
           <ul className="px-2">
             {mealHits.map((m) => {
               const mt = mealTotals(m, foods)
               return (
-                <li key={m.id} className="flex items-center gap-1 rounded-control active:bg-surface-2">
-                  <button onClick={() => onOpenMeal?.(m)} className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left">
+                <li key={m.id} className="flex min-h-14 items-center gap-1 rounded-control active:bg-surface-2">
+                  <button onClick={() => onOpenMeal?.(m)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-2 py-1.5 text-left">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-body">
                         {m.name}
@@ -262,22 +359,24 @@ export function CatalogSearch({
                           {fmt0(mt.protein)}
                           {t('P')}
                         </span>{' '}
-                        <span className="text-carbs">
-                          {fmt0(mt.carbs)}
-                          {t('C')}
-                        </span>{' '}
                         <span className="text-fat">
                           {fmt0(mt.fat)}
                           {t('F')}
+                        </span>{' '}
+                        <span className="text-carbs">
+                          {fmt0(mt.carbs)}
+                          {t('C')}
                         </span>
                       </div>
                     </div>
                   </button>
                   {onAddMeal && (
-                    <button onClick={() => onAddMeal(m)} className="px-2 py-2" aria-label={t('Add meal {name} to plate', { name: m.name })}>
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface-2 text-muted">
-                        <IconPlus width={16} height={16} />
-                      </span>
+                    <button
+                      onClick={() => onAddMeal(m)}
+                      className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2"
+                      aria-label={t('Add meal {name} to plate', { name: m.name })}
+                    >
+                      <IconPlus width={20} height={20} />
                     </button>
                   )}
                 </li>
@@ -287,42 +386,47 @@ export function CatalogSearch({
         </>
       )}
 
-      {(results.length > 0 || !canSearchOnline) && (
+      {foodsHere.length > 0 && (
         <>
-          {(canSearchOnline || mealHits.length > 0) && <h3 className="px-4 pt-1 text-micro uppercase tracking-wide text-muted">{t('Your Catalog')}</h3>}
+          <h3 className={HEADING}>{term ? t('Your catalog · {n}', { n: results.length }) : t('Recent and frequent')}</h3>
           <ul className="px-2">
-            {(query.trim() ? results : results.filter((f) => !suggestions.some((sg) => sg.food.id === f.id))).map((f) => (
-              <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => onPick(f)} onOpen={onOpen && (() => onOpen(f))} />
+            {foodsHere.map((f) => (
+              <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => toggle(f, () => onPick(f))} onOpen={onOpen && (() => onOpen(f))} />
             ))}
           </ul>
         </>
       )}
-      {!results.length && !canSearchOnline && (
-        <p className="px-6 pb-2 text-center text-label text-muted">
-          {recipesOnly
-            ? t('No recipes yet – create a new recipe above.')
-            : localCount
-              ? t('Nothing found.')
-              : t('Your catalog is still empty. Type a name and search Open Food Facts online, scan a barcode or create a custom food.')}
-        </p>
+      {nothingHere && <p className="px-6 py-3 text-center text-label text-muted">{emptyText}</p>}
+
+      {term && !results.length && filter === 'all' && onCreateFood && (
+        <div className="px-4 pt-3">
+          <button className="btn w-full" onClick={() => onCreateFood(term)}>
+            <IconPlus width={20} height={20} />
+            {t('Create “{q}” as a food', { q: term })}
+          </button>
+        </div>
       )}
 
       {canSearchOnline && (
-        <div className="px-2 pb-4">
-          <h3 className="px-2 pt-3 text-micro uppercase tracking-wide text-muted">Open Food Facts</h3>
+        <div className="px-2 pb-2">
+          <h3 className="px-2 pb-1 pt-3 text-micro uppercase tracking-wide text-muted">{t('Online · Open Food Facts')}</h3>
           {online?.state === 'done' && online.result.status === 'ok' ? (
             online.result.foods.length ? (
               <ul>
-                {online.result.foods.map((f) => (
-                  <FoodRow
-                    key={f.id}
-                    food={f}
-                    badge={knownBarcodes.has(f.barcode) ? 'in catalog' : undefined}
-                    picked={inPlate?.has(f.id) || (!!f.barcode && [...(inPlate ?? [])].some((id) => findByBarcode(foods, f.barcode!)?.id === id))}
-                    onPick={() => onPick(cacheOnline(f))}
-                    onOpen={onOpen && (() => onOpen(cacheOnline(f)))}
-                  />
-                ))}
+                {online.result.foods.map((f) => {
+                  const known = f.barcode ? findByBarcode(foods, f.barcode) : undefined
+                  const picked = !!inPlate?.has(f.id) || (!!known && !!inPlate?.has(known.id))
+                  return (
+                    <FoodRow
+                      key={f.id}
+                      food={f}
+                      badge={knownBarcodes.has(f.barcode) ? t('in catalog') : undefined}
+                      picked={picked}
+                      onPick={() => toggle(known ?? f, () => onPick(cacheOnline(f)))}
+                      onOpen={onOpen && (() => onOpen(cacheOnline(f)))}
+                    />
+                  )
+                })}
               </ul>
             ) : (
               <p className="px-2 py-3 text-label text-muted">{t('No products with nutrition data found for “{q}”.', { q: online.query })}</p>
@@ -347,7 +451,24 @@ export function CatalogSearch({
           ) : (
             <button className="btn mt-1 w-full" onClick={() => void searchOnline()} disabled={!isOnline}>
               {isOnline && <IconSearch width={16} height={16} />}
-              {isOnline ? t('Search “{q}” online', { q: query.trim() }) : t('Offline – your catalog only')}
+              {isOnline ? t('Search “{q}” online', { q: term }) : t('Offline – your catalog only')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {(onCreateFood || onCreateRecipe) && (
+        <div className="grid grid-cols-2 gap-2 px-4 pb-4 pt-4">
+          {onCreateFood && (
+            <button className="btn" onClick={() => onCreateFood()}>
+              <IconPlus width={20} height={20} />
+              {t('New food')}
+            </button>
+          )}
+          {onCreateRecipe && (
+            <button className="btn" onClick={onCreateRecipe}>
+              <IconPlus width={20} height={20} />
+              {t('New recipe')}
             </button>
           )}
         </div>

@@ -9,18 +9,21 @@ export function Chip({
   onClick,
   children,
   kind = 'filter',
+  radio = false,
   className = '',
 }: {
   selected?: boolean
   onClick(): void
   children: ReactNode
   kind?: 'filter' | 'value'
+  /** One choice in a `radiogroup` (single choice): role radio + aria-checked instead of aria-pressed. */
+  radio?: boolean
   className?: string
 }) {
   return (
     <button
       type="button"
-      aria-pressed={selected}
+      {...(radio ? { role: 'radio', 'aria-checked': selected } : { 'aria-pressed': selected })}
       data-kind={kind}
       onClick={onClick}
       className={`hit-44 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-body tabular-nums transition-colors duration-[var(--motion-fast)] ${selected ? 'chip-selected' : 'bg-surface-2'} ${className}`}

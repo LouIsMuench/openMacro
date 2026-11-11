@@ -302,14 +302,12 @@ export const de = {
   'Copied – paste at an hour': 'Kopiert – bei einer Stunde einfügen',
 
   // ---- food drawer
-  Scan: 'Scannen',
   '{n} food': '{n} Lebensmittel',
   '{n} foods': '{n} Lebensmittel',
   'Plate kept · {items}': 'Teller behalten · {items}',
   '{items} at {time}': '{items} um {time}',
   '{name} added to plate': '{name} auf den Teller gelegt',
   '{n} no longer in your foods': '{n} nicht mehr in deinen Lebensmitteln',
-  'Eaten today / target': 'Heute gegessen / Ziel',
   'Looking up {code} on Open Food Facts…': 'Suche {code} bei Open Food Facts…',
   'is on your plate': 'liegt auf deinem Teller',
   'From your catalog': 'Aus deinem Katalog',
@@ -322,7 +320,6 @@ export const de = {
   'Your local catalog first, then Open Food Facts (directly from the browser).': 'Zuerst dein lokaler Katalog, dann Open Food Facts (direkt aus dem Browser).',
   '{n} {unit} at {time}': '{n} {unit} um {time}',
   'Weight {kg} {wu} saved': 'Gewicht {kg} {wu} gespeichert',
-  'Suggested for {time}': 'Vorschläge für {time}',
   'Same as yesterday at {time}': 'Wie gestern um {time}',
   'Copied {items} from yesterday': '{items} von gestern kopiert',
 
@@ -332,11 +329,8 @@ export const de = {
   'Search {n} foods…': '{n} Lebensmittel durchsuchen…',
   'Search foods…': 'Lebensmittel suchen…',
   Food: 'Lebensmittel',
-  Suggested: 'Vorschläge',
   Meals: 'Mahlzeiten',
   'Add meal {name} to plate': 'Mahlzeit {name} auf den Teller',
-  'Your Catalog': 'Dein Katalog',
-  'No recipes yet – create a new recipe above.': 'Noch keine Rezepte – lege oben ein neues an.',
   'Nothing found.': 'Nichts gefunden.',
   'Your catalog is still empty. Type a name and search Open Food Facts online, scan a barcode or create a custom food.':
     'Dein Katalog ist noch leer. Gib einen Namen ein und suche online bei Open Food Facts, scanne einen Barcode oder lege ein eigenes Lebensmittel an.',
@@ -1182,4 +1176,23 @@ export const de = {
   'Share…': 'Teilen…',
   'Show all ({n})': 'Alle anzeigen ({n})',
   'Show fewer': 'Weniger anzeigen',
+
+  // ---- logger (R11)
+  Favorites: 'Favoriten',
+  '{name} is on the plate – tap to remove': '{name} liegt auf dem Teller – tippen zum Entfernen',
+  'No favorites yet – tap the heart on a food.': 'Noch keine Favoriten – tippe bei einem Lebensmittel auf das Herz.',
+  'No recipes yet.': 'Noch keine Rezepte.',
+  'Usually at {time}': 'Um {time} meist',
+  'Your catalog · {n}': 'Dein Katalog · {n}',
+  'Recent and frequent': 'Zuletzt und häufig',
+  'Create “{q}” as a food': '„{q}“ als Lebensmittel anlegen',
+  'Online · Open Food Facts': 'Online · Open Food Facts',
+  'in catalog': 'im Katalog',
+  'New food': 'Neues Lebensmittel',
+  'New recipe': 'Neues Rezept',
+  'When: {when}': 'Wann: {when}',
+  'When?': 'Wann?',
+  'Date …': 'Datum …',
+  Hour: 'Stunde',
+  'Earlier (00–05)': 'Früher (00–05)',
 } as const satisfies Record<string, string>

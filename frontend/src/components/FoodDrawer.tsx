@@ -3,15 +3,14 @@ import { todayISO } from '../lib/dates'
 import { defaultAmount, entryFromFood, foodAtGrams, hourToTime, quickAddEntry, sumNutrients } from '../lib/foodLog'
 import { mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
-import { fmtE, formatDayLabel, parseNum } from '../lib/format'
+import { fmtE, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
 import type { FoodItem, SavedMeal } from '../lib/types'
-import { useDayTotals, useDayTargets } from '../store/selectors'
 import { newId, useStore } from '../store/useStore'
 import { undoable } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
-import { CatalogSearch } from './drawer/CatalogSearch'
+import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
 import { foodActions } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
 import { MealDetail } from './drawer/MealDetail'
@@ -20,11 +19,15 @@ import { Plate } from './drawer/Plate'
 import { addToPlate } from './drawer/plateActions'
 import { QuickAdd } from './drawer/QuickAdd'
 import { RecipeBuilder } from './drawer/RecipeBuilder'
-import { IconBarcode, IconBolt, IconSearch } from './icons'
+import { IconBack } from './icons'
+import { IconButton } from './ui/IconButton'
+import { TimeChip } from './drawer/TimeChip'
+import { useBackLayer } from './useBackLayer'
 import { Sheet } from './Sheet'
-import { t, tn, type TKey } from '../i18n'
+import { t, tn } from '../i18n'
 
-type Tab = 'scan' | 'quick' | 'search'
+/** Pages of the logger below the food/meal pages: the search (start), and the scan and quick-entry sub-pages. */
+type Mode = 'search' | 'scan' | 'quick'
 type ScanState =
   | { state: 'scanning' }
   | { state: 'looking'; code: string }
@@ -32,11 +35,17 @@ type ScanState =
   | { state: 'not_found'; code: string }
   | { state: 'error'; code: string; error: string }
 
-const TABS: { id: Tab; label: TKey; Icon: typeof IconBarcode }[] = [
-  { id: 'scan', label: 'Scan', Icon: IconBarcode },
-  { id: 'quick', label: 'Quick Add', Icon: IconBolt },
-  { id: 'search', label: 'Search', Icon: IconSearch },
-]
+/** Header of a logger sub-page: one back button and the page title. */
+function SubHeader({ title, onBack }: { title: string; onBack(): void }) {
+  return (
+    <div className="flex items-center gap-2 px-2 pt-1">
+      <IconButton label={t('Back to search')} onClick={onBack} on="bg">
+        <IconBack width={20} height={20} />
+      </IconButton>
+      <h3 className="min-w-0 flex-1 truncate text-section font-semibold">{title}</h3>
+    </div>
+  )
+}
 
 /**
  * Food logger. Its pages (food detail, editors, ingredient picker) and the plate live in the UI store,
@@ -58,11 +67,10 @@ export function FoodDrawer() {
   const { closeDrawer, set: setUI, showToast } = useUI.getState()
   const { addFoodLogs, saveFood, saveMeal, markMealLogged } = useStore.getState()
 
-  const [tab, setTab] = useState<Tab>('search')
-  const [recipesOnly, setRecipesOnly] = useState(false)
+  const [mode, setMode] = useState<Mode>('search')
+  const [filter, setFilter] = useState<CatalogFilter>('all')
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
-  const dayTotals = useDayTotals(date)
   const plateTotals = useMemo(() => sumNutrients(plate.map((i) => foodAtGrams(i.food, (parseNum(i.amount) ?? 0) * i.portion.grams).core)), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
@@ -72,15 +80,14 @@ export function FoodDrawer() {
     [foodLogs, foods, hour, date, onPlate],
   )
   const yesterdayEntries = useMemo(() => (hour == null ? [] : sameHourYesterday(foodLogs, date, hour)), [foodLogs, date, hour])
-  const targets = useDayTargets(date)
 
   const open = hour != null
   const wasOpen = useRef(open)
   useEffect(() => {
     if (open) {
       // Entry point chosen with "+", its long-press quick actions or an app shortcut.
-      setRecipesOnly(drawerTab === 'recipes')
-      setTab(drawerTab === 'scan' ? 'scan' : drawerTab === 'quick' ? 'quick' : 'search')
+      setFilter(drawerTab === 'recipes' ? 'recipes' : 'all')
+      setMode(drawerTab === 'scan' ? 'scan' : drawerTab === 'quick' ? 'quick' : 'search')
     } else {
       setScan({ state: 'scanning' })
       const items = useUI.getState().plate.length
@@ -91,6 +98,8 @@ export function FoodDrawer() {
   }, [open, drawerTab, showToast])
 
   const setPlate = (items: PlateItem[]) => setUI({ plate: items })
+  // Scan and quick entry are pages on top of the search: back returns to it.
+  useBackLayer(open && mode !== 'search' && !detailId && !mealId && !editor, () => setMode('search'))
   const openFood = (f: FoodItem) => setUI({ drawerDetailId: f.id })
   const backToSearch = () => setUI({ drawerDetailId: null })
 
@@ -133,7 +142,7 @@ export function FoodDrawer() {
     saveFood(food)
     addToPlate(food)
     setUI({ drawerEditor: null })
-    setTab('search')
+    setMode('search')
   }
 
   /** Edited food / recipe: save it and return to its page. */
@@ -173,36 +182,15 @@ export function FoodDrawer() {
     setScanKey((k) => k + 1)
   }
 
-  const page = detail ? 'detail' : meal ? 'meal' : editor?.kind === 'recipe' ? 'recipe' : 'tabs'
+  const page = detail ? 'detail' : meal ? 'meal' : editor?.kind === 'recipe' ? 'recipe' : 'search'
 
   return (
     <Sheet
       open
       onClose={closeDrawer}
-      title={
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">{t('Log')}</span>
-          <span className="whitespace-nowrap text-label text-muted">{formatDayLabel(date, todayISO())} ·</span>
-          <select
-            className="rounded-control border border-line bg-surface-2 px-2 py-1 text-body tabular-nums"
-            value={hour}
-            onChange={(e) => setUI({ drawerHour: Number(e.target.value) })}
-            aria-label={t('Time')}
-          >
-            {Array.from({ length: 24 }, (_, h) => (
-              <option key={h} value={h}>
-                {hourToTime(h)}
-              </option>
-            ))}
-          </select>
-          {targets && (
-            <span className="ml-auto rounded-full border-2 border-kcal px-2.5 py-0.5 text-label font-semibold tabular-nums" title={t('Eaten today / target')}>
-              {fmtE(dayTotals.calories)} / {fmtE(targets.kcal)}
-            </span>
-          )}
-        </div>
-      }
-      footer={page === 'tabs' ? <Plate items={plate} onChange={setPlate} onLog={() => logPlate()} onSaveMeal={savePlateAsMeal} /> : undefined}
+      title={t('Log food')}
+      right={<TimeChip date={date} hour={hour} onChange={(d, h) => setUI({ selectedDate: d, drawerHour: h, selection: null })} />}
+      footer={page === 'search' ? <Plate items={plate} onChange={setPlate} onLog={() => logPlate()} onSaveMeal={savePlateAsMeal} /> : undefined}
     >
       {page === 'detail' && detail && (
         <FoodDetail
@@ -227,108 +215,95 @@ export function FoodDrawer() {
 
       {page === 'recipe' && <RecipeBuilder key={editing?.id ?? 'new'} initial={editing} onSave={editing ? saveEdited : saveNew} onCancel={closeEditor} />}
 
-      {page === 'tabs' && (
+      {page === 'search' && (
         <>
-          <div className="sticky top-0 z-20 grid grid-cols-3 gap-1 border-b border-line bg-surface p-2" role="tablist">
-            {TABS.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={tab === id && !editor}
-                onClick={() => {
-                  setTab(id)
-                  setUI({ drawerEditor: null })
-                  setRecipesOnly(false)
-                }}
-                className={`flex items-center justify-center gap-1.5 rounded-control py-2 text-body ${tab === id && !editor ? 'bg-surface-2 text-text' : 'text-muted'}`}
-              >
-                <Icon width={20} height={20} />
-                {t(label)}
-              </button>
-            ))}
-          </div>
-
           {editor?.kind === 'food' && (
             <CustomFoodEditor
               key={editing?.id ?? 'new'}
               barcode={editor.barcode}
+              name={editor.name}
               initial={editing}
               onSave={editing ? saveEdited : saveNew}
               onCancel={closeEditor}
             />
           )}
 
-          {!editor && tab === 'scan' && (
-            <div className="space-y-3 p-4">
-              {scan.state === 'scanning' ? (
-                <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
-              ) : (
-                <div className="space-y-3 rounded-card border border-line p-4">
-                  {scan.state === 'looking' && <p className="text-label text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
-                  {scan.state === 'found' && (
-                    <p className="text-body">
-                      <span className="font-medium">{scan.food.name}</span>
-                      {scan.food.brand ? ` · ${scan.food.brand}` : ''} {t('is on your plate')}
-                      <span className="block text-label text-muted">
-                        {scan.from === 'catalog' ? t('From your catalog') : t('From Open Food Facts – saved locally')}
-                      </span>
-                      <button
-                        className="mt-2 text-body underline underline-offset-4"
-                        onClick={() => {
-                          // Show the scanned product's page; it is already on the plate, so take it off again.
-                          const items = useUI.getState().plate
-                          const last = items.map((x) => x.food.id).lastIndexOf(scan.food.id)
-                          setPlate(items.filter((_, i) => i !== last))
-                          openFood(scan.food)
-                        }}
-                      >
-                        {t('Details & adjust amount')}
+          {!editor && mode === 'scan' && (
+            <>
+              <SubHeader title={t('Scan barcode')} onBack={() => setMode('search')} />
+              <div className="space-y-3 p-4">
+                {scan.state === 'scanning' ? (
+                  <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
+                ) : (
+                  <div className="space-y-3 rounded-card border border-line p-4">
+                    {scan.state === 'looking' && <p className="text-label text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
+                    {scan.state === 'found' && (
+                      <p className="text-body">
+                        <span className="font-medium">{scan.food.name}</span>
+                        {scan.food.brand ? ` · ${scan.food.brand}` : ''} {t('is on your plate')}
+                        <span className="block text-label text-muted">
+                          {scan.from === 'catalog' ? t('From your catalog') : t('From Open Food Facts – saved locally')}
+                        </span>
+                        <button
+                          className="mt-2 text-body underline underline-offset-4"
+                          onClick={() => {
+                            // Show the scanned product's page; it is already on the plate, so take it off again.
+                            const items = useUI.getState().plate
+                            const last = items.map((x) => x.food.id).lastIndexOf(scan.food.id)
+                            setPlate(items.filter((_, i) => i !== last))
+                            openFood(scan.food)
+                          }}
+                        >
+                          {t('Details & adjust amount')}
+                        </button>
+                      </p>
+                    )}
+                    {scan.state === 'not_found' && (
+                      <>
+                        <p className="text-body">{t('Barcode {code} is unknown.', { code: scan.code })}</p>
+                        <button className="btn w-full" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
+                          {t('Create as custom food')}
+                        </button>
+                      </>
+                    )}
+                    {scan.state === 'error' && (
+                      <p className="text-body">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>
+                    )}
+                    {scan.state !== 'looking' && (
+                      <button className="btn btn-primary w-full" onClick={rescan}>
+                        {t('Scan next barcode')}
                       </button>
-                    </p>
-                  )}
-                  {scan.state === 'not_found' && (
-                    <>
-                      <p className="text-body">{t('Barcode {code} is unknown.', { code: scan.code })}</p>
-                      <button className="btn w-full" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
-                        {t('Create as custom food')}
-                      </button>
-                    </>
-                  )}
-                  {scan.state === 'error' && (
-                    <p className="text-body">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>
-                  )}
-                  {scan.state !== 'looking' && (
-                    <button className="btn btn-primary w-full" onClick={rescan}>
-                      {t('Scan next barcode')}
-                    </button>
-                  )}
-                </div>
-              )}
-              <p className="text-label text-muted">{t('Your local catalog first, then Open Food Facts (directly from the browser).')}</p>
-            </div>
+                    )}
+                  </div>
+                )}
+                <p className="text-label text-muted">{t('Your local catalog first, then Open Food Facts (directly from the browser).')}</p>
+              </div>
+            </>
           )}
 
-          {!editor && tab === 'quick' && (
-            <QuickAdd
-              onSubmit={(v) => {
-                undoable(t('{n} {unit} at {time}', { n: fmtE(v.calories), time }), () => addFoodLogs([quickAddEntry(v, date, time, newId())]))
-                closeDrawer()
-              }}
-            />
+          {!editor && mode === 'quick' && (
+            <>
+              <SubHeader title={t('Quick entry')} onBack={() => setMode('search')} />
+              <QuickAdd
+                onSubmit={(v) => {
+                  undoable(t('{n} {unit} at {time}', { n: fmtE(v.calories), time }), () => addFoodLogs([quickAddEntry(v, date, time, newId())]))
+                  closeDrawer()
+                }}
+              />
+            </>
           )}
 
-          {!editor && tab === 'search' && (
+          {!editor && mode === 'search' && (
             <CatalogSearch
               onPick={(f) => addToPlate(f)}
+              onUnpick={(f) => setPlate(useUI.getState().plate.filter((i) => i.food.id !== f.id))}
               onOpen={openFood}
               onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
               onAddMeal={addMeal}
               suggestions={suggestions}
               hour={hour}
-              suggestLabel={t('Suggested for {time}', { time })}
               onPickSuggestion={(sg) => addToPlate(sg.food, { amount: sg.qty, portion: sg.portion })}
               yesterday={{
-                label: t('Same as yesterday at {time}', { time }),
                 count: yesterdayEntries.length,
                 kcal: yesterdayEntries.reduce((a, e) => a + (e.calories ?? 0), 0),
                 onCopy: () => {
@@ -343,10 +318,13 @@ export function FoodDrawer() {
                 },
               }}
               inPlate={onPlate}
-              onCreateFood={() => setUI({ drawerEditor: { kind: 'food' } })}
+              onCreateFood={(name) => setUI({ drawerEditor: { kind: 'food', name } })}
               onCreateRecipe={() => setUI({ drawerEditor: { kind: 'recipe' } })}
-              recipesOnly={recipesOnly}
-              autoFocus={false}
+              onScan={() => setMode('scan')}
+              onQuick={() => setMode('quick')}
+              filter={filter}
+              onFilter={setFilter}
+              autoFocus={suggestions.length === 0 && yesterdayEntries.length === 0}
             />
           )}
         </>

@@ -19,18 +19,21 @@ const numField = (label: string, value: string, set: (v: string) => void, extra 
 /** Custom food: nutrients per 100 g, own units (Portion, Scheibe …), optional ml and barcode. */
 export function CustomFoodEditor({
   barcode = '',
+  name: initialName = '',
   initial,
   onSave,
   onCancel,
 }: {
   barcode?: string
+  /** Name to start with (the search text of "Create … as a food"). */
+  name?: string
   initial?: FoodItem
   onSave(f: FoodItem): void
   onCancel(): void
 }) {
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
   const ml = initial?.portions?.find((u) => u.label === 'ml')
-  const [name, setName] = useState(initial?.name ?? '')
+  const [name, setName] = useState(initial?.name ?? initialName)
   const [brand, setBrand] = useState(initial?.brand ?? '')
   const [code, setCode] = useState(initial?.barcode ?? barcode)
   // Energy is typed in the chosen unit (kcal / kJ) and stored in kcal.

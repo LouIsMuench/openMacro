@@ -47,7 +47,7 @@ test('new user: onboarding and every tab', async ({ page }) => {
   }
   // + → logger (no menu in between) → Quick Add log
   await plusButton(page).click()
-  await page.getByRole('tab', { name: 'Quick Add' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Quick entry' }).click()
   await page.getByRole('dialog').getByText('Protein (g)').locator('..').locator('input').fill('30')
   await page
     .getByRole('dialog')
@@ -79,7 +79,7 @@ test('+ opens the logger on today from any tab; long press offers scan, quick en
   await expect(menu.getByRole('button')).toHaveCount(4) // the three plus Close
   await expect(page.getByRole('dialog')).toHaveCount(1) // the click after the release did not open the logger too
   await menu.getByRole('button', { name: 'Quick entry' }).click()
-  await expect(page.getByRole('tab', { name: 'Quick Add' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Quick entry' })).toBeVisible()
   await closeSheet(page)
   await quickAction(page, 'Weight')
   await expect(page.getByRole('dialog', { name: 'Weight' })).toBeVisible()
@@ -278,7 +278,7 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   page.on('dialog', (d) => void d.accept()) // confirm() for delete
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
-  await dlg.getByRole('button', { name: 'Recipe', exact: true }).click()
+  await dlg.getByRole('button', { name: 'New recipe' }).click()
   await expect(dlg.getByRole('heading', { name: 'Create Recipe' })).toBeVisible()
   await dlg.getByPlaceholder('Enter recipe name').fill('Toast Bowl')
   await dlg.getByLabel('Serving Quantity').fill('2')
@@ -335,7 +335,8 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(dlg.getByRole('heading', { name: /Toast Bowl \(copy\)/ })).toBeVisible()
   await dlg.getByRole('button', { name: 'Delete' }).click()
   await dlg.locator('input[type=search]').fill('toast bowl')
-  await expect(dlg.getByRole('button', { name: /^Toast Bowl/ })).toHaveCount(1) // only the original is left
+  // Rows (not their "+"/"✓" buttons): only the original is left
+  await expect(dlg.getByRole('button', { name: /^Toast Bowl.*kcal/ })).toHaveCount(1)
   await expect(dlg.getByRole('button', { name: /^Toast Bowl \(copy\)/ })).toHaveCount(0)
 })
 
@@ -444,7 +445,7 @@ test('logging can be undone from the toast at the bottom', async ({ page }) => {
   await seed(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
-  await dlg.getByRole('tab', { name: 'Quick Add' }).click()
+  await dlg.getByRole('button', { name: 'Quick entry' }).click()
   await dlg.getByLabel('Calories').fill('432')
   await dlg.getByRole('button', { name: 'Log 432 kcal' }).click()
   const evening = page.locator('[data-hour="20"]')
@@ -473,7 +474,7 @@ test('English number input: "1,500" kcal in Quick Add means fifteen hundred', as
   await seed(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
-  await dlg.getByRole('tab', { name: 'Quick Add' }).click()
+  await dlg.getByRole('button', { name: 'Quick entry' }).click()
   await dlg.getByLabel('Calories').fill('1,500')
   await dlg.getByRole('button', { name: 'Log 1500 kcal' }).click()
   await expect(page.locator('[data-hour="20"]').getByText(/1,500/).first()).toBeVisible() // hour total + entry
@@ -535,11 +536,61 @@ test('saved meals: save the plate or an hour, then log the meal with one tap', a
   await expect(dlg.getByText(/Plate · 2 foods/)).toBeVisible()
 })
 
+test('logger: chips filter the list, "+" turns into "✓" and back, the time chip changes day and hour', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  // One header line: close, title, time chip
+  const chip = dlg.getByRole('button', { name: /^When:/ })
+  await expect(chip).toHaveText(/Today · 18:00/)
+  const [head, title] = await Promise.all([chip.boundingBox(), dlg.getByText('Log food', { exact: true }).boundingBox()])
+  expect(Math.abs(head!.y + head!.height / 2 - (title!.y + title!.height / 2))).toBeLessThan(6)
+  expect(title!.height).toBeLessThan(32) // no line break
+  await expect(dlg.getByRole('button', { name: 'Scan barcode' })).toBeVisible()
+
+  // Filter chips: recipes only shows recipes (none in the seed)
+  await dlg.getByRole('radio', { name: 'Recipes' }).click()
+  await expect(dlg.getByRole('radio', { name: 'Recipes' })).toHaveAttribute('aria-checked', 'true')
+  await expect(dlg.getByText('No recipes yet.')).toBeVisible()
+  await expect(dlg.getByRole('button', { name: /^Toast/ })).toHaveCount(0)
+  await dlg.getByRole('radio', { name: 'All' }).click()
+
+  // "+" → "✓" (pressed); tapping "✓" takes it off the plate again
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+  const picked = dlg.getByRole('button', { name: 'Toast is on the plate – tap to remove' })
+  await expect(picked).toHaveAttribute('aria-pressed', 'true')
+  await expect(dlg.locator('input[type=search]')).toHaveValue('toast')
+  await picked.click()
+  await expect(dlg.getByRole('button', { name: 'Add Toast to plate' })).toBeVisible()
+  await expect(dlg.getByText(/Plate ·/)).toHaveCount(0)
+
+  // Nothing in the catalog: create it with the search text as its name
+  await dlg.locator('input[type=search]').fill('xyzfood')
+  await dlg.getByRole('button', { name: 'Create “xyzfood” as a food' }).click()
+  await expect(dlg.getByPlaceholder('Name', { exact: true })).toHaveValue('xyzfood')
+  await closeSheet(page)
+
+  // Time chip: yesterday, 08:00 → the entry lands there
+  await page.getByLabel('Log food at 18:00').click()
+  await chip.click()
+  const when = page.getByRole('dialog', { name: 'When?' })
+  await when.getByRole('radio', { name: 'Yesterday' }).click()
+  await when.getByRole('radio', { name: '08:00' }).click()
+  await expect(when).toHaveCount(0)
+  await expect(chip).toHaveText(/Yesterday · 08:00/)
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+  await dlg.getByRole('button', { name: 'Log', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Yesterday', exact: true })).toBeVisible()
+  await expect(page.locator('[data-hour="8"]').getByText('Toast')).toBeVisible()
+})
+
 test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
   await seed(page) // oats + milk at 08:00 and toast at 12:00 on the last three days
   await page.getByLabel('Log food at 08:00').click()
   const dlg = page.getByRole('dialog')
-  await expect(dlg.getByRole('heading', { name: 'Suggested for 08:00' })).toBeVisible()
+  await expect(dlg.getByRole('heading', { name: 'Usually at 08:00' })).toBeVisible()
   await dlg.getByRole('button', { name: 'Add Haferflocken to plate' }).first().click()
   await dlg.getByRole('button', { name: /Plate · 1 food/ }).click()
   await expect(dlg.getByLabel('Amount Haferflocken')).toHaveValue('80') // the usual amount at this time
@@ -869,10 +920,10 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
   await expect(dlg.getByTestId('day-total')).toContainText('kJ')
   await leftover('food page')
   await dlg.getByRole('button', { name: 'Back to search' }).click()
-  await dlg.getByRole('tab', { name: 'Quick Add' }).click()
+  await dlg.getByRole('button', { name: 'Quick entry' }).click()
   await leftover('quick add')
-  await dlg.getByRole('tab', { name: 'Search' }).click()
-  await dlg.getByRole('button', { name: 'Recipe', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+  await dlg.getByRole('button', { name: 'New recipe' }).click()
   await leftover('recipe builder')
   await closeSheet(page)
   await page.getByLabel('Edit day').click()
