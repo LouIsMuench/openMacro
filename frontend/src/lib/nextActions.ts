@@ -1,5 +1,5 @@
 import { hasValidCalories } from './cleaning'
-import { addDays } from './dates'
+import { addDays, daysBetween } from './dates'
 import type { UsualMeal } from './suggestions'
 import type { DayLog, ISODate } from './types'
 
@@ -18,30 +18,36 @@ export type NextAction =
   | { kind: 'weigh'; last: { date: ISODate; kg: number } | null }
   | { kind: 'meal'; meal: UsualMeal }
   | { kind: 'checkin'; daysLeft: number; logged: number }
+  | { kind: 'backup'; daysSince: number | null }
 
 /**
- * What is worth doing next, at most 3, in this order: weigh in (only for people who weigh in — at least once in
- * the last 14 days — and not yet today), the usual meal now or within two hours, and the weekly check-in
- * (due, or counting down with the days logged in the last 7).
+ * What is worth doing next, at most 3, in this order: the usual meal now or within two hours, weigh in (only for
+ * people who weigh in — at least once in the last 14 days — and not yet today), the weekly check-in (due, or counting
+ * down with the days logged in the last 7), and a backup (when one is due and the app has been used for 7 days).
  */
 export function nextActions({
   days,
   today,
   meal,
   checkInDaysLeft,
+  backup = null,
+  startDate = null,
 }: {
   days: Record<ISODate, DayLog>
   today: ISODate
   meal: UsualMeal | null
   /** null without targets (no check-in yet to count towards). */
   checkInDaysLeft: number | null
+  /** Result of `backupReminder` (lib/backup). */
+  backup?: { due: boolean; daysSince: number | null } | null
+  startDate?: ISODate | null
 }): NextAction[] {
   const out: NextAction[] = []
+  if (meal) out.push({ kind: 'meal', meal })
   if (days[today]?.scaleWeight == null) {
     const last = lastWeighIn(days, today, 14)
     if (last) out.push({ kind: 'weigh', last })
   }
-  if (meal) out.push({ kind: 'meal', meal })
   if (checkInDaysLeft != null) {
     let logged = 0
     for (let i = 0; i < 7; i++) {
@@ -50,6 +56,7 @@ export function nextActions({
     }
     out.push({ kind: 'checkin', daysLeft: checkInDaysLeft, logged })
   }
+  if (backup?.due && startDate && daysBetween(startDate, today) >= 7) out.push({ kind: 'backup', daysSince: backup.daysSince })
   return out.slice(0, 3)
 }
 

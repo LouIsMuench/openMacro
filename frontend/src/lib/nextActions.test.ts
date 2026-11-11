@@ -7,16 +7,36 @@ const day = (date: string, patch = {}) => ({ ...emptyDay(date), ...patch })
 const meal = { hour: 18, names: ['Rice'] } as unknown as UsualMeal
 
 describe('up next on the dashboard', () => {
-  it('weigh-in (for people who weigh in), the usual meal, then the check-in', () => {
+  it('the usual meal, weigh-in (for people who weigh in), then the check-in', () => {
     const days = {
       '2026-11-05': day('2026-11-05', { scaleWeight: 86.5, calories: 2000 }),
       '2026-11-06': day('2026-11-06', { calories: 900 }),
     }
     const a = nextActions({ days, today: '2026-11-06', meal, checkInDaysLeft: 2 })
     expect(a).toEqual([
-      { kind: 'weigh', last: { date: '2026-11-05', kg: 86.5 } },
       { kind: 'meal', meal },
+      { kind: 'weigh', last: { date: '2026-11-05', kg: 86.5 } },
       { kind: 'checkin', daysLeft: 2, logged: 2 },
+    ])
+  })
+
+  it('a due backup only after a week of use, and never as a fourth line', () => {
+    const days = { '2026-11-06': day('2026-11-06', { scaleWeight: 86 }) }
+    const due = { due: true, daysSince: null }
+    expect(nextActions({ days, today: '2026-11-06', meal: null, checkInDaysLeft: null, backup: due, startDate: '2026-11-01' })).toEqual([])
+    const weighed = { '2026-11-08': day('2026-11-08', { scaleWeight: 86 }) }
+    expect(nextActions({ days: weighed, today: '2026-11-08', meal: null, checkInDaysLeft: 3, backup: due, startDate: '2026-11-01' })).toEqual([
+      { kind: 'checkin', daysLeft: 3, logged: 0 },
+      { kind: 'backup', daysSince: null },
+    ])
+    expect(
+      nextActions({ days: weighed, today: '2026-11-08', meal: null, checkInDaysLeft: null, backup: { due: false, daysSince: 2 }, startDate: '2026-11-01' }),
+    ).toEqual([])
+    const full = { '2026-11-07': day('2026-11-07', { scaleWeight: 86 }) }
+    expect(nextActions({ days: full, today: '2026-11-08', meal, checkInDaysLeft: 1, backup: due, startDate: '2026-10-01' }).map((a) => a.kind)).toEqual([
+      'meal',
+      'weigh',
+      'checkin',
     ])
   })
 

@@ -7,9 +7,11 @@ import { daysUntilCheckIn } from '../lib/insights'
 import { actionKey, dismissActions, nextActions, visibleActions, type NextAction } from '../lib/nextActions'
 import { logUsualMeal, mealTitle, openUsualMeal, useUsualMeal } from '../store/usualMeal'
 import { useStore } from '../store/useStore'
+import { backupReminder, snoozeUntil } from '../lib/backup'
+import { exportBackupFile } from '../store/backup'
 import { useUI } from '../store/useUI'
 import { useCurrentHour } from '../store/clock'
-import { IconCalendar, IconCheck, IconClose, IconPlus, IconScale } from './icons'
+import { IconCalendar, IconCheck, IconClose, IconPlus, IconScale, IconUpload } from './icons'
 import { useSwipe } from './useSwipe'
 
 /**
@@ -98,7 +100,13 @@ export function NextActions() {
     [now, now + 1, now + 2].filter((h) => h <= 23),
   )
   const dismissed = useStore((s) => s.settings.dismissedActions)
-  const all = nextActions({ days, today, meal, checkInDaysLeft: stored ? daysUntilCheckIn(stored.setOn, today) : null })
+  const initialized = useStore((s) => s.initialized)
+  const source = useStore((s) => s.source)
+  const startDate = useStore((s) => s.startDate)
+  const settings = useStore((s) => s.settings)
+  // The backup nudge lives here, in one place only ([O-01]).
+  const backup = backupReminder({ initialized, source, startDate, settings }, Date.now(), today)
+  const all = nextActions({ days, today, meal, checkInDaysLeft: stored ? daysUntilCheckIn(stored.setOn, today) : null, backup, startDate })
   const actions = visibleActions(all, dismissed, today)
   if (!actions.length) return null
   const { openWeight, openSheet } = useUI.getState()
@@ -118,6 +126,25 @@ export function NextActions() {
       </div>
       <section className="divide-y divide-line overflow-hidden rounded-card bg-surface" data-testid="next-actions">
         {actions.map((a) => {
+          if (a.kind === 'backup')
+            return (
+              <Row
+                key="backup"
+                onDismiss={() => {
+                  // "Later": hidden for today and snoozed like the old reminder card.
+                  useStore.getState().updateSettings({ backupReminderSnoozedUntil: snoozeUntil(Date.now()) })
+                  hide(a)
+                }}
+                icon={<IconUpload width={20} height={20} />}
+                title={t('Back up your data')}
+                sub={a.daysSince == null ? t('Not backed up yet') : tn(a.daysSince, 'Last backup {n} day ago', 'Last backup {n} days ago')}
+                action={
+                  <button className="btn !px-4" onClick={() => void exportBackupFile()}>
+                    {t('Back up')}
+                  </button>
+                }
+              />
+            )
           if (a.kind === 'weigh')
             return (
               <Row

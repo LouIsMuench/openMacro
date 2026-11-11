@@ -104,8 +104,8 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await expect(days.getByRole('button', { name: /^Today, / })).toHaveCount(0)
   await page.getByRole('button', { name: 'Today', exact: true }).click() // back to today for the food log below
   await expect(days.getByRole('button', { name: /^Today, / })).toHaveAttribute('aria-expanded', 'true')
-  await page.getByRole('button', { name: 'Show remaining' }).click()
-  await expect(page.getByRole('button', { name: 'Show eaten' })).toHaveAttribute('aria-pressed', 'true')
+  // One line per day: eaten / target
+  await expect(days.getByRole('button', { name: /^Today, / })).toContainText('/')
 
   // Expenditure detail with every range / granularity / axis mode
   await page
@@ -350,8 +350,23 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
 test('overview sections: week, day in detail, energy balance', async ({ page }) => {
   await seed(page)
   await tab(page, 'Overview')
+  // The day card is on top, the page is short, the week has one line per day
+  const first = await page
+    .locator('main')
+    .filter({ has: page.getByTestId('today-card') })
+    .locator('[data-testid]')
+    .first()
+    .getAttribute('data-testid')
+  expect(first).toBe('today-card')
+  // Page length (measured without last week's report, which shows until it is ticked off)
+  await page.getByRole('region', { name: 'Weekly report' }).getByRole('button', { name: 'Done' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(2600)
+  const rows = page.getByRole('list', { name: 'Days of the week' }).getByRole('listitem')
+  expect(await rows.count()).toBeLessThanOrEqual(7)
+  await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Days of the week' })).toBeVisible()
-  await page.getByRole('heading', { name: 'Energy balance', exact: true }).scrollIntoViewIfNeeded()
+  // The 30-day energy balance is folded under the tiles
+  await page.getByRole('button', { name: 'Energy balance – last 30 days' }).click()
   await expect(page.getByText('Balance Ø')).toBeVisible()
   await expect(page.getByText('Expenditure Ø')).toBeVisible()
   await page.getByRole('radio', { name: 'Targets' }).click()
@@ -920,10 +935,14 @@ test('swipe gestures with real touch: left deletes (undo), right copies, vertica
 test('backup reminder: shows when never backed up, "Later" hides it, export remembers the time', async ({ page }) => {
   await seed(page, undefined, { backedUp: false })
   await tab(page, 'Overview')
-  const card = page.getByRole('region', { name: 'Backup reminder' })
-  await expect(card.getByText('Back up your data')).toBeVisible()
-  await card.getByRole('button', { name: 'Later' }).click()
-  await expect(card).toHaveCount(0)
+  // One place only: a line in "Up next" (not above the day card, not in More)
+  await expect(page.getByTestId('today-card')).toBeVisible()
+  const next = page.getByTestId('next-actions')
+  await expect(next.getByText('Back up your data')).toBeVisible()
+  await expect(next.getByText('Not backed up yet')).toBeVisible()
+  await expect(next.getByRole('button', { name: 'Back up', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'All done' }).click()
+  await expect(next).toHaveCount(0)
 
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Backup/ }).click()

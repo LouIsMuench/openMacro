@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import type { ThemeChoice } from '../lib/theme'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
-import { BackupReminder } from '../components/BackupReminder'
 import { ListRow } from '../components/ui/ListRow'
 import { Switch } from '../components/ui/Switch'
 import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
@@ -99,7 +98,6 @@ export function More() {
         ) : (
           <>
             <HealthStatusRow />
-            <BackupReminder />
             <h2 className="px-1 pt-1 text-label font-semibold text-muted">{t('Your Data')}</h2>
             <section className="divide-y divide-line rounded-card bg-surface">
               {(

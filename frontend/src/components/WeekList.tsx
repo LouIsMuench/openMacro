@@ -8,7 +8,7 @@ import { isoWeekNumber, type MacroKey, type WeekDay, weekSummary } from '../lib/
 import { useTargetsFor } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { IconChevron, IconSwap } from './icons'
+import { IconChevron } from './icons'
 import { RollingNumber } from './RollingNumber'
 import { usePageSwipe } from './usePageSwipe'
 
@@ -150,7 +150,6 @@ export function WeekList() {
   const selectDate = useUI((s) => s.selectDate)
   const days = useStore((s) => s.days)
   const targetsFor = useTargetsFor()
-  const [mode, setMode] = useState<'eaten' | 'remaining'>('eaten')
   /** The selected row is open unless it was tapped closed. */
   const [closed, setClosed] = useState<ISODate | null>(null)
 
@@ -195,15 +194,22 @@ export function WeekList() {
     }
   }
 
+  // "1,682 / 2,618": eaten against the day's target, on one line ([O-02]).
   const number = (day: WeekDay) => {
     if (day.isFuture) return <span className="text-muted">{day.target ? fmtE(day.target.calories) : '–'}</span>
-    if (!day.hasData) return <span className="text-muted">–</span>
-    if (mode === 'remaining' && day.target) {
-      const rest = day.target.calories - day.eaten.calories
-      return rest >= 0 ? fmtE(rest) : `+${fmtE(-rest)}`
-    }
-    return fmtE(day.eaten.calories)
+    const eaten = day.hasData ? fmtE(day.eaten.calories) : '–'
+    return (
+      <>
+        {eaten}
+        {day.target && <span className="font-normal text-muted"> / {fmtE(day.target.calories)}</span>}
+      </>
+    )
   }
+  // Future days of the week: one line "Thu–Sun: target 2,618 kcal" when they share a target; with an own program
+  // that differs by day, one short line per day with only its target.
+  const past = s.days.filter((d) => !d.isFuture)
+  const future = s.days.filter((d) => d.isFuture)
+  const sameTarget = future.length > 0 && future.every((d) => d.target?.calories === future[0].target?.calories)
 
   const weekBtn =
     'sr-only rounded-full px-2 py-1 text-label text-muted focus-visible:not-sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus pointer-fine:not-sr-only disabled:opacity-30'
@@ -255,7 +261,7 @@ export function WeekList() {
           </div>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-3">
           {nothing ? (
             <p className="text-label text-muted">{t('Nothing logged this week yet')}</p>
           ) : (
@@ -289,47 +295,22 @@ export function WeekList() {
               )}
             </div>
           )}
-          {s.average && (
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-label tabular-nums">
-              {MACROS.map((m) => (
-                <span key={m.key} className="flex items-center gap-1.5">
-                  <span className={`h-2 w-2 rounded-full ${m.dot}`} aria-hidden />
-                  <span className="font-medium">{m.letter()}</span>
-                  <span>Ø {fmt0(s.average![m.key])} g</span>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
-        <div className="mt-4 h-px bg-line" />
-
-        {s.target && (
-          <div className="flex justify-end pt-1">
-            <button
-              className="hit-44 flex items-center gap-1 px-1 py-1 text-micro uppercase tracking-wider text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              aria-pressed={mode === 'remaining'}
-              onClick={() => setMode(mode === 'eaten' ? 'remaining' : 'eaten')}
-            >
-              <span className="sr-only">{mode === 'eaten' ? t('Show remaining') : t('Show eaten')}</span>
-              <span aria-hidden>{mode === 'eaten' ? t('eaten') : t('left')}</span>
-              <IconSwap width={16} height={16} />
-            </button>
-          </div>
-        )}
+        <div className="mt-3 h-px bg-line" />
 
         <ol aria-label={t('Days of the week')}>
-          {s.days.map((day, i) => {
+          {(sameTarget ? past : s.days).map((day, i) => {
             const isSelected = day.date === selected
             const open = isSelected && closed !== day.date
             const kcal = fraction(day, 'calories', max('calories'))
             return (
               <li
                 key={day.date}
-                className={`-mx-2 grid grid-cols-[0.1875rem_3.25rem_1fr_4rem] gap-x-3 px-2 ${isSelected ? 'rounded-control bg-surface-2' : ''}`}
+                className={`-mx-2 grid grid-cols-[0.1875rem_3.25rem_1fr_auto] gap-x-3 px-2 ${isSelected ? 'rounded-control bg-surface-2' : ''}`}
               >
                 <button
-                  className={`col-span-4 grid min-h-11 grid-cols-subgrid items-center py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
+                  className={`col-span-4 grid min-h-12 grid-cols-subgrid items-center py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
                   onClick={() => tap(day.date)}
                   aria-expanded={open}
                   aria-current={day.isToday ? 'date' : undefined}
@@ -348,24 +329,9 @@ export function WeekList() {
                   </span>
                   {/* Future days: only the graphics are dimmed; their text stays readable (muted, ≥ 4.5 : 1). */}
                   <span className={`block ${day.isFuture ? 'opacity-55' : ''}`} aria-hidden>
-                    <Track value={day.isFuture ? 0 : kcal} className="bg-kcal" height="h-2.5" mark={day.target != null} grown={grown} delay={i * 20} />
-                    {!day.isFuture && (
-                      <span className="mt-1 grid grid-cols-3 gap-1.5">
-                        {MACROS.map((m) => (
-                          <Track
-                            key={m.key}
-                            value={fraction(day, m.key, max(m.key))}
-                            className={m.bg}
-                            height="h-[3px]"
-                            mark={false}
-                            grown={grown}
-                            delay={i * 20}
-                          />
-                        ))}
-                      </span>
-                    )}
+                    {!day.isFuture && <Track value={kcal} className="bg-kcal" height="h-2.5" mark={day.target != null} grown={grown} delay={i * 20} />}
                   </span>
-                  <span className="text-right text-body font-semibold tabular-nums" aria-hidden>
+                  <span className="text-right text-label font-semibold tabular-nums" aria-hidden>
                     {number(day)}
                   </span>
                 </button>
@@ -382,6 +348,19 @@ export function WeekList() {
               </li>
             )
           })}
+          {sameTarget && (
+            <li className="-mx-2 flex min-h-12 items-center gap-x-3 px-2 text-label text-muted tabular-nums">
+              <span className="w-[0.1875rem]" aria-hidden />
+              {future[0].target
+                ? t('{from}–{to}: target {n} {unit}', {
+                    from: dayName(future[0].date),
+                    to: dayName(future.at(-1)!.date),
+                    n: fmtE(future[0].target.calories),
+                    unit: eu(),
+                  })
+                : `${dayName(future[0].date)}–${dayName(future.at(-1)!.date)}`}
+            </li>
+          )}
         </ol>
       </div>
     </section>

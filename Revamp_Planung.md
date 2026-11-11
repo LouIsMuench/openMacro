@@ -2077,6 +2077,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R21 – Übersicht
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Die Übersicht zeigt das Wichtige zuerst und nichts doppelt.
 - Abhängig von: R07, R19
 - Dateien: `views/Dashboard.tsx`, `views/DashboardPages.tsx`, `components/WeekList.tsx`, `components/BackupReminder.tsx`, `lib/nextActions.ts` (nur neue Aktionsart, siehe Schritt 2), `lib/nextActions.test.ts`, `i18n/de.ts`
@@ -2093,6 +2095,14 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Direkt nach dem Laden des Dev-Seeds steht die Tageskarte ganz oben (keine Backup-Karte darüber). Seitenlänge bei 375 px ≤ 2.600 px (`document.documentElement.scrollHeight`) mit Seed-Daten. Wochenliste: sieben oder weniger Zeilen, jede einzeilig. Kein Ziel unter 44 px.
 - Tests: `e2e/smoke.spec.ts`: „overview sections: week …“, „week list: swipe pages …; rows open and close“, „backup reminder: shows when never backed up …“ (jetzt in „Als Nächstes“ und erst nach 7 Tagen: Seed-Startdatum im Test entsprechend setzen) anpassen. `lib/nextActions.test.ts` erweitern.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `lib/nextActions.ts` (wie erlaubt): neue Art `backup`; Reihenfolge jetzt Mahlzeit, Wiegen, Check-in, Backup (vorher Wiegen vor Mahlzeit); höchstens drei. Test ergänzt. `components/BackupReminder.tsx` gelöscht (nicht mehr benutzt).
+  - Zeile „Sichere deine Daten“: Knopf „Sichern“ (`exportBackupFile`), Wegwischen blendet für heute aus **und** setzt `backupReminderSnoozedUntil` (wie „Später“ der alten Karte); „Alle erledigt“ blendet nur für heute aus.
+  - Wochenliste: der Umschalter „gegessen/übrig“ entfällt (rechts steht immer „gegessen / Ziel“); die dünnen Makro-Linien und die Zeile mit Wochen-Durchschnitten P/F/K entfallen (Durchschnitte stehen im Wochenbericht und auf den Detailseiten). Aufklappen zeigt weiter Kalorien und P/F/K des Tages.
+  - **Abweichung für die Seitenlänge ≤ 2.600 px:** Der eigene Abschnitt „Energiebilanz“ (30-Tage-Diagramm, 354 px) ist jetzt eine einklappbare Zeile „Energiebilanz – letzte 30 Tage“ unter den Verläufen (Inhalt unverändert, standardmäßig zu); die Kachel zeigt die Zahl schon. Die vier Verläufe-Kacheln stehen als 2 × 2 (vorher zwei breite Kacheln + zwei halbe), „Schritte“ steht im Raster von „Körper“ (Überschrift „Aktivität“ entfällt). Gemessen: Dev-Daten im Pane 2.600 px; Test-Seed 2.566 px ohne den Wochenbericht (der bis zum Abhaken oben steht und dann 244 px mehr braucht).
+  - Leere Kacheln: Energiebilanz „Noch {n} Tage eintragen …“ mit n = max(1, 5 − Tage mit gültigen Kalorien der letzten 14), Trendgewicht „Wiege dich, um den Trend zu starten“.
+  - Deutsch: `Up next` → „Als Nächstes“.
+  - Visual-Baselines neu erzeugen.
 
 ### R22 – Plan und Check-in
 

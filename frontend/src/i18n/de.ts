@@ -100,8 +100,6 @@ export const de = {
   'Delete selected': 'Auswahl löschen',
   'Moved to {time}': 'Nach {time} verschoben',
   'Pick date': 'Datum wählen',
-  'Show remaining': 'Verbleibend anzeigen',
-  'Show eaten': 'Gegessen anzeigen',
   'Edit day': 'Tag bearbeiten',
   'Nothing logged yet today': 'Heute noch nichts eingetragen',
   'Nothing logged on this day': 'An diesem Tag nichts eingetragen',
@@ -183,11 +181,8 @@ export const de = {
   Fat: 'Fett',
   Carbs: 'Kohlenhydrate',
   '{n} g left': '{n} g übrig',
-  'Backup reminder': 'Backup-Erinnerung',
   'Back up your data': 'Sichere deine Daten',
   'Last backup {n} days ago': 'Letztes Backup vor {n} Tagen',
-  'Your data lives only in this browser. Save a copy to Drive, mail or Files.':
-    'Deine Daten liegen nur in diesem Browser. Speichere eine Kopie in Drive, per Mail oder in Dateien.',
   'Back up now': 'Jetzt sichern',
   'Days logged': 'Eingetragene Tage',
   '{n} of 7': '{n} von 7',
@@ -1046,7 +1041,6 @@ export const de = {
   '{done} / {total} {wu} → {goal} {wu}': '{done} / {total} {wu} → {goal} {wu}',
   '≈ {date}': '≈ {date}',
   '{n} week at this rate': '{n} Woche bei diesem Tempo',
-  'Last backup today': 'Letztes Backup heute',
   'Last backup {n} day ago': 'Letztes Backup vor {n} Tag',
   'Search {n} food…': '{n} Lebensmittel durchsuchen…',
   day: 'Tag',
@@ -1237,4 +1231,14 @@ export const de = {
   'e.g. Bring water to a boil': 'z. B. Wasser aufkochen',
   'e.g. Greek yoghurt': 'z. B. Griechischer Joghurt',
   required: 'erforderlich',
+
+  // ---- overview (R21)
+  'Back up': 'Sichern',
+  'Log {n} more days to see this': 'Noch {n} Tage eintragen, dann erscheint das hier',
+  'Not backed up yet': 'Noch nie gesichert',
+  'Weigh in to start your trend': 'Wiege dich, um den Trend zu starten',
+  '{from}–{to}: target {n} {unit}': '{from}–{to}: Ziel {n} {unit}',
+
+  // ---- overview (R21)
+  'Energy balance – last 30 days': 'Energiebilanz – letzte 30 Tage',
 } as const satisfies Record<string, string>
