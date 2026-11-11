@@ -7,7 +7,7 @@ import { fmtE, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
 import type { FoodItem, SavedMeal } from '../lib/types'
 import { newId, useStore } from '../store/useStore'
-import { undoable } from '../store/undo'
+import { undoableLog } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
@@ -117,7 +117,7 @@ export function FoodDrawer() {
   /** Logs these lines at the selected hour and closes the logger; "Undo" removes the entries again. */
   const logItems = (items: PlateItem[], { clearPlate = false, alsoUndoable }: { clearPlate?: boolean; alsoUndoable?: () => void } = {}) => {
     const entries = items.map((i) => plateEntry(i, date, time))
-    undoable(t('{items} at {time}', { items: tn(entries.length, '{n} entry', '{n} entries'), time }), () => {
+    undoableLog(t('{items} at {time}', { items: tn(entries.length, '{n} entry', '{n} entries'), time }), hour, () => {
       alsoUndoable?.()
       addFoodLogs(entries)
     })
@@ -348,7 +348,7 @@ export function FoodDrawer() {
                     showToast(t('{name} added to plate', { name: v.name.trim() || t('Quick Add') }))
                     return
                   }
-                  undoable(t('{n} {unit} at {time}', { n: fmtE(v.calories), time }), () => addFoodLogs([quickAddEntry(v, date, time, newId())]))
+                  undoableLog(t('{n} {unit} at {time}', { n: fmtE(v.calories), time }), hour, () => addFoodLogs([quickAddEntry(v, date, time, newId())]))
                   closeDrawer()
                 }}
               />
@@ -369,7 +369,7 @@ export function FoodDrawer() {
                 count: yesterdayEntries.length,
                 kcal: yesterdayEntries.reduce((a, e) => a + (e.calories ?? 0), 0),
                 onCopy: () => {
-                  undoable(t('Copied {items} from yesterday', { items: tn(yesterdayEntries.length, '{n} entry', '{n} entries') }), () =>
+                  undoableLog(t('Copied {items} from yesterday', { items: tn(yesterdayEntries.length, '{n} entry', '{n} entries') }), hour, () =>
                     useStore.getState().copyFoodLogs(
                       yesterdayEntries.map((e) => e.id),
                       date,

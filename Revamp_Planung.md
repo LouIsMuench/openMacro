@@ -1883,6 +1883,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R14 – Nach dem Eintragen: zur Stunde scrollen und hervorheben
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Nach dem Eintragen sehe ich den neuen Eintrag an seinem Platz.
 - Abhängig von: R12
 - Dateien: `store/useUI.ts`, `components/FoodDrawer.tsx`, `views/FoodLog.tsx`, `views/foodlog/EntryCard.tsx`, `index.css`
@@ -1895,6 +1897,12 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Um 19:00 eintragen, während das Tagebuch oben steht: Danach ist die Zeile 19:00 im sichtbaren Bereich und der neue Eintrag kurz dunkler hinterlegt. War 07:00 eingeklappt und man trägt dort ein, ist die Stunde danach offen.
 - Tests: `e2e/smoke.spec.ts`: neuer Fall „after logging the hour is in view“ (`toBeInViewport()` auf dem neuen Eintrag).
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `justLogged` wird zentral über den neuen Helfer `undoableLog(message, hour, action, ids?)` in `store/undo.ts` gesetzt: er merkt sich die Eintrags-IDs vor der Aktion und nimmt die neuen (bei Kopieren entstehen die IDs im Store); beim Verschieben werden die bewegten IDs übergeben. „Rückgängig“ leert `justLogged`. Genutzt von Teller/Eintragen, Schnelleintrag, „Wie gestern“, `logUsualMeal`, `logSuggestion` und Einfügen.
+  - Scrollen per kurzem Timer (80 ms) statt `requestAnimationFrame`: so ist die Stunde schon aufgeklappt und das Sheet hat die Seite freigegeben; läuft auch in einem Hintergrund-Tab (Plan-Abschnitt 4.4 „Endzustand ohne rAF“).
+  - „Bewegung reduzieren“: der Eintrag ist ohne Übergang 1,5 s dunkler hinterlegt (`@media (prefers-reduced-motion)` in `index.css`).
+  - Der Test „phase 10 … folded hours“ prüft jetzt das neue Verhalten: Einfügen in eine eingeklappte Stunde öffnet sie, der Rest des Laufs bleibt eingeklappt.
+  - Visual-Baselines neu erzeugen.
 
 ### R15 – Barcode und Schnelleintrag
 

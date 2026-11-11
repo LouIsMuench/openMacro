@@ -625,6 +625,25 @@ test('logger: chips filter the list, "+" turns into "✓" and back, the time chi
   await expect(page.locator('[data-hour="8"]').getByText('Toast')).toBeVisible()
 })
 
+test('after logging the hour is in view and the new entry is highlighted', async ({ page }) => {
+  await seed(page)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await plusButton(page).click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: /^When:/ }).click()
+  await page.getByRole('dialog', { name: 'When?' }).getByRole('radio', { name: '23:00' }).click()
+  await dlg.locator('input[type=search]').fill('toast')
+  await dlg
+    .getByRole('button', { name: /^Toast/ })
+    .first()
+    .click()
+  await dlg.getByRole('button', { name: 'Log · 23:00' }).click()
+  const entry = page.locator('[data-hour="23"] [data-entry]').filter({ hasText: 'Toast' })
+  await expect(entry).toBeInViewport()
+  await expect(entry.locator('.entry-fresh')).toHaveCount(1)
+  await expect(entry.locator('.entry-fresh')).toHaveCount(0, { timeout: 4000 }) // only briefly
+})
+
 test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
   await seed(page) // oats + milk at 08:00 and toast at 12:00 on the last three days
   await page.getByLabel('Log food at 08:00').click()
@@ -1277,7 +1296,9 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await gap.getByRole('button', { name: 'Paste' }).click()
   await expect(page.locator('[data-hour="9"]').getByText('Haferflocken')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
-  await page.getByRole('button', { name: /^09:00 to 11:00, empty/ }).click()
+  // Logging into a folded hour opens it; the rest of the run stays folded
+  await expect(page.getByLabel('Log food at 09:00')).toBeVisible()
+  await page.getByRole('button', { name: /^10:00 to 11:00, empty/ }).click()
   await expect(page.getByLabel('Log food at 10:00')).toBeVisible()
 })
 

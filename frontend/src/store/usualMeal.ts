@@ -3,7 +3,7 @@ import { t } from '../i18n'
 import { entryFromFood, GRAMS, hourToTime, portionsFor } from '../lib/foodLog'
 import { usualMealAt, type Suggestion, type UsualMeal } from '../lib/suggestions'
 import type { FoodItem, ISODate, Portion } from '../lib/types'
-import { undoable } from './undo'
+import { undoableLog } from './undo'
 import { useUI } from './useUI'
 import { newId, useStore } from './useStore'
 
@@ -26,7 +26,7 @@ export function useUsualMeal(date: ISODate, hours: number[]): UsualMeal | null {
 export function logUsualMeal(meal: UsualMeal, date: ISODate) {
   const time = hourToTime(meal.hour)
   const { copyFoodLogs, addFoodLogs } = useStore.getState()
-  undoable(t('Logged at {time}', { time }), () => {
+  undoableLog(t('Logged at {time}', { time }), meal.hour, () => {
     // Same hour as yesterday: keep each entry's own time (08:05, 08:40 …).
     if (meal.source === 'yesterday') copyFoodLogs(meal.copyIds, date)
     else addFoodLogs(meal.foods.map((f) => entryFromFood(f.food, f.qty, date, time, newId(), f.portion)))
@@ -71,7 +71,7 @@ export function openUsualMeal(meal: UsualMeal, date: ISODate) {
 /** Logs one suggested food with its usual amount. */
 export function logSuggestion(s: Suggestion, date: ISODate, hour: number) {
   const time = hourToTime(hour)
-  undoable(t('Logged at {time}', { time }), () => useStore.getState().addFoodLogs([entryFromFood(s.food, s.qty, date, time, newId(), s.portion)]))
+  undoableLog(t('Logged at {time}', { time }), hour, () => useStore.getState().addFoodLogs([entryFromFood(s.food, s.qty, date, time, newId(), s.portion)]))
 }
 
 /** "Oats, Milk +1" */

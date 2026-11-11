@@ -41,6 +41,7 @@ export function EntryCard({
   selecting,
   selected,
   swipeEnabled,
+  fresh = false,
 }: {
   e: FoodLogEntry
   dragging: boolean
@@ -51,6 +52,8 @@ export function EntryCard({
   selected: boolean
   /** Off while selecting or while another entry is being dragged. */
   swipeEnabled: boolean
+  /** Just logged: briefly highlighted ([E-11]). */
+  fresh?: boolean
 }) {
   const { toggleSelected, setClipboard, showToast } = useUI.getState()
   // Swipe left → delete (undo), right → copy to the clipboard (then paste at an hour or another day).
@@ -97,7 +100,7 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''}`}
+        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${fresh && !selected ? 'entry-fresh' : ''}`}
       >
         {/* The avatar starts multi-select (and toggles while selecting). */}
         <button

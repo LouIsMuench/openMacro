@@ -465,3 +465,22 @@
     letter-spacing: 0.012em;
   }
 }
+
+/* A just-logged entry starts one step darker and fades to its card colour ([E-11]). */
+@utility entry-fresh {
+  animation: entry-fresh 1200ms var(--ease-spring) both;
+}
+@keyframes entry-fresh {
+  from {
+    background: var(--color-surface-3);
+  }
+  to {
+    background: var(--color-surface);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-fresh {
+    animation: none;
+    background: var(--color-surface-3);
+  }
+}

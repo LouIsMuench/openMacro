@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { prefersReducedMotion } from '../components/motion'
 import { collapseEmptyHours, foldBefore, type TimelineRow } from '../lib/timeline'
 import { useCurrentHour } from '../store/clock'
 
@@ -12,7 +13,7 @@ import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
 import type { ISODate } from '../lib/types'
 import { useDayLogs, useDayTotals, useTargetsFor } from '../store/selectors'
-import { undoable } from '../store/undo'
+import { undoable, undoableLog } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { t, tn } from '../i18n'
@@ -141,12 +142,35 @@ export function FoodLog() {
   )
   const unfold = (more: number[]) => setOpened({ date, hours: [...openHours, ...more] })
 
+  // After logging ([E-11]): open the hour if it is folded, bring it to the middle, highlight the new entries briefly.
+  const justLogged = useUI((s) => s.justLogged)
+  const fresh = useMemo(() => new Set(justLogged?.ids ?? []), [justLogged])
+  const unfoldRef = useRef(unfold)
+  unfoldRef.current = unfold
+  useEffect(() => {
+    if (!justLogged) return
+    unfoldRef.current([justLogged.hour])
+    // A timer, not an animation frame: it runs after the hour has been unfolded and the logger has let go of the
+    // page scroll, and also in a background tab.
+    const scroll = setTimeout(() => {
+      document.querySelector(`li[data-hour="${justLogged.hour}"]`)?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    }, 80)
+    const done = setTimeout(() => useUI.getState().set({ justLogged: null }), 1500)
+    return () => {
+      clearTimeout(scroll)
+      clearTimeout(done)
+    }
+  }, [justLogged])
+
   const paste = (hour: number) => {
     if (!clipboard) return
     const { ids, mode } = clipboard
     // One paste ends the clipboard (no lingering "Paste" buttons); undo is offered instead.
-    undoable(mode === 'move' ? t('Moved to {time}', { time: hourToTime(hour) }) : t('Pasted at {time}', { time: hourToTime(hour) }), () =>
-      mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour)),
+    undoableLog(
+      mode === 'move' ? t('Moved to {time}', { time: hourToTime(hour) }) : t('Pasted at {time}', { time: hourToTime(hour) }),
+      hour,
+      () => (mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour))),
+      mode === 'move' ? ids : undefined,
     )
     setClipboard(null)
   }
@@ -317,6 +341,7 @@ export function FoodLog() {
                           selecting={selection != null}
                           selected={!!selection?.includes(e.id)}
                           swipeEnabled={selection == null && !drag}
+                          fresh={fresh.has(e.id)}
                           dragProps={selection != null ? {} : handlers({ id: e.id, label: e.foodName, hour: h })}
                         />
                       ))}

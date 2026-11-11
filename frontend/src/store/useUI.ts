@@ -103,6 +103,8 @@ export interface UIState {
   drawerPlateOpen: boolean
   /** Plate line being changed (its food page or quick entry, with one "Apply" button). */
   drawerPlateEdit: string | null
+  /** Entries just put on the timeline: the food log scrolls to their hour and highlights them briefly ([E-11]). */
+  justLogged: { ids: string[]; hour: number; at: number } | null
   /** Survives closing the drawer (until logged or cleared), so an accidental close loses nothing. */
   plate: PlateItem[]
   clipboard: Clipboard | null
@@ -165,6 +167,7 @@ export const useUI = create<UIState>()((set, get) => ({
   drawerPicking: false,
   drawerPlateOpen: false,
   drawerPlateEdit: null,
+  justLogged: null,
   plate: [],
   clipboard: null,
   selection: null,
