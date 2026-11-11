@@ -1676,6 +1676,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R07 – Gemeinsame Bausteine
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Schalter, Chips, Options-Kacheln, Symbol-Knöpfe, Zeilen und Hinweise sehen überall gleich aus und sind groß genug.
 - Abhängig von: R03
 - Dateien: neu `components/ui/Switch.tsx`, `components/ui/Chip.tsx`, `components/ui/OptionTile.tsx`, `components/ui/IconButton.tsx`, `components/ui/ListRow.tsx`, `components/ui/Notice.tsx`, `components/ui/EmptyState.tsx`, `components/ui/Menu.tsx`; geändert `components/Segmented.tsx`, `components/Sheets.tsx`, `views/More.tsx`, `views/Settings.tsx`, `components/drawer/FoodEditor.tsx`
@@ -1695,6 +1697,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Der Wasser-Schalter in „Mehr“ misst ≥ 44 × 44 px Trefferfläche und meldet `role="switch"`. „Gegessen | Übrig“ in der Übersicht misst ≥ 44 px Trefferhöhe. Die Seite „Mehr“ sieht bis auf den Schalter unverändert aus.
 - Tests: `e2e/a11y.spec.ts` läuft grün (axe); `e2e/smoke.spec.ts`: Selektoren für den Wasser-Schalter (`getByRole('switch')`) prüfen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `Switch` aus: Bahn `surface-3` zusätzlich mit 1-px-Kante `border` (in sand hob sich die Bahn sonst nur mit ~1,3 : 1 von der Karte ab; Regel „Kante ≥ 3 : 1“ aus 4.3). Gesperrt: `opacity-40`.
+  - `Segmented`: `hit-44` an der Wurzel (wie verlangt) und zusätzlich an jedem Segment, damit ein Tap knapp neben dem sichtbaren Segment auch dieses Segment trifft und nicht nur die Leiste.
+  - `ListRow` hat nach Schritt 5 `py-3` statt bisher `py-4`: Zeilen in „Mehr“ sind dadurch 8 px niedriger (64 statt 72 px); sonst unverändert. In den Sheets „Tag bearbeiten“ und Stunden-Menü stehen die Symbole jetzt im 40-px-Kreis (gleiches Zeilenmuster wie „Mehr“); die Trennlinien kommen vom Container (`divide-y`).
+  - Das Schnellzugriff-Sheet nutzt bis R10 ebenfalls `ListRow`; `RoundAction` bleibt bis zu seiner Löschung in R10.
+  - `IconButton` nimmt zusätzlich `aria-haspopup`, `aria-expanded`, `aria-pressed` (für `Menu` und die „+/✓“-Zeilen in R11).
+  - `Health Connect → Ernährung schreiben`: Text links, Schalter rechts (vorher Kontrollkästchen links in einem `label`).
+  - Playwright `check()` funktioniert unverändert mit dem `role="switch"`-Knopf.
+  - Visual-Baselines neu erzeugen.
 
 ### R08 – Ein Mengenfeld, `NumInput` überall
 

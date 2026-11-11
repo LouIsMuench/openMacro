@@ -5,6 +5,7 @@ import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import { IconPlus, IconTrash } from '../icons'
+import { Switch } from '../ui/Switch'
 import { t } from '../../i18n'
 
 const numField = (label: string, value: string, set: (v: string) => void, extra = '') => (
@@ -130,9 +131,9 @@ export function CustomFoodEditor({
           <IconPlus width={16} height={16} />
           {t('Add unit')}
         </button>
-        <label className="flex items-center gap-2 pt-1 text-body">
-          <input type="checkbox" checked={liquid} onChange={(e) => setLiquid(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
-          {t('Liquid – log in ml')}
+        <div className="flex items-center gap-3 pt-1 text-body">
+          <Switch checked={liquid} onChange={setLiquid} label={t('Liquid – log in ml')} />
+          <span>{t('Liquid – log in ml')}</span>
           {liquid && (
             <span className="ml-auto flex items-center gap-1 text-label text-muted">
               1 ml =
@@ -146,7 +147,7 @@ export function CustomFoodEditor({
               g
             </span>
           )}
-        </label>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">

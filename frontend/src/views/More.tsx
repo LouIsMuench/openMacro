@@ -2,6 +2,8 @@ import type { ComponentType, ReactNode, SVGProps } from 'react'
 import type { ThemeChoice } from '../lib/theme'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
+import { ListRow } from '../components/ui/ListRow'
+import { Switch } from '../components/ui/Switch'
 import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
 import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { useStore } from '../store/useStore'
@@ -105,47 +107,16 @@ export function More() {
                   ['weights', t('Scale Weight'), t('Add, correct, delete weigh-ins'), IconScale],
                 ] as const
               ).map(([d, title, subtitle, Icon]) => (
-                <button
-                  key={d}
-                  onClick={() => useUI.getState().openDetail(d)}
-                  className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2"
-                >
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
-                    <Icon width={20} height={20} />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-body">{title}</span>
-                    <span className="block text-label text-muted">{subtitle}</span>
-                  </span>
-                  <IconChevron width={20} height={20} className="text-muted" />
-                </button>
+                <ListRow key={d} Icon={Icon} title={title} subtitle={subtitle} onClick={() => useUI.getState().openDetail(d)} />
               ))}
               {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
-                <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
-                    <Icon width={20} height={20} />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-body">{t(title)}</span>
-                    <span className="block text-label text-muted">{t(subtitle)}</span>
-                  </span>
-                  <IconChevron width={20} height={20} className="text-muted" />
-                </button>
+                <ListRow key={p} Icon={Icon} title={t(title)} subtitle={t(subtitle)} onClick={() => set({ morePage: p })} />
               ))}
             </section>
             <h2 className="px-1 pt-3 text-label font-semibold text-muted">{t('Settings')}</h2>
             <section className="divide-y divide-line rounded-card bg-surface">
               {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
-                <button key={p} onClick={() => set({ morePage: p })} className="flex w-full items-center gap-4 px-4 py-4 text-left active:bg-surface-2">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2">
-                    <Icon width={20} height={20} />
-                  </span>
-                  <span className="flex-1">
-                    <span className="block text-body">{t(title)}</span>
-                    <span className="block text-label text-muted">{t(subtitle)}</span>
-                  </span>
-                  <IconChevron width={20} height={20} className="text-muted" />
-                </button>
+                <ListRow key={p} Icon={Icon} title={t(title)} subtitle={t(subtitle)} onClick={() => set({ morePage: p })} />
               ))}
             </section>
             <ThemeRow />
@@ -268,15 +239,7 @@ function WaterSettingsRow() {
           ml
         </label>
       )}
-      <input
-        type="checkbox"
-        role="switch"
-        aria-checked={enabled}
-        checked={enabled}
-        aria-label={t('Water tracking')}
-        className="h-5 w-5 accent-[var(--color-accent)]"
-        onChange={(e) => updateSettings({ waterEnabled: e.target.checked })}
-      />
+      <Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />
     </section>
   )
 }

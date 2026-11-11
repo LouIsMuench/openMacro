@@ -2,6 +2,7 @@
  * Segmented control (radio group) used for every "A | B | C" switch in the app: equal segments on a track, with a
  * thumb that slides under the chosen one. A CSS transition on `transform` starts from the thumb's current position,
  * so a quick second tap redirects it mid-way. `stretch` makes it full width; otherwise it hugs its content.
+ * Both sizes are 36 px high; each segment has a 44 px hit area (`hit-44`), `sm` only uses smaller text.
  */
 export function Segmented<T extends string>({
   value,
@@ -23,7 +24,7 @@ export function Segmented<T extends string>({
   const index = options.findIndex(([v]) => v === value)
   return (
     <div
-      className={`segmented relative grid grid-flow-col auto-cols-fr rounded-control bg-surface-2 p-0.5 ${size === 'sm' ? 'text-label' : 'text-body'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
+      className={`segmented hit-44 relative grid h-9 grid-flow-col auto-cols-fr rounded-control bg-surface-2 p-0.5 ${size === 'sm' ? 'text-label' : 'text-body'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
       role="radiogroup"
       aria-label={label}
     >
@@ -39,7 +40,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === v}
           onClick={() => onChange(v)}
-          className={`relative rounded-control ${size === 'sm' ? 'px-3 py-1' : 'px-4 py-1.5'} ${value === v ? 'font-semibold text-text' : 'text-muted'}`}
+          className={`hit-44 relative h-8 rounded-control ${size === 'sm' ? 'px-3' : 'px-4'} ${value === v ? 'font-semibold text-text' : 'text-muted'}`}
         >
           {text}
         </button>

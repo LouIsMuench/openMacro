@@ -33,6 +33,7 @@ import { useUI } from '../store/useUI'
 import { locale, t, type TKey } from '../i18n'
 import { disableNutritionWrite, enableNutritionWrite } from '../store/healthWrite'
 import { daysCsv, foodLogCsv } from '../lib/csvExport'
+import { Switch } from '../components/ui/Switch'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -456,16 +457,20 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
   const on = useStore((s) => !!s.settings.healthWriteNutrition)
   const [busy, setBusy] = useState(false)
   return (
-    <label className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-body">
-      <input
-        type="checkbox"
-        role="switch"
-        aria-checked={on}
+    <div className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-body">
+      <span className="min-w-0 flex-1">
+        {t('Write nutrition to Health Connect')}
+        <span className="block text-label text-muted">
+          {t('Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.')}
+        </span>
+      </span>
+      <Switch
         checked={on}
         disabled={busy}
-        className="mt-0.5 h-5 w-5 accent-[var(--color-accent)]"
-        onChange={async (e) => {
-          if (!e.target.checked) return disableNutritionWrite()
+        label={t('Write nutrition to Health Connect')}
+        className="mt-0.5"
+        onChange={async (checked) => {
+          if (!checked) return disableNutritionWrite()
           setBusy(true)
           try {
             onMessage(
@@ -480,13 +485,7 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
           }
         }}
       />
-      <span>
-        {t('Write nutrition to Health Connect')}
-        <span className="block text-label text-muted">
-          {t('Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.')}
-        </span>
-      </span>
-    </label>
+    </div>
   )
 }
 
@@ -530,15 +529,7 @@ export function ReminderSettingsPage() {
                   onChange={(e) => e.target.value && void update({ [key]: e.target.value })}
                 />
               )}
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={on}
-                className="h-5 w-5 accent-[var(--color-accent)]"
-                checked={on}
-                aria-label={title}
-                onChange={(e) => void update({ [key]: e.target.checked ? SUGGESTED_TIMES[key] : null })}
-              />
+              <Switch checked={on} label={title} onChange={(checked) => void update({ [key]: checked ? SUGGESTED_TIMES[key] : null })} />
             </div>
           )
         })}

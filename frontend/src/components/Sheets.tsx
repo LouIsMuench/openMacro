@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type SVGProps } from 'react'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
@@ -28,6 +28,7 @@ import {
   IconCheck,
 } from './icons'
 import { Sheet } from './Sheet'
+import { ListRow } from './ui/ListRow'
 import { t, tn } from '../i18n'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
@@ -39,17 +40,6 @@ function RoundAction({ Icon, label, onClick }: { Icon: Icon; label: string; onCl
         <Icon />
       </span>
       {label}
-    </button>
-  )
-}
-
-function ListRow({ Icon, label, onClick, hint }: { Icon: Icon; label: string; onClick(): void; hint?: ReactNode }) {
-  return (
-    <button onClick={onClick} className="flex w-full items-center gap-4 border-b border-line py-4 text-left last:border-0 active:bg-surface-2">
-      <Icon width={24} height={24} />
-      <span className="flex-1 text-body">{label}</span>
-      {hint && <span className="text-label text-muted">{hint}</span>}
-      <IconChevron width={20} height={20} className="text-muted" />
     </button>
   )
 }
@@ -73,13 +63,13 @@ export function ShortcutsSheet() {
         <RoundAction Icon={IconScale} label={t('Weight')} onClick={() => useUI.getState().openWeight()} />
         <RoundAction Icon={IconSearch} label={t('Search')} onClick={() => log('search')} />
       </div>
-      <div className="px-5 pb-4">
-        <ListRow Icon={IconBurger} label={t('Your Foods')} onClick={() => log('search')} />
-        <ListRow Icon={IconRocket} label={t('Quick Add')} onClick={() => log('quick')} />
-        <ListRow Icon={IconChef} label={t('New Recipe')} onClick={() => log('newRecipe')} />
+      <div className="divide-y divide-line pb-4">
+        <ListRow Icon={IconBurger} title={t('Your Foods')} onClick={() => log('search')} />
+        <ListRow Icon={IconRocket} title={t('Quick Add')} onClick={() => log('quick')} />
+        <ListRow Icon={IconChef} title={t('New Recipe')} onClick={() => log('newRecipe')} />
         <ListRow
           Icon={IconEditDay}
-          label={t('Edit Day')}
+          title={t('Edit Day')}
           onClick={() => {
             setView('foodlog')
             openSheet('day')
@@ -316,15 +306,15 @@ export function HourSheet() {
 
   return (
     <Sheet open onClose={close} title={time} size="auto">
-      <div className="px-5 py-3">
-        <p className="pb-2 text-center text-label text-muted">
+      <div className="divide-y divide-line py-2">
+        <p className="px-4 pb-2 text-center text-label text-muted">
           {formatDayLabel(date, todayISO())} · {tn(entries.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
         {name == null ? (
-          <ListRow Icon={IconBurger} label={t('Save as meal')} onClick={() => setName(defaultMealName(hour))} />
+          <ListRow Icon={IconBurger} title={t('Save as meal')} onClick={() => setName(defaultMealName(hour))} />
         ) : (
           <form
-            className="flex gap-2 border-b border-line py-3"
+            className="flex gap-2 px-4 py-3"
             onSubmit={(e) => {
               e.preventDefault()
               if (name.trim()) save(name.trim())
@@ -338,7 +328,7 @@ export function HourSheet() {
         )}
         <ListRow
           Icon={IconCheck}
-          label={t('Select these entries')}
+          title={t('Select these entries')}
           onClick={() => {
             useUI.getState().set({ selection: entries.map((l) => l.id) })
             close()
@@ -346,7 +336,7 @@ export function HourSheet() {
         />
         <ListRow
           Icon={IconCopy}
-          label={t('Copy hour')}
+          title={t('Copy hour')}
           onClick={() => {
             setClipboard({ ids: entries.map((l) => l.id), mode: 'copy', label })
             showToast(t('Copied – paste at another hour or day'))
@@ -355,7 +345,7 @@ export function HourSheet() {
         />
         <ListRow
           Icon={IconMove}
-          label={t('Move hour')}
+          title={t('Move hour')}
           onClick={() => {
             setClipboard({ ids: entries.map((l) => l.id), mode: 'move', label })
             showToast(t('Pick the target hour or day'))
@@ -364,7 +354,7 @@ export function HourSheet() {
         />
         <ListRow
           Icon={IconTrash}
-          label={t('Delete entries')}
+          title={t('Delete entries')}
           onClick={() => {
             undoable(t('{name} deleted', { name: tn(entries.length, '{n} entry', '{n} entries') }), () => deleteFoodLogs(entries.map((l) => l.id)))
             close()
@@ -389,13 +379,13 @@ export function DaySheet() {
 
   return (
     <Sheet open={open} onClose={close} title={t('Edit Day')} size="auto">
-      <div className="px-5 py-3">
-        <p className="pb-2 text-center text-label text-muted">
+      <div className="divide-y divide-line py-2">
+        <p className="px-4 pb-2 text-center text-label text-muted">
           {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
         <ListRow
           Icon={IconCopy}
-          label={t('Copy day')}
+          title={t('Copy day')}
           onClick={() => {
             setClipboard({ ids: logs.map((l) => l.id), mode: 'copy', label: `${formatDayLabel(date, todayISO())} (${logs.length})` })
             showToast(t('Day copied – pick another day and paste'))
@@ -405,8 +395,8 @@ export function DaySheet() {
         {clipboard && (
           <ListRow
             Icon={IconPaste}
-            label={clipboard.mode === 'move' ? t('Move here') : t('Paste (same times)')}
-            hint={clipboard.label}
+            title={clipboard.mode === 'move' ? t('Move here') : t('Paste (same times)')}
+            value={clipboard.label}
             onClick={() => {
               const { ids, mode } = clipboard
               undoable(mode === 'move' ? t('Moved here') : t('Pasted'), () => (mode === 'move' ? moveFoodLogs(ids, date) : copyFoodLogs(ids, date)))
@@ -417,7 +407,7 @@ export function DaySheet() {
         )}
         <ListRow
           Icon={IconCalendar}
-          label={showAll ? t('Fold empty hours') : t('Show all hours')}
+          title={showAll ? t('Fold empty hours') : t('Show all hours')}
           onClick={() => {
             useStore.getState().updateSettings({ showAllHours: !showAll })
             close()
@@ -425,7 +415,7 @@ export function DaySheet() {
         />
         <ListRow
           Icon={IconCheck}
-          label={t('Select entries')}
+          title={t('Select entries')}
           onClick={() => {
             useUI.getState().set({ selection: [] })
             close()
@@ -433,8 +423,8 @@ export function DaySheet() {
         />
         <ListRow
           Icon={IconCheck}
-          label={t('Select all entries')}
-          hint={String(logs.length)}
+          title={t('Select all entries')}
+          value={String(logs.length)}
           onClick={() => {
             useUI.getState().set({ selection: logs.map((l) => l.id) })
             close()
@@ -442,7 +432,7 @@ export function DaySheet() {
         />
         <ListRow
           Icon={IconMove}
-          label={t('Copy to tomorrow')}
+          title={t('Copy to tomorrow')}
           onClick={() => {
             undoable(t('Copied to the next day'), () =>
               copyFoodLogs(
@@ -455,7 +445,7 @@ export function DaySheet() {
         />
         <ListRow
           Icon={IconTrash}
-          label={t('Delete all entries')}
+          title={t('Delete all entries')}
           onClick={() => {
             if (!logs.length) return
             undoable(t('{name} deleted', { name: tn(logs.length, '{n} entry', '{n} entries') }), () => deleteFoodLogs(logs.map((l) => l.id)))
