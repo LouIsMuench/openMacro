@@ -49,6 +49,30 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
   await audit(page, 'food detail')
 })
 
+test('sheet focus: enters, stays, returns', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Plan')
+  const opener = page.getByRole('button', { name: 'Goal', exact: true })
+  await opener.focus()
+  await page.keyboard.press('Enter')
+  const dlg = page.getByRole('dialog')
+  await expect(dlg).toBeVisible()
+  const inDialog = () => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))
+  await expect.poll(inDialog).toBe(true)
+  // Tab and Shift+Tab never leave the sheet, also when wrapping around.
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab')
+    expect(await inDialog(), `Tab ${i + 1}`).toBe(true)
+  }
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Shift+Tab')
+    expect(await inDialog(), `Shift+Tab ${i + 1}`).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(dlg).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
+
 test('detail screens have no axe violations', async ({ page }) => {
   await seed(page)
   await tab(page, 'Overview')

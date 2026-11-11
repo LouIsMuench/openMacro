@@ -1623,6 +1623,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R05 – Sheet: Fokus, reduzierte Bewegung, sicherer Endzustand
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Sheets sind mit Tastatur und Screenreader bedienbar und bleiben nie halb offen stehen.
 - Abhängig von: R01
 - Dateien: `components/Sheet.tsx`, `components/DetailStack.tsx`, `components/motion.ts`, `components/Intro.tsx`, neu `components/useFocusTrap.ts`
@@ -1638,6 +1640,13 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Nach dem Öffnen eines Sheets liegt `document.activeElement` im Dialog; Tab verlässt ihn nicht; nach dem Schließen liegt der Fokus wieder auf dem Auslöser. Mit `prefers-reduced-motion: reduce` erscheint das Sheet ohne Fahrt. Mit pausiertem `requestAnimationFrame` ist ein Sheet nach 1 s vollständig offen bzw. geschlossen.
 - Tests: `e2e/a11y.spec.ts`: neuer Fall „sheet focus: enters, stays, returns“. `e2e/smoke.spec.ts` im Block „motion“: neuer Fall, der `window.requestAnimationFrame = () => 0` per `addInitScript` setzt, ein Sheet öffnet und schließt und danach prüft, dass kein `[role=dialog]` mehr existiert und kein Element ein `transform` trägt.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `useFocusTrap` führt einen Stapel offener Fallen; nur die oberste behandelt Tab (Bestätigungs-Sheet über einem Sheet).
+  - Der rAF-Test prüft „kein Element mit `translate3d`“ statt „kein `transform`“: Fortschrittsstriche (z. B. Tages-Pille) tragen absichtlich `scaleX(...)` als Inline-Transform. Gegenprobe: mit abgeschalteter Zeitsicherung schlägt der Test fehl.
+  - `SpringValue.to` beendet jede Fahrt spätestens nach 700 ms (Plan 4.4 nennt 600 ms, die Aufgabe 700 ms; die Aufgabe gilt). Eine sehr lange Federfahrt würde dort hart enden.
+  - `DetailStack.tsx` brauchte keine Änderung: es nutzt `SpringValue` und hat die Sicherung damit automatisch.
+  - Kopf: Titel war seit R03 schon `text-section`.
+  - Visual-Baselines neu erzeugen.
 
 ### R06 – Meldungen unten, Rückgängig für jede schreibende Aktion
 

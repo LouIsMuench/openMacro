@@ -3,7 +3,8 @@ import { lockAxis } from '../lib/gestures'
 import { project, rubberband, SPRINGS, VelocityTracker } from '../lib/physics'
 import { t } from '../i18n'
 import { IconClose } from './icons'
-import { haptic, SpringValue } from './motion'
+import { haptic, prefersReducedMotion, SpringValue } from './motion'
+import { useFocusTrap } from './useFocusTrap'
 
 /** Current panel height (the distance it travels to leave the screen). */
 const heightOf = (el: HTMLElement | null) => el?.offsetHeight || window.innerHeight * 0.88
@@ -15,6 +16,8 @@ const heightOf = (el: HTMLElement | null) => el?.offsetHeight || window.innerHei
  * Grabbing it mid-animation catches it where it is. `full` keeps a fixed height so lists don't jump;
  * `auto` hugs content. Closed from outside (back button, a store change) it still slides out, and once its
  * content is scrolled to the top a downward drag on the content moves the sheet too.
+ * Keyboard and screen readers: focus moves into the panel on open, Tab stays inside, and focus returns to the
+ * control that opened it. With "reduce motion" it appears and leaves without travelling.
  */
 export function Sheet({
   open,
@@ -45,6 +48,7 @@ export function Sheet({
   const closing = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  useFocusTrap(panel, open)
 
   const render = useCallback((y: number) => {
     const p = panel.current,
@@ -62,6 +66,10 @@ export function Sheet({
     closing.current = false
     const s = new SpringValue(heightOf(panel.current), render)
     spring.current = s
+    if (prefersReducedMotion()) {
+      s.set(0)
+      return () => s.stop()
+    }
     render(heightOf(panel.current))
     s.to(0, { params: SPRINGS.sheet })
     return () => s.stop()
@@ -71,7 +79,7 @@ export function Sheet({
   useEffect(() => {
     if (open || !mounted) return
     const s = spring.current
-    if (closing.current || !s || !panel.current) {
+    if (closing.current || !s || !panel.current || prefersReducedMotion()) {
       setMounted(false)
       return
     }
@@ -83,6 +91,10 @@ export function Sheet({
   const dismiss = useCallback((velocity = 0) => {
     if (closing.current) return
     closing.current = true
+    if (prefersReducedMotion()) {
+      onCloseRef.current()
+      return
+    }
     spring.current?.to(heightOf(panel.current), { velocity: Math.max(velocity, 0), params: SPRINGS.sheet, onRest: () => onCloseRef.current() })
   }, [])
 
@@ -217,10 +229,11 @@ export function Sheet({
       aria-hidden={!open || undefined}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: backdrop tap; keyboard users have Escape and the close button */}
-      <div ref={scrim} className="absolute inset-0 bg-black/55" style={{ opacity: 0 }} onClick={() => open && dismiss()} />
+      <div ref={scrim} className="absolute inset-0 bg-scrim" style={{ opacity: 0 }} onClick={() => open && dismiss()} />
       <div
         ref={panel}
-        className={`pb-safe sheet-material relative flex w-full max-w-xl flex-col rounded-t-card will-change-transform sm:rounded-card ${
+        tabIndex={-1}
+        className={`pb-safe sheet-material relative flex outline-none w-full max-w-xl flex-col rounded-t-card will-change-transform sm:rounded-card ${
           size === 'full' ? 'h-[88dvh] sm:h-[80dvh]' : 'max-h-[88dvh]'
         }`}
         style={{ transform: 'translate3d(0, 100vh, 0)' }}

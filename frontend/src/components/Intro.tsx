@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { t, type TKey } from '../i18n'
 import { useStore } from '../store/useStore'
 import { IconCalendar, IconFlame, IconMove, IconScale } from './icons'
+import { useFocusTrap } from './useFocusTrap'
 
 const CARDS: { Icon: typeof IconScale; title: TKey; text: TKey }[] = [
   {
@@ -30,11 +31,20 @@ const CARDS: { Icon: typeof IconScale; title: TKey; text: TKey }[] = [
 export function Intro() {
   const show = useStore((s) => s.settings.introSeen === false)
   const [i, setI] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  useFocusTrap(root, show)
   if (!show) return null
   const done = () => useStore.getState().updateSettings({ introSeen: true })
   const { Icon, title, text } = CARDS[i]
   return (
-    <div className="pt-safe pb-safe fixed inset-0 z-[60] flex flex-col bg-bg" role="dialog" aria-modal="true" aria-label={t('Welcome to openMacro')}>
+    <div
+      ref={root}
+      tabIndex={-1}
+      className="pt-safe pb-safe fixed inset-0 z-[60] flex flex-col bg-bg outline-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('Welcome to openMacro')}
+    >
       <div className="flex justify-end px-4 pt-3">
         <button className="px-2 py-2 text-label text-muted" onClick={done}>
           {t('Skip')}

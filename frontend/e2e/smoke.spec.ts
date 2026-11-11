@@ -969,6 +969,25 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
 test.describe('motion', () => {
   test.use({ reducedMotion: 'no-preference' })
 
+  test('sheets reach their end state without animation frames', async ({ page }) => {
+    // A throttled WebView or a background tab may deliver no frames at all; sheets must still open and close.
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = () => 0
+    })
+    await seed(page)
+    await tab(page, 'Plan')
+    await page.getByRole('button', { name: 'Goal', exact: true }).click()
+    const dlg = page.getByRole('dialog')
+    await expect(dlg).toBeVisible()
+    await page.waitForTimeout(1000)
+    // Fully open: the panel rests without a transform.
+    expect(await dlg.evaluate((d) => [...d.querySelectorAll<HTMLElement>('[style*="translate3d"]')].length)).toBe(0)
+    await dlg.getByRole('button', { name: 'Close' }).click()
+    await page.waitForTimeout(1000)
+    await expect(page.locator('[role=dialog]')).toHaveCount(0)
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[style*="translate3d"]')].length)).toBe(0)
+  })
+
   test('detail pages slide in and can be swiped back (touch, from anywhere outside charts)', async ({ page }) => {
     await seed(page)
     await tab(page, 'Overview')
