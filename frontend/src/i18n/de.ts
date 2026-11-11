@@ -1202,4 +1202,9 @@ export const de = {
 
   // ---- dock
   'Log food, plate: {n}': 'Essen eintragen, Teller: {n}',
+
+  // ---- food page (R13)
+  'Delete from catalog': 'Aus dem Katalog löschen',
+  'More actions': 'Weitere Aktionen',
+  kcal: 'kcal',
 } as const satisfies Record<string, string>

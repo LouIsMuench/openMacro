@@ -9,7 +9,10 @@ import { amountForTarget, type EnterBy, nutrientAtGrams } from '../../lib/amount
 import type { FoodItem, Nutrients, Portion } from '../../lib/types'
 import { useUI } from '../../store/useUI'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
-import { IconBack, IconPencil, IconRuler } from '../icons'
+import { IconHeart, IconPencil, IconReset, IconRuler } from '../icons'
+import { Chip } from '../ui/Chip'
+import { IconButton } from '../ui/IconButton'
+import { Menu } from '../ui/Menu'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
@@ -93,6 +96,8 @@ export interface FoodAction {
   /** Receives the currently chosen amount in grams (e.g. for "Explode"). */
   onClick(grams: number): void
   pressed?: boolean
+  /** Where it goes in the menu: plain actions first, then recipe actions, deleting last. */
+  group?: 'recipe' | 'delete'
 }
 
 /**
@@ -103,7 +108,7 @@ export function FoodDetail({
   food,
   initial,
   actions = [],
-  onBack,
+  onFavorite,
   onAdd,
   onLog,
   onApply,
@@ -113,7 +118,8 @@ export function FoodDetail({
   food: FoodItem
   initial: { amount: number; portion: Portion }
   actions?: FoodAction[]
-  onBack(): void
+  /** Heart in the name row. */
+  onFavorite?(): void
   onAdd(amount: number, portion: Portion): void
   onLog(amount: number, portion: Portion): void
   /** `plate`: changes a line on the plate — one "Apply" button instead of add / log. */
@@ -189,68 +195,40 @@ export function FoodDetail({
     : eaten
   const after = targets ? dayAfter(withPlate, core, targets) : null
   const [panel, setPanel] = useState<'unit' | 'nutrition' | null>(null)
-  // Own units for every food; nutrition corrections where there is no full editor (Open Food Facts, imports).
-  const all: FoodAction[] = [
-    ...actions,
-    { label: t('Add Unit'), Icon: IconRuler, onClick: () => setPanel(panel === 'unit' ? null : 'unit'), pressed: panel === 'unit' },
-    ...(food.source !== 'custom' && food.source !== 'recipe'
-      ? [{ label: t('Edit Nutrition'), Icon: IconPencil, onClick: () => setPanel(panel === 'nutrition' ? null : 'nutrition'), pressed: panel === 'nutrition' }]
-      : []),
-  ]
+  // Menu ([E-09]): the food's actions, own units for every food, nutrition corrections where there is no full editor
+  // (Open Food Facts, imports), recipe actions, and deleting from the catalog as the last item.
+  const menu = [
+    ...actions.filter((a) => !a.group),
+    { label: t('Add Unit'), Icon: IconRuler, onClick: () => setPanel('unit') },
+    ...(food.source !== 'custom' && food.source !== 'recipe' ? [{ label: t('Edit Nutrition'), Icon: IconPencil, onClick: () => setPanel('nutrition') }] : []),
+    ...actions.filter((a) => a.group === 'recipe'),
+    ...actions.filter((a) => a.group === 'delete'),
+  ].map((a) => ({ label: a.label, Icon: a.Icon, onClick: () => a.onClick(grams) }))
+  const shares = calorieShares(core)
+  const result = [
+    { key: 'calories', value: fmtE(core.calories), label: eu() === 'kJ' ? 'kJ' : t('kcal'), bar: null },
+    { key: 'protein', value: fmt1(core.protein), label: t('Protein'), bar: 'bg-protein' },
+    { key: 'fat', value: fmt1(core.fat), label: t('Fat'), bar: 'bg-fat' },
+    { key: 'carbs', value: fmt1(core.carbs), label: t('Carbs'), bar: 'bg-carbs' },
+  ] as const
 
   return (
     <div className="flex min-h-full flex-col">
-      {/* Pinned while scrolling: name, the day after logging, then this food's own calories and macros. */}
-      <div className="sticky top-0 z-10 bg-surface pb-3">
-        <div className="flex items-center gap-2 px-2 pt-2">
-          <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
-            <IconBack />
-          </button>
-          <h3 className="flex-1 truncate pr-8 text-center text-section font-semibold">
-            {food.name}
-            {food.brand ? <span className="font-normal text-muted"> {t('by {brand}', { brand: food.brand })}</span> : ''}
-          </h3>
-        </div>
-
-        {after && (
-          <div className="px-4 pt-2">
-            <DayAfterStrip after={after} added={core.calories ?? 0} withPlate={!!plate?.count} />
-          </div>
+      {/* Only the name row stays put; amount, result and the day afterwards scroll with the rest. */}
+      <div className="sticky top-0 z-10 flex items-center gap-2 bg-surface px-4 pb-2 pt-1">
+        <h3 className="min-w-0 flex-1">
+          <span className="block truncate text-section font-semibold">{food.name}</span>
+          {food.brand && <span className="block truncate text-label text-muted">{food.brand}</span>}
+        </h3>
+        {onFavorite && (
+          <IconButton label={t('Favorite')} aria-pressed={!!food.favorite} onClick={onFavorite}>
+            <IconHeart width={20} height={20} className={food.favorite ? 'fill-current text-accent' : ''} />
+          </IconButton>
         )}
-        <div className="px-5 pt-3">
-          <MacroHeader core={core} />
-        </div>
-      </div>
-      <EditedNote food={food} />
-
-      {all.length > 0 && (
-        <div className="mt-4 flex gap-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
-          {all.map(({ label, Icon, onClick, pressed }) => (
-            <button
-              key={label}
-              onClick={() => onClick(grams)}
-              aria-pressed={pressed}
-              className="flex w-[74px] shrink-0 flex-col items-center gap-1.5 text-label"
-            >
-              <span className={`grid h-12 w-12 place-items-center rounded-control ${pressed ? 'chip-selected' : 'bg-surface-2'}`}>
-                <Icon width={20} height={20} />
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {panel === 'unit' && <UnitPanel food={food} onDone={() => setPanel(null)} />}
-      {panel === 'nutrition' && <NutritionPanel key={JSON.stringify(food.per100g)} food={food} onDone={() => setPanel(null)} />}
-
-      <div className="mt-5 space-y-4 px-5 pb-6">
-        {food.source === 'recipe' && food.ingredients?.length ? <RecipeSection food={food} /> : null}
-        <NutrientBreakdown core={core} micros={micros} />
-        {food.source === 'openfoodfacts' && <p className="text-center text-label text-muted">{t('Data from Open Food Facts (community contributions)')}</p>}
+        {menu.length > 0 && <Menu label={t('More actions')} items={menu} />}
       </div>
 
-      <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
+      <div className="space-y-3 px-4 pt-2">
         <AmountField
           food={food}
           amount={amount}
@@ -268,11 +246,41 @@ export function FoodDetail({
               : { value: target, unit: byUnit, name: byOptions.find((o) => o.key === by)!.name, step: by === 'calories' ? 10 : 1, onChange: onTarget }
           }
         />
-        {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour), so it
-            reads as a different kind of choice than the amounts below. */}
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1" role="group" aria-label={t('Common sizes')}>
+          {lastTime && (lastTime.qty !== qty || lastTime.portion.label !== portion.label) && (
+            <Chip
+              kind="value"
+              onClick={() => {
+                setBy('amount')
+                setPortion(lastTime.portion)
+                setAmount(String(lastTime.qty))
+              }}
+            >
+              <IconReset width={16} height={16} aria-hidden />
+              {t('As last time · {amount}', { amount: `${fmt1(lastTime.qty)} ${unitText(lastTime.portion.label)}` })}
+            </Chip>
+          )}
+          {quickAmounts(portion.label).map((q) => (
+            <Chip
+              key={q}
+              kind="value"
+              selected={qty === q}
+              onClick={() => {
+                setBy('amount')
+                setAmount(String(q))
+              }}
+            >
+              {fmt1(q)}
+              <span aria-hidden className={qty === q ? '' : 'text-muted'}>
+                {unitText(portion.label)}
+              </span>
+            </Chip>
+          ))}
+        </div>
+        {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour). */}
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-label text-muted">{t('Enter in')}</span>
-          <div className="segmented flex min-w-0 flex-1 rounded-control bg-surface-2 p-0.5" role="radiogroup" aria-label={t('Enter by')}>
+          <div className="segmented hit-44 flex h-9 min-w-0 flex-1 rounded-control bg-surface-2 p-0.5" role="radiogroup" aria-label={t('Enter by')}>
             {byOptions.map((o) => {
               const none = o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0)
               return (
@@ -283,7 +291,7 @@ export function FoodDetail({
                   aria-checked={by === o.key}
                   disabled={none}
                   onClick={() => chooseBy(o.key)}
-                  className={`min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] py-1.5 text-body disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text shadow-sm' : 'text-muted'}`}
+                  className={`hit-44 min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] text-body disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text' : 'text-muted'}`}
                 >
                   <span aria-hidden>{o.text}</span>
                   <span className="sr-only">{o.name}</span>
@@ -297,38 +305,38 @@ export function FoodDetail({
             </span>
           )}
         </div>
-        <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]" role="group" aria-label={t('Common sizes')}>
-          {lastTime && (lastTime.qty !== qty || lastTime.portion.label !== portion.label) && (
-            <button
-              onClick={() => {
-                setBy('amount')
-                setPortion(lastTime.portion)
-                setAmount(String(lastTime.qty))
-              }}
-              className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-body tabular-nums"
-            >
-              {t('As last time · {amount}', { amount: `${fmt1(lastTime.qty)} ${unitText(lastTime.portion.label)}` })}
-            </button>
-          )}
-          {quickAmounts(portion.label).map((q) => (
-            <button
-              key={q}
-              onClick={() => {
-                setBy('amount')
-                setAmount(String(q))
-              }}
-              aria-pressed={qty === q}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-body tabular-nums ${qty === q ? 'chip-selected' : 'bg-surface-2'}`}
-            >
-              {fmt1(q)}
-              <span aria-hidden className={qty === q ? 'opacity-80' : 'text-muted'}>
-                {' '}
-                {unitText(portion.label)}
-              </span>
-            </button>
+
+        {/* Result for this amount: four numbers; under each macro a thin bar with its share of the energy. */}
+        <dl className="grid grid-cols-4 gap-2 pt-1" data-testid="food-result">
+          {result.map((r) => (
+            <div key={r.key} className="min-w-0">
+              <dd className="text-value tabular-nums">{r.value}</dd>
+              <dt className="text-label text-muted">{r.label}</dt>
+              {r.bar && (
+                <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-surface-3" aria-hidden>
+                  <div className={`h-full rounded-full ${r.bar}`} style={{ width: `${shares[r.key]}%` }} />
+                </div>
+              )}
+            </div>
           ))}
-        </div>
-        {/* One save rule ([E-05]): with an empty plate add or log just this food; otherwise only onto the plate. */}
+        </dl>
+
+        {after && <DayAfterStrip after={after} added={core.calories ?? 0} withPlate={!!plate?.count} />}
+      </div>
+      <EditedNote food={food} />
+
+      {panel === 'unit' && <UnitPanel food={food} onDone={() => setPanel(null)} />}
+      {panel === 'nutrition' && <NutritionPanel key={JSON.stringify(food.per100g)} food={food} onDone={() => setPanel(null)} />}
+
+      <div className="mt-5 space-y-4 px-5 pb-6">
+        {food.source === 'recipe' && food.ingredients?.length ? <RecipeSection food={food} /> : null}
+        <NutrientBreakdown core={core} micros={micros} />
+        {food.source === 'openfoodfacts' && <p className="text-center text-label text-muted">{t('Data from Open Food Facts (community contributions)')}</p>}
+      </div>
+
+      {/* Fixed footer: only the buttons. One save rule ([E-05]): with an empty plate add or log just this food;
+          otherwise only onto the plate. On a plate line there is one "Apply". */}
+      <div className="sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
         {mode === 'plate' ? (
           <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onApply?.(qty, portion)}>
             {t('Apply')}

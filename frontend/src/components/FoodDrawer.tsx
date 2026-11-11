@@ -11,7 +11,7 @@ import { undoable } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
-import { foodActions } from './drawer/foodActions'
+import { foodActions, toggleFavorite } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
 import { MealDetail } from './drawer/MealDetail'
 import { CustomFoodEditor } from './drawer/FoodEditor'
@@ -19,8 +19,6 @@ import { PlateFooter, PlateLogButton, PlatePage } from './drawer/Plate'
 import { addQuickToPlate, addToPlate, plateEntry, plateNutrients } from './drawer/plateActions'
 import { QuickAdd } from './drawer/QuickAdd'
 import { RecipeBuilder } from './drawer/RecipeBuilder'
-import { IconBack } from './icons'
-import { IconButton } from './ui/IconButton'
 import { TimeChip } from './drawer/TimeChip'
 import { useBackLayer } from './useBackLayer'
 import { Sheet } from './Sheet'
@@ -35,16 +33,9 @@ type ScanState =
   | { state: 'not_found'; code: string }
   | { state: 'error'; code: string; error: string }
 
-/** Header of a logger sub-page: one back button and the page title. */
-function SubHeader({ title, onBack }: { title: string; onBack(): void }) {
-  return (
-    <div className="flex items-center gap-2 px-2 pt-1">
-      <IconButton label={t('Back to search')} onClick={onBack} on="bg">
-        <IconBack width={20} height={20} />
-      </IconButton>
-      <h3 className="min-w-0 flex-1 truncate text-section font-semibold">{title}</h3>
-    </div>
-  )
+/** Title of a logger sub-page (its "‹" sits in the sheet header, where the "✕" is on the search page). */
+function SubHeader({ title }: { title: string }) {
+  return <h3 className="truncate px-4 pt-1 text-section font-semibold">{title}</h3>
 }
 
 /**
@@ -194,6 +185,17 @@ export function FoodDrawer() {
           : editor?.kind === 'recipe'
             ? 'recipe'
             : 'search'
+  // One button top left: "✕" on the search page, "‹" (one step back) on every page the logger itself shows on top.
+  const back =
+    page === 'detail'
+      ? { label: t('Back to search'), onClick: backToSearch }
+      : page === 'plate'
+        ? { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }
+        : page === 'plateFood' || page === 'plateQuick'
+          ? { label: t('Back'), onClick: () => setUI({ drawerPlateEdit: null }) }
+          : page === 'search' && !editor && mode !== 'search'
+            ? { label: t('Back to search'), onClick: () => setMode('search') }
+            : undefined
   const updatePlateItem = (patch: Partial<PlateItem>) => {
     setUI({ plate: useUI.getState().plate.map((i) => (i.key === plateEditKey ? { ...i, ...patch } : i)), drawerPlateEdit: null })
   }
@@ -214,6 +216,7 @@ export function FoodDrawer() {
       open
       onClose={closeDrawer}
       title={t('Log food')}
+      back={back}
       right={<TimeChip date={date} hour={hour} onChange={(d, h) => setUI({ selectedDate: d, drawerHour: h, selection: null })} />}
       footer={plate.length ? footer : undefined}
     >
@@ -223,7 +226,7 @@ export function FoodDrawer() {
           food={detail}
           initial={detailInitial?.foodId === detail.id ? detailInitial : defaultAmount(detail)}
           actions={foodActions(detail)}
-          onBack={backToSearch}
+          onFavorite={() => toggleFavorite(detail)}
           onAdd={(amount, portion) => {
             addToPlate(detail, { amount, portion })
             backToSearch()
@@ -235,13 +238,7 @@ export function FoodDrawer() {
       )}
 
       {page === 'plate' && (
-        <PlatePage
-          items={plate}
-          onBack={() => setUI({ drawerPlateOpen: false })}
-          onEdit={(it) => setUI({ drawerPlateEdit: it.key })}
-          onSaveMeal={savePlateAsMeal}
-          defaultMealName={defaultMealName(hour)}
-        />
+        <PlatePage items={plate} onEdit={(it) => setUI({ drawerPlateEdit: it.key })} onSaveMeal={savePlateAsMeal} defaultMealName={defaultMealName(hour)} />
       )}
 
       {page === 'plateFood' && plateEdit?.food && (
@@ -251,7 +248,7 @@ export function FoodDrawer() {
           food={plateEdit.food}
           initial={{ amount: parseNum(plateEdit.amount) ?? 0, portion: plateEdit.portion }}
           actions={foodActions(plateEdit.food)}
-          onBack={() => setUI({ drawerPlateEdit: null })}
+          onFavorite={() => toggleFavorite(plateEdit.food!)}
           onAdd={() => {}}
           onLog={() => {}}
           onApply={(amount, portion) => updatePlateItem({ amount: String(amount), portion })}
@@ -261,7 +258,7 @@ export function FoodDrawer() {
 
       {page === 'plateQuick' && plateEdit?.quick && (
         <>
-          <SubHeader title={t('Quick entry')} onBack={() => setUI({ drawerPlateEdit: null })} />
+          <SubHeader title={t('Quick entry')} />
           <QuickAdd key={plateEdit.key} initial={plateEdit.quick} submitLabel={t('Apply')} onSubmit={(quick) => updatePlateItem({ quick })} />
         </>
       )}
@@ -287,7 +284,7 @@ export function FoodDrawer() {
 
           {!editor && mode === 'scan' && (
             <>
-              <SubHeader title={t('Scan barcode')} onBack={() => setMode('search')} />
+              <SubHeader title={t('Scan barcode')} />
               <div className="space-y-3 p-4">
                 {scan.state === 'scanning' ? (
                   <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
@@ -340,7 +337,7 @@ export function FoodDrawer() {
 
           {!editor && mode === 'quick' && (
             <>
-              <SubHeader title={t('Quick entry')} onBack={() => setMode('search')} />
+              <SubHeader title={t('Quick entry')} />
               <QuickAdd
                 submitLabel={plate.length ? t('Add to plate ({n})', { n: plate.length + 1 }) : t('Log · {time}', { time })}
                 onSubmit={(v) => {

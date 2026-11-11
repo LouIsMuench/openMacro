@@ -1,8 +1,9 @@
+import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { lockAxis } from '../lib/gestures'
 import { project, rubberband, SPRINGS, VelocityTracker } from '../lib/physics'
 import { t } from '../i18n'
-import { IconClose } from './icons'
+import { IconBack, IconClose } from './icons'
 import { haptic, prefersReducedMotion, SpringValue } from './motion'
 import { useFocusTrap } from './useFocusTrap'
 
@@ -27,6 +28,7 @@ export function Sheet({
   footer,
   size = 'full',
   right,
+  back,
 }: {
   open: boolean
   onClose(): void
@@ -35,6 +37,8 @@ export function Sheet({
   footer?: ReactNode
   size?: 'full' | 'auto'
   right?: ReactNode
+  /** Sub-page of the sheet: the one button top left is "‹" (one step back) instead of "✕". */
+  back?: { label: string; onClick(): void }
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -218,7 +222,9 @@ export function Sheet({
   }
 
   if (!open && !mounted) return null
-  return (
+  // Rendered into <body>: a sheet opened from inside another sheet (a menu, the unit list) would otherwise be
+  // positioned and clipped by the outer panel, whose will-change: transform makes it the containing block.
+  return createPortal(
     // While sliding out after an outside close it is inert: no clicks, not in the accessibility tree.
     <div
       className="fixed inset-0 z-40 flex items-end justify-center sm:items-center"
@@ -242,11 +248,11 @@ export function Sheet({
           <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-text/25" aria-hidden />
           <div className="flex items-center gap-2 px-3 py-2.5">
             <button
-              onClick={() => dismiss()}
+              onClick={() => (back ? back.onClick() : dismiss())}
               className="pressable hit-44 grid h-9 w-9 place-items-center rounded-full bg-text/8 text-text"
-              aria-label={t('Close')}
+              aria-label={back ? back.label : t('Close')}
             >
-              <IconClose width={20} height={20} />
+              {back ? <IconBack width={20} height={20} /> : <IconClose width={20} height={20} />}
             </button>
             <div id={titleId} className="min-w-0 flex-1 text-center text-section font-semibold tracking-[-0.01em]">
               {title}
@@ -259,6 +265,7 @@ export function Sheet({
         </div>
         {footer && <div className="border-t border-line">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

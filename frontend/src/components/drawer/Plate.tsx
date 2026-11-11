@@ -5,7 +5,7 @@ import { eu, fmt0, fmtE, parseNum } from '../../lib/format'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
 import type { PlateItem } from '../../store/useUI'
 import { useUI } from '../../store/useUI'
-import { IconBack, IconChevronUp, IconTrash } from '../icons'
+import { IconChevronUp, IconTrash } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { t, tn } from '../../i18n'
 import { DayAfterStrip } from './FoodDetail'
@@ -60,13 +60,11 @@ export function PlateFooter({ items, time, onOpen, onLog }: { items: PlateItem[]
  */
 export function PlatePage({
   items,
-  onBack,
   onEdit,
   onSaveMeal,
   defaultMealName,
 }: {
   items: PlateItem[]
-  onBack(): void
   onEdit(item: PlateItem): void
   /** Saves the food lines of the plate as a reusable meal. */
   onSaveMeal(name: string): void
@@ -89,11 +87,8 @@ export function PlatePage({
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex items-center gap-2 px-2 pt-1">
-        <IconButton label={t('Back')} onClick={onBack} on="bg">
-          <IconBack width={20} height={20} />
-        </IconButton>
-        <h3 className="min-w-0 flex-1 truncate text-section font-semibold">{t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })}</h3>
+      <div className="px-4 pt-1">
+        <h3 className="truncate text-section font-semibold">{t('Plate · {items}', { items: tn(items.length, '{n} food', '{n} foods') })}</h3>
       </div>
       <ul className="divide-y divide-line px-4 pt-2">
         {items.map((it) => {

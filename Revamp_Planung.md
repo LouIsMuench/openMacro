@@ -1856,6 +1856,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R13 – Lebensmittel-Detail: Menge zuerst
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Auf der Detailseite sehe ich sofort die Menge, das Ergebnis und den Knopf – ohne zu scrollen.
 - Abhängig von: R12
 - Dateien: `components/drawer/FoodDetail.tsx`, `components/drawer/foodActions.ts`, `components/drawer/FoodCustomize.tsx`, `i18n/de.ts`
@@ -1869,6 +1871,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Bei 375 × 812 sind ohne Scrollen sichtbar: Name, Mengenfeld, Schnellwerte, „Eingabe in“, Ergebniszeile, „Heute danach“ und die Knöpfe. Der Scrollbereich ist ≥ 480 px hoch. „Löschen“ steht nur im Menü, als letzter Punkt. Es gibt genau einen Knopf links oben.
 - Tests: `e2e/smoke.spec.ts`: „food detail page …“, „own units, nutrition corrections …“, „up next … amounts can be entered by kcal or a macro“ (Test-IDs `day-total`, `amount-from-target` bleiben erhalten) anpassen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - „Genau ein Knopf links oben“: `Sheet` hat eine Option `back` – auf Unterseiten steht dort „‹“ statt „✕“. Der Logger nutzt sie für Detailseite, Teller-Seite, Teller-Zeile, Scan- und Schnelleintrag-Seite; der eigene „‹“ in der Kopfzeile der Detailseite entfällt. Mahlzeit-Seite und Editoren behalten bis R20 ihren eigenen Zurück-Knopf.
+  - `Sheet` rendert jetzt per Portal in `<body>`: Ein Sheet, das aus einem Sheet geöffnet wird (das „⋯“-Menü, die Einheitenliste), lag bisher im Panel des äußeren Sheets, das wegen `will-change: transform` sein Bezugsrahmen war – lange Menüs wurden abgeschnitten („Aus dem Katalog löschen“ war nicht erreichbar).
+  - Favorit ist ein Herz-`IconButton` in der Kopfzeile (`toggleFavorite` in `foodActions.ts`), nicht mehr im Menü.
+  - `FoodAction` hat ein Feld `group` (`'recipe' | 'delete'`), damit die Menü-Reihenfolge aus der Aufgabe entsteht: Bearbeiten, Duplizieren, Teilen, Einheit hinzufügen, Nährwerte korrigieren, Rezept-Aktionen, Aus dem Katalog löschen.
+  - „Eingabe in“ bleibt eigenes Markup im Segmented-Stil (36 px, `hit-44`), weil `Segmented` keine gesperrten Optionen und keine getrennten Vorlese-Namen kennt.
+  - Die Panels „Einheit hinzufügen“ / „Nährwerte korrigieren“ öffnen sich unter „Heute danach“ im Scrollbereich.
+  - E2E: neuer Helfer `foodMenu()`; `closeSheet()` wartet auf das Sheet und schließt Unterseiten mit Escape (dort gibt es kein „✕“ mehr).
+  - Visual-Baselines neu erzeugen.
 
 ### R14 – Nach dem Eintragen: zur Stunde scrollen und hervorheben
 

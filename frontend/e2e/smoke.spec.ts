@@ -1,4 +1,4 @@
-import { back, closeSheet, expect, plusButton, quickAction, seed, syntheticState, tab, test } from './fixtures'
+import { back, closeSheet, expect, foodMenu, plusButton, quickAction, seed, syntheticState, tab, test } from './fixtures'
 
 /**
  * Smoke tests in a real browser: every screen must render without a JavaScript error.
@@ -300,7 +300,7 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(dlg.getByText('Ingredients', { exact: true })).toBeVisible()
   await dlg.getByRole('button', { name: 'Favorite' }).click()
   await expect(dlg.getByRole('button', { name: 'Favorite' })).toHaveAttribute('aria-pressed', 'true')
-  await dlg.getByRole('button', { name: 'Edit' }).click()
+  await foodMenu(page, 'Edit')
   await expect(dlg.getByRole('heading', { name: 'Edit Recipe' })).toBeVisible()
   await expect(dlg.getByPlaceholder('Enter recipe name')).toHaveValue('Toast Bowl')
   await dlg.getByLabel('Serving Quantity').fill('1')
@@ -321,16 +321,16 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await prep.getByRole('button', { name: 'Done' }).click()
   await expect(prep).toHaveCount(0)
   await dlg.getByRole('radio', { name: '×1' }).click()
-  await dlg.getByRole('button', { name: 'Explode' }).click()
+  await foodMenu(page, 'Explode')
   await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible() // its two ingredients
 
   await dlg
     .getByRole('button', { name: /^Toast Bowl/ })
     .first()
     .click()
-  await dlg.getByRole('button', { name: 'Duplicate' }).click()
+  await foodMenu(page, 'Duplicate')
   await expect(dlg.getByRole('heading', { name: /Toast Bowl \(copy\)/ })).toBeVisible()
-  await dlg.getByRole('button', { name: 'Delete' }).click()
+  await foodMenu(page, 'Delete from catalog')
   await dlg.locator('input[type=search]').fill('toast bowl')
   // Rows (not their "+"/"✓" buttons): only the original is left
   await expect(dlg.getByRole('button', { name: /^Toast Bowl.*kcal/ })).toHaveCount(1)
@@ -785,7 +785,7 @@ test('own units, nutrition corrections with reset, and the food manager', async 
     .click()
 
   // 6.1 own unit
-  await dlg.getByRole('button', { name: 'Add Unit' }).click()
+  await foodMenu(page, 'Add Unit')
   await dlg.getByLabel('Unit name').fill('slice')
   await dlg.getByLabel('Grams per unit').fill('30')
   await dlg.getByRole('button', { name: 'Add', exact: true }).click()
@@ -796,7 +796,7 @@ test('own units, nutrition corrections with reset, and the food manager', async 
   await expect(dlg.getByText('156', { exact: true })).toBeVisible() // 60 g × 2.6 kcal/g
 
   // 6.2 correct nutrition, then reset
-  await dlg.getByRole('button', { name: 'Edit Nutrition' }).click()
+  await foodMenu(page, 'Edit Nutrition')
   await dlg.getByLabel('kcal per 100 g').fill('250')
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dlg.getByTestId('edited-note')).toBeVisible()
@@ -880,7 +880,7 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   await dlg.getByRole('group', { name: 'Common sizes' }).getByRole('button', { name: '50', exact: true }).click()
   await expect(dlg.getByLabel('Amount')).toHaveValue('50')
   await expect(dlg.getByTestId('day-total')).toContainText('(+186)')
-  await dlg.getByRole('button', { name: 'Close' }).click()
+  await closeSheet(page)
 
   // Manual targets
   await tab(page, 'Plan')
@@ -1028,7 +1028,7 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum', async ({
   await page.goBack()
   await expect(pad).toHaveCount(0)
   await expect(amount).toHaveValue('75')
-  await dlg.getByRole('button', { name: 'Close' }).click()
+  await closeSheet(page)
 
   // Fat share cannot go below the 0.7 g/kg minimum
   await tab(page, 'Plan')
@@ -1152,7 +1152,7 @@ test.describe('motion', () => {
     await page.waitForTimeout(1000)
     // Fully open: the panel rests without a transform.
     expect(await dlg.evaluate((d) => [...d.querySelectorAll<HTMLElement>('[style*="translate3d"]')].length)).toBe(0)
-    await dlg.getByRole('button', { name: 'Close' }).click()
+    await closeSheet(page)
     await page.waitForTimeout(1000)
     await expect(page.locator('[role=dialog]')).toHaveCount(0)
     expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[style*="translate3d"]')].length)).toBe(0)

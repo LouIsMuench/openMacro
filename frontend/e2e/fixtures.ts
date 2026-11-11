@@ -178,7 +178,13 @@ export async function seed(page: Page, today?: Date, opts?: { backedUp?: boolean
 
 export const tab = (page: Page, name: string) => page.locator('nav button', { hasText: name }).click()
 export const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true }).click()
-export const closeSheet = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+/** Closes the open sheet: its "✕", or Escape on a logger sub-page (there the button top left is "‹"). */
+export async function closeSheet(page: Page) {
+  await page.getByRole('dialog').last().waitFor()
+  const close = page.getByRole('dialog').getByRole('button', { name: 'Close' })
+  if (await close.count()) await close.click()
+  else await page.keyboard.press('Escape')
+}
 
 /** "+" in the dock: opens the logger. */
 export const plusButton = (page: Page) => page.locator('nav').getByRole('button', { name: /^Log food/ })
@@ -190,4 +196,10 @@ export async function quickAction(page: Page, name: 'Scan barcode' | 'Quick entr
   await page.waitForTimeout(650)
   await page.mouse.up()
   await page.getByRole('dialog', { name: 'Quick actions' }).getByRole('button', { name }).click()
+}
+
+/** "⋯" on a food page in the logger, then one of its actions. */
+export async function foodMenu(page: Page, name: string) {
+  await page.getByRole('dialog', { name: 'Log food' }).getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name, exact: true }).click()
 }
