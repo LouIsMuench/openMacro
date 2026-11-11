@@ -179,3 +179,15 @@ export async function seed(page: Page, today?: Date, opts?: { backedUp?: boolean
 export const tab = (page: Page, name: string) => page.locator('nav button', { hasText: name }).click()
 export const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: true }).click()
 export const closeSheet = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
+/** "+" in the dock: opens the logger. */
+export const plusButton = (page: Page) => page.locator('nav').getByRole('button', { name: /^Log food/ })
+/** Long press on "+" (quick actions), then pick one of them. */
+export async function quickAction(page: Page, name: 'Scan barcode' | 'Quick entry' | 'Weight') {
+  const box = (await plusButton(page).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(650)
+  await page.mouse.up()
+  await page.getByRole('dialog', { name: 'Quick actions' }).getByRole('button', { name }).click()
+}

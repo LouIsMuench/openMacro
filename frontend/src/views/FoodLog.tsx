@@ -3,21 +3,7 @@ import { collapseEmptyHours, foldBefore, type TimelineRow } from '../lib/timelin
 import { useCurrentHour } from '../store/clock'
 
 const NO_HOURS: number[] = []
-import {
-  IconBarcode,
-  IconCalendar,
-  IconChef,
-  IconChevron,
-  IconCopy,
-  IconDots,
-  IconMove,
-  IconPaste,
-  IconPlus,
-  IconScale,
-  IconSearch,
-  IconSliders,
-  IconTrash,
-} from '../components/icons'
+import { IconCalendar, IconChevron, IconCopy, IconDots, IconMove, IconPaste, IconPlus, IconSliders, IconTrash } from '../components/icons'
 import { addDays, todayISO } from '../lib/dates'
 import { groupByHour, hourToTime, sumNutrients } from '../lib/foodLog'
 import { eu, fmt0, formatDate, toEnergy } from '../lib/format'
@@ -28,7 +14,7 @@ import type { ISODate } from '../lib/types'
 import { useDayLogs, useDayTotals, useTargetsFor } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
-import { defaultLogHour, useUI } from '../store/useUI'
+import { useUI } from '../store/useUI'
 import { t, tn } from '../i18n'
 import { usePageSwipe } from '../components/usePageSwipe'
 import { DayPill } from './foodlog/DayPill'
@@ -228,7 +214,7 @@ export function FoodLog() {
         </div>
       </header>
 
-      <main ref={dayPage} className="mx-auto max-w-xl pb-dock-28">
+      <main ref={dayPage} className="mx-auto max-w-xl pb-dock-12">
         <div ref={dayContent}>
           {clipboard && (
             <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-label text-muted">
@@ -244,7 +230,7 @@ export function FoodLog() {
           {logs.length === 0 && !clipboard && (
             <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-3 text-body">
               <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
-              <div className="text-muted">{t('Tap + next to an hour, or search, scan or add a recipe with the buttons below.')}</div>
+              <div className="text-muted">{t('Tap + to log your first food.')}</div>
             </div>
           )}
           <ol className="relative pl-4 pr-3">
@@ -364,22 +350,6 @@ export function FoodLog() {
       )}
 
       {selection != null && <SelectionBar ids={selection} />}
-      <div className={`fixed inset-x-0 bottom-dock z-20 material-thick material-edge-top ${selection != null ? 'hidden' : ''}`}>
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-3 px-4 py-2.5">
-          {(
-            [
-              [IconChef, t('Recipes'), () => openDrawer(defaultLogHour(), 'recipes')],
-              [IconBarcode, t('Barcode'), () => openDrawer(defaultLogHour(), 'scan')],
-              [IconScale, t('Weight'), () => useUI.getState().openWeight()],
-              [IconSearch, t('Search'), () => openDrawer(defaultLogHour(), 'search')],
-            ] as const
-          ).map(([Icon, label, onClick]) => (
-            <button key={label} onClick={onClick} aria-label={label} className="pressable grid h-12 place-items-center rounded-full bg-surface-2">
-              <Icon />
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

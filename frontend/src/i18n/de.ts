@@ -24,7 +24,10 @@ export const de = {
   '{n} days': '{n} Tage',
 
   // ---- tab bar
-  Log: 'Loggen',
+  Log: 'Eintragen',
+  'Log food': 'Essen eintragen',
+  'Quick actions': 'Schnell eintragen',
+  'Quick entry': 'Schnelleintrag',
   More: 'Mehr',
   Overview: 'Übersicht',
   Journal: 'Tagebuch',
@@ -54,7 +57,7 @@ export const de = {
   'Health Connect': 'Health Connect',
   'Steps, weight, body fat': 'Schritte, Gewicht, Körperfett',
   Reminders: 'Erinnerungen',
-  'Weigh-in, logging, check-in': 'Wiegen, Loggen, Check-in',
+  'Weigh-in, logging, check-in': 'Wiegen, Eintragen, Check-in',
   'Storage & Sync': 'Speicher & Sync',
   'Local or self-hosted server': 'Lokal oder eigener Server',
   Algorithm: 'Algorithmus',
@@ -71,7 +74,7 @@ export const de = {
     'Dein Waagengewicht schwankt mit Wasser, Salz und Essen. openMacro glättet es zu einem Trendgewicht – auf diese Zahl kommt es an. Wiege dich an den meisten Morgen.',
   Expenditure: 'Verbrauch',
   'From what you eat and how your trend weight moves, openMacro learns how much energy you really burn. It starts with an estimate and gets more accurate over the first weeks – log your food as completely as you can.':
-    'Aus dem, was du isst, und wie sich dein Trendgewicht bewegt, lernt openMacro, wie viel Energie du wirklich verbrauchst. Es startet mit einer Schätzung und wird in den ersten Wochen genauer – logge dein Essen so vollständig wie möglich.',
+    'Aus dem, was du isst, und wie sich dein Trendgewicht bewegt, lernt openMacro, wie viel Energie du wirklich verbrauchst. Es startet mit einer Schätzung und wird in den ersten Wochen genauer – trage dein Essen so vollständig wie möglich ein.',
   'Weekly check-in': 'Wöchentlicher Check-in',
   'Once a week, the check-in turns your current expenditure and goal into new daily targets. No streaks, no red numbers – just data.':
     'Einmal pro Woche macht der Check-in aus deinem aktuellen Verbrauch und deinem Ziel neue Tagesziele. Keine Serien, keine roten Zahlen – nur Daten.',
@@ -108,12 +111,11 @@ export const de = {
   'Edit day': 'Tag bearbeiten',
   Moving: 'Verschieben',
   Clipboard: 'Zwischenablage',
-  'Nothing logged yet today': 'Heute noch nichts geloggt',
-  'Nothing logged on this day': 'An diesem Tag nichts geloggt',
-  'Tap + next to an hour, or search, scan or add a recipe with the buttons below.':
-    'Tippe auf + neben einer Stunde oder suche, scanne oder füge mit den Buttons unten ein Rezept hinzu.',
+  'Nothing logged yet today': 'Heute noch nichts eingetragen',
+  'Nothing logged on this day': 'An diesem Tag nichts eingetragen',
+  'Tap + to log your first food.': 'Tippe auf +, um dein erstes Essen einzutragen.',
   'Hour menu {time}': 'Stundenmenü {time}',
-  'Log food at {time}': 'Essen um {time} loggen',
+  'Log food at {time}': 'Essen um {time} eintragen',
   'Tip: press and hold an entry, then drag it to another hour.': 'Tipp: Eintrag gedrückt halten und zu einer anderen Stunde ziehen.',
   'Drag to an hour': 'Zu einer Stunde ziehen',
   Recipes: 'Rezepte',
@@ -164,7 +166,7 @@ export const de = {
   'Last 7 days': 'Letzte 7 Tage',
   'Goal Progress': 'Zielfortschritt',
   'Weigh-ins': 'Wiegungen',
-  'Food Logging': 'Essen loggen',
+  'Food Logging': 'Essen eintragen',
   Protein: 'Protein',
   Calories: 'Kalorien',
   Macros: 'Makros',
@@ -184,8 +186,8 @@ export const de = {
   Left: 'Übrig',
   Over: 'Drüber',
   Eaten: 'Gegessen',
-  'Daily averages over logged days': 'Tagesdurchschnitt über geloggte Tage',
-  'No logged days in the last 30 days': 'In den letzten 30 Tagen keine geloggten Tage',
+  'Daily averages over logged days': 'Tagesdurchschnitt über eingetragene Tage',
+  'No logged days in the last 30 days': 'In den letzten 30 Tagen keine eingetragenen Tage',
   'Compare with': 'Vergleichen mit',
   Consumed: 'Gegessen',
   Fat: 'Fett',
@@ -197,7 +199,7 @@ export const de = {
   'Your data lives only in this browser. Save a copy to Drive, mail or Files.':
     'Deine Daten liegen nur in diesem Browser. Speichere eine Kopie in Drive, per Mail oder in Dateien.',
   'Back up now': 'Jetzt sichern',
-  'Days logged': 'Geloggte Tage',
+  'Days logged': 'Eingetragene Tage',
   '{n} of 7': '{n} von 7',
   'Avg. intake': 'Ø Aufnahme',
   'target {n}': 'Ziel {n}',
@@ -267,10 +269,7 @@ export const de = {
   'Rate points away from the goal weight': 'Das Tempo führt vom Zielgewicht weg',
 
   // ---- sheets
-  Shortcuts: 'Schnellzugriff',
-  'Your Foods': 'Deine Lebensmittel',
   'Quick Add': 'Schnell hinzufügen',
-  'New Recipe': 'Neues Rezept',
   'Edit Day': 'Tag bearbeiten',
   Saved: 'Gespeichert',
   'Scale weight': 'Waagengewicht',
@@ -360,7 +359,7 @@ export const de = {
   'from macros ({n})': 'aus Makros ({n})',
   '= 4·P + 4·C + 9·F': '= 4·P + 4·K + 9·F',
   'Name (optional)': 'Name (optional)',
-  'Log {n} {unit}': '{n} {unit} loggen',
+  'Log {n} {unit}': '{n} {unit} eintragen',
   serving: 'Portion',
 
   // ---- plate
@@ -468,7 +467,7 @@ export const de = {
   'Grams per ml': 'Gramm pro ml',
   'Save & add to plate': 'Speichern & auf den Teller',
   'Add unit': 'Einheit hinzufügen',
-  'Liquid – log in ml': 'Flüssig – in ml loggen',
+  'Liquid – log in ml': 'Flüssig – in ml eintragen',
 
   // ---- recipe builder
   Required: 'Pflichtfeld',
@@ -534,13 +533,13 @@ export const de = {
   'Tissue energy density, damped (up to 7500)': 'Energiedichte des Gewebes, gedämpft (bis 7500)',
   'Window (days)': 'Fenster (Tage)',
   'Rolling window': 'Gleitendes Fenster',
-  'Min. logged days': 'Min. geloggte Tage',
+  'Min. logged days': 'Min. eingetragene Tage',
   'in window, else holding': 'im Fenster, sonst Halten',
   'Nutrition days / 7 d': 'Ernährungstage / 7 T',
   'Holding rule (0 = off)': 'Halteregel (0 = aus)',
   'Weigh-ins / 7 d': 'Wiegungen / 7 T',
   'β Start': 'β Start',
-  'Learning rate, first 35 logged days': 'Lernrate, erste 35 geloggte Tage',
+  'Learning rate, first 35 logged days': 'Lernrate, erste 35 eingetragene Tage',
   'β Steady': 'β Dauerhaft',
   'Learning rate afterwards': 'Lernrate danach',
   'Max. Δ/day (kcal)': 'Max. Δ/Tag (kcal)',
@@ -635,7 +634,7 @@ export const de = {
   'Choose CSV file': 'CSV-Datei wählen',
   'Morning weigh-in': 'Morgens wiegen',
   Daily: 'Täglich',
-  'Log your day': 'Tag loggen',
+  'Log your day': 'Tag eintragen',
   'Daily, in the evening': 'Täglich, abends',
   'On your check-in day': 'An deinem Check-in-Tag',
   'Notifications are not allowed. Allow them for openMacro in the Android settings.':
@@ -643,7 +642,7 @@ export const de = {
   "Reminders need the Android app – a web page can't send reliable notifications without a push server.":
     'Erinnerungen brauchen die Android-App – eine Webseite kann ohne Push-Server keine zuverlässigen Benachrichtigungen senden.',
   'Install the openMacro APK to get reminders for weighing in, logging and your check-in.':
-    'Installiere die openMacro-APK, um Erinnerungen fürs Wiegen, Loggen und den Check-in zu bekommen.',
+    'Installiere die openMacro-APK, um Erinnerungen fürs Wiegen, Eintragen und den Check-in zu bekommen.',
   'A gentle nudge at the time you choose. Everything stays on this phone.': 'Ein sanfter Hinweis zur gewählten Uhrzeit. Alles bleibt auf diesem Handy.',
   'Backup merged': 'Backup zusammengeführt',
   'Backup restored': 'Backup wiederhergestellt',
@@ -753,7 +752,7 @@ export const de = {
   'Search foods': 'Lebensmittel suchen',
   '{n} items · {uses} used': '{n} Einträge · {uses} benutzt',
   'Delete {name}': '{name} löschen',
-  'logged {n}×': '{n}× geloggt',
+  'logged {n}×': '{n}× eingetragen',
   'No saved meals found.': 'Keine gespeicherten Mahlzeiten gefunden.',
   'No saved meals yet.': 'Noch keine gespeicherten Mahlzeiten.',
   'used {n}×': '{n}× benutzt',
@@ -767,7 +766,7 @@ export const de = {
     'Gleicher Name und gleiche Marke. Beim Zusammenführen bleibt das meistgenutzte; Einträge, Mahlzeiten und Rezepte zeigen danach darauf.',
   Merge: 'Zusammenführen',
   'Deleting removes an item from search; days you already logged keep their values.':
-    'Löschen entfernt es aus der Suche; bereits geloggte Tage behalten ihre Werte.',
+    'Löschen entfernt es aus der Suche; bereits eingetragene Tage behalten ihre Werte.',
 
   // ---- nutrients (templates)
   'no reference': 'kein Referenzwert',
@@ -795,7 +794,7 @@ export const de = {
   'Week of {date}': 'Woche ab {date}',
   '{n}-day': '{n} Tage',
   'Holding protects the estimate from insufficient data. An update needs at least {needN} days with nutrition data in the last {window} days (currently {n}) and {needW} weigh-in (currently {w}), plus {needL} logged days within {long} days (currently {l}).':
-    'Halten schützt die Schätzung vor zu wenigen Daten. Ein Update braucht mindestens {needN} Tage mit Ernährungsdaten in den letzten {window} Tagen (aktuell {n}) und {needW} Wiegung (aktuell {w}) sowie {needL} geloggte Tage innerhalb von {long} Tagen (aktuell {l}).',
+    'Halten schützt die Schätzung vor zu wenigen Daten. Ein Update braucht mindestens {needN} Tage mit Ernährungsdaten in den letzten {window} Tagen (aktuell {n}) und {needW} Wiegung (aktuell {w}) sowie {needL} eingetragene Tage innerhalb von {long} Tagen (aktuell {l}).',
   'Goal {n} {wu}': 'Ziel {n} {wu}',
   'When your trend weight reaches {goal} {wu} at your planned rate of {rate} {wu} per week.':
     'Wann dein Trendgewicht {goal} {wu} erreicht, bei deinem geplanten Tempo von {rate} {wu} pro Woche.',
@@ -899,7 +898,8 @@ export const de = {
     'Auf dem Server ist kein Sync-Token gesetzt (SYNC_TOKEN). Dort einen festlegen und hier eintragen.',
   'Save backup': 'Backup speichern',
   'Step on the scale before breakfast – it keeps your trend weight accurate.': 'Vor dem Frühstück auf die Waage – so bleibt dein Trendgewicht genau.',
-  'Anything left to log today? Complete days make your expenditure more accurate.': 'Noch etwas zu loggen? Vollständige Tage machen deinen Verbrauch genauer.',
+  'Anything left to log today? Complete days make your expenditure more accurate.':
+    'Noch etwas einzutragen? Vollständige Tage machen deinen Verbrauch genauer.',
   'Your check-in is due – see your updated targets.': 'Dein Check-in ist fällig – sieh dir deine neuen Ziele an.',
 
   // ---- health write
@@ -908,7 +908,7 @@ export const de = {
     'Kein Schreibzugriff erteilt. Du kannst ihn jederzeit in Health Connect erlauben.',
   'Write nutrition to Health Connect': 'Ernährung nach Health Connect schreiben',
   'Daily totals of calories, protein, fat and carbs for the last 30 days, updated when you log. Other apps can read them there.':
-    'Tagessummen von Kalorien, Protein, Fett und Kohlenhydraten der letzten 30 Tage, aktualisiert beim Loggen. Andere Apps können sie dort lesen.',
+    'Tagessummen von Kalorien, Protein, Fett und Kohlenhydraten der letzten 30 Tage, aktualisiert beim Eintragen. Andere Apps können sie dort lesen.',
 
   // ---- quick amounts
   'Day total with this: {total} / {target} {unit} (+{n})': 'Tag gesamt damit: {total} / {target} {unit} (+{n})',

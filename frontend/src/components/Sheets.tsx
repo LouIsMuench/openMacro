@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type SVGProps } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
@@ -10,72 +10,23 @@ import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
 import { undoable } from '../store/undo'
 import { newId, useStore } from '../store/useStore'
-import { defaultLogHour, useUI } from '../store/useUI'
-import {
-  IconBarcode,
-  IconBurger,
-  IconCalendar,
-  IconChef,
-  IconChevron,
-  IconCopy,
-  IconEditDay,
-  IconMove,
-  IconPaste,
-  IconRocket,
-  IconScale,
-  IconSearch,
-  IconTrash,
-  IconCheck,
-} from './icons'
+import { useUI } from '../store/useUI'
+import { IconBarcode, IconBolt, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconPaste, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
 import { ListRow } from './ui/ListRow'
 import { t, tn } from '../i18n'
 import { NumInput } from './Numpad'
 
-type Icon = ComponentType<SVGProps<SVGSVGElement>>
-
-function RoundAction({ Icon, label, onClick }: { Icon: Icon; label: string; onClick(): void }) {
+/** Long press on "+": three shortcuts into the same logger (or the weight sheet). Everything here is reachable without it. */
+export function QuickActionsSheet() {
+  const open = useUI((s) => s.sheet === 'quickActions')
+  const { openSheet, logFood, openWeight } = useUI.getState()
   return (
-    <button onClick={onClick} className="flex flex-col items-center gap-1.5 text-body">
-      <span className="grid h-14 w-14 place-items-center rounded-full bg-surface-2 active:bg-surface-3">
-        <Icon />
-      </span>
-      {label}
-    </button>
-  )
-}
-
-/** "+" → Shortcuts: quick entry points, mirroring the quick-action bar on the food log. */
-export function ShortcutsSheet() {
-  const open = useUI((s) => s.sheet === 'shortcuts')
-  const { openSheet, openDrawer, setView } = useUI.getState()
-  const close = () => openSheet(null)
-  // Logging from another tab targets today unless the user is looking at a specific day in the food log.
-  const log = (tab: Parameters<typeof openDrawer>[1]) => {
-    if (useUI.getState().view !== 'foodlog') useUI.getState().selectDate(todayISO())
-    setView('foodlog')
-    openDrawer(defaultLogHour(), tab)
-  }
-  return (
-    <Sheet open={open} onClose={close} title={t('Shortcuts')} size="auto">
-      <div className="grid grid-cols-4 gap-2 px-4 py-5">
-        <RoundAction Icon={IconChef} label={t('Recipes')} onClick={() => log('recipes')} />
-        <RoundAction Icon={IconBarcode} label={t('Barcode')} onClick={() => log('scan')} />
-        <RoundAction Icon={IconScale} label={t('Weight')} onClick={() => useUI.getState().openWeight()} />
-        <RoundAction Icon={IconSearch} label={t('Search')} onClick={() => log('search')} />
-      </div>
+    <Sheet open={open} onClose={() => openSheet(null)} title={t('Quick actions')} size="auto">
       <div className="divide-y divide-line pb-4">
-        <ListRow Icon={IconBurger} title={t('Your Foods')} onClick={() => log('search')} />
-        <ListRow Icon={IconRocket} title={t('Quick Add')} onClick={() => log('quick')} />
-        <ListRow Icon={IconChef} title={t('New Recipe')} onClick={() => log('newRecipe')} />
-        <ListRow
-          Icon={IconEditDay}
-          title={t('Edit Day')}
-          onClick={() => {
-            setView('foodlog')
-            openSheet('day')
-          }}
-        />
+        <ListRow Icon={IconBarcode} title={t('Scan barcode')} onClick={() => logFood('scan')} />
+        <ListRow Icon={IconBolt} title={t('Quick entry')} onClick={() => logFood('quick')} />
+        <ListRow Icon={IconScale} title={t('Weight')} onClick={() => openWeight()} />
       </div>
     </Sheet>
   )

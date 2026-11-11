@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNo
 import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { NumpadHost } from './components/Numpad'
-import { DaySheet, EntrySheet, HourSheet, ShortcutsSheet, WeightSheet } from './components/Sheets'
+import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
 import { TabBar } from './components/TabBar'
 import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
 import { DetailStack } from './components/DetailStack'
@@ -203,7 +203,7 @@ export function App() {
       />
       <TabBar />
       <FoodDrawer />
-      <ShortcutsSheet />
+      <QuickActionsSheet />
       <WeightSheet />
       <DaySheet />
       <HourSheet />

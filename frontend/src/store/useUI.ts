@@ -20,7 +20,7 @@ export type Detail =
   | 'logging'
   | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
-export type SheetKind = 'shortcuts' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'opengym' | null
+export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'opengym' | null
 export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | null
 
 /** Copied/cut timeline entries waiting to be pasted onto an hour or a day. */
@@ -109,6 +109,8 @@ export interface UIState {
   closeDetail(): void
   selectDate(date: ISODate): void
   openDrawer(hour?: number, tab?: DrawerTab): void
+  /** "+": the logger on the food log — today when coming from another tab, else the day shown there. */
+  logFood(tab?: DrawerTab, hour?: number): void
   closeDrawer(): void
   openSheet(sheet: SheetKind): void
   setClipboard(clipboard: Clipboard | null): void
@@ -121,7 +123,7 @@ export interface UIState {
 /** Default hour for "+": the current hour, clamped into the 06–23 timeline. */
 export const defaultLogHour = (now = new Date()) => Math.min(23, Math.max(6, now.getHours()))
 
-export const useUI = create<UIState>()((set) => ({
+export const useUI = create<UIState>()((set, get) => ({
   hydrated: false,
   storagePersisted: null,
   devSeedAvailable: false,
@@ -170,6 +172,12 @@ export const useUI = create<UIState>()((set) => ({
       drawerPicking: false,
       drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
     }),
+  logFood: (tab, hour) => {
+    const s = get()
+    if (s.view !== 'foodlog') s.selectDate(todayISO())
+    s.setView('foodlog')
+    get().openDrawer(hour ?? defaultLogHour(), tab)
+  },
   closeDrawer: () => set({ drawerHour: null, drawerDetailId: null, drawerDetailInitial: null, drawerMealId: null, drawerEditor: null, drawerPicking: false }),
   openSheet: (sheet) => set({ sheet }),
   setClipboard: (clipboard) => set({ clipboard }),

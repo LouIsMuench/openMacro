@@ -78,7 +78,7 @@ export function FoodDrawer() {
   const wasOpen = useRef(open)
   useEffect(() => {
     if (open) {
-      // Entry point chosen in the shortcuts sheet / quick-action bar.
+      // Entry point chosen with "+", its long-press quick actions or an app shortcut.
       setRecipesOnly(drawerTab === 'recipes')
       setTab(drawerTab === 'scan' ? 'scan' : drawerTab === 'quick' ? 'quick' : 'search')
     } else {

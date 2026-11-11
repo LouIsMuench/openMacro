@@ -1763,6 +1763,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R10 – „+“ öffnet den Logger direkt; Schnellzugriff und Tagebuch-Leiste entfallen
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ein Tap auf „+“ und ich kann Essen suchen.
 - Abhängig von: R06
 - Dateien: `components/TabBar.tsx`, `components/Sheets.tsx`, `App.tsx`, `main.tsx`, `store/useUI.ts`, `views/FoodLog.tsx`, `i18n/de.ts`, `lib/shortcuts.ts` (nur lesen)
@@ -1778,6 +1780,13 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Tap auf „+“ in jedem Tab zeigt sofort den Logger (kein Zwischen-Sheet). In der Übersicht getippt, landet der Eintrag auf heute. Unten im Tagebuch gibt es keine Symbol-Leiste; über dem Dock ist nur Inhalt. Langes Drücken zeigt drei Einträge. In der deutschen Oberfläche kommt „Loggen“ nicht mehr vor.
 - Tests: `e2e/smoke.spec.ts`: alle Schritte, die „+ → Shortcuts → …“ oder die Leiste nutzen, auf `getByRole('button', { name: 'Log food' })` umstellen; neuer Fall „long press on + offers scan, quick entry, weight“. `store/backButton.test.ts` prüfen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Das Menü „Schnell eintragen“ ist ein Store-Sheet (`SheetKind 'quickActions'`) statt lokalem Zustand im Dock: so ist es ohne Zusatzcode eine Zurück-Ebene. `'shortcuts'` ist entfernt.
+  - Langes Drücken: Zeitgeber 500 ms auf `pointerdown`; das `contextmenu`-Ereignis (Touch-Langdruck in Chrome, Kontextmenü-Taste) öffnet dasselbe Sheet genau einmal, der Klick nach dem Loslassen wird verschluckt. Zusätzlich `Shift+F10`.
+  - Der Logger hat bis R11 noch seine Tabs; der Tab heißt bis dahin weiter „Schnell hinzufügen“, das Menü sagt schon „Schnelleintrag“.
+  - Gewicht ist bis R16 (Zeile „Tageswerte“) nur über langes Drücken erreichbar; die E2E-Tests nutzen dafür den neuen Helfer `quickAction()` in `e2e/fixtures.ts` (plus `plusButton()`).
+  - Nicht mehr benutzte Schlüssel entfernt: `Shortcuts`, `Your Foods`, `New Recipe`, alter Leerer-Tag-Text.
+  - Visual-Baselines neu erzeugen.
 
 ### R11 – Logger: Suchzustand ohne Tabs
 

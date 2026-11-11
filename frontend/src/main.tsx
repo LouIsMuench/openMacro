@@ -12,7 +12,7 @@ import { installBackButton } from './store/backButton'
 import { bootApp } from './store/boot'
 import { installErrorLog } from './store/errorLog'
 import { useStore, whenHydrated } from './store/useStore'
-import { defaultLogHour, useUI } from './store/useUI'
+import { useUI } from './store/useUI'
 
 installErrorLog() // first, so errors during boot are captured too
 void bootApp()
@@ -39,7 +39,7 @@ void whenHydrated(useStore).then(() => {
     ui.selectDate(todayISO())
     ui.setView('foodlog')
     if (action === 'weight') ui.openWeight()
-    else ui.openDrawer(defaultLogHour(), action)
+    else ui.logFood(action)
   })
 })
 

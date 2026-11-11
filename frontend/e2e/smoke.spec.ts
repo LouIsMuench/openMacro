@@ -1,4 +1,4 @@
-import { back, closeSheet, expect, seed, syntheticState, tab, test } from './fixtures'
+import { back, closeSheet, expect, plusButton, quickAction, seed, syntheticState, tab, test } from './fixtures'
 
 /**
  * Smoke tests in a real browser: every screen must render without a JavaScript error.
@@ -45,9 +45,8 @@ test('new user: onboarding and every tab', async ({ page }) => {
     await tab(page, t)
     await expect(page.locator('main')).toBeVisible()
   }
-  // Shortcuts → search drawer → Quick Add log
-  await page.locator('nav button[aria-label="Log"]').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Quick Add' }).click()
+  // + → logger (no menu in between) → Quick Add log
+  await plusButton(page).click()
   await page.getByRole('tab', { name: 'Quick Add' }).click()
   await page.getByRole('dialog').getByText('Protein (g)').locator('..').locator('input').fill('30')
   await page
@@ -55,6 +54,35 @@ test('new user: onboarding and every tab', async ({ page }) => {
     .getByRole('button', { name: /^Log \d+ kcal/ })
     .click()
   await expect(page.getByText('Quick Add').first()).toBeVisible()
+})
+
+test('+ opens the logger on today from any tab; long press offers scan, quick entry, weight', async ({ page }) => {
+  await seed(page)
+  await page.locator('[data-date]').first().click() // another day in the food log
+  await tab(page, 'Overview')
+  await plusButton(page).click()
+  const dlg = page.getByRole('dialog')
+  await expect(dlg.locator('input[type=search]')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeAttached() // back on the food log, today
+  await closeSheet(page)
+  // No icon bar above the dock in the food log any more
+  await expect(page.getByRole('button', { name: 'Recipes', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Barcode', exact: true })).toHaveCount(0)
+
+  const box = (await plusButton(page).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(650)
+  await page.mouse.up()
+  const menu = page.getByRole('dialog', { name: 'Quick actions' })
+  for (const name of ['Scan barcode', 'Quick entry', 'Weight']) await expect(menu.getByRole('button', { name, exact: true })).toBeVisible()
+  await expect(menu.getByRole('button')).toHaveCount(4) // the three plus Close
+  await expect(page.getByRole('dialog')).toHaveCount(1) // the click after the release did not open the logger too
+  await menu.getByRole('button', { name: 'Quick entry' }).click()
+  await expect(page.getByRole('tab', { name: 'Quick Add' })).toHaveAttribute('aria-selected', 'true')
+  await closeSheet(page)
+  await quickAction(page, 'Weight')
+  await expect(page.getByRole('dialog', { name: 'Weight' })).toBeVisible()
 })
 
 test('existing history: dashboard, details, data managers, nutrients, strategy', async ({ page }) => {
@@ -926,8 +954,7 @@ test('weight sheet starts today with a date picker; goal editor; program update'
   await seed(page)
   // + → Weight: always today, another day can be picked
   await page.locator('[data-date]').first().click() // look at another day in the food log first
-  await page.locator('nav button[aria-label="Log"]').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Weight' }).click()
+  await quickAction(page, 'Weight')
   const dlg = page.getByRole('dialog')
   await expect(dlg.getByRole('button', { name: /^Date:/ })).toContainText('Today')
   const y = await page.evaluate(() => {
@@ -1136,8 +1163,7 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await closeSheet(page)
 
   // Weight sheet: + starts at the last weigh-in, with the trend afterwards
-  await page.locator('nav button[aria-label="Log"]').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Weight' }).click()
+  await quickAction(page, 'Weight')
   const w = page.getByRole('dialog').getByLabel('Scale weight')
   const last = await w.getAttribute('placeholder')
   await page.getByRole('dialog').getByRole('button', { name: '0.1 kg more' }).click()
