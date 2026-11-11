@@ -1906,6 +1906,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R15 – Barcode und Schnelleintrag
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Nach einem Scan lande ich auf dem Produkt und kann sofort eintragen; ohne Netz komme ich trotzdem weiter.
 - Abhängig von: R13
 - Dateien: `components/FoodDrawer.tsx`, `components/BarcodeScanner.tsx`, `components/drawer/QuickAdd.tsx`, `i18n/de.ts`
@@ -1918,6 +1920,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Handeingabe eines bekannten Barcodes öffnet die Detailseite des Produkts; der Teller bleibt leer. Unbekannter Barcode zeigt genau zwei Knöpfe. Offline zeigt den Offline-Text. Schnelleintrag: oberstes Feld ist Kalorien.
 - Tests: `e2e/smoke.spec.ts`: Barcode-Schritte (Handeingabe) anpassen; „English number input: 1,500 kcal in Quick Add …“ auf neue Feldreihenfolge.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Nach einem Treffer öffnet sich die Detailseite über der Scan-Seite; „Auf den Teller“ führt zurück zum (neu gestarteten) Scanner, „Eintragen“ schließt den Logger – das ergibt sich aus der Seitenfolge, ohne Sonderlogik.
+  - Ergebnis-Karte: „Erneut scannen“ links (Zweitknopf), „Als Lebensmittel anlegen“ rechts (Hauptknopf), nach der Regel „links Sekundär, rechts Primär“ (4.4). Der ganze Bereich ist `role="status"`.
+  - Das Engine-Abzeichen ist weg; die Engine steht nur noch als `data-engine` am Videobereich (zur Fehlersuche, unsichtbar). Scan-Logik oberhalb Zeile 160 unverändert.
+  - **Gefunden beim Prüfen:** Die Größen `text-value` und `text-hero` aus 4.4 (`[D-07]`) waren in `index.css` nie angelegt (R03), Klassen wie `text-value` hatten keine Wirkung. Jetzt im `@theme`-Block: `--text-value` 1,375 rem / 1,15 / 600, `--text-hero` 2 rem / 1 / 700. Dadurch werden u. a. das Mengenfeld, die Ergebniszeile der Detailseite und das Kalorienfeld im Schnelleintrag wie geplant größer. Die Detailseite passt weiter ohne Scrollen (Knöpfe bei 756–800 px).
+  - Schnelleintrag: Name-Feld mit Beispiel-Platzhalter „z. B. Mittagessen im Restaurant“.
+  - Es gab keinen bestehenden Barcode-Test mit Handeingabe; neu: „barcode: a hit opens the product page …“ (Open-Food-Facts-Antworten per `page.route` simuliert, offline per `context.setOffline`) und „quick entry: calories come first“.
+  - Nicht mehr benutzte Schlüssel der alten Scan-Karte entfernt.
+  - Visual-Baselines neu erzeugen.
 
 ### R16 – Tagebuch: kleiner Kopf, Tageswerte, klare Stundenzeile
 

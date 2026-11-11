@@ -10,6 +10,9 @@ import { newId, useStore } from '../store/useStore'
 import { undoableLog } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
+import { haptic } from './motion'
+import { Notice } from './ui/Notice'
+import { useOnline } from '../store/online'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
 import { foodActions, toggleFavorite } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
@@ -26,12 +29,7 @@ import { t, tn } from '../i18n'
 
 /** Pages of the logger below the food/meal pages: the search (start), and the scan and quick-entry sub-pages. */
 type Mode = 'search' | 'scan' | 'quick'
-type ScanState =
-  | { state: 'scanning' }
-  | { state: 'looking'; code: string }
-  | { state: 'found'; food: FoodItem; from: 'catalog' | 'off' }
-  | { state: 'not_found'; code: string }
-  | { state: 'error'; code: string; error: string }
+type ScanState = { state: 'scanning' } | { state: 'looking'; code: string } | { state: 'not_found'; code: string } | { state: 'error'; code: string }
 
 /** Title of a logger sub-page (its "‹" sits in the sheet header, where the "✕" is on the search page). */
 function SubHeader({ title }: { title: string }) {
@@ -65,6 +63,7 @@ export function FoodDrawer() {
   const [filter, setFilter] = useState<CatalogFilter>('all')
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
+  const isOnline = useOnline()
   const plateTotals = useMemo(() => plateNutrients(plate), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
@@ -93,20 +92,23 @@ export function FoodDrawer() {
 
   const onBarcode = useCallback(
     async (code: string) => {
-      const local = findByBarcode(useStore.getState().foods, code)
-      if (local) {
-        addToPlate(local)
-        return setScan({ state: 'found', food: local, from: 'catalog' })
+      // A hit opens the product's page with its usual amount ([B-01]): log it there or put it on the plate (which
+      // returns to the scanner, ready for the next one).
+      const show = (food: FoodItem) => {
+        haptic()
+        setScan({ state: 'scanning' })
+        setScanKey((k) => k + 1)
+        useUI.getState().set({ drawerDetailId: food.id, drawerDetailInitial: null })
       }
+      const local = findByBarcode(useStore.getState().foods, code)
+      if (local) return show(local)
       setScan({ state: 'looking', code })
       const r = await fetchOffProduct(code, todayISO())
       if (r.status === 'found') {
         saveFood(r.food, { refresh: true }) // cache in IndexedDB for offline re-scans (keeps your units & corrections)
-        const cached = findByBarcode(useStore.getState().foods, code) ?? r.food
-        addToPlate(cached)
-        setScan({ state: 'found', food: cached, from: 'off' })
+        show(findByBarcode(useStore.getState().foods, code) ?? r.food)
       } else if (r.status === 'not_found') setScan({ state: 'not_found', code })
-      else setScan({ state: 'error', code, error: r.error })
+      else setScan({ state: 'error', code })
     },
     [saveFood],
   )
@@ -289,48 +291,32 @@ export function FoodDrawer() {
                 {scan.state === 'scanning' ? (
                   <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
                 ) : (
-                  <div className="space-y-3 rounded-card border border-line p-4">
-                    {scan.state === 'looking' && <p className="text-label text-muted">{t('Looking up {code} on Open Food Facts…', { code: scan.code })}</p>}
-                    {scan.state === 'found' && (
-                      <p className="text-body">
-                        <span className="font-medium">{scan.food.name}</span>
-                        {scan.food.brand ? ` · ${scan.food.brand}` : ''} {t('is on your plate')}
-                        <span className="block text-label text-muted">
-                          {scan.from === 'catalog' ? t('From your catalog') : t('From Open Food Facts – saved locally')}
-                        </span>
-                        <button
-                          className="mt-2 text-body underline underline-offset-4"
-                          onClick={() => {
-                            // Show the scanned product's page; it is already on the plate, so take it off again.
-                            const items = useUI.getState().plate
-                            const last = items.map((x) => x.food?.id).lastIndexOf(scan.food.id)
-                            setPlate(items.filter((_, i) => i !== last))
-                            openFood(scan.food)
-                          }}
-                        >
-                          {t('Details & adjust amount')}
-                        </button>
-                      </p>
-                    )}
-                    {scan.state === 'not_found' && (
+                  // Unknown or not reachable ([B-02], [B-03]): plain words and the same two ways on, announced politely.
+                  <div className="space-y-3" role="status">
+                    {scan.state === 'looking' ? (
+                      <p className="text-body text-muted">{t('Searching {code} …', { code: scan.code })}</p>
+                    ) : (
                       <>
-                        <p className="text-body">{t('Barcode {code} is unknown.', { code: scan.code })}</p>
-                        <button className="btn w-full" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
-                          {t('Create as custom food')}
-                        </button>
+                        <Notice>
+                          {scan.state === 'not_found'
+                            ? t('No product found for {code}.', { code: scan.code })
+                            : isOnline
+                              ? t('The lookup did not answer.')
+                              : t('Offline. Your catalog does not know this barcode.')}
+                        </Notice>
+                        <div className="grid grid-cols-[2fr_3fr] gap-2">
+                          <button className="btn" onClick={rescan}>
+                            {t('Scan again')}
+                          </button>
+                          <button className="btn btn-primary" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
+                            {t('Create as a food')}
+                          </button>
+                        </div>
                       </>
-                    )}
-                    {scan.state === 'error' && (
-                      <p className="text-body">{t('Lookup failed ({error}). Offline? Create the food manually.', { error: scan.error })}</p>
-                    )}
-                    {scan.state !== 'looking' && (
-                      <button className="btn btn-primary w-full" onClick={rescan}>
-                        {t('Scan next barcode')}
-                      </button>
                     )}
                   </div>
                 )}
-                <p className="text-label text-muted">{t('Your local catalog first, then Open Food Facts (directly from the browser).')}</p>
+                <p className="text-label text-muted">{t('Looks in your catalog first, then online.')}</p>
               </div>
             </>
           )}

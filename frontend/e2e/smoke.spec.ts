@@ -502,6 +502,65 @@ test('quick entry joins the plate and is logged with it; a plate line can be cha
   await expect(evening.getByText('Quick Add')).toBeVisible()
 })
 
+test('barcode: a hit opens the product page (plate stays empty); unknown and offline offer two ways on', async ({ page, context }) => {
+  await seed(page)
+  await page.route('**/api/v2/product/**', (route) => {
+    const known = route.request().url().includes('4000000000001')
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(
+        known
+          ? {
+              status: 1,
+              product: {
+                code: '4000000000001',
+                product_name: 'Scan Yoghurt',
+                nutriments: { 'energy-kcal_100g': 60, proteins_100g: 4, carbohydrates_100g: 5, fat_100g: 2 },
+              },
+            }
+          : { status: 0 },
+      ),
+    })
+  })
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+  const scan = async (code: string) => {
+    await dlg.getByLabel('Barcode', { exact: true }).fill(code)
+    await dlg.getByRole('button', { name: 'Search', exact: true }).click()
+  }
+  await scan('4000000000001')
+  await expect(dlg.getByRole('heading', { name: /Scan Yoghurt/ })).toBeVisible()
+  await expect(dlg.getByText(/^Plate ·/)).toHaveCount(0)
+  // "Add to plate" returns to the scanner
+  await dlg.getByRole('button', { name: 'Add to Plate' }).click()
+  await expect(dlg.getByLabel('Barcode', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
+
+  await scan('4000000000002')
+  await expect(dlg.getByText('No product found for 4000000000002.')).toBeVisible()
+  await expect(dlg.getByRole('status').getByRole('button')).toHaveText(['Scan again', 'Create as a food'])
+  await dlg.getByRole('button', { name: 'Scan again' }).click()
+
+  await page.unrouteAll()
+  await context.setOffline(true)
+  await scan('4000000000003')
+  await expect(dlg.getByText('Offline. Your catalog does not know this barcode.')).toBeVisible()
+  await dlg.getByRole('button', { name: 'Create as a food' }).click()
+  await expect(dlg.getByPlaceholder('Barcode (optional)')).toHaveValue('4000000000003')
+  await context.setOffline(false)
+})
+
+test('quick entry: calories come first', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 20:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.getByRole('button', { name: 'Quick entry' }).click()
+  const fields = dlg.locator('input')
+  await expect(fields.first()).toHaveAccessibleName('Calories')
+  await expect(dlg.getByText('Name (optional)')).toBeVisible()
+})
+
 test('English number input: "1,500" kcal in Quick Add means fifteen hundred', async ({ page }) => {
   await seed(page)
   await page.getByLabel('Log food at 20:00').click()

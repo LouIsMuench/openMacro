@@ -30,8 +30,8 @@ export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: Quick
   const valid = calories > 0 || protein + carbs + fat > 0
 
   const macro = (label: string, value: string, set: (v: string) => void, color: string) => (
-    <label className="block">
-      <span className={`mb-1 block text-label ${color}`}>{label} (g)</span>
+    <label className="block min-w-0">
+      <span className={`mb-1 block truncate text-label ${color}`}>{label} (g)</span>
       <NumInput className="field text-right tabular-nums" placeholder="0" value={value} onChange={set} label={`${label} (g)`} unit="g" ops={false} />
     </label>
   )
@@ -44,25 +44,21 @@ export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: Quick
         if (valid) onSubmit({ name, calories, protein, carbs, fat })
       }}
     >
-      <div className="grid grid-cols-3 gap-2">
-        {macro(t('Protein'), p, setP, 'text-protein')}
-        {macro(t('Carbs'), c, setC, 'text-carbs')}
-        {macro(t('Fat'), f, setF, 'text-fat')}
-      </div>
-      <label className="block">
-        <span className="mb-1 flex items-center justify-between text-label text-muted">
+      {/* Calories first and big: the most common quick entry is just a number ([Q-01]). */}
+      <div>
+        <div className="mb-1 flex min-h-11 items-center justify-between gap-2 text-label text-muted">
           <span>{t('Calories ({unit})')}</span>
           {kcalOverride != null ? (
-            <button type="button" className="flex items-center gap-1 text-accent" onClick={() => setKcalOverride(null)}>
-              <IconReset width={16} height={16} />
+            <button type="button" className="btn-text -mr-3" onClick={() => setKcalOverride(null)}>
+              <IconReset width={16} height={16} aria-hidden />
               {t('from macros ({n})', { n: roundE(computed) })}
             </button>
           ) : (
             <span>{t('= 4·P + 4·C + 9·F')}</span>
           )}
-        </span>
+        </div>
         <NumInput
-          className={`field text-right text-body font-semibold tabular-nums ${kcalOverride != null ? 'border-focus' : ''}`}
+          className={`field !h-14 text-right !text-value tabular-nums ${kcalOverride != null ? 'border-focus' : ''}`}
           integer
           value={kcalOverride ?? String(roundE(computed))}
           onChange={setKcalOverride}
@@ -70,8 +66,16 @@ export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: Quick
           unit={eu()}
           ops={false}
         />
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {macro(t('Protein'), p, setP, 'text-protein')}
+        {macro(t('Fat'), f, setF, 'text-fat')}
+        {macro(t('Carbs'), c, setC, 'text-carbs')}
+      </div>
+      <label className="block">
+        <span className="mb-1 block text-label text-muted">{t('Name (optional)')}</span>
+        <input className="field" placeholder={t('e.g. Restaurant lunch')} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <input className="field" placeholder={t('Name (optional)')} value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn btn-primary w-full" type="submit" disabled={!valid}>
         {submitLabel}
       </button>
