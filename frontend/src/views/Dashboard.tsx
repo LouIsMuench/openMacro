@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { BackupReminder } from '../components/BackupReminder'
-import { NextActions, TodayCard } from '../components/TodayCard'
+import { NextActions } from '../components/TodayCard'
 import { WeeklyReportCard } from '../components/WeeklyReport'
 import { WeekList } from '../components/WeekList'
 import { MiniBars, Sparkline } from '../components/charts'
@@ -177,7 +177,9 @@ export function Dashboard() {
       </header>
       <main className="mx-auto max-w-xl px-4">
         <BackupReminder className="mt-2" />
-        <TodayCard />
+        <div className="mt-3">
+          <DailyNutrition date={today} />
+        </div>
         <NextActions />
         <WeeklyReportCard className="mt-3" />
 
@@ -247,9 +249,6 @@ export function Dashboard() {
             </div>
           </MetricTile>
         </div>
-
-        <SectionTitle>{t('Day in detail')}</SectionTitle>
-        <DailyNutrition />
 
         <SectionTitle>{t('Energy balance')}</SectionTitle>
         <EnergyBalance />

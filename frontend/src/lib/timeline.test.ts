@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collapseEmptyHours } from './timeline'
+import { collapseEmptyHours, foldBefore } from './timeline'
 
 const H = Array.from({ length: 18 }, (_, i) => i + 6) // 06–23
 
@@ -34,5 +34,26 @@ describe('collapsing empty hours', () => {
       { kind: 'hour', hour: 2 },
       { kind: 'gap', from: 6, to: 9, hours: [6, 7, 8, 9] },
     ])
+  })
+
+  it('with minRun 1 folds every empty past hour, also single ones between meals', () => {
+    const rows = collapseEmptyHours(H.slice(0, 6), new Set([7]), { before: foldBefore('2026-11-11', '2026-11-11', 13), minRun: 1 })
+    expect(rows).toEqual([
+      { kind: 'gap', from: 6, to: 6, hours: [6] },
+      { kind: 'hour', hour: 7 },
+      { kind: 'gap', from: 8, to: 10, hours: [8, 9, 10] },
+      { kind: 'hour', hour: 11 },
+    ])
+  })
+})
+
+describe('fold limit', () => {
+  it('today: everything ending more than 2 hours before now (13:46 → before 11:00)', () => {
+    expect(foldBefore('2026-11-11', '2026-11-11', 13)).toBe(11)
+    expect(foldBefore('2026-11-11', '2026-11-11', 1)).toBe(0)
+  })
+  it('past days fold all empty hours, future days none', () => {
+    expect(foldBefore('2026-11-07', '2026-11-11', 10)).toBe(24)
+    expect(foldBefore('2026-11-12', '2026-11-11', 10)).toBe(0)
   })
 })

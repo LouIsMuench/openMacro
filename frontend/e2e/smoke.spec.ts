@@ -184,7 +184,7 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
     .getByRole('button', { name: /^Toast/ })
     .first()
     .click() // row → detail page
-  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
   await expect(dlg.getByRole('heading', { name: 'Carb Breakdown', exact: true })).toBeVisible()
   await dlg.getByRole('radio', { name: /^g$/ }).click()
   await expect(dlg.getByLabel('Amount')).toHaveValue('75') // 2 servings of 37.5 g → 75 g
@@ -313,10 +313,14 @@ test('overview sections: week, day in detail, energy balance', async ({ page }) 
   await expect(page.getByText('Expenditure Ø')).toBeVisible()
   await page.getByRole('radio', { name: 'Targets' }).click()
   await expect(page.getByText('Target Ø')).toBeVisible()
-  await page.getByRole('heading', { name: 'Day in detail', exact: true }).scrollIntoViewIfNeeded()
-  // Eaten, target and what is left are all visible at once (no switch)
-  await expect(page.getByText(/^Consumed/).first()).toBeVisible()
-  await expect(page.getByText(/g (left|over)/).first()).toBeVisible()
+  // The day card at the top: eaten by default, switchable to what is left
+  const day = page.getByTestId('today-card')
+  await day.scrollIntoViewIfNeeded()
+  await expect(day.getByText(/^Consumed/)).toBeVisible()
+  await expect(day.getByText(/g (left|over)/).first()).toBeVisible()
+  await day.getByRole('radio', { name: 'Left', exact: true }).click()
+  await expect(day.getByText(/^(Left|Over) ·/)).toBeVisible()
+  await day.getByRole('radio', { name: 'Eaten', exact: true }).click()
 })
 
 test('week list: swipe pages through weeks, never past the current one; rows open and close', async ({ page }) => {
@@ -361,10 +365,10 @@ test('food drawer: back steps through its pages and an accidental close keeps th
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
 
   await page.goBack() // food page → search, drawer stays open
-  await expect(dlg.getByText('Your day afterwards', { exact: true })).toHaveCount(0)
+  await expect(dlg.getByText('Today after logging', { exact: true })).toHaveCount(0)
   await expect(dlg.getByText(/Plate · 1 food/)).toBeVisible()
   await page.goBack() // closes the drawer, the plate is kept
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -1029,10 +1033,10 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
 
   // Dashboard: what is left today, and the usual meal under "Up next"
   await tab(page, 'Overview')
-  await expect(page.getByTestId('today-card')).toContainText('Left today')
+  await expect(page.getByTestId('today-card')).toContainText('Consumed')
   await expect(page.getByTestId('next-actions')).toContainText('As usual at 08:00')
 
-  // Food page: − / + and "Your day afterwards"; the button names amount and time
+  // Food page: − / + and "Today after logging"; the button names amount and time
   await tab(page, 'Journal')
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
@@ -1041,7 +1045,7 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
     .getByRole('button', { name: /^Haferflocken/ })
     .first()
     .click()
-  await expect(dlg.getByText('Your day afterwards', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
   const amount = dlg.getByLabel('Amount', { exact: true })
   const before = Number(await amount.inputValue())
   await dlg.getByRole('button', { name: 'More', exact: true }).click()

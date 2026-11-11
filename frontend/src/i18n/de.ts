@@ -183,6 +183,7 @@ export const de = {
   'Balance Ø': 'Bilanz Ø',
   Left: 'Übrig',
   Over: 'Drüber',
+  Eaten: 'Gegessen',
   'Daily averages over logged days': 'Tagesdurchschnitt über geloggte Tage',
   'No logged days in the last 30 days': 'In den letzten 30 Tagen keine geloggten Tage',
   'Compare with': 'Vergleichen mit',
@@ -557,6 +558,10 @@ export const de = {
   Connected: 'Verbunden',
   'last import {date}': 'letzter Import {date}',
   'not imported yet': 'noch nicht importiert',
+  'Health Connect connected': 'Health Connect verbunden',
+  'Health Connect: check permissions': 'Health Connect: Berechtigungen prüfen',
+  'Synced {time}': 'Synchronisiert {time}',
+  'The last import did not work. Tap to check the connection.': 'Der letzte Import hat nicht geklappt. Tippe, um die Verbindung zu prüfen.',
   'Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.':
     'Läuft beim Öffnen der App. Deine eigenen Eingaben haben immer Vorrang; eine hier bearbeitete Wiegung wird nicht mehr aus Health Connect aktualisiert.',
   'Connected ({types}).': 'Verbunden ({types}).',
@@ -1044,7 +1049,8 @@ export const de = {
   'Trend afterwards {kg} {wu} · {change} {wu}': 'Trend danach {kg} {wu} · {change} {wu}',
 
   // ---- phase 10: food page
-  'Your day afterwards': 'Dein Tag danach',
+  'Today after logging': 'Heute nach dem Eintragen',
+  'Enter in': 'Eingabe in',
   Less: 'Weniger',
   'As last time · {amount}': 'Wie zuletzt · {amount}',
   'Log {amount} at {time}': '{amount} um {time} eintragen',

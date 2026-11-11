@@ -133,14 +133,35 @@ function TargetTrack({ ratio, color }: { ratio: number; color: string }) {
   )
 }
 
+type DayView = 'eaten' | 'left'
+const DAY_VIEW_KEY = 'openmacro.dayView'
+const readDayView = (): DayView => {
+  try {
+    return localStorage.getItem(DAY_VIEW_KEY) === 'left' ? 'left' : 'eaten'
+  } catch {
+    return 'eaten'
+  }
+}
+
 /**
- * The selected day: energy eaten as the main number with target and what is left beside it, a composition bar
- * (energy from protein, fat and carbs as shares of the day's target) and one row per macro.
+ * The day at the top of the Overview: energy as the main number (eaten or what is left, switchable — the choice is
+ * remembered on this device), target and the other value beside it, a composition bar (energy from protein, fat
+ * and carbs as shares of the day's target) and one row per macro. Neutral when over: "over", never red.
  */
-export function DailyNutrition() {
-  const date = useUI((s) => s.selectedDate)
+export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
+  const selected = useUI((s) => s.selectedDate)
+  const date = fixedDate ?? selected
   const totals = useDayTotals(date)
   const targets = useDayTargets(date)
+  const [view, setViewState] = useState<DayView>(readDayView)
+  const setView = (v: DayView) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(DAY_VIEW_KEY, v)
+    } catch {
+      /* private mode: the choice just isn't remembered */
+    }
+  }
   const kcal = macroProgress(totals.calories, targets?.kcal ?? 0)
   const macros = [
     { key: 'protein', label: t('Protein'), target: targets?.proteinG, color: 'var(--color-protein)', dot: 'bg-protein', kcalPerG: 4 },
@@ -154,28 +175,56 @@ export function DailyNutrition() {
     room -= share
     return share
   })
+  const over = kcal.over > 0
+  const left = view === 'left' && !!targets
+  const open = () => {
+    const ui = useUI.getState()
+    ui.selectDate(date)
+    ui.setView('foodlog')
+  }
 
   return (
-    <div className="rounded-card bg-surface p-4">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-micro uppercase tracking-wider text-muted">
-            {t('Consumed')} · {formatDayLabel(date, todayISO())}
-          </div>
-          <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-display font-bold leading-none">
-              <RollingNumber value={kcal.eaten} format={fmtE} />
-            </span>
-            <span className="text-label text-muted">{eu()}</span>
-          </div>
+    <div className="rounded-card bg-surface p-4" data-testid="today-card">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <button onClick={open} className="text-micro uppercase tracking-wider text-muted">
+          {left ? (over ? t('Over') : t('Left')) : t('Consumed')} · {formatDayLabel(date, todayISO())}
+        </button>
+        {targets && (
+          <Segmented
+            size="sm"
+            label={t('Show')}
+            value={view}
+            onChange={setView}
+            options={[
+              ['eaten', t('Eaten')],
+              ['left', t('Left')],
+            ]}
+          />
+        )}
+      </div>
+      <button onClick={open} className="flex w-full items-start justify-between gap-4 text-left">
+        <div className="flex items-baseline gap-1.5 tabular-nums">
+          <span className="text-display font-bold leading-none">
+            <RollingNumber value={left ? (over ? kcal.over : kcal.remaining) : kcal.eaten} format={fmtE} />
+          </span>
+          <span className="text-label text-muted">{eu()}</span>
         </div>
         <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-right text-label tabular-nums">
           <dt className="text-muted">{t('Target')}</dt>
           <dd className="font-semibold">{fmtE(targets?.kcal)}</dd>
-          <dt className="text-muted">{kcal.over > 0 ? t('Over') : t('Left')}</dt>
-          <dd className="font-semibold">{targets ? fmtE(kcal.over > 0 ? kcal.over : kcal.remaining) : '–'}</dd>
+          {left ? (
+            <>
+              <dt className="text-muted">{t('Eaten')}</dt>
+              <dd className="font-semibold">{fmtE(kcal.eaten)}</dd>
+            </>
+          ) : (
+            <>
+              <dt className="text-muted">{over ? t('Over') : t('Left')}</dt>
+              <dd className="font-semibold">{targets ? fmtE(over ? kcal.over : kcal.remaining) : '–'}</dd>
+            </>
+          )}
         </dl>
-      </div>
+      </button>
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-track" aria-hidden>
         {macros.map((m, i) => (
           <span
@@ -188,6 +237,7 @@ export function DailyNutrition() {
       <div className="mt-4 space-y-3">
         {macros.map((m) => {
           const p = macroProgress(totals[m.key], m.target ?? 0)
+          const rest = p.over > 0 ? t('{n} g over', { n: fmt0(p.over) }) : t('{n} g left', { n: fmt0(p.remaining) })
           return (
             <div key={m.key} className="text-label tabular-nums">
               <div className="mb-1.5 flex items-center justify-between gap-3">
@@ -195,10 +245,19 @@ export function DailyNutrition() {
                   <span className={`h-2 w-2 shrink-0 rounded-full ${m.dot}`} aria-hidden />
                   {m.label}
                 </span>
-                <span className="text-right">
-                  {fmt0(p.eaten)} / {fmt0(m.target)} g{' '}
-                  <span className="text-muted">· {p.over > 0 ? t('{n} g over', { n: fmt0(p.over) }) : t('{n} g left', { n: fmt0(p.remaining) })}</span>
-                </span>
+                {left ? (
+                  <span className="text-right">
+                    <span className="font-semibold">{rest}</span>
+                    <span className="text-muted">
+                      {' '}
+                      · {fmt0(p.eaten)} / {fmt0(m.target)} g
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-right">
+                    {fmt0(p.eaten)} / {fmt0(m.target)} g <span className="text-muted">· {rest}</span>
+                  </span>
+                )}
               </div>
               <TargetTrack ratio={p.target > 0 ? p.eaten / p.target : 0} color={m.color} />
             </div>

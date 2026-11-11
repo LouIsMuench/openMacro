@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { collapseEmptyHours, type TimelineRow } from '../lib/timeline'
+import { collapseEmptyHours, foldBefore, type TimelineRow } from '../lib/timeline'
 import { useCurrentHour } from '../store/clock'
 
 const NO_HOURS: number[] = []
@@ -7,6 +7,7 @@ import {
   IconBarcode,
   IconCalendar,
   IconChef,
+  IconChevron,
   IconCopy,
   IconDots,
   IconMove,
@@ -139,18 +140,18 @@ export function FoodLog() {
 
   const byHour = useMemo(() => groupByHour(logs), [logs])
   const hours = useMemo(() => [...[...byHour.keys()].filter((h) => h < 6).sort((a, b) => a - b), ...DAY_HOURS], [byHour])
-  // Runs of empty hours fold into one row: past hours only (today: before now; future days: none).
+  // Empty past hours fold into one greyed row each run (today: up to 2 hours before now; past days: all; future: none).
   const showAll = useStore((s) => !!s.settings.showAllHours)
   const [opened, setOpened] = useState<{ date: ISODate; hours: number[] }>({ date, hours: [] })
   const nowHour = useCurrentHour()
-  const foldBefore = date < today ? 24 : date === today ? nowHour : 0
+  const before = foldBefore(date, today, nowHour)
   const openHours = opened.date === date ? opened.hours : NO_HOURS
   const rows: TimelineRow[] = useMemo(
     () =>
       showAll
         ? hours.map((hour) => ({ kind: 'hour' as const, hour }))
-        : collapseEmptyHours(hours, new Set(byHour.keys()), { before: foldBefore, open: new Set(openHours) }),
-    [showAll, hours, byHour, foldBefore, openHours],
+        : collapseEmptyHours(hours, new Set(byHour.keys()), { before, minRun: 1, open: new Set(openHours) }),
+    [showAll, hours, byHour, before, openHours],
   )
   const unfold = (more: number[]) => setOpened({ date, hours: [...openHours, ...more] })
 
@@ -252,33 +253,31 @@ export function FoodLog() {
                 // A folded run acts as its first hour for "+", paste and drop.
                 const isTarget = drag?.hour === r.from
                 return (
-                  <li key={`gap-${r.from}`} data-hour={r.from} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''}`}>
+                  <li key={`gap-${r.from}`} data-hour={r.from} className={`${ROW} !py-0.5 ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''}`}>
+                    <Guide filled={false} />
                     <button
-                      className="hit-44 w-11 text-left text-label tabular-nums text-muted"
+                      className="hit-44 col-span-3 col-start-1 row-start-1 flex items-center gap-2 text-left text-label tabular-nums text-muted opacity-60"
                       aria-label={t('{from} to {to}, empty – show hours', { from: hourToTime(r.from), to: hourToTime(r.to) })}
+                      aria-expanded={false}
                       onClick={() => unfold(r.hours)}
                     >
-                      {hourToTime(r.from)}
-                    </button>
-                    <Guide filled={false} />
-                    <div className="col-start-3 flex items-center gap-2">
-                      <button
-                        className="hit-44 grid h-8 w-8 place-items-center rounded-control bg-surface-2"
-                        onClick={() => openDrawer(r.from)}
-                        aria-label={t('Log food at {time}', { time: hourToTime(r.from) })}
-                      >
-                        <IconPlus width={16} height={16} />
-                      </button>
-                      {clipboard && (
-                        <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-xs" onClick={() => paste(r.from)}>
-                          <IconPaste width={14} height={14} />
-                          {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
-                        </button>
-                      )}
-                      <span className="ml-auto text-label tabular-nums text-muted">
-                        – {hourToTime(r.to)} {t('empty')}
+                      <span className="w-11 shrink-0">{hourToTime(r.from)}</span>
+                      <span className="w-1.5 shrink-0" />
+                      <span className="flex-1">
+                        {r.to > r.from ? `– ${hourToTime(r.to)} · ` : ''}
+                        {t('empty')}
                       </span>
-                    </div>
+                      <IconChevron width={14} height={14} className="rotate-90" aria-hidden />
+                    </button>
+                    {clipboard && (
+                      <button
+                        className="relative z-10 col-start-3 row-start-1 mr-6 flex items-center gap-1 justify-self-end rounded-full bg-surface-2 px-2.5 py-1 text-xs"
+                        onClick={() => paste(r.from)}
+                      >
+                        <IconPaste width={14} height={14} />
+                        {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
+                      </button>
+                    )}
                   </li>
                 )
               }
@@ -286,8 +285,10 @@ export function FoodLog() {
               const entries = byHour.get(h) ?? []
               const sum = entries.length ? sumNutrients(entries) : null
               const isTarget = drag?.hour === h && drag.fromHour !== h
+              // An opened past hour without entries stays slightly greyed: it is history, not planning space.
+              const faded = !entries.length && h < before && !showAll
               return (
-                <li key={h} data-hour={h} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''}`}>
+                <li key={h} data-hour={h} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-highlight' : ''} ${faded ? 'opacity-60' : ''}`}>
                   <button
                     className="hit-44 w-11 text-left text-label tabular-nums text-muted"
                     aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}

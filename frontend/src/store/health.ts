@@ -149,15 +149,22 @@ export const describeChanges = (c: HealthChanges) => {
   return (parts.length ? t('Imported {items}', { items: parts.join(', ') }) : t('Already up to date')) + kept
 }
 
-/** Start + every return to the foreground (Android app only). Quiet unless something was imported. */
+/**
+ * Start + every return to the foreground (Android app only). Always silent: the result goes to the status
+ * line at the top of More (useUI.healthStatus), never a toast — the app opens without interruptions.
+ */
 export async function installHealthSync() {
   if (!isNative()) return
   const run = async () => {
     try {
       const c = await syncHealth()
-      if (c && c.weights + c.steps + c.bodyFat + (c.workouts ?? 0) > 0) useUI.getState().showToast(`Health Connect: ${describeChanges(c).toLowerCase()}`)
+      if (!c) return
+      const prev = useUI.getState().healthStatus
+      const imported = c.weights + c.steps + c.bodyFat + (c.workouts ?? 0) > 0
+      // Keep the last real import in view; "already up to date" alone would hide what came in this morning.
+      useUI.getState().set({ healthStatus: { ok: true, text: imported ? describeChanges(c) : prev?.ok ? prev.text : null } })
     } catch {
-      /* permission revoked or Health Connect unavailable — the settings page shows the state */
+      useUI.getState().set({ healthStatus: { ok: false, text: null } })
     }
   }
   void run()

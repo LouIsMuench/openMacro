@@ -33,3 +33,16 @@ export function collapseEmptyHours(
   flush()
   return rows
 }
+
+/** Hours that stay open before "now" on today's log (13:46 → everything empty before 11:00 folds). */
+export const OPEN_HOURS_BEFORE_NOW = 2
+
+/**
+ * Up to which hour empty hours fold: past days all of them, future days none, today everything that ended more than
+ * {@link OPEN_HOURS_BEFORE_NOW} hours before the current hour.
+ */
+export function foldBefore(date: string, today: string, nowHour: number): number {
+  if (date < today) return 24
+  if (date > today) return 0
+  return Math.max(0, nowHour - OPEN_HOURS_BEFORE_NOW)
+}

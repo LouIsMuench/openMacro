@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from 'react'
 import type { ThemeChoice } from '../lib/theme'
 import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
 import { BackupReminder } from '../components/BackupReminder'
-import { I18N_READY, LANGS, t, type TKey } from '../i18n'
+import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
 import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
@@ -95,6 +95,7 @@ export function More() {
           current.render()
         ) : (
           <>
+            <HealthStatusRow />
             <BackupReminder />
             <h2 className="px-1 pt-1 text-sm font-semibold text-muted">{t('Your Data')}</h2>
             <section className="divide-y divide-line rounded-card bg-surface">
@@ -157,6 +158,40 @@ export function More() {
         )}
       </main>
     </div>
+  )
+}
+
+/**
+ * Health Connect status at the very top of More — only when Health Connect is switched on. Replaces the toast
+ * that used to appear on every app start; tapping opens the Health Connect page.
+ */
+function HealthStatusRow() {
+  const enabled = useStore((s) => !!s.settings.healthEnabled)
+  const lastAt = useStore((s) => s.settings.healthLastSyncAt)
+  const status = useUI((s) => s.healthStatus)
+  if (!enabled) return null
+  const ok = status?.ok !== false
+  const when = lastAt
+    ? new Date(lastAt).toDateString() === new Date().toDateString()
+      ? new Date(lastAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+      : new Date(lastAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+    : null
+  return (
+    <button
+      onClick={() => useUI.getState().set({ morePage: 'health' })}
+      className="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left active:bg-surface-2"
+    >
+      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-protein' : 'bg-kcal'}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-base">{ok ? t('Health Connect connected') : t('Health Connect: check permissions')}</span>
+        <span className="block truncate text-sm text-muted">
+          {ok
+            ? [when ? t('Synced {time}', { time: when }) : t('not imported yet'), status?.text].filter(Boolean).join(' · ')
+            : t('The last import did not work. Tap to check the connection.')}
+        </span>
+      </span>
+      <IconChevron width={18} height={18} className="text-muted" />
+    </button>
   )
 }
 

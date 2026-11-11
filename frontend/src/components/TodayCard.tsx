@@ -2,79 +2,15 @@ import type { ReactNode } from 'react'
 import { t, tn } from '../i18n'
 import { todayISO } from '../lib/dates'
 import { hourToTime } from '../lib/foodLog'
-import { eu, fmt0, fmtE, formatDayLabel, fmtW } from '../lib/format'
+import { eu, fmtE, formatDayLabel, fmtW } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { actionKey, dismissActions, nextActions, visibleActions, type NextAction } from '../lib/nextActions'
-import { macroProgress } from '../lib/progress'
-import { useDayTargets, useDayTotals } from '../store/selectors'
 import { logUsualMeal, mealTitle, openUsualMeal, useUsualMeal } from '../store/usualMeal'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { useCurrentHour } from '../store/clock'
 import { IconCalendar, IconCheck, IconClose, IconPlus, IconScale } from './icons'
 import { useSwipe } from './useSwipe'
-import { RollingNumber } from './RollingNumber'
-
-const MACROS = [
-  ['protein', 'Protein', 'proteinG', 'var(--color-protein)'],
-  ['fat', 'Fat', 'fatG', 'var(--color-fat)'],
-  ['carbs', 'Carbs', 'carbsG', 'var(--color-carbs)'],
-] as const
-
-/** Dashboard top: what is left today, at a glance. Tapping opens today's food log. */
-export function TodayCard() {
-  const today = todayISO()
-  const totals = useDayTotals(today)
-  const targets = useDayTargets(today)
-  if (!targets) return null
-  const kcal = macroProgress(totals.calories, targets.kcal)
-  const open = () => {
-    const ui = useUI.getState()
-    ui.selectDate(today)
-    ui.setView('foodlog')
-  }
-  return (
-    <button onClick={open} className="mt-3 block w-full rounded-card bg-surface p-4 text-left active:bg-surface-2" data-testid="today-card">
-      <div className="flex items-baseline justify-between">
-        <div>
-          <div className="text-sm text-muted">{kcal.over > 0 ? t('Over today') : t('Left today')}</div>
-          <div className="text-display font-extrabold leading-none tracking-tight tabular-nums">
-            <RollingNumber value={kcal.over > 0 ? kcal.over : kcal.remaining} format={fmtE} />
-            <span className="ml-1 text-base font-medium text-muted">{eu()}</span>
-          </div>
-        </div>
-        <span className="text-sm text-muted tabular-nums">
-          {fmtE(totals.calories)} / {fmtE(targets.kcal)}
-        </span>
-      </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-track">
-        <div
-          className="h-full w-full origin-left rounded-full bg-kcal transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)]"
-          style={{ transform: `scaleX(${kcal.fraction})` }}
-        />
-      </div>
-      <div className="mt-4 grid grid-cols-3 gap-3">
-        {MACROS.map(([key, label, target, color]) => {
-          const p = macroProgress(totals[key], targets[target])
-          return (
-            <div key={key}>
-              <div className="text-xs text-muted">{t(label)}</div>
-              <div className="text-body font-semibold tabular-nums">
-                {p.over > 0 ? t('{n} g over', { n: fmt0(p.over) }) : t('{n} g left', { n: fmt0(p.remaining) })}
-              </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-track">
-                <div
-                  className="h-full w-full origin-left rounded-full transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)]"
-                  style={{ transform: `scaleX(${p.fraction})`, background: color }}
-                />
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </button>
-  )
-}
 
 /**
  * One "Up next" line: × ticks it off for today, a swipe in either direction does the same.

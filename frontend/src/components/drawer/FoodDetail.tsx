@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type SVGProps } from 'react'
 import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
+
+type DayAfter = NonNullable<ReturnType<typeof dayAfter>>
 import { useStore } from '../../store/useStore'
 import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, toEnergy } from '../../lib/format'
 import { amountForTarget, type EnterBy, nutrientAtGrams } from '../../lib/amountByNutrient'
@@ -14,29 +16,47 @@ import { t, tn } from '../../i18n'
 import { ExpressionResult, OperatorKeys, resolveExpression } from './OperatorKeys'
 import { NumInput, useAppNumpad } from '../Numpad'
 
-/** One macro of "Your day afterwards": eaten so far (solid) and this food (lighter), neutral above the target. */
-function DayAfterBar({ label, row, color, format, unit }: { label: string; row: DayAfterRow; color: string; format(n: number): string; unit: string }) {
+/**
+ * "Today after logging": one compact strip pinned above the food's own numbers, so it never hides behind the
+ * numpad. Calories as text + a thin bar (eaten solid, this food lighter), P/F/C as one line. Neutral above the target.
+ */
+function DayAfterStrip({ after, added }: { after: DayAfter; added: number }) {
+  const c = after.calories
+  const macro = (label: string, r: DayAfterRow) => (
+    <span>
+      {label} <strong className="font-semibold text-text">{fmt0(r.after)}</strong>/{fmt0(r.target)}
+    </span>
+  )
   return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between text-sm tabular-nums">
-        <span>{label}</span>
-        <span>
-          <strong>{format(row.after)}</strong>
+    <section className="rounded-control bg-surface-2 px-3 py-2" aria-label={t('Today after logging')}>
+      <div className="flex items-baseline justify-between gap-2 text-sm tabular-nums">
+        <h4 className="text-micro font-semibold uppercase tracking-wide text-muted">{t('Today after logging')}</h4>
+        <span aria-hidden>
+          <strong>{fmtE(c.after)}</strong>
           <span className="text-muted">
             {' '}
-            / {format(row.target)} {unit}
+            / {fmtE(c.target)} {eu()}
           </span>
-          {row.added > 0 && <span style={{ color }}> +{format(row.added)}</span>}
         </span>
       </div>
-      <div className="relative h-2 overflow-hidden rounded-full bg-surface-3">
-        <div className="absolute inset-y-0 left-0" style={{ width: `${row.fracBefore * 100}%`, background: color }} />
+      {/* Same as the line above, as one sentence for screen readers. */}
+      <p className="sr-only" data-testid="day-total">
+        {t('Day total with this: {total} / {target} {unit} (+{n})', { total: fmtE(c.after), target: fmtE(c.target), n: fmtE(added) })}
+      </p>
+      <div className="relative mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden>
+        <div className="absolute inset-y-0 left-0 bg-kcal" style={{ width: `${c.fracBefore * 100}%` }} />
         <div
-          className="absolute inset-y-0"
-          style={{ left: `${row.fracBefore * 100}%`, width: `${Math.max(0, row.fracAfter - row.fracBefore) * 100}%`, background: color, opacity: 0.45 }}
+          className="absolute inset-y-0 bg-kcal opacity-45"
+          style={{ left: `${c.fracBefore * 100}%`, width: `${Math.max(0, c.fracAfter - c.fracBefore) * 100}%` }}
         />
       </div>
-    </div>
+      <p className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
+        {macro(t('P'), after.protein)}
+        {macro(t('F'), after.fat)}
+        {macro(t('C'), after.carbs)}
+        <span className="sr-only">g</span>
+      </p>
+    </section>
   )
 }
 
@@ -142,7 +162,7 @@ export function FoodDetail({
   onBack(): void
   onAdd(amount: number, portion: Portion): void
   onLog(amount: number, portion: Portion): void
-  /** What is already on the plate: logged together with this food, so it counts for "Your day afterwards". */
+  /** What is already on the plate: logged together with this food, so it counts for "Today after logging". */
   plate?: { count: number; totals: MacroTotals }
 }) {
   const selectedDate = useUI((s) => s.selectedDate)
@@ -236,20 +256,28 @@ export function FoodDetail({
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
-          <IconBack />
-        </button>
-        <h3 className="flex-1 truncate pr-8 text-center text-lg font-semibold">
-          {food.name}
-          {food.brand ? <span className="font-normal text-muted"> {t('by {brand}', { brand: food.brand })}</span> : ''}
-        </h3>
-      </div>
+      {/* Pinned while scrolling: name, the day after logging, then this food's own calories and macros. */}
+      <div className="sticky top-0 z-10 bg-surface pb-3">
+        <div className="flex items-center gap-2 px-2 pt-2">
+          <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
+            <IconBack />
+          </button>
+          <h3 className="flex-1 truncate pr-8 text-center text-lg font-semibold">
+            {food.name}
+            {food.brand ? <span className="font-normal text-muted"> {t('by {brand}', { brand: food.brand })}</span> : ''}
+          </h3>
+        </div>
 
-      <EditedNote food={food} />
-      <div className="px-5 pt-4">
-        <MacroHeader core={core} />
+        {after && (
+          <div className="px-4 pt-2">
+            <DayAfterStrip after={after} added={core.calories ?? 0} />
+          </div>
+        )}
+        <div className="px-5 pt-3">
+          <MacroHeader core={core} />
+        </div>
       </div>
+      <EditedNote food={food} />
 
       {all.length > 0 && (
         <div className="mt-4 flex gap-1 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
@@ -279,31 +307,6 @@ export function FoodDetail({
       </div>
 
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
-        {after && targets && (
-          <section className="space-y-2 rounded-card bg-surface-2 p-3" aria-label={t('Your day afterwards')}>
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">{t('Your day afterwards')}</h4>
-              {/* Same as the calories bar below, as one sentence for screen readers. */}
-              <p className="sr-only" data-testid="day-total">
-                {t('Day total with this: {total} / {target} {unit} (+{n})', {
-                  total: fmtE(after.calories.after),
-                  target: fmtE(targets.kcal),
-                  n: fmtE(core.calories),
-                })}
-              </p>
-            </div>
-            <DayAfterBar label={t('Calories')} row={after.calories} color="var(--color-kcal)" format={(n) => fmtE(n)} unit={eu()} />
-            <DayAfterBar label={t('Protein')} row={after.protein} color="var(--color-protein)" format={(n) => fmt0(n)} unit="g" />
-            <p className="flex justify-between text-xs text-muted tabular-nums">
-              <span>
-                {t('Fat')} {fmt0(after.fat.after)} / {fmt0(after.fat.target)} g
-              </span>
-              <span>
-                {t('Carbs')} {fmt0(after.carbs.after)} / {fmt0(after.carbs.target)} g
-              </span>
-            </p>
-          </section>
-        )}
         <div className="flex items-center gap-2">
           <StepButton label={t('Less')} onStep={(n) => bump(n, -1)}>
             −
@@ -332,18 +335,22 @@ export function FoodDetail({
             +
           </StepButton>
         </div>
+        {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour), so it
+            reads as a different kind of choice than the amounts below. */}
         <div className="flex items-center gap-2">
-          <div className="flex flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]" role="radiogroup" aria-label={t('Enter by')}>
+          <span className="shrink-0 text-xs text-muted">{t('Enter in')}</span>
+          <div className="segmented flex min-w-0 flex-1 rounded-control bg-surface-2 p-0.5" role="radiogroup" aria-label={t('Enter by')}>
             {byOptions.map((o) => {
               const none = o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0)
               return (
                 <button
                   key={o.key}
+                  type="button"
                   role="radio"
                   aria-checked={by === o.key}
                   disabled={none}
                   onClick={() => chooseBy(o.key)}
-                  className={`hit-44 shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium disabled:opacity-40 ${by === o.key ? 'chip-selected' : 'bg-surface-2'}`}
+                  className={`min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] py-1.5 text-sm disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text shadow-sm' : 'text-muted'}`}
                 >
                   <span aria-hidden>{o.text}</span>
                   <span className="sr-only">{o.name}</span>
@@ -365,7 +372,7 @@ export function FoodDetail({
                 setPortion(lastTime.portion)
                 setAmount(String(lastTime.qty))
               }}
-              className="shrink-0 rounded-full bg-surface-2 px-3.5 py-1.5 text-sm tabular-nums"
+              className="shrink-0 rounded-full border border-line px-3.5 py-1.5 text-sm tabular-nums"
             >
               {t('As last time · {amount}', { amount: `${fmt1(lastTime.qty)} ${unitText(lastTime.portion.label)}` })}
             </button>
@@ -381,6 +388,10 @@ export function FoodDetail({
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm tabular-nums ${qty === q ? 'chip-selected' : 'bg-surface-2'}`}
             >
               {fmt1(q)}
+              <span aria-hidden className={qty === q ? 'opacity-80' : 'text-muted'}>
+                {' '}
+                {unitText(portion.label)}
+              </span>
             </button>
           ))}
         </div>
@@ -400,10 +411,10 @@ export function FoodDetail({
                   // Entering by a nutrient: the target stays, the amount is recalculated in the new unit.
                   amountFrom(target, by, u)
                 }}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm ${portion.label === u.label ? 'chip-selected' : 'bg-surface-2'}`}
+                className={`shrink-0 rounded-full border px-4 py-2 text-sm ${portion.label === u.label ? 'border-highlight bg-surface-2 font-semibold' : 'border-transparent bg-surface-2 text-muted'}`}
               >
                 {u.label === 'g' ? 'g' : portionLabel(u.label)}
-                {u.label !== 'g' && u.label !== 'ml' ? <span className={portion.label === u.label ? '' : 'opacity-60'}> {fmt1(u.grams)} g</span> : ''}
+                {u.label !== 'g' && u.label !== 'ml' ? <span className="font-normal opacity-70"> {fmt1(u.grams)} g</span> : ''}
               </button>
             ))}
           </div>
