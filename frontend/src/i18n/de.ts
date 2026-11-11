@@ -105,7 +105,6 @@ export const de = {
   'Edit day': 'Tag bearbeiten',
   'Nothing logged yet today': 'Heute noch nichts eingetragen',
   'Nothing logged on this day': 'An diesem Tag nichts eingetragen',
-  'Tap + to log your first food.': 'Tippe auf +, um dein erstes Essen einzutragen.',
   'Hour menu {time}': 'Stundenmenü {time}',
   'Log food at {time}': 'Essen um {time} eintragen',
   'Drag to an hour': 'Zu einer Stunde ziehen',
@@ -415,8 +414,6 @@ export const de = {
   '{n} ingredients added to plate': '{n} Zutaten auf den Teller gelegt',
 
   // ---- food editor
-  'Edit Food': 'Lebensmittel bearbeiten',
-  'Custom Food': 'Eigenes Lebensmittel',
   Name: 'Name',
   'Brand (optional)': 'Marke (optional)',
   'Barcode (optional)': 'Barcode (optional)',
@@ -431,8 +428,6 @@ export const de = {
   // ---- recipe builder
   Required: 'Pflichtfeld',
   'Back to recipe': 'Zurück zum Rezept',
-  'Add Ingredient': 'Zutat hinzufügen',
-  'Cancel recipe': 'Rezept abbrechen',
   'Edit Recipe': 'Rezept bearbeiten',
   'Create Recipe': 'Rezept anlegen',
   'Recipe Name': 'Name des Rezepts',
@@ -442,7 +437,6 @@ export const de = {
   'Weight for all servings this recipe makes combined': 'Gewicht aller Portionen zusammen',
   'Enter weight after preparation': 'Gewicht nach der Zubereitung',
   Ingredients: 'Zutaten',
-  'Add ingredient': 'Zutat hinzufügen',
   'Preparation steps': 'Zubereitungsschritte',
   'Nutrition for': 'Nährwerte für',
   Serving: 'Portion',
@@ -1227,4 +1221,20 @@ export const de = {
   '+{n} more': '+{n} weitere',
   'Hidden for {time}': 'Für {time} ausgeblendet',
   Or: 'Oder',
+
+  // ---- recipe, own food (R20)
+  'A meal is several foods you log together.': 'Eine Mahlzeit sind mehrere Lebensmittel, die du zusammen einträgst.',
+  'A recipe is one dish made of ingredients, logged per serving.': 'Ein Rezept ist ein Gericht aus Zutaten, das du pro Portion einträgst.',
+  'Add ingredients': 'Zutaten hinzufügen',
+  'Brand, barcode and units': 'Marke, Barcode und Einheiten',
+  'Discard draft?': 'Entwurf verwerfen?',
+  'Edit food': 'Lebensmittel bearbeiten',
+  'No longer in your catalog (removed on save): {list}': 'Nicht mehr im Katalog (wird beim Speichern entfernt): {list}',
+  'Save a plate as a meal to see it here.': 'Speichere einen Teller als Mahlzeit, dann erscheint er hier.',
+  'Save as recipe': 'Als Rezept speichern',
+  'Use {n} ingredients': '{n} Zutaten übernehmen',
+  'Weight after cooking and steps': 'Gewicht nach dem Kochen und Schritte',
+  'e.g. Bring water to a boil': 'z. B. Wasser aufkochen',
+  'e.g. Greek yoghurt': 'z. B. Griechischer Joghurt',
+  required: 'erforderlich',
 } as const satisfies Record<string, string>

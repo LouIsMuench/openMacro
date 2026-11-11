@@ -61,6 +61,9 @@ export function FoodDrawer() {
   const [editWhen, setEditWhen] = useState<{ date: ISODate; hour: number } | null>(null)
   const editDraft = useRef<{ qty: number; portion: Portion } | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const picking = useUI((s) => s.drawerPicking)
+  const [editorDirty, setEditorDirty] = useState(false)
+  const [confirmDraft, setConfirmDraft] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: start the draft once per edited entry
   useEffect(() => {
     editDraft.current = null
@@ -184,7 +187,12 @@ export function FoodDrawer() {
     showToast(t('Meal “{name}” saved', { name }))
   }
 
-  const closeEditor = () => setUI({ drawerEditor: null, drawerPicking: false, drawerDetailId: editor?.foodId ?? null })
+  const closeEditor = () => {
+    setEditorDirty(false)
+    setUI({ drawerEditor: null, drawerPicking: false, drawerDetailId: editor?.foodId ?? null })
+  }
+  // Leaving an editor with something typed asks first ([R-03]).
+  const leaveEditor = () => (editorDirty ? setConfirmDraft(true) : closeEditor())
 
   const rescan = () => {
     setScan({ state: 'scanning' })
@@ -206,7 +214,9 @@ export function FoodDrawer() {
               ? 'meal'
               : editor?.kind === 'recipe'
                 ? 'recipe'
-                : 'search'
+                : editor?.kind === 'food'
+                  ? 'food'
+                  : 'search'
   // One button top left: "✕" on the search page, "‹" (one step back) on every page the logger itself shows on top.
   const back =
     page === 'detail'
@@ -215,9 +225,13 @@ export function FoodDrawer() {
         ? { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }
         : page === 'plateFood' || page === 'plateQuick'
           ? { label: t('Back'), onClick: () => setUI({ drawerPlateEdit: null }) }
-          : page === 'search' && !editor && mode !== 'search'
+          : page === 'search' && mode !== 'search'
             ? { label: t('Back to search'), onClick: () => setMode('search') }
-            : undefined
+            : page === 'recipe' && picking
+              ? { label: t('Back to recipe'), onClick: () => setUI({ drawerPicking: false }) }
+              : page === 'food' || page === 'recipe'
+                ? { label: t('Back'), onClick: leaveEditor }
+                : undefined
   const editChanges = () => {
     if (!editing || !editWhen) return null
     const d = editDraft.current
@@ -280,6 +294,10 @@ export function FoodDrawer() {
           setConfirmDiscard(true)
           return false
         }
+        if ((page === 'food' || page === 'recipe') && editorDirty) {
+          setConfirmDraft(true)
+          return false
+        }
         return true
       }}
       footer={plate.length ? footer : undefined}
@@ -334,7 +352,13 @@ export function FoodDrawer() {
       )}
 
       {page === 'plate' && (
-        <PlatePage items={plate} onEdit={(it) => setUI({ drawerPlateEdit: it.key })} onSaveMeal={savePlateAsMeal} defaultMealName={defaultMealName(hour)} />
+        <PlatePage
+          items={plate}
+          onEdit={(it) => setUI({ drawerPlateEdit: it.key })}
+          onSaveMeal={savePlateAsMeal}
+          onSaveRecipe={() => setUI({ drawerPlateOpen: false, drawerEditor: { kind: 'recipe', fromPlate: true } })}
+          defaultMealName={defaultMealName(hour)}
+        />
       )}
 
       {page === 'plateFood' && plateEdit?.food && (
@@ -363,23 +387,44 @@ export function FoodDrawer() {
         <MealDetail key={meal.id} meal={meal} onBack={() => setUI({ drawerMealId: null })} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} />
       )}
 
-      {page === 'recipe' && (
-        <RecipeBuilder key={editorFood?.id ?? 'new'} initial={editorFood} onSave={editorFood ? saveEdited : saveNew} onCancel={closeEditor} />
+      {page === 'recipe' && editor?.kind === 'recipe' && (
+        <RecipeBuilder
+          key={editorFood?.id ?? 'new'}
+          initial={editorFood}
+          start={editor.fromPlate ? plate.flatMap((i) => (i.food ? [{ food: i.food, amount: i.amount, portion: i.portion }] : [])) : undefined}
+          onSave={editorFood ? saveEdited : saveNew}
+          onCancel={leaveEditor}
+          onDirty={setEditorDirty}
+        />
       )}
+
+      {page === 'food' && editor?.kind === 'food' && (
+        <CustomFoodEditor
+          key={editorFood?.id ?? 'new'}
+          barcode={editor.barcode}
+          name={editor.name}
+          initial={editorFood}
+          onSave={editorFood ? saveEdited : saveNew}
+          onCancel={leaveEditor}
+          onDirty={setEditorDirty}
+        />
+      )}
+
+      <ConfirmSheet
+        open={confirmDraft}
+        title={t('Discard draft?')}
+        confirmLabel={t('Discard')}
+        cancelLabel={t('Keep editing')}
+        safe="cancel"
+        onCancel={() => setConfirmDraft(false)}
+        onConfirm={() => {
+          setConfirmDraft(false)
+          closeEditor()
+        }}
+      />
 
       {page === 'search' && (
         <>
-          {editor?.kind === 'food' && (
-            <CustomFoodEditor
-              key={editorFood?.id ?? 'new'}
-              barcode={editor.barcode}
-              name={editor.name}
-              initial={editorFood}
-              onSave={editorFood ? saveEdited : saveNew}
-              onCancel={closeEditor}
-            />
-          )}
-
           {!editor && mode === 'scan' && (
             <>
               <SubHeader title={t('Scan barcode')} />

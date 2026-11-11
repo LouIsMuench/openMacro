@@ -52,7 +52,7 @@ export interface PlateItem {
 }
 
 /** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
-export type DrawerEditor = { kind: 'food'; foodId?: string; barcode?: string; name?: string } | { kind: 'recipe'; foodId?: string }
+export type DrawerEditor = { kind: 'food'; foodId?: string; barcode?: string; name?: string } | { kind: 'recipe'; foodId?: string; fromPlate?: boolean }
 
 /** Optional toast button, e.g. "Undo". */
 export interface ToastAction {

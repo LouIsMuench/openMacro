@@ -62,12 +62,15 @@ export function PlatePage({
   items,
   onEdit,
   onSaveMeal,
+  onSaveRecipe,
   defaultMealName,
 }: {
   items: PlateItem[]
   onEdit(item: PlateItem): void
   /** Saves the food lines of the plate as a reusable meal. */
   onSaveMeal(name: string): void
+  /** Opens the recipe builder with the plate's foods as ingredients ([R-04]). */
+  onSaveRecipe(): void
   defaultMealName: string
 }) {
   const date = useUI((s) => s.selectedDate)
@@ -134,6 +137,9 @@ export function PlatePage({
             </button>
             <button className="btn" onClick={() => change([], t('Plate cleared'))}>
               {t('Clear plate')}
+            </button>
+            <button className="btn col-span-2" onClick={onSaveRecipe} disabled={!items.some((i) => i.food)}>
+              {t('Save as recipe')}
             </button>
           </div>
         ) : (

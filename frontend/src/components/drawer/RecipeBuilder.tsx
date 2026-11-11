@@ -1,5 +1,5 @@
 import { NumInput } from '../Numpad'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { buildRecipe, defaultAmount, foodAtGrams, GRAMS, nutrientsForGrams, portionsFor, type RecipeIngredient } from '../../lib/foodLog'
 import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
@@ -7,7 +7,8 @@ import type { FoodItem, Portion } from '../../lib/types'
 import { useTargets } from '../../store/selectors'
 import { newId, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { IconBack, IconPlus, IconTrash } from '../icons'
+import { IconChevron, IconPlus, IconTrash } from '../icons'
+import { IconButton } from '../ui/IconButton'
 import { CatalogSearch } from './CatalogSearch'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { AmountField } from '../AmountField'
@@ -85,10 +86,24 @@ function MacroCard({
  * Recipe builder: name, number of servings, optional total (cooked) weight, ingredients with amounts,
  * and the live nutrition per serving or for the whole recipe. Also used to edit an existing recipe.
  */
-export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodItem; onSave(f: FoodItem): void; onCancel(): void }) {
+export function RecipeBuilder({
+  initial,
+  start,
+  onSave,
+  onCancel,
+  onDirty,
+}: {
+  initial?: FoodItem
+  /** Ingredients to start a new recipe with (e.g. the foods on the plate, [R-04]). */
+  start?: { food: FoodItem; amount: string; portion: Portion }[]
+  onSave(f: FoodItem): void
+  onCancel(): void
+  onDirty?(dirty: boolean): void
+}) {
   const catalog = useStore((s) => s.foods)
   const targets = useTargets()
-  const [restored] = useState(() => restoreItems(initial, catalog)) // once, on open
+  // once, on open
+  const [restored] = useState(() => (start ? { items: start.map((i) => ({ ...i, key: newId() })), missing: [] } : restoreItems(initial, catalog)))
   const [name, setName] = useState(initial?.name ?? '')
   const [servings, setServings] = useState(String(initial?.recipeServings ?? 1))
   const rawInitial = initial?.ingredients?.reduce((a, i) => a + i.grams, 0) ?? 0
@@ -99,6 +114,15 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
   const picking = useUI((s) => s.drawerPicking)
   const setPicking = (v: boolean) => useUI.getState().set({ drawerPicking: v })
   const [view, setView] = useState<'serving' | 'recipe'>('serving')
+  const [more, setMore] = useState(!!(weight || steps))
+  // Ingredients picked in the search before they are taken over ("✓" toggles, several at once).
+  const [picked, setPicked] = useState<FoodItem[]>([])
+
+  // Unsaved changes: anything differs from how the page opened (a recipe started from the plate counts as new).
+  const snapshot = JSON.stringify([name, servings, weight, steps, items.map((i) => [i.food.id, i.amount, i.portion.label])])
+  const first = useRef(snapshot)
+  const dirty = snapshot !== first.current || (!!start && !initial)
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
 
   const ingredients: RecipeIngredient[] = items
     .map((i) => ({ food: i.food, grams: (parseNum(i.amount) ?? 0) * i.portion.grams, qty: parseNum(i.amount) ?? undefined, unit: i.portion.label }))
@@ -114,76 +138,61 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
   const perServing = (v: number | undefined) => (v == null ? undefined : view === 'serving' ? v : undefined)
 
   if (picking) {
+    const take = () => {
+      setItems([
+        ...items,
+        ...picked.map((food) => {
+          const { amount, portion } = defaultAmount(food)
+          return { key: newId(), food, amount: String(amount), portion }
+        }),
+      ])
+      setPicked([])
+      setPicking(false)
+    }
     return (
-      <div>
-        <div className="flex items-center gap-2 px-2 pt-2">
-          <button className="rounded-full p-2" onClick={() => setPicking(false)} aria-label={t('Back to recipe')}>
-            <IconBack />
-          </button>
-          <h3 className="flex-1 pr-10 text-center text-section font-semibold">{t('Add Ingredient')}</h3>
-        </div>
+      <div className="flex min-h-full flex-col">
+        <h3 className="truncate px-4 pt-1 text-section font-semibold">{t('Add ingredients')}</h3>
         <CatalogSearch
+          multi
+          inPlate={new Set(picked.map((f) => f.id))}
           onPick={(food) => {
             if (food.id === initial?.id) return // a recipe can't contain itself
-            const { amount, portion } = defaultAmount(food)
-            setItems([...items, { key: newId(), food, amount: String(amount), portion }])
-            setPicking(false)
+            setPicked((p) => (p.some((f) => f.id === food.id) ? p.filter((f) => f.id !== food.id) : [...p, food]))
           }}
         />
+        <div className="sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
+          <button className="btn btn-primary w-full" disabled={!picked.length} onClick={take}>
+            {t('Use {n} ingredients', { n: picked.length })}
+          </button>
+        </div>
       </div>
     )
   }
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onCancel} aria-label={t('Cancel recipe')}>
-          <IconBack />
-        </button>
-        <h3 className="flex-1 pr-10 text-center text-section font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
-      </div>
+      <h3 className="truncate px-4 pt-1 text-section font-semibold">{initial ? t('Edit Recipe') : t('Create Recipe')}</h3>
 
-      <div className="space-y-5 px-5 pb-6 pt-3">
+      <div className="space-y-5 px-4 pb-6 pt-3">
         <Field label={t('Recipe Name')} required>
           <input className="field" placeholder={t('Enter recipe name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initial} />
         </Field>
         <Field label={t('Serving Quantity')} required>
           <NumInput className="field tabular-nums" value={servings} onChange={setServings} label={t('Serving Quantity')} ops={false} />
         </Field>
-        <Field
-          label={t('Total Weight')}
-          hint={
-            preview && n && n > 0
-              ? `${t('Per serving weight will be {n} g', { n: fmt1(preview.defaultServing!.grams) })}${w ? '' : ` ${t('(sum of ingredients)')}`}`
-              : t('Weight for all servings this recipe makes combined')
-          }
-        >
-          <div className="relative">
-            <NumInput
-              className="field !pr-8 tabular-nums"
-              placeholder={t('Enter weight after preparation')}
-              value={weight}
-              onChange={setWeight}
-              label={t('Total Weight')}
-              unit="g"
-              ops={false}
-            />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted">g</span>
-          </div>
-        </Field>
-
         <section>
           <div className="flex items-center justify-between">
             <div>
               <div className="text-body font-medium">{t('Ingredients')}</div>
               <div className="text-label text-muted tabular-nums">{t('Weight of ingredients is {n} g', { n: fmt0(rawWeight) })}</div>
             </div>
-            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" onClick={() => setPicking(true)} aria-label={t('Add ingredient')}>
-              <IconPlus />
+            <button className="btn" onClick={() => setPicking(true)}>
+              <IconPlus width={20} height={20} aria-hidden />
+              {t('Add ingredients')}
             </button>
           </div>
           {restored.missing.length > 0 && (
-            <p className="mt-2 text-label text-muted">No longer in your catalog (removed on save): {restored.missing.join(', ')}</p>
+            <p className="mt-2 text-label text-muted">{t('No longer in your catalog (removed on save): {list}', { list: restored.missing.join(', ') })}</p>
           )}
           <ul className="mt-2 divide-y divide-line">
             {items.map((it) => {
@@ -194,10 +203,10 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-body font-medium">
                       {it.food.name}
-                      {it.food.brand ? ` by ${it.food.brand}` : ''}
+                      {it.food.brand ? ` ${t('by {brand}', { brand: it.food.brand })}` : ''}
                     </div>
                     <div className="truncate text-label text-muted tabular-nums">
-                      {fmtE(m.calories)} {eu()} {fmt0(m.protein)}P {fmt0(m.fat)}F {fmt0(m.carbs)}C • {fmt0(g)} g
+                      {fmtE(m.calories)} {eu()} · {fmt0(m.protein)} {t('P')} · {fmt0(m.fat)} {t('F')} · {fmt0(m.carbs)} {t('C')} · {fmt0(g)} g
                     </div>
                   </div>
                   <AmountField
@@ -209,9 +218,9 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
                     label={it.food.name}
                     onChange={(amount, portion) => setItems(items.map((x) => (x.key === it.key ? { ...x, amount, portion } : x)))}
                   />
-                  <button className="p-1 text-muted" onClick={() => setItems(items.filter((x) => x.key !== it.key))} aria-label={`Remove ${it.food.name}`}>
-                    <IconTrash width={16} height={16} />
-                  </button>
+                  <IconButton label={t('Remove {name}', { name: it.food.name })} onClick={() => setItems(items.filter((x) => x.key !== it.key))}>
+                    <IconTrash width={20} height={20} />
+                  </IconButton>
                 </li>
               )
             })}
@@ -219,16 +228,53 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         </section>
 
         <section>
-          <h4 className="mb-1.5 text-section font-semibold">
-            {t('Steps')} <span className="text-label font-normal text-muted">{t('optional · one per line')}</span>
-          </h4>
-          <textarea
-            className="field min-h-24 text-body"
-            value={steps}
-            onChange={(e) => setSteps(e.target.value)}
-            aria-label={t('Preparation steps')}
-            placeholder={'Bring water to a boil\nAdd oats, stir 3 min'}
-          />
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between text-body font-semibold"
+            aria-expanded={more}
+            onClick={() => setMore((m) => !m)}
+          >
+            {t('Weight after cooking and steps')}
+            <IconChevron width={20} height={20} className={`text-muted ${more ? '-rotate-90' : 'rotate-90'}`} aria-hidden />
+          </button>
+          {more && (
+            <div className="space-y-5 pt-2">
+              <Field
+                label={t('Total Weight')}
+                hint={
+                  preview && n && n > 0
+                    ? `${t('Per serving weight will be {n} g', { n: fmt1(preview.defaultServing!.grams) })}${w ? '' : ` ${t('(sum of ingredients)')}`}`
+                    : t('Weight for all servings this recipe makes combined')
+                }
+              >
+                <div className="relative">
+                  <NumInput
+                    className="field !pr-8 tabular-nums"
+                    placeholder={t('Enter weight after preparation')}
+                    value={weight}
+                    onChange={setWeight}
+                    label={t('Total Weight')}
+                    unit="g"
+                    ops={false}
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted">g</span>
+                </div>
+              </Field>
+
+              <section>
+                <h4 className="mb-1.5 text-body font-medium">
+                  {t('Steps')} <span className="text-label font-normal text-muted">{t('optional · one per line')}</span>
+                </h4>
+                <textarea
+                  className="field min-h-24 text-body"
+                  value={steps}
+                  onChange={(e) => setSteps(e.target.value)}
+                  aria-label={t('Preparation steps')}
+                  placeholder={t('e.g. Bring water to a boil')}
+                />
+              </section>
+            </div>
+          )}
         </section>
 
         {shown && (
@@ -264,9 +310,12 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
         )}
       </div>
 
-      <div className="pb-safe sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
+      <div className="sticky bottom-0 mt-auto grid grid-cols-[2fr_3fr] gap-2 border-t border-line bg-surface px-4 py-3">
+        <button className="btn" onClick={onCancel}>
+          {t('Cancel')}
+        </button>
         <button
-          className="btn btn-primary w-full !rounded-control !py-3 text-body"
+          className="btn btn-primary"
           disabled={!valid}
           onClick={() => {
             const lines = steps

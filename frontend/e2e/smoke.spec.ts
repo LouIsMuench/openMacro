@@ -290,12 +290,16 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(dlg.getByRole('heading', { name: 'Create Recipe' })).toBeVisible()
   await dlg.getByPlaceholder('Enter recipe name').fill('Toast Bowl')
   await dlg.getByLabel('Serving Quantity').fill('2')
+  // Several ingredients at once: "+" turns into "✓", then take them over
+  await dlg.getByRole('button', { name: 'Add ingredients' }).click()
   for (const q of ['toast', 'haferflocken']) {
-    await dlg.getByRole('button', { name: 'Add ingredient' }).click()
     await dlg.locator('input[type=search]').fill(q)
     await dlg.locator('ul li button').first().click()
   }
+  await expect(dlg.locator('ul li button[aria-pressed="true"]')).toHaveCount(1) // only the visible one; the other is picked too
+  await dlg.getByRole('button', { name: 'Use 2 ingredients' }).click()
   await expect(dlg.getByText('Weight of ingredients is 155 g')).toBeVisible() // 2 × 37.5 g toast + 80 g oats
+  await dlg.getByRole('button', { name: 'Weight after cooking and steps' }).click()
   await expect(dlg.getByText('Per serving weight will be 77.5 g (sum of ingredients)')).toBeVisible()
   await dlg.getByRole('radio', { name: 'Recipe' }).click()
   await expect(dlg.getByText(/kcal per recipe/)).toBeVisible()
@@ -309,6 +313,7 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
   await expect(dlg.getByRole('heading', { name: 'Edit Recipe' })).toBeVisible()
   await expect(dlg.getByPlaceholder('Enter recipe name')).toHaveValue('Toast Bowl')
   await dlg.getByLabel('Serving Quantity').fill('1')
+  await dlg.getByRole('button', { name: 'Weight after cooking and steps' }).click()
   await dlg.getByLabel('Preparation steps').fill('Toast the bread\nTop with oats')
   await dlg.getByRole('button', { name: 'Save Recipe' }).click()
   await expect(dlg.getByText('Makes 2 servings')).toHaveCount(0)
@@ -654,7 +659,7 @@ test('logger: chips filter the list, "+" turns into "✓" and back, the time chi
   // Filter chips: recipes only shows recipes (none in the seed)
   await dlg.getByRole('radio', { name: 'Recipes' }).click()
   await expect(dlg.getByRole('radio', { name: 'Recipes' })).toHaveAttribute('aria-checked', 'true')
-  await expect(dlg.getByText('No recipes yet.')).toBeVisible()
+  await expect(dlg.getByText('A recipe is one dish made of ingredients, logged per serving.')).toBeVisible()
   await expect(dlg.getByRole('button', { name: /^Toast/ })).toHaveCount(0)
   await dlg.getByRole('radio', { name: 'All' }).click()
 
@@ -671,7 +676,7 @@ test('logger: chips filter the list, "+" turns into "✓" and back, the time chi
   // Nothing in the catalog: create it with the search text as its name
   await dlg.locator('input[type=search]').fill('xyzfood')
   await dlg.getByRole('button', { name: 'Create “xyzfood” as a food' }).click()
-  await expect(dlg.getByPlaceholder('Name', { exact: true })).toHaveValue('xyzfood')
+  await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('xyzfood')
   await closeSheet(page)
 
   // Time chip: yesterday, 08:00 → the entry lands there
@@ -706,6 +711,40 @@ test('after logging the hour is in view and the new entry is highlighted', async
   await expect(entry).toBeInViewport()
   await expect(entry.locator('.entry-fresh')).toHaveCount(1)
   await expect(entry.locator('.entry-fresh')).toHaveCount(0, { timeout: 4000 }) // only briefly
+})
+
+test('plate can be saved as a recipe', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  for (const q of ['toast', 'haferflocken']) {
+    await dlg.locator('input[type=search]').fill(q)
+    await dlg
+      .getByRole('button', { name: new RegExp(`^Add ${q} to plate`, 'i') })
+      .first()
+      .click()
+  }
+  await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
+  await dlg.getByRole('button', { name: 'Save as recipe' }).click()
+  await expect(dlg.getByRole('heading', { name: 'Create Recipe' })).toBeVisible()
+  await expect(dlg.getByText('Toast', { exact: true })).toBeVisible()
+  await expect(dlg.getByText('Haferflocken', { exact: true })).toBeVisible()
+})
+
+test('editor asks before discarding a draft; every field has a visible label', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'New food' }).click()
+  for (const name of ['Name', 'kcal', 'Protein', 'Fat', 'Carbs']) await expect(dlg.getByText(name, { exact: true }).first()).toBeVisible()
+  await dlg.getByRole('textbox', { name: /^Name/ }).fill('Draft food')
+  await dlg.getByRole('button', { name: 'Back', exact: true }).click()
+  const ask = page.getByRole('dialog', { name: 'Discard draft?' })
+  await ask.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('Draft food')
+  await dlg.getByRole('button', { name: 'Back', exact: true }).click()
+  await ask.getByRole('button', { name: 'Discard' }).click()
+  await expect(dlg.locator('input[type=search]')).toBeVisible()
 })
 
 test('suggestions for the hour and "same as yesterday"', async ({ page }) => {

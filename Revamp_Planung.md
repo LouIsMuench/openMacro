@@ -2047,6 +2047,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R20 – Rezept und eigenes Lebensmittel
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich lege ein Lebensmittel oder Rezept an, ohne Eingaben zu verlieren, und kann einen Teller als Rezept speichern.
 - Abhängig von: R12, R13
 - Dateien: `components/drawer/FoodEditor.tsx`, `components/drawer/RecipeBuilder.tsx`, `components/drawer/Plate.tsx`, `components/drawer/CatalogSearch.tsx`, `components/FoodDrawer.tsx`, `store/useUI.ts`, `i18n/de.ts`
@@ -2063,6 +2065,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Suche „xyz“ ohne Treffer → „„xyz“ als Lebensmittel anlegen“ → Editor mit Name „xyz“. Jedes Feld hat eine sichtbare Beschriftung. Name eintippen und „‹“ → Rückfrage erscheint. Teller mit zwei Lebensmitteln → „Als Rezept speichern“ → Rezept-Editor zeigt beide als Zutaten. Kein englischer Text in der deutschen Oberfläche des Rezept-Editors.
 - Tests: `e2e/smoke.spec.ts`: „recipe builder, recipe actions …“, „own units …“ anpassen; neuer Fall „plate can be saved as a recipe“; neuer Fall „editor asks before discarding a draft“.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Beide Editoren sind eigene Logger-Seiten (`page` `'food'` und `'recipe'`); links oben steht „‹“ (`Sheet back`), der eigene Zurück-Knopf im Editor entfällt. In der Zutaten-Auswahl führt „‹“ zurück zum Rezept.
+  - Verwerfen-Schutz: Editoren melden Änderungen über `onDirty` (Vergleich mit dem Stand beim Öffnen). „‹“, „Abbrechen“, Herunterziehen/Hintergrund fragen dann „Entwurf verwerfen?“ (`ConfirmSheet`, „Weiter bearbeiten“ als Hauptknopf). Ein aus dem Teller gestartetes Rezept gilt sofort als Entwurf. Die Zurück-Taste des Geräts schließt ohne Rückfrage (wie in R17).
+  - Fuß beider Editoren: „Abbrechen“ (2 Teile) und „Speichern“ bzw. „Rezept erstellen“ (3 Teile), fest unten. Pflichtfelder: „erforderlich“ rechts neben der Beschriftung (Name; im Rezept wie bisher „Required“-Kennzeichen über `Field`).
+  - Zutaten-Auswahl: `CatalogSearch` mit `multi` – die ganze Zeile schaltet „+“/„✓“ (`aria-pressed`), Fuß „{n} Zutaten übernehmen“; ausgewählte bleiben über mehrere Suchen erhalten.
+  - „Als Rezept speichern“ steht im aufgeklappten Teller als dritter Knopf (volle Breite unter den beiden anderen), gesperrt, wenn nur Schnelleinträge auf dem Teller liegen. Der Teller bleibt danach erhalten.
+  - Leere Filter „Mahlzeiten“/„Rezepte“ zeigen die Erklärung als `EmptyState` (Rezepte mit Knopf „Neues Rezept“); der kurze Satz aus R11 („Noch keine Rezepte.“) gilt nur noch mit Suchtext.
+  - Nicht mehr benutzte Schlüssel entfernt (u. a. `Custom Food`, `Edit Food`, `Add Ingredient`, `Cancel recipe`, der alte Leerer-Tag-Text aus R10).
+  - Visual-Baselines neu erzeugen.
 
 ### R21 – Übersicht
 

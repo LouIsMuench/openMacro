@@ -9,6 +9,7 @@ import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
 import { IconBarcode, IconBolt, IconCheck, IconPlus, IconSearch, IconStar } from '../icons'
 import { Chip } from '../ui/Chip'
+import { EmptyState } from '../ui/EmptyState'
 import { Notice } from '../ui/Notice'
 import { useOnline } from '../../store/online'
 import { t, tn, type TKey } from '../../i18n'
@@ -46,9 +47,12 @@ function FoodRow({
   onOpen,
   badge,
   amount: chosen,
+  multi = false,
 }: {
   food: FoodItem
   picked?: boolean
+  /** Multi-select (ingredient picker): the whole row toggles "+" / "✓". */
+  multi?: boolean
   onPick(): void
   onOpen?(): void
   badge?: string
@@ -88,10 +92,17 @@ function FoodRow({
   if (!onOpen)
     return (
       <li>
-        <button onClick={onPick} className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left active:bg-surface-2">
+        <button
+          onClick={onPick}
+          aria-pressed={multi ? picked : undefined}
+          className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left active:bg-surface-2"
+        >
           {text}
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2">
-            <IconPlus width={20} height={20} />
+          <span
+            aria-hidden
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${multi && picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`}
+          >
+            {multi && picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />}
           </span>
         </button>
       </li>
@@ -129,6 +140,7 @@ export function CatalogSearch({
   filter = 'all',
   onFilter,
   autoFocus = true,
+  multi = false,
 }: {
   onPick(food: FoodItem): void
   /** Takes every plate line of this food off again ("✓" → "+"). */
@@ -156,6 +168,8 @@ export function CatalogSearch({
   /** Without it there is no chip row (e.g. the ingredient picker). */
   onFilter?(filter: CatalogFilter): void
   autoFocus?: boolean
+  /** Several foods are picked at once (ingredients): tapping toggles, the caller takes them over. */
+  multi?: boolean
 }) {
   const foods = useStore((s) => s.foods)
   const meals = useStore((s) => s.meals)
@@ -232,6 +246,7 @@ export function CatalogSearch({
 
   /** "+" adds, "✓" takes the food off again; after adding, the search text is selected so typing replaces it ([E-07]). */
   const toggle = (food: FoodItem, add: () => void) => {
+    if (multi) return add()
     if (onUnpick && inPlate?.has(food.id)) return onUnpick(food)
     add()
     if (input.current?.value) input.current.select()
@@ -391,12 +406,33 @@ export function CatalogSearch({
           <h3 className={HEADING}>{term ? t('Your catalog · {n}', { n: results.length }) : t('Recent and frequent')}</h3>
           <ul className="px-2">
             {foodsHere.map((f) => (
-              <FoodRow key={f.id} food={f} picked={inPlate?.has(f.id)} onPick={() => toggle(f, () => onPick(f))} onOpen={onOpen && (() => onOpen(f))} />
+              <FoodRow
+                key={f.id}
+                food={f}
+                multi={multi}
+                picked={inPlate?.has(f.id)}
+                onPick={() => toggle(f, () => onPick(f))}
+                onOpen={onOpen && (() => onOpen(f))}
+              />
             ))}
           </ul>
         </>
       )}
-      {nothingHere && <p className="px-6 py-3 text-center text-label text-muted">{emptyText}</p>}
+      {nothingHere &&
+        (filter === 'meals' && !term ? (
+          <div className="px-4">
+            <EmptyState title={t('A meal is several foods you log together.')} text={t('Save a plate as a meal to see it here.')} />
+          </div>
+        ) : filter === 'recipes' && !term ? (
+          <div className="px-4">
+            <EmptyState
+              title={t('A recipe is one dish made of ingredients, logged per serving.')}
+              action={onCreateRecipe ? { label: t('New recipe'), onClick: onCreateRecipe } : undefined}
+            />
+          </div>
+        ) : (
+          <p className="px-6 py-3 text-center text-label text-muted">{emptyText}</p>
+        ))}
 
       {term && !results.length && filter === 'all' && onCreateFood && (
         <div className="px-4 pt-3">

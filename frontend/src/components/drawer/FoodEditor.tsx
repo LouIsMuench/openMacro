@@ -1,28 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { kcalFromMacros } from '../../lib/foodLog'
 import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
-import { IconPlus, IconTrash } from '../icons'
+import { IconChevron, IconPlus, IconTrash } from '../icons'
+import { IconButton } from '../ui/IconButton'
 import { Switch } from '../ui/Switch'
 import { t } from '../../i18n'
 import { NumInput } from '../Numpad'
 
-const numField = (label: string, value: string, set: (v: string) => void, extra = '') => (
-  <label className="block">
-    <span className={`mb-1 block text-label text-muted ${extra}`}>{label}</span>
-    <NumInput className="field text-right tabular-nums" label={label} value={value} onChange={(v) => set(v)} placeholder="0" />
+const LABEL = 'mb-1 flex items-baseline justify-between gap-2 text-label text-muted'
+
+/** Label above the field ([R-02]); required fields say so next to the label. */
+function FieldLabel({ text, required, className = '' }: { text: string; required?: boolean; className?: string }) {
+  return (
+    <span className={`${LABEL} ${className}`}>
+      <span className="min-w-0 truncate">{text}</span>
+      {required && <span>{t('required')}</span>}
+    </span>
+  )
+}
+
+const numField = (label: string, value: string, set: (v: string) => void, color = '', placeholder = '0') => (
+  <label className="block min-w-0">
+    <FieldLabel text={label} className={color} />
+    <NumInput className="field text-right tabular-nums" label={label} value={value} onChange={(v) => set(v)} placeholder={placeholder} />
   </label>
 )
 
-/** Custom food: nutrients per 100 g, own units (Portion, Scheibe …), optional ml and barcode. */
+/**
+ * Own food, as a page of the logger ([R-01]–[R-03]): name, nutrition per 100 g (energy, protein, fat, carbs), then —
+ * folded unless needed — brand, barcode, own units and "liquid". Reports unsaved changes so leaving can ask first.
+ */
 export function CustomFoodEditor({
   barcode = '',
   name: initialName = '',
   initial,
   onSave,
   onCancel,
+  onDirty,
 }: {
   barcode?: string
   /** Name to start with (the search text of "Create … as a food"). */
@@ -30,6 +47,7 @@ export function CustomFoodEditor({
   initial?: FoodItem
   onSave(f: FoodItem): void
   onCancel(): void
+  onDirty?(dirty: boolean): void
 }) {
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
   const ml = initial?.portions?.find((u) => u.label === 'ml')
@@ -48,6 +66,13 @@ export function CustomFoodEditor({
   )
   const [liquid, setLiquid] = useState(!!ml)
   const [density, setDensity] = useState(ml ? String(ml.grams) : '1')
+  const [more, setMore] = useState(!!(barcode || initial?.brand || initial?.barcode || ml))
+
+  // Unsaved changes: anything differs from how the page opened.
+  const snapshot = JSON.stringify([name, brand, code, kcal, p, c, f, units, liquid, density])
+  const start = useRef(snapshot)
+  const dirty = snapshot !== start.current
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
 
   const macrosKcal = kcalFromMacros(parseNum(p) ?? 0, parseNum(c) ?? 0, parseNum(f) ?? 0)
   const typed = parseNum(kcal)
@@ -60,7 +85,7 @@ export function CustomFoodEditor({
 
   return (
     <form
-      className="space-y-3 p-4"
+      className="flex min-h-full flex-col"
       onSubmit={(e) => {
         e.preventDefault()
         if (!valid) return
@@ -83,64 +108,89 @@ export function CustomFoodEditor({
         })
       }}
     >
-      <h3 className="font-semibold">{initial ? t('Edit Food') : t('Custom Food')}</h3>
-      <input className="field" placeholder={t('Name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-      <div className="grid grid-cols-2 gap-2">
-        <input className="field" placeholder={t('Brand (optional)')} value={brand} onChange={(e) => setBrand(e.target.value)} />
-        <input className="field" placeholder={t('Barcode (optional)')} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
-      </div>
-      <p className="text-label text-muted">{t('Nutrition per 100 g')}</p>
-      <div className="grid grid-cols-4 gap-2">
-        {numField(t('Protein'), p, setP, '!text-protein')}
-        {numField(t('Carbs'), c, setC, '!text-carbs')}
-        {numField(t('Fat'), f, setF, '!text-fat')}
+      <div className="space-y-5 px-4 pb-4 pt-1">
+        <h3 className="text-section font-semibold">{initial ? t('Edit food') : t('New food')}</h3>
         <label className="block">
-          <span className="mb-1 block text-label text-muted">{eu()}</span>
-          <NumInput className="field text-right tabular-nums" label={eu()} value={kcal} onChange={(v) => setKcal(v)} placeholder={String(roundE(macrosKcal))} />
+          <FieldLabel text={t('Name')} required />
+          <input className="field" placeholder={t('e.g. Greek yoghurt')} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initialName} />
         </label>
-      </div>
 
-      <div className="space-y-1.5">
-        <p className="text-label text-muted">{t('Units (weight of one unit) – grams are always available')}</p>
-        {units.map((u, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <input
-              className="field !py-1.5"
-              placeholder={t('e.g. slice')}
-              value={u.label}
-              aria-label={t('Unit')}
-              onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
-            />
-            <span className="text-label text-muted">=</span>
-            <NumInput
-              className="field !w-20 !py-1.5 text-right tabular-nums"
-              value={u.grams}
-              aria-label={t('Grams per {name}', { name: u.label || t('unit') })}
-              onChange={(v) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: v } : x)))}
-            />
-            <span className="text-label text-muted">g</span>
-            <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label={t('Remove unit')}>
-              <IconTrash width={16} height={16} />
-            </button>
+        <section className="space-y-2">
+          <h4 className="text-body font-semibold">{t('Nutrition per 100 g')}</h4>
+          <div className="grid grid-cols-4 gap-2">
+            {numField(eu(), kcal, setKcal, '', String(roundE(macrosKcal)))}
+            {numField(t('Protein'), p, setP, '!text-protein')}
+            {numField(t('Fat'), f, setF, '!text-fat')}
+            {numField(t('Carbs'), c, setC, '!text-carbs')}
           </div>
-        ))}
-        <button type="button" className="flex items-center gap-1 text-label text-muted" onClick={() => setUnits([...units, { label: '', grams: '' }])}>
-          <IconPlus width={16} height={16} />
-          {t('Add unit')}
-        </button>
-        <div className="flex items-center gap-3 pt-1 text-body">
-          <Switch checked={liquid} onChange={setLiquid} label={t('Liquid – log in ml')} />
-          <span>{t('Liquid – log in ml')}</span>
-          {liquid && (
-            <span className="ml-auto flex items-center gap-1 text-label text-muted">
-              1 ml =
-              <NumInput className="field !w-16 !py-1 text-right" value={density} onChange={(v) => setDensity(v)} aria-label={t('Grams per ml')} />g
-            </span>
+        </section>
+
+        <section>
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between text-body font-semibold"
+            aria-expanded={more}
+            onClick={() => setMore((m) => !m)}
+          >
+            {t('Brand, barcode and units')}
+            <IconChevron width={20} height={20} className={`text-muted ${more ? '-rotate-90' : 'rotate-90'}`} aria-hidden />
+          </button>
+          {more && (
+            <div className="space-y-4 pt-2">
+              <label className="block">
+                <FieldLabel text={t('Brand (optional)')} />
+                <input className="field" value={brand} onChange={(e) => setBrand(e.target.value)} />
+              </label>
+              <label className="block">
+                <FieldLabel text={t('Barcode (optional)')} />
+                <input className="field" placeholder={t('Barcode (optional)')} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
+              </label>
+              <div className="space-y-2">
+                <p className="text-label text-muted">{t('Units (weight of one unit) – grams are always available')}</p>
+                {units.map((u, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      className="field"
+                      placeholder={t('e.g. slice')}
+                      value={u.label}
+                      aria-label={t('Unit')}
+                      onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
+                    />
+                    <span className="text-label text-muted">=</span>
+                    <NumInput
+                      className="field !w-20 text-right tabular-nums"
+                      value={u.grams}
+                      aria-label={t('Grams per {name}', { name: u.label || t('unit') })}
+                      onChange={(v) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: v } : x)))}
+                    />
+                    <span className="text-label text-muted">g</span>
+                    <IconButton label={t('Remove unit')} onClick={() => setUnits(units.filter((_, k) => k !== i))}>
+                      <IconTrash width={20} height={20} />
+                    </IconButton>
+                  </div>
+                ))}
+                <button type="button" className="btn-text -ml-3" onClick={() => setUnits([...units, { label: '', grams: '' }])}>
+                  <IconPlus width={16} height={16} aria-hidden />
+                  {t('Add unit')}
+                </button>
+                <div className="flex min-h-11 items-center gap-3 text-body">
+                  <span className="flex-1">{t('Liquid – log in ml')}</span>
+                  {liquid && (
+                    <span className="flex items-center gap-1 text-label text-muted">
+                      1 ml =
+                      <NumInput className="field !w-16 text-right" value={density} onChange={(v) => setDensity(v)} aria-label={t('Grams per ml')} />g
+                    </span>
+                  )}
+                  <Switch checked={liquid} onChange={setLiquid} label={t('Liquid – log in ml')} />
+                </div>
+              </div>
+            </div>
           )}
-        </div>
+        </section>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      {/* Fixed footer: cancel and save. */}
+      <div className="sticky bottom-0 mt-auto grid grid-cols-[2fr_3fr] gap-2 border-t border-line bg-surface px-4 py-3">
         <button type="button" className="btn" onClick={onCancel}>
           {t('Cancel')}
         </button>
