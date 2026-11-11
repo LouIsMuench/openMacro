@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { prefersReducedMotion } from '../components/motion'
 import { collapseEmptyHours, foldBefore, type TimelineRow } from '../lib/timeline'
 import { useCurrentHour } from '../store/clock'
 
 const NO_HOURS: number[] = []
-import { IconCalendar, IconChevron, IconCopy, IconDots, IconMove, IconPaste, IconPlus, IconSliders, IconTrash } from '../components/icons'
+import { IconCalendar, IconChevron, IconCopy, IconDots, IconMoreH, IconMove, IconPaste, IconPlus, IconTrash } from '../components/icons'
+import { Segmented } from '../components/Segmented'
+import { EmptyState } from '../components/ui/EmptyState'
+import { IconButton } from '../components/ui/IconButton'
+import { macroProgress } from '../lib/progress'
+import { useDayView } from '../store/viewPrefs'
+import { DayValues } from './foodlog/DayValues'
 import { addDays, todayISO } from '../lib/dates'
 import { groupByHour, hourToTime, sumNutrients } from '../lib/foodLog'
-import { eu, fmt0, formatDate, toEnergy } from '../lib/format'
-import { addWater, DEFAULT_WATER_GOAL_ML, WATER_STEP_ML, waterFraction } from '../lib/water'
+import { eu, fmtE, formatDate } from '../lib/format'
 import { weekOf } from '../lib/insights'
 import { useEntryDrag } from '../components/useEntryDrag'
 import type { ISODate } from '../lib/types'
@@ -65,16 +70,6 @@ function SelectionBar({ ids }: { ids: string[] }) {
   )
 }
 
-/** An hour's total for one value: the number, then its letter (or unit) in the value's colour. */
-function Badge({ v, l, color }: { v: number; l: ReactNode; color: string }) {
-  return (
-    <span className="tabular-nums">
-      {fmt0(v)}
-      <span className={`ml-0.5 ${color}`}>{l}</span>
-    </span>
-  )
-}
-
 /**
  * One hour row on the timeline: the time as text in the first column, a dot on the guide line in the second, and the
  * row's content (+, paste, totals, entries) in the third. The guide line runs through every row at full height.
@@ -94,6 +89,29 @@ function Guide({ filled }: { filled: boolean }) {
   )
 }
 
+/** The day's energy in one line: "350 / 2,618 kcal", or what is left / over the target. Neutral either way. */
+function KcalLine({ eaten, target, left }: { eaten: number; target: number | undefined; left: boolean }) {
+  const p = macroProgress(eaten, target ?? 0)
+  return (
+    <p className="min-w-0 flex-1 truncate text-body font-semibold tabular-nums">
+      {left && target ? (
+        p.over > 0 ? (
+          t('{n} {unit} over target', { n: fmtE(p.over) })
+        ) : (
+          t('{n} {unit} left', { n: fmtE(p.remaining) })
+        )
+      ) : (
+        <>
+          {fmtE(eaten)}
+          <span className="font-normal text-muted">
+            {target ? ` / ${fmtE(target)}` : ''} {eu()}
+          </span>
+        </>
+      )}
+    </p>
+  )
+}
+
 export function FoodLog() {
   const date = useUI((s) => s.selectedDate)
   const clipboard = useUI((s) => s.clipboard)
@@ -103,7 +121,9 @@ export function FoodLog() {
   const logs = useDayLogs(date)
   const totals = useDayTotals(date)
   const targetsFor = useTargetsFor()
-  const [mode, setMode] = useState<'eaten' | 'remaining'>('eaten')
+  const [dayView, setDayView] = useDayView()
+  const mode = dayView === 'left' ? 'remaining' : 'eaten'
+  const dayTargets = targetsFor(date)
   const picker = useRef<HTMLInputElement>(null)
   const today = todayISO()
   const week = weekOf(date)
@@ -175,26 +195,25 @@ export function FoodLog() {
     setClipboard(null)
   }
 
+  const yesterdayIds = useStore((s) => s.foodLogs)
+    .filter((e) => e.date === addDays(today, -1))
+    .map((e) => e.id)
   const title = date === today ? t('Today') : date === addDays(today, -1) ? t('Yesterday') : formatDate(date, 'weekday').replace(/[.,]/g, '')
 
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto max-w-xl">
-          <div className="flex items-center gap-2 px-4 pb-2 pt-4">
+          <div className="flex items-center gap-2 px-4 pt-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-micro uppercase tracking-wider text-muted">{formatDate(date, 'long')}</div>
               <h1 className="truncate text-title font-[650] tracking-tight">{title}</h1>
             </div>
             {/* The hidden date input sits next to the button (not inside it: no nested controls). */}
             <span className="relative">
-              <button
-                className="grid h-11 w-11 place-items-center rounded-full bg-surface-2"
-                aria-label={t('Pick date')}
-                onClick={() => picker.current?.showPicker?.()}
-              >
-                <IconCalendar />
-              </button>
+              <IconButton label={t('Pick date')} onClick={() => picker.current?.showPicker?.()}>
+                <IconCalendar width={24} height={24} />
+              </IconButton>
               <input
                 ref={picker}
                 type="date"
@@ -205,18 +224,11 @@ export function FoodLog() {
                 aria-hidden
               />
             </span>
-            <button
-              className={`grid h-11 w-11 place-items-center rounded-full ${mode === 'remaining' ? 'chip-selected' : 'bg-surface-2'}`}
-              aria-label={mode === 'eaten' ? t('Show remaining') : t('Show eaten')}
-              onClick={() => setMode((m) => (m === 'eaten' ? 'remaining' : 'eaten'))}
-            >
-              <IconSliders />
-            </button>
-            <button className="grid h-11 w-11 place-items-center rounded-full bg-surface-2" aria-label={t('Edit day')} onClick={() => openSheet('day')}>
-              <IconDots />
-            </button>
+            <IconButton label={t('Edit day')} onClick={() => openSheet('day')}>
+              <IconDots width={24} height={24} />
+            </IconButton>
           </div>
-          <div ref={weekStrip} className="px-3 pb-3">
+          <div ref={weekStrip} className="px-3">
             <div ref={weekContent} className="flex justify-between">
               {week.map((d) => {
                 const kcal = days[d]?.calories ?? 0
@@ -233,13 +245,31 @@ export function FoodLog() {
               })}
             </div>
           </div>
-          <MacroSummary totals={totals} mode={mode} date={date} />
-          <WaterRow date={date} />
+          {/* One line of energy stays put; macros and day values scroll with the timeline ([J-01], [J-02]). */}
+          <div className="flex h-10 items-center gap-3 px-4 pb-1" data-testid="day-kcal">
+            <KcalLine eaten={totals.calories} target={dayTargets?.kcal} left={mode === 'remaining'} />
+            {dayTargets && (
+              <Segmented
+                size="sm"
+                label={t('Show')}
+                value={dayView}
+                onChange={setDayView}
+                options={[
+                  ['eaten', t('Eaten')],
+                  ['left', t('Left')],
+                ]}
+              />
+            )}
+          </div>
         </div>
       </header>
 
       <main ref={dayPage} className="mx-auto max-w-xl pb-dock-12">
         <div ref={dayContent}>
+          <div className="pt-2">
+            <MacroSummary totals={totals} mode={mode} date={date} />
+          </div>
+          <DayValues date={date} />
           {clipboard && (
             <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-label text-muted">
               <span className="truncate">
@@ -252,9 +282,26 @@ export function FoodLog() {
           )}
           {date === today && !clipboard && selection == null && <NextMealCard date={date} hour={nowHour} />}
           {logs.length === 0 && !clipboard && (
-            <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-3 text-body">
-              <div className="font-medium">{date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}</div>
-              <div className="text-muted">{t('Tap + to log your first food.')}</div>
+            <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-2">
+              <EmptyState
+                title={date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}
+                text={date === today ? t('Your usual foods appear here once you log a few days.') : undefined}
+                primary
+                action={{ label: t('Log food'), onClick: () => useUI.getState().logFood() }}
+              />
+              {date === today && yesterdayIds.length > 0 && (
+                <button
+                  type="button"
+                  className="btn-text -ml-3"
+                  onClick={() =>
+                    undoableLog(t('Copied {items} from yesterday', { items: tn(yesterdayIds.length, '{n} entry', '{n} entries') }), nowHour, () =>
+                      copyFoodLogs(yesterdayIds, date),
+                    )
+                  }
+                >
+                  {t('Copy yesterday')}
+                </button>
+              )}
             </div>
           )}
           <ol className="relative pl-4 pr-3">
@@ -299,35 +346,33 @@ export function FoodLog() {
               const faded = !entries.length && h < before && !showAll
               return (
                 <li key={h} data-hour={h} className={`${ROW} ${isTarget ? 'bg-surface-2/70 outline-2 outline-focus' : ''} ${faded ? 'opacity-60' : ''}`}>
-                  <button
-                    className="hit-44 w-11 text-left text-label tabular-nums text-muted"
-                    aria-label={entries.length ? t('Hour menu {time}', { time: hourToTime(h) }) : undefined}
-                    onClick={() => (entries.length ? useUI.getState().set({ sheet: 'hour', sheetHour: h }) : openDrawer(h))}
-                  >
-                    {hourToTime(h)}
-                  </button>
+                  <span className="w-11 text-label tabular-nums text-muted">{hourToTime(h)}</span>
                   <Guide filled={entries.length > 0} />
                   <div className="col-start-3 flex items-center gap-2">
-                    <button
-                      className="hit-44 grid h-8 w-8 place-items-center rounded-control bg-surface-2"
-                      onClick={() => openDrawer(h)}
-                      aria-label={t('Log food at {time}', { time: hourToTime(h) })}
-                    >
-                      <IconPlus width={16} height={16} />
-                    </button>
+                    <IconButton label={t('Log food at {time}', { time: hourToTime(h) })} onClick={() => openDrawer(h)} on="bg">
+                      <IconPlus width={20} height={20} />
+                    </IconButton>
                     {clipboard && (
                       <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-label" onClick={() => paste(h)}>
                         <IconPaste width={16} height={16} />
                         {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
                       </button>
                     )}
-                    {sum && (
-                      <span className="ml-auto flex gap-3 text-label font-semibold">
-                        <Badge v={toEnergy(sum.calories) ?? 0} l={eu()} color="text-kcal" />
-                        <Badge v={sum.protein} l={t('P')} color="text-protein" />
-                        <Badge v={sum.fat} l={t('F')} color="text-fat" />
-                        <Badge v={sum.carbs} l={t('C')} color="text-carbs" />
+                    {/* The hour's total only when it adds something: from two entries on ([J-05]). */}
+                    {sum && entries.length >= 2 && (
+                      <span className="ml-auto text-label font-semibold tabular-nums">
+                        {fmtE(sum.calories)} {eu()}
                       </span>
+                    )}
+                    {entries.length > 0 && (
+                      <IconButton
+                        label={t('Hour menu {time}', { time: hourToTime(h) })}
+                        onClick={() => useUI.getState().set({ sheet: 'hour', sheetHour: h })}
+                        on="bg"
+                        className={entries.length >= 2 ? '' : 'ml-auto'}
+                      >
+                        <IconMoreH width={20} height={20} />
+                      </IconButton>
                     )}
                   </div>
                   {entries.length > 0 && (
@@ -351,11 +396,6 @@ export function FoodLog() {
               )
             })}
           </ol>
-          {!drag && logs.length > 0 && (
-            <p className="px-6 pt-4 text-center text-label text-muted">
-              {t('Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.')}
-            </p>
-          )}
         </div>
       </main>
 
@@ -375,41 +415,6 @@ export function FoodLog() {
       )}
 
       {selection != null && <SelectionBar ids={selection} />}
-    </div>
-  )
-}
-
-/** Water (optional, More → Water): the day's ml against the goal, +250 / −250. Neutral colours. */
-function WaterRow({ date }: { date: ISODate }) {
-  const enabled = useStore((s) => s.settings.waterEnabled)
-  const goal = useStore((s) => s.settings.waterGoalMl) ?? DEFAULT_WATER_GOAL_ML
-  const ml = useStore((s) => s.days[date]?.waterMl)
-  if (!enabled) return null
-  const change = (delta: number) => useStore.getState().logDay(date, { waterMl: addWater(ml, delta) })
-  return (
-    <div className="flex items-center gap-2 px-4 pb-3" data-testid="water-row">
-      <span className="text-label font-semibold tabular-nums">
-        {t('Water')} {fmt0(ml ?? 0)}
-        <span className="font-normal text-muted"> / {fmt0(goal)} ml</span>
-      </span>
-      <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-text/60" style={{ width: `${waterFraction(ml, goal) * 100}%` }} />
-      </div>
-      <button
-        className="rounded-full bg-surface-2 px-2.5 py-1 text-label"
-        disabled={!ml}
-        onClick={() => change(-WATER_STEP_ML)}
-        aria-label={t('Remove {n} ml water', { n: WATER_STEP_ML })}
-      >
-        −
-      </button>
-      <button
-        className="rounded-full bg-surface-2 px-2.5 py-1 text-label"
-        onClick={() => change(WATER_STEP_ML)}
-        aria-label={t('Add {n} ml water', { n: WATER_STEP_ML })}
-      >
-        +{WATER_STEP_ML}
-      </button>
     </div>
   )
 }

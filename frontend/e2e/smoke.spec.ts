@@ -265,6 +265,11 @@ test('drag & drop with real touch events (long press, no scrolling)', async ({ p
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
   const card = page.locator('[data-hour="08"], [data-hour="8"]').locator('li').filter({ hasText: 'Haferflocken' })
+  // Start with 08:00 just under the header, so the drop target is well above the dock
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-hour="8"]')!
+    window.scrollBy(0, el.getBoundingClientRect().top - 180)
+  })
   const box = (await card.boundingBox())!
   const x = box.x + 60
   await touch('touchStart', x, box.y + box.height / 2)
@@ -720,9 +725,44 @@ test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
   await expect(morning.getByText('Haferflocken')).toHaveCount(1)
 })
 
+test('food log: small header with one energy line, day values, hour row without a time button', async ({ page }) => {
+  await seed(page)
+  const header = await page.locator('header').boundingBox()
+  expect(header!.height).toBeLessThanOrEqual(160)
+  // Eaten | Left is shared with the overview
+  await page.locator('header').getByRole('radio', { name: 'Left' }).click()
+  await expect(page.getByTestId('day-kcal')).toContainText(/left|over target/)
+  await tab(page, 'Overview')
+  await expect(page.getByTestId('today-card').getByRole('radio', { name: 'Left' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByTestId('today-card').getByRole('radio', { name: 'Eaten' }).click()
+  await tab(page, 'Journal')
+  await expect(page.locator('header').getByRole('radio', { name: 'Eaten' })).toHaveAttribute('aria-checked', 'true')
+  // The time is text; one entry → no hour total, two → total
+  const noon = page.locator('[data-hour="12"]')
+  await expect(noon.getByRole('button', { name: '12:00', exact: true })).toHaveCount(0)
+  await expect(noon.getByText(/^195 kcal$/)).toHaveCount(1) // only the entry's own kcal
+  await expect(page.locator('[data-hour="8"]').getByText(/^419 kcal$/)).toBeVisible()
+  // Weight chip opens the weight sheet for the shown day
+  await page.locator('[data-date]').first().click()
+  await page
+    .getByTestId('day-values')
+    .getByRole('button', { name: /^(Weight today|Add weight)/ })
+    .click()
+  await expect(page.getByRole('dialog', { name: 'Weight' }).getByRole('button', { name: /^Date:/ })).not.toContainText('Today')
+})
+
 test('multi-select: copy several entries to another hour, delete with undo, back leaves the mode', async ({ page }) => {
   await seed(page)
   const bar = page.getByRole('toolbar', { name: 'Selected entries' })
+  // Multi-select starts from the day menu; the letter on an entry is decoration
+  const selectEntries = async () => {
+    await page.getByLabel('Edit day').click()
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Select entries/ })
+      .click()
+  }
+  await selectEntries()
   await page.getByRole('button', { name: 'Select Toast' }).click()
   await page.locator('[data-hour="8"] li').filter({ hasText: 'Haferflocken' }).click() // tap toggles while selecting
   await expect(bar.getByText('2 entries selected')).toBeVisible()
@@ -733,6 +773,7 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await expect(evening.getByText('Haferflocken')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Paste' })).toHaveCount(0) // one paste ends the clipboard
 
+  await selectEntries()
   await evening.getByRole('button', { name: 'Select Toast' }).click()
   await evening.getByRole('button', { name: 'Select Haferflocken' }).click()
   await bar.getByRole('button', { name: 'Delete selected' }).click()
@@ -740,6 +781,7 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(evening.locator('ul > li')).toHaveCount(2)
 
+  await selectEntries()
   await page.getByRole('button', { name: 'Select Milch 1,5 %' }).click()
   await expect(bar).toBeVisible()
   await page.goBack()
@@ -972,15 +1014,18 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   await expect(page.getByTestId('manual-carbs')).toContainText('Carbs: 205 g')
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await tab(page, 'Journal')
-  await expect(page.getByText('/ 2000').first()).toBeVisible()
+  await expect(page.getByText('/ 2,000').first()).toBeVisible()
 
   // Water
   await tab(page, 'More')
   await page.getByRole('switch', { name: 'Water tracking' }).check()
   await tab(page, 'Journal')
-  await page.getByRole('button', { name: 'Add 250 ml water' }).click()
-  await page.getByRole('button', { name: 'Add 250 ml water' }).click()
-  await expect(page.getByTestId('water-row')).toContainText('Water 500')
+  const values = page.getByTestId('day-values')
+  await values.getByRole('button', { name: /^Water: 0 ml/ }).click()
+  await values.getByRole('button', { name: /^Water: 250 ml/ }).click()
+  await expect(values).toContainText('500 ml')
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(values).toContainText('250 ml')
 
   // Cronometer import (servings.csv)
   await tab(page, 'More')

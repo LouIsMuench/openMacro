@@ -1,4 +1,4 @@
-import { IconCheck, IconCopy, IconPencil, IconTrash } from '../../components/icons'
+import { IconCheck, IconCopy, IconTrash } from '../../components/icons'
 import { entryGrams, formatEntryAmount, isGramEditable } from '../../lib/foodLog'
 import { eu, fmt0, fmtE } from '../../lib/format'
 import type { useEntryDrag } from '../../components/useEntryDrag'
@@ -16,21 +16,22 @@ export function EntryAvatar({ e }: { e: FoodLogEntry }) {
     f = 9 * (e.fat ?? 0)
   const color = p >= c && p >= f ? 'text-protein' : c >= f ? 'text-carbs' : 'text-fat'
   return (
-    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold ${color}`}>
+    <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold ${color}`}>
       {e.foodName.trim().charAt(0).toUpperCase() || '?'}
     </span>
   )
 }
 
-function MacroLine({ n }: { n: Pick<FoodLogEntry, 'calories' | 'protein' | 'fat' | 'carbs'> }) {
-  return (
-    <span className="tabular-nums">
-      {fmtE(n.calories)} {eu()} {fmt0(n.protein)}
-      {t('P')} {fmt0(n.fat)}
-      {t('F')} {fmt0(n.carbs)}
-      {t('C')}
-    </span>
-  )
+/** "500 g · 61 P · 2 F · 20 K" (the amount only where it means something). */
+function DetailLine({ e }: { e: FoodLogEntry }) {
+  const g = entryGrams(e)
+  const parts = [
+    ...(isGramEditable(e) && g != null ? [formatEntryAmount(e)] : []),
+    `${fmt0(e.protein)} ${t('P')}`,
+    `${fmt0(e.fat)} ${t('F')}`,
+    `${fmt0(e.carbs)} ${t('C')}`,
+  ]
+  return <span className="tabular-nums">{parts.join(' · ')}</span>
 }
 
 export function EntryCard({
@@ -57,7 +58,7 @@ export function EntryCard({
 }) {
   const { toggleSelected, setClipboard, showToast } = useUI.getState()
   // Swipe left → delete (undo), right → copy to the clipboard (then paste at an hour or another day).
-  const swipe = useSwipe((action) => {
+  const swipe = useSwipe<HTMLButtonElement>((action) => {
     if (action === 'delete') undoable(t('{name} deleted', { name: e.foodName }), () => useStore.getState().deleteFoodLogs([e.id]))
     else {
       setClipboard({ ids: [e.id], mode: 'copy', label: e.foodName })
@@ -69,7 +70,6 @@ export function EntryCard({
     if (selecting) toggleSelected(e.id)
     else useUI.getState().set({ editEntryId: e.id })
   }
-  const g = entryGrams(e)
   return (
     <li className="relative overflow-hidden rounded-card" data-entry>
       {swipe.direction && (
@@ -90,8 +90,10 @@ export function EntryCard({
           )}
         </div>
       )}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: tap target for touch; the edit button is the keyboard path */}
-      <div
+      {/* The whole card opens the entry (keyboard too); while selecting it toggles the entry. */}
+      <button
+        type="button"
+        aria-pressed={selecting ? selected : undefined}
         {...dragProps}
         {...swipe.handlers}
         onClick={open}
@@ -100,46 +102,33 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
-        className={`relative flex touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${fresh && !selected ? 'entry-fresh' : ''}`}
+        className={`relative flex w-full touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 text-left [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${fresh && !selected ? 'entry-fresh' : ''}`}
       >
-        {/* The avatar starts multi-select (and toggles while selecting). */}
-        <button
-          className="shrink-0 rounded-full"
-          aria-label={t('Select {name}', { name: e.foodName })}
-          aria-pressed={selected}
-          onClick={(ev) => {
-            ev.stopPropagation()
-            toggleSelected(e.id)
-          }}
-        >
-          {selecting ? (
-            <span className={`grid h-10 w-10 place-items-center rounded-full border-2 ${selected ? 'border-accent bg-select text-accent' : 'border-line'}`}>
-              {selected && <IconCheck width={20} height={20} />}
-            </span>
-          ) : (
-            <EntryAvatar e={e} />
-          )}
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-body font-semibold">{e.foodName}</div>
-          <div className="truncate text-label text-muted">
-            <MacroLine n={e} />
-            {isGramEditable(e) && g != null ? ` • ${formatEntryAmount(e)}` : ''}
-          </div>
-        </div>
-        {!selecting && (
-          <button
-            className="hit-44 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3"
-            aria-label={t('Edit {name}', { name: e.foodName })}
-            onClick={(ev) => {
-              ev.stopPropagation()
-              open()
-            }}
+        {/* Name for screen readers: "Edit Toast …" / "Select Toast …" — the visible text stays part of it. */}
+        <span className="sr-only">{selecting ? t('Select') : t('Edit')} </span>
+        {/* The letter is decoration; multi-select starts from the day menu ([C-04]). */}
+        {selecting ? (
+          <span
+            aria-hidden
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-accent bg-select text-accent' : 'border-line'}`}
           >
-            <IconPencil width={16} height={16} />
-          </button>
+            {selected && <IconCheck width={20} height={20} />}
+          </span>
+        ) : (
+          <EntryAvatar e={e} />
         )}
-      </div>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-body font-semibold">{e.foodName}</span>
+            <span className="shrink-0 text-body tabular-nums">
+              {fmtE(e.calories)} {eu()}
+            </span>
+          </span>
+          <span className="block truncate text-label text-muted">
+            <DetailLine e={e} />
+          </span>
+        </span>
+      </button>
     </li>
   )
 }

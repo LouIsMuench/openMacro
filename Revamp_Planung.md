@@ -1932,6 +1932,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R16 – Tagebuch: kleiner Kopf, Tageswerte, klare Stundenzeile
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich sehe mehr vom Tag, und Gewicht, Schritte und Wasser haben einen festen Platz.
 - Abhängig von: R14, R07
 - Dateien: `views/FoodLog.tsx`, `views/foodlog/MacroSummary.tsx`, `views/foodlog/EntryCard.tsx`, neu `views/foodlog/DayValues.tsx`, `components/TodayCard.tsx` (nur der `localStorage`-Schlüssel), `i18n/de.ts`
@@ -1948,6 +1950,17 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: `document.querySelector('header').getBoundingClientRect().height` ≤ 160 bei 375 × 812 (ohne Safe-Area). Sichtbarer Bereich für `<main>` ≥ 560 px. Die Uhrzeit ist kein Knopf. Bei einem Eintrag in einer Stunde steht keine Stundensumme. Tap auf den Gewicht-Chip öffnet das Gewicht-Sheet für den gezeigten Tag.
 - Tests: `e2e/smoke.spec.ts`: „multi-select …“ (Start über Tag-Menü), „food log swipe between days …“, „repo-analysis features … water“ (Test-ID `water-row` → `day-values`), „phase 10 … folded hours“ anpassen. `e2e/a11y.spec.ts` grün.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Der `localStorage`-Schlüssel der Tageskarte stand nicht in `components/TodayCard.tsx`, sondern in `views/DashboardPages.tsx` (`DailyNutrition`). Beide nutzen jetzt `store/viewPrefs.ts` (`useDayView`, Schlüssel `openmacro.dayView` unverändert); ein Wechsel an einer Stelle gilt sofort auch an der anderen.
+  - Kopfhöhe 158 px bei 375 × 812 (gemessen, ohne Safe-Area): Titelzeile ohne unteren Abstand, Kalorienzeile 40 px hoch. Sichtbarer Bereich für die Zeitleiste ≈ 654 px.
+  - Kalorienzeile: Zahlen jetzt mit Tausenderpunkt („2.618“, wie überall, `fmtE`); vorher ohne. Ein Test, der „/ 2000“ suchte, prüft jetzt „/ 2,000“.
+  - Eintrag-Karte: die ganze Karte ist ein `button`; der Name beginnt für Screenreader mit „Bearbeiten“ bzw. beim Auswählen „Auswählen“ (unsichtbares Präfix) und enthält den sichtbaren Text – axe verlangt das (`label-content-name-mismatch`), ein reines `aria-label` „Edit {name}“ fiel durch. Der Buchstaben-Kreis ist `aria-hidden`.
+  - `useSwipe` ist generisch im Element-Typ (Karte ist jetzt ein `button`); Verhalten unverändert.
+  - Schritte aus Health Connect: der Chip ist eine Anzeige (`role="img"` mit Namen inkl. „Health Connect“), kein Knopf.
+  - Leerer Tag „heute“: Hauptknopf „Essen eintragen“ (öffnet den Logger), darunter `btn-text` „Gestern kopieren“ über `undoableLog` (Hervorhebung wie nach dem Eintragen).
+  - Die Zwischenablage-Einfügen-Knöpfe bleiben bis R17 an der Stundenzeile.
+  - E2E: Drag-&-Drop-Test (Touch) scrollt vorher 08:00 unter den Kopf, weil die Stundenzeilen jetzt 44 px hoch sind und das Ziel sonst am Dock lag. Mehrfachauswahl startet im Test über „⋮ → Einträge auswählen“.
+  - Visual-Baselines neu erzeugen.
 
 ### R17 – Eintrag bearbeiten, kopieren, verschieben über „Wohin?“
 

@@ -355,8 +355,6 @@ export const de = {
   'Quick gestures': 'Schnelle Gesten',
   'Swipe an entry left to delete it (with Undo) or right to copy it. Press and hold to drag it to another hour. Tap the round initial to select several entries at once.':
     'Wische einen Eintrag nach links zum Löschen (mit Rückgängig) oder nach rechts zum Kopieren. Gedrückt halten, um ihn zu einer anderen Stunde zu ziehen. Tippe auf den runden Anfangsbuchstaben, um mehrere Einträge auszuwählen.',
-  'Tip: swipe an entry left to delete or right to copy; press and hold to move it to another hour.':
-    'Tipp: Eintrag nach links wischen zum Löschen, nach rechts zum Kopieren; gedrückt halten, um ihn zu einer anderen Stunde zu verschieben.',
 
   // ---- custom programs
   'Custom program – more calories on some days, the same weekly total. Changes apply at the next check-in.':
@@ -907,8 +905,6 @@ export const de = {
 
   // ---- water
   Water: 'Wasser',
-  'Remove {n} ml water': '{n} ml Wasser entfernen',
-  'Add {n} ml water': '{n} ml Wasser hinzufügen',
   'Water tracking': 'Wasser erfassen',
   'Daily water goal (ml)': 'Tagesziel Wasser (ml)',
 
@@ -1207,4 +1203,18 @@ export const de = {
   'Searching {code} …': 'Suche {code} …',
   'The lookup did not answer.': 'Die Abfrage hat nicht geantwortet.',
   'e.g. Restaurant lunch': 'z. B. Mittagessen im Restaurant',
+
+  // ---- journal (R16)
+  '+250 ml water': '+250 ml Wasser',
+  'Add weight': 'Gewicht eintragen',
+  'Copy yesterday': 'Gestern kopieren',
+  'Steps: {n}': 'Schritte: {n}',
+  'Water: {n} ml, tap to add 250 ml': 'Wasser: {n} ml, tippen für +250 ml',
+  'Weight today: {kg} {wu}': 'Gewicht heute: {kg} {wu}',
+  'Your usual foods appear here once you log a few days.': 'Deine gewohnten Lebensmittel erscheinen hier, sobald du ein paar Tage eingetragen hast.',
+  '{n} {unit} left': '{n} {unit} übrig',
+  '{n} {unit} over target': '{n} {unit} über Ziel',
+
+  // ---- journal (R16)
+  Select: 'Auswählen',
 } as const satisfies Record<string, string>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAppear } from '../components/charts'
 import { RollingNumber } from '../components/RollingNumber'
 import { Segmented } from '../components/Segmented'
+import { useDayView } from '../store/viewPrefs'
 import { todayISO } from '../lib/dates'
 import { eu, fmt0, fmtE, formatDayLabel } from '../lib/format'
 import { balanceSummary, energyBalance } from '../lib/insights'
@@ -133,16 +134,6 @@ function TargetTrack({ ratio, color }: { ratio: number; color: string }) {
   )
 }
 
-type DayView = 'eaten' | 'left'
-const DAY_VIEW_KEY = 'openmacro.dayView'
-const readDayView = (): DayView => {
-  try {
-    return localStorage.getItem(DAY_VIEW_KEY) === 'left' ? 'left' : 'eaten'
-  } catch {
-    return 'eaten'
-  }
-}
-
 /**
  * The day at the top of the Overview: energy as the main number (eaten or what is left, switchable — the choice is
  * remembered on this device), target and the other value beside it, a composition bar (energy from protein, fat
@@ -153,15 +144,8 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
   const date = fixedDate ?? selected
   const totals = useDayTotals(date)
   const targets = useDayTargets(date)
-  const [view, setViewState] = useState<DayView>(readDayView)
-  const setView = (v: DayView) => {
-    setViewState(v)
-    try {
-      localStorage.setItem(DAY_VIEW_KEY, v)
-    } catch {
-      /* private mode: the choice just isn't remembered */
-    }
-  }
+  // Shared with the food log header (store/viewPrefs).
+  const [view, setView] = useDayView()
   const kcal = macroProgress(totals.calories, targets?.kcal ?? 0)
   const macros = [
     { key: 'protein', label: t('Protein'), target: targets?.proteinG, color: 'var(--color-protein)', dot: 'bg-protein', kcalPerG: 4 },

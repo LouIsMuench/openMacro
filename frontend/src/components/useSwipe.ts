@@ -10,8 +10,8 @@ import { haptic, SpringValue } from './motion'
  * stays a normal scroll (`touch-action: pan-y` + axis lock). Writes the transform directly — no
  * re-render per frame.
  */
-export function useSwipe(onAction: (action: SwipeAction) => void, enabled: boolean) {
-  const card = useRef<HTMLDivElement | null>(null)
+export function useSwipe<T extends HTMLElement = HTMLDivElement>(onAction: (action: SwipeAction) => void, enabled: boolean) {
+  const card = useRef<T | null>(null)
   const [direction, setDirection] = useState<'left' | 'right' | null>(null)
   const dir = useRef<'left' | 'right' | null>(null)
   const g = useRef<{ x: number; y: number; id: number; axis: 'x' | 'y' | null; width: number; from: number } | null>(null)
