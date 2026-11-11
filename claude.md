@@ -125,7 +125,7 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
   1. **Barcode Scanner (`components/BarcodeScanner.tsx`):** native `BarcodeDetector` with `@zxing/browser` fallback; local catalog first, then Open Food Facts (`https://world.openfoodfacts.org/api/v2/product/{barcode}.json`), cached locally.
   2. **Quick Add:** direct entry of calories and macros (`4P + 4C + 9F` with manual calorie override).
   3. **Local Catalog Search & Plate:** search sorted by `logCount`, multi-add plate, custom food / recipe editor.
-- **Overview (`views/Dashboard.tsx`):** today card, up next, weekly report, **Week** as a list of days (`components/WeekList.tsx`, data from `lib/weekSummary.ts`; swipe between weeks, no grid, no carousel), Trends tiles, Day in detail, Energy balance, Consistency, Nutrients, Body, Activity.
+- **Overview (`views/Dashboard.tsx`):** day card on top (`DailyNutrition`, eaten | left switch), up next, weekly report, **Week** as a list of days (`components/WeekList.tsx`, data from `lib/weekSummary.ts`; swipe between weeks, no grid, no carousel), Trends tiles, Energy balance, Consistency, Nutrients, Body, Activity.
 - **Plan (`views/Strategy.tsx`):** check-in countdown strip, adaptive plan (targets), goal, diet break; weekly check-in updates targets.
 - **Detail screens (`views/Details.tsx`, `views/metrics/`):** charts with solid grid, labels inside on the left, soft area, open rings on holding days.
 - **More / Settings:** importer, JSON backup/restore, algorithm parameters, optional server sync.
