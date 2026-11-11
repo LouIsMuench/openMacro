@@ -4,7 +4,7 @@ import { collapseEmptyHours, foldBefore, type TimelineRow } from '../lib/timelin
 import { useCurrentHour } from '../store/clock'
 
 const NO_HOURS: number[] = []
-import { IconCalendar, IconChevron, IconCopy, IconDots, IconMoreH, IconMove, IconPaste, IconPlus, IconTrash } from '../components/icons'
+import { IconCalendar, IconChevron, IconCopy, IconDots, IconMoreH, IconMove, IconPlus, IconTrash } from '../components/icons'
 import { Segmented } from '../components/Segmented'
 import { EmptyState } from '../components/ui/EmptyState'
 import { IconButton } from '../components/ui/IconButton'
@@ -29,25 +29,21 @@ import { MacroSummary } from './foodlog/MacroSummary'
 import { NextMealCard } from './foodlog/NextMealCard'
 
 const DAY_HOURS = Array.from({ length: 18 }, (_, i) => i + 6) // 06:00 – 23:00
-/** Action bar while entries are selected: copy / move (then paste at an hour or another day), delete. */
+/** Action bar while entries are selected: copy / move ("Where to?"), delete. */
 function SelectionBar({ ids }: { ids: string[] }) {
-  const { set, setClipboard, showToast } = useUI.getState()
+  const { set, openTarget } = useUI.getState()
   const n = ids.length
   const label = tn(n, '{n} entry', '{n} entries')
-  const toClipboard = (mode: 'copy' | 'move') => {
-    setClipboard({ ids, mode, label })
-    set({ selection: null })
-    showToast(mode === 'copy' ? t('Copied – tap Paste at an hour (Edit Day → Paste for another day)') : t('Tap Move here at an hour (or another day)'))
-  }
+  const toTarget = (mode: 'copy' | 'move') => openTarget({ ids, mode, label })
   return (
     <div className="fixed inset-x-0 bottom-dock z-30 material-thick material-edge-top" role="toolbar" aria-label={t('Selected entries')}>
       <div className="mx-auto flex max-w-xl items-center gap-2 px-4 py-2.5">
         <span className="flex-1 text-body font-medium tabular-nums">{n ? t('{label} selected', { label }) : t('Tap entries to select')}</span>
-        <button className="btn !px-3 !py-2 text-body" disabled={!n} onClick={() => toClipboard('copy')}>
+        <button className="btn !px-3 !py-2 text-body" disabled={!n} onClick={() => toTarget('copy')}>
           <IconCopy width={16} height={16} />
           {t('Copy')}
         </button>
-        <button className="btn !px-3 !py-2 text-body" disabled={!n} onClick={() => toClipboard('move')}>
+        <button className="btn !px-3 !py-2 text-body" disabled={!n} onClick={() => toTarget('move')}>
           <IconMove width={16} height={16} />
           {t('Move')}
         </button>
@@ -72,7 +68,7 @@ function SelectionBar({ ids }: { ids: string[] }) {
 
 /**
  * One hour row on the timeline: the time as text in the first column, a dot on the guide line in the second, and the
- * row's content (+, paste, totals, entries) in the third. The guide line runs through every row at full height.
+ * row's content (+, total, menu, entries) in the third. The guide line runs through every row at full height.
  */
 const ROW = 'relative grid grid-cols-[2.75rem_0.375rem_minmax(0,1fr)] items-center gap-x-2 rounded-card py-1.5 transition-colors'
 function Guide({ filled }: { filled: boolean }) {
@@ -86,6 +82,39 @@ function Guide({ filled }: { filled: boolean }) {
       />
       <span className={`relative col-start-2 row-start-1 h-1.5 w-1.5 rounded-full ${filled ? 'bg-muted' : 'bg-line'}`} aria-hidden />
     </>
+  )
+}
+
+const HINT_KEY = 'openmacro_hint_gestures'
+/** Once, after the very first entry ([C-05]): how swiping and holding work. Remembered on this device. */
+function GestureHint() {
+  const first = useStore((s) => s.foodLogs.length === 1)
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  if (!first || seen) return null
+  return (
+    <div className="mx-4 mb-2 mt-1 rounded-card bg-surface p-4">
+      <p className="text-body">{t('Swipe an entry left to delete or right to copy. Press and hold to move it.')}</p>
+      <button
+        type="button"
+        className="btn-text -ml-3 mt-1"
+        onClick={() => {
+          setSeen(true)
+          try {
+            localStorage.setItem(HINT_KEY, '1')
+          } catch {
+            /* private mode: shown again next time */
+          }
+        }}
+      >
+        {t('Got it')}
+      </button>
+    </div>
   )
 }
 
@@ -114,8 +143,7 @@ function KcalLine({ eaten, target, left }: { eaten: number; target: number | und
 
 export function FoodLog() {
   const date = useUI((s) => s.selectedDate)
-  const clipboard = useUI((s) => s.clipboard)
-  const { selectDate, openDrawer, openSheet, setClipboard } = useUI.getState()
+  const { selectDate, openDrawer, openSheet } = useUI.getState()
   const { copyFoodLogs, moveFoodLogs } = useStore.getState()
   const days = useStore((s) => s.days)
   const logs = useDayLogs(date)
@@ -181,19 +209,6 @@ export function FoodLog() {
       clearTimeout(done)
     }
   }, [justLogged])
-
-  const paste = (hour: number) => {
-    if (!clipboard) return
-    const { ids, mode } = clipboard
-    // One paste ends the clipboard (no lingering "Paste" buttons); undo is offered instead.
-    undoableLog(
-      mode === 'move' ? t('Moved to {time}', { time: hourToTime(hour) }) : t('Pasted at {time}', { time: hourToTime(hour) }),
-      hour,
-      () => (mode === 'move' ? moveFoodLogs(ids, date, hourToTime(hour)) : copyFoodLogs(ids, date, hourToTime(hour))),
-      mode === 'move' ? ids : undefined,
-    )
-    setClipboard(null)
-  }
 
   const yesterdayIds = useStore((s) => s.foodLogs)
     .filter((e) => e.date === addDays(today, -1))
@@ -270,18 +285,9 @@ export function FoodLog() {
             <MacroSummary totals={totals} mode={mode} date={date} />
           </div>
           <DayValues date={date} />
-          {clipboard && (
-            <div className="mx-4 mb-2 mt-1 flex items-center justify-between rounded-card border border-dashed border-line px-3 py-2 text-label text-muted">
-              <span className="truncate">
-                {clipboard.mode === 'move' ? t('Moving') : t('Clipboard')}: {clipboard.label}
-              </span>
-              <button className="text-text" onClick={() => setClipboard(null)}>
-                {t('Cancel')}
-              </button>
-            </div>
-          )}
-          {date === today && !clipboard && selection == null && <NextMealCard date={date} hour={nowHour} />}
-          {logs.length === 0 && !clipboard && (
+          {date === today && selection == null && <NextMealCard date={date} hour={nowHour} />}
+          <GestureHint />
+          {logs.length === 0 && (
             <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-2">
               <EmptyState
                 title={date === today ? t('Nothing logged yet today') : t('Nothing logged on this day')}
@@ -307,7 +313,7 @@ export function FoodLog() {
           <ol className="relative pl-4 pr-3">
             {rows.map((r) => {
               if (r.kind === 'gap') {
-                // A folded run acts as its first hour for "+", paste and drop.
+                // A folded run acts as its first hour for "+" and drop.
                 const isTarget = drag?.hour === r.from
                 return (
                   <li key={`gap-${r.from}`} data-hour={r.from} className={`${ROW} !py-0.5 ${isTarget ? 'bg-surface-2/70 outline-2 outline-focus' : ''}`}>
@@ -326,15 +332,6 @@ export function FoodLog() {
                       </span>
                       <IconChevron width={16} height={16} className="rotate-90" aria-hidden />
                     </button>
-                    {clipboard && (
-                      <button
-                        className="relative z-10 col-start-3 row-start-1 mr-6 flex items-center gap-1 justify-self-end rounded-full bg-surface-2 px-2.5 py-1 text-label"
-                        onClick={() => paste(r.from)}
-                      >
-                        <IconPaste width={16} height={16} />
-                        {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
-                      </button>
-                    )}
                   </li>
                 )
               }
@@ -352,12 +349,6 @@ export function FoodLog() {
                     <IconButton label={t('Log food at {time}', { time: hourToTime(h) })} onClick={() => openDrawer(h)} on="bg">
                       <IconPlus width={20} height={20} />
                     </IconButton>
-                    {clipboard && (
-                      <button className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1.5 text-label" onClick={() => paste(h)}>
-                        <IconPaste width={16} height={16} />
-                        {clipboard.mode === 'move' ? t('Move here') : t('Paste')}
-                      </button>
-                    )}
                     {/* The hour's total only when it adds something: from two entries on ([J-05]). */}
                     {sum && entries.length >= 2 && (
                       <span className="ml-auto text-label font-semibold tabular-nums">

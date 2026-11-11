@@ -1964,6 +1964,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R17 – Eintrag bearbeiten, kopieren, verschieben über „Wohin?“
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich ändere einen Eintrag an derselben Stelle wie beim Eintragen und kopiere ihn mit einer Frage an sein Ziel.
 - Abhängig von: R16, R13
 - Dateien: `components/Sheets.tsx`, `components/FoodDrawer.tsx`, `components/drawer/FoodDetail.tsx`, neu `components/TargetSheet.tsx`, `views/FoodLog.tsx`, `views/foodlog/EntryCard.tsx`, `components/useSwipe.ts`, `store/useUI.ts`, `i18n/de.ts`
@@ -1980,6 +1982,17 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Tap auf einen Eintrag zeigt dieselbe Mengeneingabe wie beim Eintragen, mit „Speichern“. Uhrzeit ändern und „✕“ → Eintrag bleibt an alter Stelle. „Kopieren nach … → Morgen → Hierhin kopieren“ wechselt auf morgen und zeigt den Eintrag hervorgehoben; „Rückgängig“ entfernt ihn. Im Code kommt `clipboard` nicht mehr vor.
 - Tests: `e2e/smoke.spec.ts`: „multi-select: copy several entries …“, „swipe gestures with real touch …“, „drag & drop …“ (unverändert), Day-/Hour-Sheet-Schritte anpassen; neuer Fall „edit entry: nothing changes before Save“.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - „Wohin?“ ist ein Store-Sheet (`UIState.target`, Zurück-Ebene). Tag-Chips und Stunden-Raster sind aus `TimeChip` herausgelöst (`DayChips`, `HourGrid` in `components/drawer/TimeChip.tsx`) und werden in beiden Sheets genutzt. Vorgabe-Tag: beim Kopieren der Folgetag des Quell-Tags (häufigster Fall), beim Verschieben derselbe Tag; Vorgabe-Stunde: die (erste) Quell-Stunde.
+  - Eintrag bearbeiten: neuer Helfer `store/editEntry.ts` entscheidet: Einträge mit Katalog-Lebensmittel und Mengenangabe öffnen den Logger auf `FoodDetail mode="edit"` (`UIState.drawerEditEntryId`), alle anderen das kleine Sheet „Eintrag“ (Name, Werte, Zeit-Chip, Menü, „Speichern“). Tag/Stunde im Zeit-Chip sind dort ein Entwurf und wirken erst mit „Speichern“ (zusammen mit der Menge in einem `undoableLog`, danach Hervorhebung wie nach dem Eintragen).
+  - „Heute danach“ im Bearbeiten-Modus zieht die bisherigen Werte des Eintrags ab (sonst wäre er doppelt gezählt).
+  - Rückfrage „Änderungen verwerfen?“: `Sheet` hat dafür `beforeClose` (gilt für ✕, Herunterziehen, Hintergrund, Escape). Die Zurück-Taste des Geräts schließt weiterhin ohne Rückfrage (sie läuft über den Store, nicht über das Sheet).
+  - Neuer Baustein `components/ConfirmSheet.tsx` (R23 nutzt ihn für die `confirm()`-Ersetzungen); `safe="cancel"` macht „Weiter bearbeiten“ zum Hauptknopf.
+  - Das Menü eines Eintrags (`components/entryMenu.ts`): Duplizieren, Kopieren nach …, Verschieben nach …, Löschen. Im Bearbeiten-Modus ersetzt es das Lebensmittel-Menü.
+  - Wischen (`[X-01]`): `useSwipe` hat die Option `reveal` (nur die Eintrag-Karte nutzt sie, die Tageskarte der Übersicht wischt wie bisher). Halb nach links → Karte rastet bei 96 px ein, dahinter „Löschen“; Tippen daneben schließt. Mehr als 60 % der Breite (gemessen am Fingerweg) → sofort löschen mit Rückgängig.
+  - Einmal-Hinweis zu den Gesten erscheint nach dem allerersten Eintrag über der Zeitleiste (`openmacro_hint_gestures`).
+  - Tag-Menü: „Tag kopieren nach …“ (nur wenn der Tag Einträge hat); „Auf morgen kopieren“ und „Einfügen“ entfallen. 16 Zwischenablage-Texte aus `de.ts` entfernt.
+  - Visual-Baselines neu erzeugen.
 
 ### R18 – Gewicht, Körperfett, Schritte
 

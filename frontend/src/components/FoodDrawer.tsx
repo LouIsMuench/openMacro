@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { defaultAmount, hourToTime, quickAddEntry } from '../lib/foodLog'
 import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
-import type { FoodItem, SavedMeal } from '../lib/types'
+import type { FoodItem, ISODate, Portion, SavedMeal } from '../lib/types'
+import { entryFood } from '../store/editEntry'
+import { ConfirmSheet } from './ConfirmSheet'
+import { entryMenu } from './entryMenu'
 import { newId, useStore } from '../store/useStore'
 import { undoableLog } from '../store/undo'
 import { useUI, type PlateItem } from '../store/useUI'
@@ -36,6 +39,8 @@ function SubHeader({ title }: { title: string }) {
   return <h3 className="truncate px-4 pt-1 text-section font-semibold">{title}</h3>
 }
 
+const hourOf = (time: string | null | undefined) => Number((time ?? '12:00').slice(0, 2))
+
 /**
  * Food logger. Its pages (food detail, editors, ingredient picker) and the plate live in the UI store,
  * so the back button steps back page by page and closing the drawer never loses the plate.
@@ -49,13 +54,25 @@ export function FoodDrawer() {
   const plateOpen = useUI((s) => s.drawerPlateOpen)
   const plateEditKey = useUI((s) => s.drawerPlateEdit)
   const plateEdit = plateEditKey ? plate.find((i) => i.key === plateEditKey) : undefined
+  // Editing a journal entry on its food page ([C-01], [C-02]): day, hour and amount are a draft until "Save".
+  const editId = useUI((s) => s.drawerEditEntryId)
+  const editing = useStore((s) => (editId ? s.foodLogs.find((l) => l.id === editId) : undefined))
+  const editFood = useStore((s) => (editing ? entryFood(editing, s.foods) : undefined))
+  const [editWhen, setEditWhen] = useState<{ date: ISODate; hour: number } | null>(null)
+  const editDraft = useRef<{ qty: number; portion: Portion } | null>(null)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start the draft once per edited entry
+  useEffect(() => {
+    editDraft.current = null
+    setEditWhen(editing ? { date: editing.date, hour: hourOf(editing.time) } : null)
+  }, [editId])
   const detailId = useUI((s) => s.drawerDetailId)
   const detailInitial = useUI((s) => s.drawerDetailInitial)
   // Looked up live, so favorites/edits show at once and a deleted food closes its page.
   const detail = useStore((s) => (detailId ? s.foods.find((f) => f.id === detailId) : undefined)) ?? null
   const mealId = useUI((s) => s.drawerMealId)
   const meal = useStore((s) => (mealId ? s.meals.find((m) => m.id === mealId) : undefined)) ?? null
-  const editing = useStore((s) => (editor?.foodId ? s.foods.find((f) => f.id === editor.foodId) : undefined))
+  const editorFood = useStore((s) => (editor?.foodId ? s.foods.find((f) => f.id === editor.foodId) : undefined))
   const { closeDrawer, set: setUI, showToast } = useUI.getState()
   const { addFoodLogs, saveFood, saveMeal, markMealLogged } = useStore.getState()
 
@@ -174,19 +191,22 @@ export function FoodDrawer() {
     setScanKey((k) => k + 1)
   }
 
-  const page = plateEdit
-    ? plateEdit.quick
-      ? 'plateQuick'
-      : 'plateFood'
-    : plateOpen && plate.length
-      ? 'plate'
-      : detail
-        ? 'detail'
-        : meal
-          ? 'meal'
-          : editor?.kind === 'recipe'
-            ? 'recipe'
-            : 'search'
+  const page =
+    editing && editFood
+      ? 'edit'
+      : plateEdit
+        ? plateEdit.quick
+          ? 'plateQuick'
+          : 'plateFood'
+        : plateOpen && plate.length
+          ? 'plate'
+          : detail
+            ? 'detail'
+            : meal
+              ? 'meal'
+              : editor?.kind === 'recipe'
+                ? 'recipe'
+                : 'search'
   // One button top left: "✕" on the search page, "‹" (one step back) on every page the logger itself shows on top.
   const back =
     page === 'detail'
@@ -198,6 +218,34 @@ export function FoodDrawer() {
           : page === 'search' && !editor && mode !== 'search'
             ? { label: t('Back to search'), onClick: () => setMode('search') }
             : undefined
+  const editChanges = () => {
+    if (!editing || !editWhen) return null
+    const d = editDraft.current
+    const amount =
+      !!d && (d.qty !== editing.servingQty || d.portion.label !== (editing.servingSize ?? 'g') || d.portion.grams !== (editing.servingWeightG ?? 1))
+    const when = editWhen.date !== editing.date || editWhen.hour !== hourOf(editing.time)
+    return amount || when ? { amount, when } : null
+  }
+  const saveEdit = (qty: number, portion: Portion) => {
+    if (!editing || !editWhen) return
+    editDraft.current = { qty, portion }
+    const changes = editChanges()
+    const { id } = editing
+    const where = editWhen
+    closeDrawer()
+    if (!changes) return
+    useUI.getState().selectDate(where.date)
+    const { setFoodLogPortion, moveFoodLogs } = useStore.getState()
+    undoableLog(
+      t('Saved'),
+      where.hour,
+      () => {
+        if (changes.amount) setFoodLogPortion(id, qty, portion)
+        if (changes.when) moveFoodLogs([id], where.date, hourToTime(where.hour))
+      },
+      [id],
+    )
+  }
   const updatePlateItem = (patch: Partial<PlateItem>) => {
     setUI({ plate: useUI.getState().plate.map((i) => (i.key === plateEditKey ? { ...i, ...patch } : i)), drawerPlateEdit: null })
   }
@@ -209,7 +257,7 @@ export function FoodDrawer() {
       <div className="px-4 py-3">
         <PlateLogButton items={plate} time={time} onLog={logPlate} className="w-full" />
       </div>
-    ) : page === 'plateFood' || page === 'plateQuick' || page === 'recipe' || editor ? undefined : (
+    ) : page === 'plateFood' || page === 'plateQuick' || page === 'recipe' || page === 'edit' || editor ? undefined : (
       <PlateFooter items={plate} time={time} onOpen={() => setUI({ drawerPlateOpen: true })} onLog={logPlate} />
     )
 
@@ -219,7 +267,21 @@ export function FoodDrawer() {
       onClose={closeDrawer}
       title={t('Log food')}
       back={back}
-      right={<TimeChip date={date} hour={hour} onChange={(d, h) => setUI({ selectedDate: d, drawerHour: h, selection: null })} />}
+      right={
+        page === 'edit' && editWhen ? (
+          <TimeChip date={editWhen.date} hour={editWhen.hour} onChange={(d, h) => setEditWhen({ date: d, hour: h })} />
+        ) : (
+          <TimeChip date={date} hour={hour} onChange={(d, h) => setUI({ selectedDate: d, drawerHour: h, selection: null })} />
+        )
+      }
+      beforeClose={() => {
+        // Unsaved changes on an edited entry: ask before throwing them away ([C-02]).
+        if (page === 'edit' && editChanges()) {
+          setConfirmDiscard(true)
+          return false
+        }
+        return true
+      }}
       footer={plate.length ? footer : undefined}
     >
       {page === 'detail' && detail && (
@@ -237,6 +299,38 @@ export function FoodDrawer() {
           onLog={(amount, portion) => logItems([{ key: newId(), food: detail, amount: String(amount), portion }])}
           plate={{ count: plate.length, totals: plateTotals }}
         />
+      )}
+
+      {page === 'edit' && editing && editFood && (
+        <>
+          <FoodDetail
+            key={editing.id}
+            mode="edit"
+            food={editFood}
+            initial={{ amount: editing.servingQty ?? 0, portion: { label: editing.servingSize ?? 'g', grams: editing.servingWeightG ?? 1 } }}
+            menuItems={entryMenu(editing, closeDrawer)}
+            onFavorite={() => toggleFavorite(editFood)}
+            onAdd={() => {}}
+            onLog={() => {}}
+            onApply={saveEdit}
+            onDraft={(qty, portion) => {
+              editDraft.current = { qty, portion }
+            }}
+            replacing={{ calories: editing.calories ?? 0, protein: editing.protein ?? 0, fat: editing.fat ?? 0, carbs: editing.carbs ?? 0 }}
+          />
+          <ConfirmSheet
+            open={confirmDiscard}
+            title={t('Discard changes?')}
+            confirmLabel={t('Discard')}
+            cancelLabel={t('Keep editing')}
+            safe="cancel"
+            onCancel={() => setConfirmDiscard(false)}
+            onConfirm={() => {
+              setConfirmDiscard(false)
+              closeDrawer()
+            }}
+          />
+        </>
       )}
 
       {page === 'plate' && (
@@ -269,17 +363,19 @@ export function FoodDrawer() {
         <MealDetail key={meal.id} meal={meal} onBack={() => setUI({ drawerMealId: null })} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} />
       )}
 
-      {page === 'recipe' && <RecipeBuilder key={editing?.id ?? 'new'} initial={editing} onSave={editing ? saveEdited : saveNew} onCancel={closeEditor} />}
+      {page === 'recipe' && (
+        <RecipeBuilder key={editorFood?.id ?? 'new'} initial={editorFood} onSave={editorFood ? saveEdited : saveNew} onCancel={closeEditor} />
+      )}
 
       {page === 'search' && (
         <>
           {editor?.kind === 'food' && (
             <CustomFoodEditor
-              key={editing?.id ?? 'new'}
+              key={editorFood?.id ?? 'new'}
               barcode={editor.barcode}
               name={editor.name}
-              initial={editing}
-              onSave={editing ? saveEdited : saveNew}
+              initial={editorFood}
+              onSave={editorFood ? saveEdited : saveNew}
               onCancel={closeEditor}
             />
           )}

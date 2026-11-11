@@ -7,6 +7,7 @@ import type { FoodLogEntry } from '../../lib/types'
 import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
+import { editEntry } from '../../store/editEntry'
 import { t } from '../../i18n'
 
 /** Avatar: a neutral circle; the letter carries the colour of the entry's dominant macro (by calories). */
@@ -56,23 +57,36 @@ export function EntryCard({
   /** Just logged: briefly highlighted ([E-11]). */
   fresh?: boolean
 }) {
-  const { toggleSelected, setClipboard, showToast } = useUI.getState()
-  // Swipe left → delete (undo), right → copy to the clipboard (then paste at an hour or another day).
-  const swipe = useSwipe<HTMLButtonElement>((action) => {
-    if (action === 'delete') undoable(t('{name} deleted', { name: e.foodName }), () => useStore.getState().deleteFoodLogs([e.id]))
-    else {
-      setClipboard({ ids: [e.id], mode: 'copy', label: e.foodName })
-      showToast(t('Copied – tap Paste at an hour'))
-    }
-  }, swipeEnabled)
+  const { toggleSelected, openTarget } = useUI.getState()
+  const remove = () => undoable(t('{name} deleted', { name: e.foodName }), () => useStore.getState().deleteFoodLogs([e.id]))
+  // Swipe left → opens a delete button (all the way: deletes, with undo); right → "Where to?" to copy ([X-01]).
+  const swipe = useSwipe<HTMLButtonElement>(
+    (action) => (action === 'delete' ? remove() : openTarget({ ids: [e.id], mode: 'copy', label: e.foodName })),
+    swipeEnabled,
+    { reveal: 96 },
+  )
   const open = () => {
     if (consumeClick() || swipe.consumeSwipe()) return // release after a drag or swipe, not a tap
+    if (swipe.revealed) return swipe.close()
     if (selecting) toggleSelected(e.id)
-    else useUI.getState().set({ editEntryId: e.id })
+    else editEntry(e)
   }
   return (
     <li className="relative overflow-hidden rounded-card" data-entry>
-      {swipe.direction && (
+      {swipe.revealed && (
+        <button
+          type="button"
+          onClick={() => {
+            swipe.close()
+            remove()
+          }}
+          className="absolute inset-y-0 right-0 flex w-[84px] items-center justify-center gap-1 rounded-card bg-surface-3 pl-3 text-label font-medium"
+        >
+          <IconTrash width={20} height={20} aria-hidden />
+          {t('Delete')}
+        </button>
+      )}
+      {swipe.direction && !swipe.revealed && (
         <div
           aria-hidden
           className={`absolute inset-0 flex items-center rounded-card bg-surface-3 px-5 text-body font-medium ${swipe.direction === 'left' ? 'justify-end' : 'justify-start'}`}

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType, type SVGProps } from 'react'
+import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
 import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
 
@@ -12,7 +12,7 @@ import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { IconHeart, IconPencil, IconReset, IconRuler } from '../icons'
 import { Chip } from '../ui/Chip'
 import { IconButton } from '../ui/IconButton'
-import { Menu } from '../ui/Menu'
+import { Menu, type MenuItem } from '../ui/Menu'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
@@ -114,6 +114,9 @@ export function FoodDetail({
   onApply,
   mode = 'log',
   plate,
+  menuItems,
+  onDraft,
+  replacing,
 }: {
   food: FoodItem
   initial: { amount: number; portion: Portion }
@@ -122,9 +125,15 @@ export function FoodDetail({
   onFavorite?(): void
   onAdd(amount: number, portion: Portion): void
   onLog(amount: number, portion: Portion): void
-  /** `plate`: changes a line on the plate — one "Apply" button instead of add / log. */
+  /** `plate`: changes a line on the plate ("Apply"); `edit`: changes a journal entry ("Save"). One button either way. */
   onApply?(amount: number, portion: Portion): void
-  mode?: 'log' | 'plate'
+  mode?: 'log' | 'plate' | 'edit'
+  /** Replaces the food's menu (editing a journal entry: duplicate, copy, move, delete). */
+  menuItems?: MenuItem[]
+  /** Reports the amount as it is typed (to know about unsaved changes). */
+  onDraft?(amount: number, portion: Portion): void
+  /** Edit mode: the entry's current values, taken out of "Today after logging" (they are replaced). */
+  replacing?: MacroTotals
   /**
    * The (other) lines on the plate: they will be logged together with this food, so they count for "Today after
    * logging". With any, the page only adds to the plate ([E-05]): the plate footer logs.
@@ -185,25 +194,37 @@ export function FoodDetail({
     return p ? { qty: best.servingQty, portion: p } : null
   }, [foodLogs, food])
   // The plate is logged with this food, so it belongs to the day afterwards.
-  const withPlate = plate?.count
+  // The plate is logged with this food; an edited entry is already in the day and is replaced.
+  const extra = plate?.count
+    ? plate.totals
+    : replacing
+      ? { calories: -replacing.calories, protein: -replacing.protein, fat: -replacing.fat, carbs: -replacing.carbs }
+      : null
+  const withPlate = extra
     ? {
-        calories: eaten.calories + plate.totals.calories,
-        protein: eaten.protein + plate.totals.protein,
-        fat: eaten.fat + plate.totals.fat,
-        carbs: eaten.carbs + plate.totals.carbs,
+        calories: eaten.calories + extra.calories,
+        protein: eaten.protein + extra.protein,
+        fat: eaten.fat + extra.fat,
+        carbs: eaten.carbs + extra.carbs,
       }
     : eaten
   const after = targets ? dayAfter(withPlate, core, targets) : null
   const [panel, setPanel] = useState<'unit' | 'nutrition' | null>(null)
   // Menu ([E-09]): the food's actions, own units for every food, nutrition corrections where there is no full editor
   // (Open Food Facts, imports), recipe actions, and deleting from the catalog as the last item.
-  const menu = [
-    ...actions.filter((a) => !a.group),
-    { label: t('Add Unit'), Icon: IconRuler, onClick: () => setPanel('unit') },
-    ...(food.source !== 'custom' && food.source !== 'recipe' ? [{ label: t('Edit Nutrition'), Icon: IconPencil, onClick: () => setPanel('nutrition') }] : []),
-    ...actions.filter((a) => a.group === 'recipe'),
-    ...actions.filter((a) => a.group === 'delete'),
-  ].map((a) => ({ label: a.label, Icon: a.Icon, onClick: () => a.onClick(grams) }))
+  // biome-ignore lint/correctness/useExhaustiveDependencies: report the draft whenever amount or unit change
+  useEffect(() => {
+    onDraft?.(qty, portion)
+  }, [qty, portion])
+  const menu =
+    menuItems ??
+    [
+      ...actions.filter((a) => !a.group),
+      { label: t('Add Unit'), Icon: IconRuler, onClick: () => setPanel('unit') },
+      ...(food.source !== 'custom' && food.source !== 'recipe' ? [{ label: t('Edit Nutrition'), Icon: IconPencil, onClick: () => setPanel('nutrition') }] : []),
+      ...actions.filter((a) => a.group === 'recipe'),
+      ...actions.filter((a) => a.group === 'delete'),
+    ].map((a) => ({ label: a.label, Icon: a.Icon, onClick: () => a.onClick(grams) }))
   const shares = calorieShares(core)
   const result = [
     { key: 'calories', value: fmtE(core.calories), label: eu() === 'kJ' ? 'kJ' : t('kcal'), bar: null },
@@ -337,9 +358,9 @@ export function FoodDetail({
       {/* Fixed footer: only the buttons. One save rule ([E-05]): with an empty plate add or log just this food;
           otherwise only onto the plate. On a plate line there is one "Apply". */}
       <div className="sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
-        {mode === 'plate' ? (
+        {mode === 'plate' || mode === 'edit' ? (
           <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onApply?.(qty, portion)}>
-            {t('Apply')}
+            {mode === 'edit' ? t('Save') : t('Apply')}
           </button>
         ) : plate?.count ? (
           <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onAdd(qty, portion)}>

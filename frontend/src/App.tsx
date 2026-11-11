@@ -3,6 +3,7 @@ import { FoodDrawer } from './components/FoodDrawer'
 import { Intro } from './components/Intro'
 import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
+import { TargetSheet } from './components/TargetSheet'
 import { TabBar } from './components/TabBar'
 import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
 import { DetailStack } from './components/DetailStack'
@@ -208,6 +209,7 @@ export function App() {
       <DaySheet />
       <HourSheet />
       <EntrySheet />
+      <TargetSheet />
       <OnDemand kind="goal">
         <GoalSheet />
       </OnDemand>

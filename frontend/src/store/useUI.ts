@@ -23,8 +23,8 @@ export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 
 export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'opengym' | null
 export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | null
 
-/** Copied/cut timeline entries waiting to be pasted onto an hour or a day. */
-export interface Clipboard {
+/** Entries waiting for "Where to?": copy or move them to a day and hour ([C-03]). */
+export interface TargetRequest {
   ids: string[]
   mode: 'copy' | 'move'
   label: string
@@ -107,7 +107,10 @@ export interface UIState {
   justLogged: { ids: string[]; hour: number; at: number } | null
   /** Survives closing the drawer (until logged or cleared), so an accidental close loses nothing. */
   plate: PlateItem[]
-  clipboard: Clipboard | null
+  /** "Where to?" sheet for copying / moving entries (a back-button layer). */
+  target: TargetRequest | null
+  /** Journal entry being changed on its food page in the logger (nothing applies before "Save"). */
+  drawerEditEntryId: string | null
   /** Timeline multi-select: selected entry ids, `null` = not selecting (a back-button layer). */
   selection: string[] | null
   /** Component-local overlays (numpad, local sheets) — each a back-button layer, topmost last. */
@@ -132,7 +135,8 @@ export interface UIState {
   logFood(tab?: DrawerTab, hour?: number): void
   closeDrawer(): void
   openSheet(sheet: SheetKind): void
-  setClipboard(clipboard: Clipboard | null): void
+  /** Opens "Where to?" for these entries. */
+  openTarget(target: TargetRequest): void
   /** Starts selecting with this entry, or toggles it while selecting. */
   toggleSelected(id: string): void
   showToast(text: string, action?: ToastAction): void
@@ -169,7 +173,8 @@ export const useUI = create<UIState>()((set, get) => ({
   drawerPlateEdit: null,
   justLogged: null,
   plate: [],
-  clipboard: null,
+  target: null,
+  drawerEditEntryId: null,
   selection: null,
   overlays: [],
   sheetHour: null,
@@ -194,6 +199,7 @@ export const useUI = create<UIState>()((set, get) => ({
       drawerPicking: false,
       drawerPlateOpen: false,
       drawerPlateEdit: null,
+      drawerEditEntryId: null,
       drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
     }),
   logFood: (tab, hour) => {
@@ -212,9 +218,10 @@ export const useUI = create<UIState>()((set, get) => ({
       drawerPicking: false,
       drawerPlateOpen: false,
       drawerPlateEdit: null,
+      drawerEditEntryId: null,
     }),
   openSheet: (sheet) => set({ sheet }),
-  setClipboard: (clipboard) => set({ clipboard }),
+  openTarget: (target) => set({ target, selection: null }),
   toggleSelected: (id) =>
     set((s) => ({
       selection: s.selection == null ? [id] : s.selection.includes(id) ? s.selection.filter((x) => x !== id) : [...s.selection, id],

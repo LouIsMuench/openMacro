@@ -443,7 +443,7 @@ test('deleting an entry can be undone from the toast', async ({ page }) => {
   await seed(page)
   const noon = page.locator('[data-hour="12"]')
   await noon.getByRole('button', { name: 'Edit Toast' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await foodMenu(page, 'Delete')
   await expect(noon.getByText('Toast')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(noon.getByText('Toast')).toBeVisible()
@@ -767,11 +767,16 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await page.locator('[data-hour="8"] li').filter({ hasText: 'Haferflocken' }).click() // tap toggles while selecting
   await expect(bar.getByText('2 entries selected')).toBeVisible()
   await bar.getByRole('button', { name: 'Copy' }).click()
-  await page.locator('[data-hour="18"]').getByRole('button', { name: 'Paste' }).click()
+  // "Where to?": today, one hour for both (instead of keeping their times)
+  const where = page.getByRole('dialog', { name: 'Where to?' })
+  await where.getByRole('radio', { name: 'Today' }).click()
+  await where.getByRole('switch', { name: 'Keep the times' }).click()
+  await where.getByRole('radio', { name: '18:00' }).click()
+  await where.getByRole('button', { name: 'Copy here' }).click()
   const evening = page.locator('[data-hour="18"]')
   await expect(evening.getByText('Toast')).toBeVisible()
   await expect(evening.getByText('Haferflocken')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Paste' })).toHaveCount(0) // one paste ends the clipboard
+  await expect(page.getByRole('button', { name: 'Paste' })).toHaveCount(0) // nothing waits to be pasted
 
   await selectEntries()
   await evening.getByRole('button', { name: 'Select Toast' }).click()
@@ -787,6 +792,43 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await page.goBack()
   await expect(bar).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Edit Toast' }).first()).toBeVisible()
+})
+
+test('edit entry: nothing changes before Save; copy to tomorrow via "Where to?"', async ({ page }) => {
+  await seed(page)
+  const noon = page.locator('[data-hour="12"]')
+  await noon.getByRole('button', { name: 'Edit Toast' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  // Same amount entry as when logging, with "Save"
+  await expect(dlg.getByLabel('Amount', { exact: true })).toBeVisible()
+  await expect(dlg.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  // Change the hour, then close: asked, and nothing moved
+  await dlg.getByRole('button', { name: /^When:/ }).click()
+  await page.getByRole('dialog', { name: 'When?' }).getByRole('radio', { name: '18:00' }).click()
+  await expect(dlg.getByRole('button', { name: /^When:/ })).toHaveText(/18:00/)
+  await dlg.getByRole('button', { name: 'Close' }).click()
+  const ask = page.getByRole('dialog', { name: 'Discard changes?' })
+  await ask.getByRole('button', { name: 'Discard' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(noon.getByText('Toast')).toBeVisible()
+  await expect(page.locator('[data-hour="18"]').getByText('Toast')).toHaveCount(0)
+
+  // Copy to … → Tomorrow → Copy here: shows tomorrow with the entry; undo takes it away
+  await noon.getByRole('button', { name: 'Edit Toast' }).click()
+  await foodMenu(page, 'Copy to …')
+  const where = page.getByRole('dialog', { name: 'Where to?' })
+  await where.getByRole('radio', { name: 'Tomorrow' }).click()
+  await where.getByRole('button', { name: 'Copy here' }).click()
+  const tomorrow = await page.evaluate(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  await expect(page.locator(`[data-date="${tomorrow}"]`)).toHaveAttribute('aria-pressed', 'true')
+  const copy = page.locator('[data-hour="12"] [data-entry]').filter({ hasText: 'Toast' })
+  await expect(copy).toBeVisible()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(copy).toHaveCount(0)
 })
 
 test('swipe gestures with real touch: left deletes (undo), right copies, vertical still scrolls', async ({ page }) => {
@@ -805,15 +847,25 @@ test('swipe gestures with real touch: left deletes (undo), right copies, vertica
     await touch('touchEnd', x0 + dx, y)
   }
 
+  // A short swipe left opens a delete button; tapping it deletes (undo)
   await swipe('Toast', -160)
+  await page.locator('[data-hour="12"]').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByText('Toast deleted')).toBeVisible()
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible()
 
+  // All the way across deletes at once
+  await swipe('Toast', -300)
+  await expect(page.getByText('Toast deleted')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible()
+
+  // Right: "Where to?" to copy (a swipe is not a tap: the entry does not open)
   await swipe('Haferflocken', 160)
-  await expect(page.getByText('Clipboard: Haferflocken')).toBeVisible()
-  await expect(page.getByRole('dialog')).toHaveCount(0) // a swipe is not a tap
+  await expect(page.getByRole('dialog', { name: 'Where to?' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Log food' })).toHaveCount(0)
+  await closeSheet(page)
 
   // A vertical drag over a card scrolls the page and neither swipes nor opens anything.
   const before = await page.evaluate(() => window.scrollY)
@@ -1393,11 +1445,13 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   const yesterday = new Date(now.getTime() - 86_400_000)
   const iso = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
   await page.locator(`[data-date="${iso}"]`).click()
-  // Paste onto a folded run: it lands in the run's first hour
+  // Copy into a folded hour: it lands there and the hour opens
   await page.getByRole('button', { name: 'Hour menu 08:00' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Copy hour' }).click()
-  const gap = page.locator('[data-hour="9"]')
-  await gap.getByRole('button', { name: 'Paste' }).click()
+  const where = page.getByRole('dialog', { name: 'Where to?' })
+  await where.getByRole('radio', { name: 'Yesterday' }).click()
+  await where.getByRole('radio', { name: '09:00' }).click()
+  await where.getByRole('button', { name: 'Copy here' }).click()
   await expect(page.locator('[data-hour="9"]').getByText('Haferflocken')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   // Logging into a folded hour opens it; the rest of the run stays folded

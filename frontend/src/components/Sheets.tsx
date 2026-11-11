@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addDays, todayISO } from '../lib/dates'
-import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
+import { todayISO } from '../lib/dates'
+import { hourToTime, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
-import type { Portion } from '../lib/types'
-import { AmountField } from './AmountField'
+import type { ISODate } from '../lib/types'
+import { ConfirmSheet } from './ConfirmSheet'
+import { TimeChip } from './drawer/TimeChip'
+import { entryMenu } from './entryMenu'
+import { Menu } from './ui/Menu'
 import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
 import { previewTrend } from '../lib/preview'
 import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
-import { undoable } from '../store/undo'
+import { undoable, undoableLog } from '../store/undo'
 import { newId, useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { IconBarcode, IconBolt, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconPaste, IconScale, IconTrash, IconCheck } from './icons'
+import { IconBarcode, IconBolt, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
 import { ListRow } from './ui/ListRow'
 import { t, tn } from '../i18n'
@@ -232,7 +235,7 @@ export function HourSheet() {
   const date = useUI((s) => s.selectedDate)
   const logs = useDayLogs(date)
   const { saveMeal, deleteFoodLogs } = useStore.getState()
-  const { openSheet, setClipboard, showToast } = useUI.getState()
+  const { openSheet, openTarget, showToast } = useUI.getState()
   const [name, setName] = useState<string | null>(null)
   useEffect(() => {
     if (open) setName(null)
@@ -291,18 +294,16 @@ export function HourSheet() {
           Icon={IconCopy}
           title={t('Copy hour')}
           onClick={() => {
-            setClipboard({ ids: entries.map((l) => l.id), mode: 'copy', label })
-            showToast(t('Copied – paste at another hour or day'))
             close()
+            openTarget({ ids: entries.map((l) => l.id), mode: 'copy', label })
           }}
         />
         <ListRow
           Icon={IconMove}
           title={t('Move hour')}
           onClick={() => {
-            setClipboard({ ids: entries.map((l) => l.id), mode: 'move', label })
-            showToast(t('Pick the target hour or day'))
             close()
+            openTarget({ ids: entries.map((l) => l.id), mode: 'move', label })
           }}
         />
         <ListRow
@@ -322,11 +323,10 @@ export function HourSheet() {
 export function DaySheet() {
   const open = useUI((s) => s.sheet === 'day')
   const date = useUI((s) => s.selectedDate)
-  const clipboard = useUI((s) => s.clipboard)
   const logs = useDayLogs(date)
   const showAll = useStore((s) => !!s.settings.showAllHours)
-  const { copyFoodLogs, moveFoodLogs, deleteFoodLogs } = useStore.getState()
-  const { openSheet, setClipboard, showToast } = useUI.getState()
+  const { deleteFoodLogs } = useStore.getState()
+  const { openSheet, openTarget } = useUI.getState()
   const close = () => openSheet(null)
   const sum = sumNutrients(logs)
 
@@ -336,25 +336,17 @@ export function DaySheet() {
         <p className="px-4 pb-2 text-center text-label text-muted">
           {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
-        <ListRow
-          Icon={IconCopy}
-          title={t('Copy day')}
-          onClick={() => {
-            setClipboard({ ids: logs.map((l) => l.id), mode: 'copy', label: `${formatDayLabel(date, todayISO())} (${logs.length})` })
-            showToast(t('Day copied – pick another day and paste'))
-            close()
-          }}
-        />
-        {clipboard && (
+        {logs.length > 0 && (
           <ListRow
-            Icon={IconPaste}
-            title={clipboard.mode === 'move' ? t('Move here') : t('Paste (same times)')}
-            value={clipboard.label}
+            Icon={IconCopy}
+            title={t('Copy day to …')}
             onClick={() => {
-              const { ids, mode } = clipboard
-              undoable(mode === 'move' ? t('Moved here') : t('Pasted'), () => (mode === 'move' ? moveFoodLogs(ids, date) : copyFoodLogs(ids, date)))
-              setClipboard(null)
               close()
+              openTarget({
+                ids: logs.map((l) => l.id),
+                mode: 'copy',
+                label: `${formatDayLabel(date, todayISO())} · ${tn(logs.length, '{n} entry', '{n} entries')}`,
+              })
             }}
           />
         )}
@@ -384,19 +376,6 @@ export function DaySheet() {
           }}
         />
         <ListRow
-          Icon={IconMove}
-          title={t('Copy to tomorrow')}
-          onClick={() => {
-            undoable(t('Copied to the next day'), () =>
-              copyFoodLogs(
-                logs.map((l) => l.id),
-                addDays(date, 1),
-              ),
-            )
-            close()
-          }}
-        />
-        <ListRow
           Icon={IconTrash}
           title={t('Delete all entries')}
           onClick={() => {
@@ -410,136 +389,72 @@ export function DaySheet() {
   )
 }
 
-/** Edit a timeline entry: amount, time, copy/move/delete. */
+/**
+ * Entry without a catalog food (quick entry, import): name and values, day and hour as a draft, the entry menu, and
+ * "Save" ([C-02]). Entries of a catalog food are edited on their food page in the logger instead.
+ */
 export function EntrySheet() {
   const id = useUI((s) => s.editEntryId)
   const entry = useStore((s) => (id ? s.foodLogs.find((l) => l.id === id) : undefined))
-  const food = useStore((s) => (entry ? (s.foods.find((f) => f.id === entry.foodId) ?? s.foods.find((f) => f.name === entry.foodName)) : undefined))
-  const { setFoodLogPortion, moveFoodLogs, deleteFoodLogs } = useStore.getState()
-  const { set, setClipboard, showToast } = useUI.getState()
-  const [qty, setQty] = useState('')
-  const [portion, setPortion] = useState<Portion>(GRAMS)
-  const close = () => set({ editEntryId: null })
-  const amount = entry ? entryGrams(entry) : null
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form once per opened entry, not on every data change
+  const { set } = useUI.getState()
+  const [when, setWhen] = useState<{ date: ISODate; hour: number } | null>(null)
+  const [confirm, setConfirm] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start the draft once per opened entry
   useEffect(() => {
-    if (!entry) return
-    setQty(String(entry.servingQty ?? amount ?? ''))
-    setPortion({ label: entry.servingSize ?? 'g', grams: entry.servingWeightG ?? 1 })
+    setWhen(entry ? { date: entry.date, hour: Number((entry.time ?? '12:00').slice(0, 2)) } : null)
   }, [id])
-
-  if (!entry) return null
-  const editable = isGramEditable(entry)
+  const close = () => set({ editEntryId: null })
+  if (!entry || !when) return null
   const hour = Number((entry.time ?? '12:00').slice(0, 2))
-  // Units: the food's own (catalog) plus the one this entry currently uses.
-  const current: Portion = { label: entry.servingSize ?? 'g', grams: entry.servingWeightG ?? 1 }
-  const unitSource = { portions: [current, ...(food ? portionsFor(food) : [])], defaultServing: undefined }
+  const changed = when.date !== entry.date || when.hour !== hour
+  const save = () => {
+    close()
+    if (!changed) return
+    useUI.getState().selectDate(when.date)
+    undoableLog(t('Saved'), when.hour, () => useStore.getState().moveFoodLogs([entry.id], when.date, hourToTime(when.hour)), [entry.id])
+  }
 
   return (
-    <Sheet open onClose={close} title={t('Entry')} size="auto">
-      <div className="space-y-4 p-5">
-        <div>
-          <div className="text-section font-semibold">{entry.foodName}</div>
-          <div className="text-label text-muted tabular-nums">
-            {fmtE(entry.calories)} {eu()} ·{' '}
-            <span className="text-protein">
-              {fmt0(entry.protein)}
-              {t('P')}
-            </span>{' '}
-            <span className="text-fat">
-              {fmt0(entry.fat)}
-              {t('F')}
-            </span>{' '}
-            <span className="text-carbs">
-              {fmt0(entry.carbs)}
-              {t('C')}
-            </span>
-            {editable ? ` · ${formatEntryAmount(entry)}` : ''}
-          </div>
-        </div>
-        {editable && (
-          <div>
-            <span className="text-label text-muted">{t('Amount')}</span>
-            <AmountField
-              className="mt-1"
-              food={unitSource}
-              amount={qty}
-              portion={portion}
-              label={entry.foodName}
-              ops
-              onChange={(a, p) => {
-                setQty(a)
-                setPortion(p)
-              }}
-            />
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block rounded-card bg-surface-2 p-3">
-            <span className="text-label text-muted">{t('Time')}</span>
-            <select
-              className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              value={hour}
-              onChange={(e) => moveFoodLogs([entry.id], entry.date, hourToTime(Number(e.target.value)))}
-            >
-              {Array.from({ length: 24 }, (_, h) => (
-                <option key={h} value={h} className="bg-surface">
-                  {hourToTime(h)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            className="btn flex-col !gap-1 text-label"
-            onClick={() => {
-              setClipboard({ ids: [entry.id], mode: 'copy', label: entry.foodName })
-              showToast(t('Copied – paste at an hour'))
-              close()
-            }}
-          >
-            <IconCopy width={20} height={20} />
-            {t('Copy')}
-          </button>
-          <button
-            className="btn flex-col !gap-1 text-label"
-            onClick={() => {
-              setClipboard({ ids: [entry.id], mode: 'move', label: entry.foodName })
-              showToast(t('Pick the target hour or day'))
-              close()
-            }}
-          >
-            <IconMove width={20} height={20} />
-            {t('Move')}
-          </button>
-          <button
-            className="btn flex-col !gap-1 text-label"
-            onClick={() => {
-              undoable(t('{name} deleted', { name: entry.foodName }), () => deleteFoodLogs([entry.id]))
-              close()
-            }}
-          >
-            <IconTrash width={20} height={20} />
-            {t('Delete')}
-          </button>
-        </div>
-        {editable && (
-          <button
-            className="btn btn-primary w-full !py-3 text-body"
-            onClick={() => {
-              const q = parseNum(qty)
-              if (q && q > 0 && (q !== entry.servingQty || portion.label !== current.label || portion.grams !== current.grams)) {
-                setFoodLogPortion(entry.id, q, portion)
-              }
-              close()
-            }}
-          >
+    <Sheet
+      open
+      onClose={close}
+      title={t('Entry')}
+      size="auto"
+      right={<TimeChip date={when.date} hour={when.hour} onChange={(d, h) => setWhen({ date: d, hour: h })} />}
+      beforeClose={() => {
+        if (!changed) return true
+        setConfirm(true)
+        return false
+      }}
+      footer={
+        <div className="px-4 py-3">
+          <button className="btn btn-primary w-full" onClick={save}>
             {t('Save')}
           </button>
-        )}
+        </div>
+      }
+    >
+      <div className="flex items-center gap-2 px-4 pb-4 pt-1">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-section font-semibold">{entry.foodName}</div>
+          <div className="text-label text-muted tabular-nums">
+            {fmtE(entry.calories)} {eu()} · {fmt0(entry.protein)} {t('P')} · {fmt0(entry.fat)} {t('F')} · {fmt0(entry.carbs)} {t('C')}
+          </div>
+        </div>
+        <Menu label={t('More actions')} items={entryMenu(entry, close)} />
       </div>
+      <ConfirmSheet
+        open={confirm}
+        title={t('Discard changes?')}
+        confirmLabel={t('Discard')}
+        cancelLabel={t('Keep editing')}
+        safe="cancel"
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => {
+          setConfirm(false)
+          close()
+        }}
+      />
     </Sheet>
   )
 }

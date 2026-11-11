@@ -29,6 +29,7 @@ export function Sheet({
   size = 'full',
   right,
   back,
+  beforeClose,
 }: {
   open: boolean
   onClose(): void
@@ -39,6 +40,8 @@ export function Sheet({
   right?: ReactNode
   /** Sub-page of the sheet: the one button top left is "‹" (one step back) instead of "✕". */
   back?: { label: string; onClick(): void }
+  /** Asked before closing by the user (✕, swipe down, backdrop, Escape): `false` keeps it open (e.g. unsaved changes). */
+  beforeClose?: () => boolean
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -52,6 +55,8 @@ export function Sheet({
   const closing = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const beforeCloseRef = useRef(beforeClose)
+  beforeCloseRef.current = beforeClose
   useFocusTrap(panel, open)
 
   const render = useCallback((y: number) => {
@@ -94,6 +99,10 @@ export function Sheet({
   /** Leave along the same path it came from, then tell the owner. */
   const dismiss = useCallback((velocity = 0) => {
     if (closing.current) return
+    if (beforeCloseRef.current?.() === false) {
+      spring.current?.to(0, { params: SPRINGS.sheet })
+      return
+    }
     closing.current = true
     if (prefersReducedMotion()) {
       onCloseRef.current()

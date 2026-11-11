@@ -10,9 +10,17 @@ import { haptic, SpringValue } from './motion'
  * stays a normal scroll (`touch-action: pan-y` + axis lock). Writes the transform directly — no
  * re-render per frame.
  */
-export function useSwipe<T extends HTMLElement = HTMLDivElement>(onAction: (action: SwipeAction) => void, enabled: boolean) {
+export function useSwipe<T extends HTMLElement = HTMLDivElement>(
+  onAction: (action: SwipeAction) => void,
+  enabled: boolean,
+  { reveal }: { reveal?: number } = {},
+) {
   const card = useRef<T | null>(null)
   const [direction, setDirection] = useState<'left' | 'right' | null>(null)
+  // Two-stage delete ([X-01]): a left swipe up to `reveal` px snaps open and shows a delete button behind the card;
+  // only a swipe across more than 60 % of the width deletes at once.
+  const [revealed, setRevealed] = useState(false)
+  const raw = useRef(0)
   const dir = useRef<'left' | 'right' | null>(null)
   const g = useRef<{ x: number; y: number; id: number; axis: 'x' | 'y' | null; width: number; from: number } | null>(null)
   const swiped = useRef(false)
@@ -30,11 +38,29 @@ export function useSwipe<T extends HTMLElement = HTMLDivElement>(onAction: (acti
   spring.current ??= new SpringValue(0, render)
   useEffect(() => () => spring.current?.stop(), [])
 
-  const home = (velocity = 0) => spring.current!.to(0, { velocity, params: Math.abs(velocity) > 600 ? SPRINGS.flick : SPRINGS.default })
+  const home = (velocity = 0) => {
+    setRevealed(false)
+    spring.current!.to(0, { velocity, params: Math.abs(velocity) > 600 ? SPRINGS.flick : SPRINGS.default })
+  }
+
+  // While open, a tap anywhere else closes it again.
+  useEffect(() => {
+    if (!revealed) return
+    const onDown = (e: PointerEvent) => {
+      const li = card.current?.parentElement
+      if (li && e.target instanceof Node && li.contains(e.target)) return
+      home()
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    return () => document.removeEventListener('pointerdown', onDown, true)
+  })
 
   return {
     ref: card,
     direction,
+    revealed,
+    /** Closes an opened card (springs home). */
+    close: () => home(),
     handlers: {
       onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
         if (!enabled || (e.pointerType === 'mouse' && e.button !== 0)) return
@@ -59,6 +85,7 @@ export function useSwipe<T extends HTMLElement = HTMLDivElement>(onAction: (acti
           if (st.axis === 'x') e.currentTarget.setPointerCapture?.(e.pointerId)
         }
         if (st.axis !== 'x') return
+        raw.current = st.from + mx
         const x = swipeOffset(st.from + mx, st.width)
         spring.current!.set(x)
         tracker.current.add(x, e.timeStamp)
@@ -75,6 +102,17 @@ export function useSwipe<T extends HTMLElement = HTMLDivElement>(onAction: (acti
         const s = spring.current!
         const v = tracker.current.velocity()
         const action = swipeRelease(s.x, v, st.width)
+        if (reveal && s.x < 0) {
+          if (raw.current <= -0.6 * st.width) {
+            haptic()
+            setRevealed(false)
+            s.to(-st.width * 1.1, { velocity: Math.min(v, -800), params: SPRINGS.sheet, onRest: () => onAction('delete') })
+          } else if (action === 'delete' || s.x < -reveal / 2) {
+            setRevealed(true)
+            s.to(-reveal, { velocity: v, params: SPRINGS.default })
+          } else home(v)
+          return
+        }
         if (action === 'delete') {
           haptic()
           s.to(-st.width * 1.1, { velocity: Math.min(v, -800), params: SPRINGS.sheet, onRest: () => onAction('delete') })

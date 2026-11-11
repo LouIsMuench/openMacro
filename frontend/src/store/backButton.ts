@@ -30,7 +30,7 @@ type UI = Pick<
   | 'prevDetail'
   | 'morePage'
 > &
-  Partial<Pick<UIState, 'view' | 'overlays' | 'drawerPlateOpen' | 'drawerPlateEdit'>>
+  Partial<Pick<UIState, 'view' | 'overlays' | 'drawerPlateOpen' | 'drawerPlateEdit' | 'target'>>
 
 /** The tab the app starts on; back on any other tab returns here before leaving the app. */
 export const HOME_VIEW = 'foodlog'
@@ -49,6 +49,7 @@ export function countLayers(s: UI): number {
         (s.drawerPlateEdit ? 1 : 0)
       : 0) +
     (s.sheet ? 1 : 0) +
+    (s.target ? 1 : 0) +
     (s.editEntryId ? 1 : 0) +
     (s.editWeighIn ? 1 : 0) +
     (s.editNutritionDay ? 1 : 0) +
@@ -64,6 +65,7 @@ export function countLayers(s: UI): number {
  * pages above the tab). Component overlays sit above all of these and are handled by `closeTop`.
  */
 export function closeTopLayer(s: UI): Partial<UIState> | null {
+  if (s.target) return { target: null }
   if (s.editEntryId) return { editEntryId: null }
   if (s.editWeighIn) return { editWeighIn: null }
   if (s.editNutritionDay) return { editNutritionDay: null }
