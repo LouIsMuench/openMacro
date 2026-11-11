@@ -52,7 +52,7 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
 test('sheet focus: enters, stays, returns', async ({ page }) => {
   await seed(page)
   await tab(page, 'Plan')
-  const opener = page.getByRole('button', { name: 'Goal', exact: true })
+  const opener = page.getByRole('button', { name: 'Change goal' })
   await opener.focus()
   await page.keyboard.press('Enter')
   const dlg = page.getByRole('dialog')

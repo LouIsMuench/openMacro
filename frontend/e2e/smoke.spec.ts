@@ -172,11 +172,11 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
 
   // Strategy: check-in and goal
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Check-In', exact: true }).click()
+  await page.getByRole('button', { name: 'Start check-in' }).click()
   await expect(page.getByTestId('checkin-why')).toHaveText(/^Calorie target/)
-  await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
-  await page.getByRole('button', { name: 'Edit Goal' }).click()
+  await page.getByRole('button', { name: 'Change goal' }).click()
   await closeSheet(page)
 
   // More: every settings page
@@ -491,11 +491,22 @@ test('check-in can be undone from the toast', async ({ page }) => {
   await seed(page)
   await tab(page, 'Plan')
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Check-In', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
+  await page.getByRole('button', { name: 'Start check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
+
+  // One way into the check-in, one way to the goal; the same data again → nothing changes
+  await expect(page.getByRole('button', { name: /check-in|check in/i })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Change goal' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Start check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
+  await page.getByRole('button', { name: 'Check in early' }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Your targets stay the same' })).toBeVisible()
+  // Same targets every day: one line, not seven columns
+  await closeSheet(page)
+  await expect(page.getByTestId('daily-targets').locator('.grid-cols-7')).toHaveCount(0)
 })
 
 test('quick entry joins the plate and is logged with it; a plate line can be changed on its own page', async ({ page }) => {
@@ -1050,27 +1061,30 @@ test('own units, nutrition corrections with reset, and the food manager', async 
 test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {
   await seed(page)
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Customize plan' }).click()
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
   const dlg = page.getByRole('dialog')
   const dist = dlg.getByRole('region', { name: 'Calorie distribution' })
   await dist.getByRole('button', { name: 'Sat' }).click()
   await dist.getByRole('button', { name: 'Sun' }).click()
   await expect(dist.getByText('Higher days', { exact: true })).toBeVisible()
   await expect(dist.getByText(/Other days: −120 kcal each/)).toBeVisible()
-  await dlg.getByRole('button', { name: 'Continue to check-in' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Accept Program Changes' }).click()
+  await dlg.getByRole('button', { name: 'Apply and review check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
   // Strategy bars: weekend 300 kcal above the weekdays' 120 below
   const bars = page.locator('main .grid-cols-7').first()
-  const kcal = await bars.locator('.bg-kcal').allInnerTexts()
+  const kcal = await bars.locator(':scope > div > span:first-child').allInnerTexts()
   const n = kcal.map((v) => Number(v.replace(/\D/g, '')))
   expect(n[5] - n[0]).toBe(420)
   expect(n.reduce((a, b) => a + b, 0)).toBe(7 * (n[0] + 120)) // weekly total = 7 × the uniform target
 
-  // Diet break
-  await page.getByLabel('Diet break length').selectOption('2')
-  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  // Diet break: its own sheet with a preview; starting it applies maintenance at once (check-in included)
+  await page.getByRole('button', { name: 'Take a diet break …' }).click()
+  const brk = page.getByRole('dialog', { name: 'Diet break' })
+  await brk.getByRole('radio', { name: '2 weeks' }).click()
+  await expect(brk.getByTestId('diet-break-preview')).toContainText(/Maintenance until .*: [\d,]+ kcal/)
+  await brk.getByRole('button', { name: 'Start break' }).click()
   await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')
-  await page.getByTestId('diet-break').getByRole('button', { name: 'End' }).click()
+  await page.getByTestId('diet-break').getByRole('button', { name: 'End break' }).click()
   await expect(page.getByTestId('diet-break')).toHaveCount(0)
 })
 
@@ -1114,15 +1128,15 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
 
   // Manual targets
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Customize plan' }).click()
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
   await page.getByRole('dialog').getByRole('radio', { name: 'Manual' }).click()
   const manual = page.getByRole('region', { name: 'Manual targets' })
   await manual.getByLabel('Calories').fill('2000')
   await manual.getByLabel('Protein').fill('160')
   await manual.getByLabel('Fat').fill('60')
-  await manual.getByLabel('Fat').blur()
   await expect(page.getByTestId('manual-carbs')).toContainText('Carbs: 205 g')
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  // Nothing is applied before "Save"
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await tab(page, 'Journal')
   await expect(page.getByText('/ 2,000').first()).toBeVisible()
 
@@ -1178,7 +1192,7 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
   await back(page)
   await tab(page, 'Plan')
   await leftover('strategy')
-  await page.getByRole('button', { name: 'Check-In', exact: true }).click()
+  await page.getByRole('button', { name: 'Start check-in' }).click()
   await leftover('check-in')
   await closeSheet(page)
   await tab(page, 'Journal')
@@ -1210,7 +1224,7 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
   await closeSheet(page)
   await back(page)
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Customize plan' }).click()
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
   await page.getByRole('dialog').getByRole('radio', { name: 'Manual' }).click()
   await leftover('manual targets')
 })
@@ -1265,13 +1279,13 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum', async ({
 
   // Fat share cannot go below the 0.7 g/kg minimum
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Customize plan' }).click()
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
   const fat = page.getByRole('dialog').getByRole('slider', { name: /Fat share/ })
   const min = Number(await fat.getAttribute('min'))
   expect(min).toBeGreaterThan(0.15)
   expect(Number(await fat.inputValue())).toBeGreaterThanOrEqual(min) // the slider can't go lower
   await expect(page.getByRole('dialog').getByText(new RegExp(`At least ${Math.round(min * 100)} % here`))).toBeVisible()
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+  await closeSheet(page)
 })
 
 test('weight sheet starts today with a date picker; goal editor; program update', async ({ page }) => {
@@ -1292,7 +1306,7 @@ test('weight sheet starts today with a date picker; goal editor; program update'
 
   // Goal editor: target weight → end date; rate in kg ↔ %
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Goal', exact: true }).click()
+  await page.getByRole('button', { name: 'Change goal' }).click()
   const goal = page.getByRole('dialog')
   await goal.getByRole('button', { name: 'Lose', exact: true }).click()
   await goal.getByLabel('Goal weight').fill('70')
@@ -1305,11 +1319,11 @@ test('weight sheet starts today with a date picker; goal editor; program update'
   await closeSheet(page)
 
   // Program update: bars, what changed, accept
-  await page.getByRole('button', { name: 'Check-In', exact: true }).click()
+  await page.getByRole('button', { name: 'Start check-in' }).click()
   const upd = page.getByRole('dialog')
-  await expect(upd.getByText('Your program update is here!')).toBeVisible()
-  await expect(upd.getByTestId('checkin-changes').locator('li')).toHaveCount(4)
-  await upd.getByRole('button', { name: 'Accept Program Changes' }).click()
+  await expect(upd.getByRole('heading', { name: /^(New daily targets|Your targets stay the same)$/ })).toBeVisible()
+  await expect(upd.getByTestId('checkin-changes').locator('tbody tr')).toHaveCount(4)
+  await upd.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
 })
 
@@ -1355,7 +1369,7 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
 
   // Goal progress: the typed goal weight is saved exactly (the ruler's glide must not change it)
   await tab(page, 'Plan')
-  await page.getByRole('button', { name: 'Goal', exact: true }).click()
+  await page.getByRole('button', { name: 'Change goal' }).click()
   const g = page.getByRole('dialog')
   await g.getByRole('button', { name: 'Lose', exact: true }).click()
   await g.getByLabel('Goal weight').fill('80')
@@ -1379,7 +1393,7 @@ test.describe('motion', () => {
     })
     await seed(page)
     await tab(page, 'Plan')
-    await page.getByRole('button', { name: 'Goal', exact: true }).click()
+    await page.getByRole('button', { name: 'Change goal' }).click()
     const dlg = page.getByRole('dialog')
     await expect(dlg).toBeVisible()
     await page.waitForTimeout(1000)

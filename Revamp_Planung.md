@@ -2106,6 +2106,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R22 – Plan und Check-in
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ein Weg zum Check-in, ein Weg zum Ziel, und ich sehe vorher und nachher.
 - Abhängig von: R06, R07
 - Dateien: `views/Strategy.tsx`, `views/strategy/CheckInSheet.tsx`, `views/strategy/ProgramSheet.tsx`, `views/strategy/GoalSheet.tsx`, `views/strategy/shared.tsx`, neu `views/strategy/DietBreakSheet.tsx`, `store/useUI.ts` (`SheetKind` um `'dietbreak'`), `App.tsx`, `i18n/de.ts`
@@ -2121,6 +2123,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Auf dem Plan-Bildschirm gibt es genau einen Knopf, der den Check-in öffnet, und genau einen, der das Ziel-Sheet öffnet. Ohne eigenes Programm stehen die Tagesziele in einer Zeile (keine 7 Säulen). Check-in ohne Änderung zeigt „Deine Ziele bleiben gleich“. „Übernehmen“ → „Rückgängig“ stellt die alten Ziele her. „Pause starten“ setzt sofort Erhaltungsziele.
 - Tests: `e2e/smoke.spec.ts`: „existing history: … strategy“, „custom program … diet break“ (Test-ID `diet-break` bleibt am Notice), „weight sheet …; goal editor; program update“, „repo-analysis features … manual targets“, „goal card names the goal once …“ anpassen. `store/useStore.test.ts` unverändert grün.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Einziger Check-in-Einstieg ist der Streifen: fällig → „Check-in starten“, sonst `btn-text` „Vorzeitig ausführen“. Einziger Ziel-Einstieg: „Ziel ändern“ (ohne Ziel: „Ziel festlegen“).
+  - Tagesziele ohne eigenes Programm: eine Zeile mit vier Werten (`data-testid="daily-targets"`); mit Programm weiter `ProgramBars`, dort die Kalorien als Text (`text-label font-semibold`) statt gefüllter Pille.
+  - Diet Break: neues `DietBreakSheet` (`SheetKind 'dietbreak'`, lazy wie die anderen Plan-Sheets). Das Enddatum der Vorschau kommt aus `startDietBreak` (`lib/program.ts`, nur gelesen), die Erhaltungs-Kalorien aus `computeCoachedTargets` mit Rate 0 (gleiche Eingaben wie der Check-in). „Pause starten“ und „Pause beenden“ rufen jeweils die Store-Aktion **und** `checkIn(today)` in einem `undoable`.
+  - Check-in-Sheet: Tabelle „bisher / neu / Änderung“ (Wochen-Durchschnitte, gerundet; Differenz neutral in `muted`, „±0“ bei gleich); beim ersten Check-in nur „neu“. „Deine Ziele bleiben gleich“, wenn alle vier Differenzen 0 sind. Knöpfe im festen Fuß: „Bisherige Ziele behalten“ (2 Teile) und „Übernehmen“ (3 Teile).
+  - Programm-Sheet: Modus (Coach/Manuell), Schieber, Wochentage und manuelle Werte sind ein Entwurf. Coach-Modus: „Übernehmen und Check-in ansehen“ schreibt die Einstellungen (und entfernt manuelle Ziele) und öffnet den Check-in. Manuell: „Speichern“ mit Rückgängig. Schließen mit Änderungen fragt „Änderungen verwerfen?“. Manuelle Felder sind jetzt normale `NumInput`-Felder (vorher speicherten sie beim Verlassen).
+  - Zweites Raten-Etikett „% Körpergewicht / Woche“.
+  - 24 nicht mehr benutzte Schlüssel entfernt (alter Check-in-Text „Programm-Update“, „Was ändert sich?“-Zeilen, Diet-Break-Hinweise, Plan-Links; dazu `Select {name}`, `Edit {name}`, `Water` aus R16).
+  - Visual-Baselines neu erzeugen.
 
 ### R23 – Mehr und Einstellungen
 

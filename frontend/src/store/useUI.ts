@@ -20,7 +20,7 @@ export type Detail =
   | 'logging'
   | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
-export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'opengym' | null
+export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'dietbreak' | 'opengym' | null
 export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | null
 
 /** Entries waiting for "Where to?": copy or move them to a day and hour ([C-03]). */

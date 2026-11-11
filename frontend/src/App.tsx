@@ -34,12 +34,14 @@ const sheets = {
   goal: () => import('./views/strategy/GoalSheet'),
   program: () => import('./views/strategy/ProgramSheet'),
   checkin: () => import('./views/strategy/CheckInSheet'),
+  dietbreak: () => import('./views/strategy/DietBreakSheet'),
   opengym: () => import('./components/drawer/OpenGymImportSheet'),
 }
 const loadSheets = () => Promise.all(Object.values(sheets).map((load) => load()))
 const GoalSheet = lazy(() => sheets.goal().then((m) => ({ default: m.GoalSheet })))
 const ProgramSheet = lazy(() => sheets.program().then((m) => ({ default: m.ProgramSheet })))
 const CheckInSheet = lazy(() => sheets.checkin().then((m) => ({ default: m.CheckInSheet })))
+const DietBreakSheet = lazy(() => sheets.dietbreak().then((m) => ({ default: m.DietBreakSheet })))
 const OpenGymImportSheet = lazy(() => sheets.opengym().then((m) => ({ default: m.OpenGymImportSheet })))
 const loadBody = () => import('./views/Body')
 const loadMore = () => import('./views/More')
@@ -218,6 +220,9 @@ export function App() {
       </OnDemand>
       <OnDemand kind="checkin">
         <CheckInSheet />
+      </OnDemand>
+      <OnDemand kind="dietbreak">
+        <DietBreakSheet />
       </OnDemand>
       <OnDemand kind="opengym">
         <OpenGymImportSheet />

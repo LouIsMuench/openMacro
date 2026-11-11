@@ -18,7 +18,7 @@ export function ProgramBars({ days }: { days: MacroTargets[] }) {
         const { kcal, proteinG: p, fatG: f, carbsG: c } = days[i]
         return (
           <div key={i} className="flex flex-col items-stretch justify-end gap-1 text-center text-micro font-semibold text-ink">
-            <span className="mx-auto rounded-full bg-kcal px-1.5 py-0.5 tabular-nums text-on-kcal">{roundE(kcal)}</span>
+            <span className="text-label font-semibold tabular-nums text-text">{roundE(kcal)}</span>
             <span className="grid place-items-center rounded-control bg-protein text-on-protein" style={{ height: h(4 * p) }}>
               {p} {t('P')}
             </span>

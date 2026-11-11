@@ -1,79 +1,162 @@
+import { useEffect, useState } from 'react'
 import { locale, t } from '../../i18n'
+import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Sheet } from '../../components/Sheet'
 import { computeCoachedTargets, manualTargets, minFatShare } from '../../lib/coachedProgram'
 import { eu, fmt0, fmtE, formatDate, fromEnergy, parseNum, roundE, signed, perW } from '../../lib/format'
+import type { Settings } from '../../lib/appState'
 import { useBasis, useTargets } from '../../store/selectors'
+import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { Segmented } from '../../components/Segmented'
 import { highDayOffsets } from '../../lib/program'
 import { Slider, weekdays } from './shared'
-import { DraftNumInput } from '../../components/Numpad'
+import { NumInput } from '../../components/Numpad'
 
-/** Program sheet: protein / fat preferences of the coached program. */
+type Program = Settings['program']
+type Manual = NonNullable<Settings['manualTargets']>
+interface Draft {
+  mode: 'coached' | 'manual'
+  proteinGPerKg: number
+  fatCalorieShare: number
+  program: Program
+  manual: { kcal: string; proteinG: string; fatG: string }
+}
+
+/**
+ * Program sheet ([P-06]): protein and fat preferences, higher-calorie days, or own (manual) targets. Everything is a
+ * draft until confirmed: "Apply and review check-in" writes the coached preferences and opens the check-in; manual
+ * targets have "Save" (with undo). Closing with changes asks first.
+ */
 export function ProgramSheet() {
   const open = useUI((s) => s.sheet === 'program')
   const settings = useStore((s) => s.settings)
   const targets = useTargets()
   const basis = useBasis()
+  const { openSheet } = useUI.getState()
+  const fromSettings = (): Draft => ({
+    mode: settings.manualTargets ? 'manual' : 'coached',
+    proteinGPerKg: settings.proteinGPerKg,
+    fatCalorieShare: settings.fatCalorieShare,
+    program: settings.program,
+    manual: {
+      kcal: String(roundE(settings.manualTargets?.kcal ?? targets?.kcal ?? 2000)),
+      proteinG: String(settings.manualTargets?.proteinG ?? targets?.proteinG ?? 150),
+      fatG: String(settings.manualTargets?.fatG ?? targets?.fatG ?? 65),
+    },
+  })
+  const [draft, setDraft] = useState<Draft>(fromSettings)
+  const [start, setStart] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh draft each time the sheet opens
+  useEffect(() => {
+    if (!open) return
+    const d = fromSettings()
+    setDraft(d)
+    setStart(JSON.stringify(d))
+  }, [open])
+  const dirty = JSON.stringify(draft) !== start
+  const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }))
+  const close = () => openSheet(null)
+
   // The share below which 0.7 g/kg wins anyway (based on the calories the coach would set now).
   const coachedKcal = basis
     ? computeCoachedTargets({ currentBaseTdee: basis.tdee, currentTrendWeight: basis.trendWeight, goalRatePctPerWeek: settings.goalRatePctPerWeek }).kcal
     : 0
   const fatMin = basis ? minFatShare(basis.trendWeight, coachedKcal) : 0.15
-  const { updateSettings } = useStore.getState()
-  const { openSheet } = useUI.getState()
+  const manual: Manual | null = (() => {
+    const kcal = parseNum(draft.manual.kcal)
+    const p = parseNum(draft.manual.proteinG)
+    const f = parseNum(draft.manual.fatG)
+    return kcal != null && p != null && f != null && kcal >= 0 && p >= 0 && f >= 0 ? { kcal: Math.round(fromEnergy(kcal)), proteinG: p, fatG: f } : null
+  })()
+
+  const applyCoached = () => {
+    useStore.getState().updateSettings({
+      proteinGPerKg: draft.proteinGPerKg,
+      fatCalorieShare: Math.max(fatMin, draft.fatCalorieShare),
+      program: draft.program,
+      manualTargets: undefined,
+    })
+    openSheet('checkin')
+  }
+  const saveManual = () => {
+    if (!manual) return
+    undoable(t('Manual targets saved'), () => useStore.getState().updateSettings({ manualTargets: manual }))
+    close()
+  }
+
   return (
-    <Sheet open={open} onClose={() => openSheet(null)} title={t('Program')} size="auto">
-      <div className="space-y-6 p-5">
+    <Sheet
+      open={open}
+      onClose={close}
+      title={t('Program')}
+      size="auto"
+      beforeClose={() => {
+        if (!dirty) return true
+        setConfirm(true)
+        return false
+      }}
+      footer={
+        <div className="px-4 py-3">
+          {draft.mode === 'manual' ? (
+            <button className="btn btn-primary w-full" disabled={!manual} onClick={saveManual}>
+              {t('Save')}
+            </button>
+          ) : (
+            <button className="btn btn-primary w-full" onClick={applyCoached}>
+              {t('Apply and review check-in')}
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="space-y-6 px-4 pb-4 pt-1">
         <Segmented
           label={t('Targets')}
           className="mx-auto"
-          value={settings.manualTargets ? 'manual' : 'coached'}
-          onChange={(m) =>
-            updateSettings({
-              manualTargets: m === 'manual' ? { kcal: targets?.kcal ?? 2000, proteinG: targets?.proteinG ?? 150, fatG: targets?.fatG ?? 65 } : undefined,
-            })
-          }
+          value={draft.mode}
+          onChange={(mode) => patch({ mode })}
           options={[
             ['coached', t('Coached')],
             ['manual', t('Manual')],
           ]}
         />
-        {settings.manualTargets ? (
-          <ManualTargetsForm />
+        {draft.mode === 'manual' ? (
+          <ManualTargetsForm value={draft.manual} onChange={(m) => patch({ manual: m })} result={manual} />
         ) : (
           <>
             <p className="text-label text-muted">
-              {settings.program
+              {draft.program
                 ? t('Custom program – more calories on some days, the same weekly total. Changes apply at the next check-in.')
                 : t('Coached program – same targets on all 7 days. Changes apply at the next check-in.')}
             </p>
-            <WeekDistribution />
+            <WeekDistribution program={draft.program} onChange={(program) => patch({ program })} />
             <Slider
               label={t('Protein')}
-              value={settings.proteinGPerKg}
+              value={draft.proteinGPerKg}
               min={1.2}
               max={3.3}
               step={0.1}
-              onChange={(v) => updateSettings({ proteinGPerKg: Math.round(v * 10) / 10 })}
+              onChange={(v) => patch({ proteinGPerKg: Math.round(v * 10) / 10 })}
               display={
                 <>
-                  {perWText(settings.proteinGPerKg)} <span className="text-label font-normal text-muted">{t('g/{wu} trend')}</span>
+                  {perWText(draft.proteinGPerKg)} <span className="text-label font-normal text-muted">{t('g/{wu} trend')}</span>
                 </>
               }
               hint={t('Default {n} g/{wu}', { n: perWText(2.2) })}
             />
             <Slider
               label={t('Fat share')}
-              value={Math.max(settings.fatCalorieShare, fatMin)}
+              value={Math.max(draft.fatCalorieShare, fatMin)}
               min={fatMin}
               max={0.45}
               step={0.01}
-              onChange={(v) => updateSettings({ fatCalorieShare: Math.max(fatMin, Math.round(v * 100) / 100) })}
+              onChange={(v) => patch({ fatCalorieShare: Math.max(fatMin, Math.round(v * 100) / 100) })}
               display={
                 <>
-                  {Math.round(Math.max(settings.fatCalorieShare, fatMin) * 100)} <span className="text-label font-normal text-muted">{t('% of kcal')}</span>
+                  {Math.round(Math.max(draft.fatCalorieShare, fatMin) * 100)} <span className="text-label font-normal text-muted">{t('% of kcal')}</span>
                 </>
               }
               hint={
@@ -86,24 +169,32 @@ export function ProgramSheet() {
                   : t('At least {min} g/{wu}. Remainder → carbs.', { min: perWText(0.7) })
               }
             />
-            <button className="btn btn-primary w-full !py-3 text-body" onClick={() => openSheet('checkin')}>
-              {t('Continue to check-in')}
-            </button>
           </>
         )}
       </div>
+      <ConfirmSheet
+        open={confirm}
+        title={t('Discard changes?')}
+        confirmLabel={t('Discard')}
+        cancelLabel={t('Keep editing')}
+        safe="cancel"
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => {
+          setConfirm(false)
+          setStart(JSON.stringify(draft))
+          close()
+        }}
+      />
     </Sheet>
   )
 }
 
 /** Custom program (5.4): weekdays with extra calories; the other days give the same amount back. */
-function WeekDistribution() {
-  const program = useStore((s) => s.settings.program)
-  const { updateSettings } = useStore.getState()
+function WeekDistribution({ program, onChange }: { program: Program; onChange(p: Program): void }) {
   const high = new Set(program?.highDays ?? [])
   const extra = program?.extraKcal ?? 300
   const set = (highDays: number[], extraKcal: number) =>
-    updateSettings({ program: highDays.length && highDays.length < 7 && extraKcal > 0 ? { highDays: [...highDays].sort(), extraKcal } : undefined })
+    onChange(highDays.length && highDays.length < 7 && extraKcal > 0 ? { highDays: [...highDays].sort(), extraKcal } : undefined)
   const offsets = highDayOffsets([...high], extra)
   return (
     <section className="space-y-3" aria-label={t('Calorie distribution')}>
@@ -118,7 +209,7 @@ function WeekDistribution() {
             aria-pressed={high.has(i)}
             aria-label={formatDate(`2026-11-0${2 + i}`, 'dayName')}
             onClick={() => set(high.has(i) ? [...high].filter((x) => x !== i) : [...high, i], extra)}
-            className={`rounded-control py-2 text-body font-medium ${high.has(i) ? 'chip-selected' : 'bg-surface-2'}`}
+            className={`h-11 rounded-control text-body font-medium ${high.has(i) ? 'chip-selected' : 'bg-surface-2'}`}
           >
             {d}
           </button>
@@ -140,7 +231,7 @@ function WeekDistribution() {
             }
             hint={t('Other days: {n} {unit} each. Protein and fat stay the same; carbs change.', { n: signed(roundE(offsets.find((o) => o < 0) ?? 0)) })}
           />
-          <button className="text-label text-muted underline underline-offset-4" onClick={() => updateSettings({ program: undefined })}>
+          <button className="btn-text -ml-3" onClick={() => onChange(undefined)}>
             {t('Back to the same targets every day')}
           </button>
         </>
@@ -149,30 +240,22 @@ function WeekDistribution() {
   )
 }
 
-/** Manual mode: calories, protein and fat as numbers; carbs fill the rest. Saved on each change. */
-function ManualTargetsForm() {
-  const m = useStore((s) => s.settings.manualTargets)!
+/** Manual mode: calories, protein and fat as numbers; carbs fill the rest. Saved with "Save". */
+function ManualTargetsForm({ value, onChange, result }: { value: Draft['manual']; onChange(v: Draft['manual']): void; result: Manual | null }) {
   const basis = useBasis()
-  const { updateSettings } = useStore.getState()
-  const result = manualTargets(m, basis?.tdee)
-  const field = (key: keyof typeof m, label: string, unit: string) => (
-    <label className="block rounded-card bg-surface-2 p-3">
-      <span className="text-label text-muted">{label}</span>
-      <span className="flex items-baseline gap-1">
-        <DraftNumInput
-          className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-          integer
-          aria-label={label}
-          unit={unit}
-          initial={String(key === 'kcal' ? roundE(m.kcal) : m[key])}
-          onCommit={(raw) => {
-            const v = parseNum(raw)
-            // Calories are typed in the chosen unit (kcal / kJ) and stored in kcal.
-            if (v != null && v >= 0) updateSettings({ manualTargets: { ...m, [key]: key === 'kcal' ? Math.round(fromEnergy(v)) : v } })
-          }}
-        />
-        <span className="text-label text-muted">{unit}</span>
-      </span>
+  const computed = result ? manualTargets(result, basis?.tdee) : null
+  const field = (key: keyof Draft['manual'], label: string, unit: string) => (
+    <label className="block">
+      <span className="mb-1 block text-label text-muted">{label}</span>
+      <NumInput
+        className="field tabular-nums"
+        integer
+        aria-label={label}
+        label={label}
+        unit={unit}
+        value={value[key]}
+        onChange={(v) => onChange({ ...value, [key]: v })}
+      />
     </label>
   )
   return (
@@ -183,10 +266,12 @@ function ManualTargetsForm() {
         {field('proteinG', t('Protein'), 'g')}
         {field('fatG', t('Fat'), 'g')}
       </div>
-      <p className="text-body tabular-nums" data-testid="manual-carbs">
-        {t('Carbs: {n} g', { n: fmt0(result.carbsG) })}
-        {basis ? ` · ${t('{n} {unit} vs. expenditure', { n: signed(roundE(result.deltaKcal)) })}` : ''}
-      </p>
+      {computed && (
+        <p className="text-body tabular-nums" data-testid="manual-carbs">
+          {t('Carbs: {n} g', { n: fmt0(computed.carbsG) })}
+          {basis ? ` · ${t('{n} {unit} vs. expenditure', { n: signed(roundE(computed.deltaKcal)) })}` : ''}
+        </p>
+      )}
     </section>
   )
 }

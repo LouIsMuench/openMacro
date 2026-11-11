@@ -37,9 +37,6 @@ export const de = {
   Trends: 'Verläufe',
   Consistency: 'Regelmäßigkeit',
   Body: 'Körper',
-  'Adaptive plan': 'Adaptiver Plan',
-  'Update targets': 'Ziele aktualisieren',
-  'Customize plan': 'Plan anpassen',
   'Check-in': 'Check-in',
 
   // ---- More
@@ -90,8 +87,6 @@ export const de = {
   Copy: 'Kopieren',
   Move: 'Verschieben',
   'Move here': 'Hierhin verschieben',
-  'Select {name}': '{name} auswählen',
-  'Edit {name}': '{name} bearbeiten',
   '{n} entry': '{n} Eintrag',
   '{n} entries': '{n} Einträge',
   'Selected entries': 'Ausgewählte Einträge',
@@ -221,18 +216,14 @@ export const de = {
   'Fat share': 'Fettanteil',
   '% of kcal': '% der kcal',
   'At least {min} g/{wu}. Remainder → carbs.': 'Mindestens {min} g/{wu}. Rest → Kohlenhydrate.',
-  'Continue to check-in': 'Weiter zum Check-in',
-  'Check-In': 'Check-in',
   'Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week': 'Grundlage: {tdee} {unit} Verbrauch · {kg} {wu} Trend · {rate}/Woche',
   Current: 'Aktuell',
   New: 'Neu',
   'Check-in complete': 'Check-in abgeschlossen',
   'new daily targets active': 'neue Tagesziele aktiv',
-  'Run check-in': 'Check-in durchführen',
   'Log a weight first so trend and expenditure can be calculated.': 'Trage zuerst ein Gewicht ein, damit Trend und Verbrauch berechnet werden können.',
   Active: 'Aktiv',
   Now: 'Jetzt',
-  'No check-in yet – provisional targets': 'Noch kein Check-in – vorläufige Ziele',
   'No data yet.': 'Noch keine Daten.',
   'Rate / week': 'Tempo / Woche',
   '{n} weeks at this rate': '{n} Wochen bei diesem Tempo',
@@ -342,14 +333,10 @@ export const de = {
     'Übrige Tage: je {n} {unit}. Protein und Fett bleiben gleich, Kohlenhydrate ändern sich.',
   'Back to the same targets every day': 'Zurück zu gleichen Zielen an jedem Tag',
   'Diet break until {date} – maintenance calories, then back to {rate}/week.': 'Diätpause bis {date} – Erhaltungskalorien, danach wieder {rate}/Woche.',
-  'Diet break ended – applies at the next check-in': 'Diätpause beendet – gilt ab dem nächsten Check-in',
-  End: 'Beenden',
   'Diet break': 'Diätpause',
   'Diet break length': 'Länge der Diätpause',
   '{n} week': '{n} Woche',
   '{n} weeks': '{n} Wochen',
-  'Diet break planned – run the check-in to switch to maintenance': 'Diätpause geplant – mit dem Check-in auf Erhaltung umstellen',
-  Start: 'Starten',
 
   // ---- food detail
   'Add Unit': 'Einheit hinzufügen',
@@ -874,7 +861,6 @@ export const de = {
   '{n} {unit} vs. expenditure': '{n} {unit} ggü. Verbrauch',
 
   // ---- water
-  Water: 'Wasser',
   'Water tracking': 'Wasser erfassen',
   'Daily water goal (ml)': 'Tagesziel Wasser (ml)',
 
@@ -923,22 +909,11 @@ export const de = {
   'projected end date': 'voraussichtliches Enddatum',
 
   // ---- program update
-  'Program Update': 'Programm-Update',
-  'Your program update is here!': 'Dein Programm-Update ist da!',
   'What changed?': 'Was ändert sich?',
-  'Average {what} next week': 'Ø {what} nächste Woche',
-  'Increases by {n}': 'Steigt um {n}',
-  'Decreases by {n}': 'Sinkt um {n}',
-  'Remains the same': 'Bleibt gleich',
   calories: 'Kalorien',
   protein: 'Protein',
   fat: 'Fett',
   carbs: 'Kohlenhydrate',
-  'What’s next?': 'Wie geht es weiter?',
-  'Keep logging your food and weight. At the next weekly check-in the coach uses that data to review your program and keep your targets in line with your goal.':
-    'Trage weiter Essen und Gewicht ein. Beim nächsten wöchentlichen Check-in prüft der Coach damit dein Programm und hält deine Ziele auf Kurs.',
-  Decline: 'Ablehnen',
-  'Accept Program Changes': 'Änderungen übernehmen',
   'Targets unchanged until the next check-in': 'Ziele bleiben bis zum nächsten Check-in gleich',
 
   // ---- brand themes
@@ -1241,4 +1216,31 @@ export const de = {
 
   // ---- overview (R21)
   'Energy balance – last 30 days': 'Energiebilanz – letzte 30 Tage',
+
+  // ---- plan (R22)
+  '% of body weight / week': '% Körpergewicht / Woche',
+  'A few weeks at maintenance, then back to your rate.': 'Ein paar Wochen auf Erhaltung, danach wieder dein Tempo.',
+  Adjust: 'Anpassen',
+  'Change goal': 'Ziel ändern',
+  Change: 'Änderung',
+  'Check in early': 'Vorzeitig ausführen',
+  'Daily targets': 'Tagesziele',
+  'Diet break ended': 'Pause beendet',
+  'Diet break until {date}': 'Pause bis {date}',
+  'End break': 'Pause beenden',
+  'Estimate until your first check-in': 'Schätzung bis zum ersten Check-in',
+  'Keep current targets': 'Bisherige Ziele behalten',
+  'Maintenance until {date}: {kcal} {unit}': 'Erhaltung bis {date}: {kcal} {unit}',
+  'New daily targets': 'Neue Tagesziele',
+  'Next check-in in 7 days.': 'Nächster Check-in in 7 Tagen.',
+  'Since {date}': 'Seit {date}',
+  'Start break': 'Pause starten',
+  'Start check-in': 'Check-in starten',
+  'Take a diet break …': 'Pause einlegen …',
+  Value: 'Wert',
+  'Your targets stay the same': 'Deine Ziele bleiben gleich',
+  before: 'bisher',
+  'new': 'neu',
+  'Apply and review check-in': 'Übernehmen und Check-in ansehen',
+  'Manual targets saved': 'Manuelle Ziele gespeichert',
 } as const satisfies Record<string, string>
