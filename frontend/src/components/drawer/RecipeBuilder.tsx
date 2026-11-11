@@ -10,7 +10,7 @@ import { useUI } from '../../store/useUI'
 import { IconBack, IconPlus, IconTrash } from '../icons'
 import { CatalogSearch } from './CatalogSearch'
 import { NutrientBreakdown } from './NutrientBreakdown'
-import { AmountInput } from './Plate'
+import { AmountField } from '../AmountField'
 import { Segmented } from '../Segmented'
 import { t } from '../../i18n'
 
@@ -200,7 +200,9 @@ export function RecipeBuilder({ initial, onSave, onCancel }: { initial?: FoodIte
                       {fmtE(m.calories)} {eu()} {fmt0(m.protein)}P {fmt0(m.fat)}F {fmt0(m.carbs)}C • {fmt0(g)} g
                     </div>
                   </div>
-                  <AmountInput
+                  <AmountField
+                    className="w-40 shrink-0"
+                    steppers={false}
                     food={it.food}
                     amount={it.amount}
                     portion={it.portion}

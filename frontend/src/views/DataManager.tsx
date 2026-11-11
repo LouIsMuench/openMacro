@@ -11,6 +11,7 @@ import { useUI } from '../store/useUI'
 import { Screen } from './Details'
 import { Segmented } from '../components/Segmented'
 import { t, tn, type TKey } from '../i18n'
+import { NumInput } from '../components/Numpad'
 
 function Row({ title, sub, right, onClick }: { title: ReactNode; sub: ReactNode; right?: ReactNode; onClick(): void }) {
   return (
@@ -119,22 +120,22 @@ export function WeighInSheet() {
         <div className="grid grid-cols-[1.4fr_1fr] gap-3">
           <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-label text-muted">{t('Weight ({wu})')}</span>
-            <input
+            <NumInput
+              label={t('Weight ({wu})')}
               className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              inputMode="decimal"
               value={kg}
-              onChange={(e) => setKg(e.target.value)}
+              onChange={(v) => setKg(v)}
               autoFocus
               placeholder="–"
             />
           </label>
           <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-label text-muted">{t('Body fat (%)')}</span>
-            <input
+            <NumInput
+              label={t('Body fat (%)')}
               className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              inputMode="decimal"
               value={fat}
-              onChange={(e) => setFat(e.target.value)}
+              onChange={(v) => setFat(v)}
               placeholder="–"
             />
           </label>
@@ -253,11 +254,11 @@ export function NutritionDaySheet() {
   const field = (key: keyof typeof totals, label: string, color = '') => (
     <label className="block rounded-card bg-surface-2 p-2.5">
       <span className={`text-label text-muted ${color}`}>{label}</span>
-      <input
+      <NumInput
+        label={label}
         className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-        inputMode="decimal"
         value={totals[key]}
-        onChange={(e) => setTotals({ ...totals, [key]: e.target.value })}
+        onChange={(v) => setTotals({ ...totals, [key]: v })}
       />
     </label>
   )

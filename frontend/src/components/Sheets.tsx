@@ -3,7 +3,7 @@ import { addDays, todayISO } from '../lib/dates'
 import { entryGrams, formatEntryAmount, GRAMS, hourToTime, isGramEditable, portionsFor, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { Portion } from '../lib/types'
-import { AmountInput } from './drawer/Plate'
+import { AmountField } from './AmountField'
 import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
 import { previewTrend } from '../lib/preview'
 import { lastWeighIn } from '../lib/nextActions'
@@ -30,6 +30,7 @@ import {
 import { Sheet } from './Sheet'
 import { ListRow } from './ui/ListRow'
 import { t, tn } from '../i18n'
+import { NumInput } from './Numpad'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -193,12 +194,12 @@ export function WeightSheet() {
             <label className="flex min-w-0 flex-1 flex-col items-center">
               <span className="text-label text-muted">{t('Scale weight')}</span>
               <span className="flex items-baseline gap-1">
-                <input
+                <NumInput
+                  unit={wu()}
                   className="w-32 bg-transparent text-center text-hero font-semibold tabular-nums outline-none placeholder:text-muted/60"
-                  inputMode="decimal"
                   placeholder={last ? fmtW(last.kg) : '–'}
                   value={w}
-                  onChange={(e) => setW(e.target.value)}
+                  onChange={(v) => setW(v)}
                   aria-label={t('Scale weight')}
                   autoFocus
                 />
@@ -236,12 +237,12 @@ export function WeightSheet() {
         <div className="grid grid-cols-2 gap-3">
           <label className="block rounded-card bg-surface-2 p-4">
             <span className="text-label text-muted">{t('Body fat (%)')}</span>
-            <input
+            <NumInput
+              label={t('Body fat (%)')}
               className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              inputMode="decimal"
               placeholder="–"
               value={fat}
-              onChange={(e) => setFat(e.target.value)}
+              onChange={(v) => setFat(v)}
             />
           </label>
           <label className="block rounded-card bg-surface-2 p-4">
@@ -249,12 +250,13 @@ export function WeightSheet() {
               {t('Steps')}
               {day?.sources?.steps === 'health' ? ` · ${t('Health Connect')}` : ''}
             </span>
-            <input
+            <NumInput
+              label={t('Steps')}
               className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              inputMode="numeric"
+              integer
               placeholder="–"
               value={steps}
-              onChange={(e) => setSteps(e.target.value)}
+              onChange={(v) => setSteps(v)}
             />
           </label>
         </div>
@@ -505,25 +507,24 @@ export function EntrySheet() {
             {editable ? ` · ${formatEntryAmount(entry)}` : ''}
           </div>
         </div>
+        {editable && (
+          <div>
+            <span className="text-label text-muted">{t('Amount')}</span>
+            <AmountField
+              className="mt-1"
+              food={unitSource}
+              amount={qty}
+              portion={portion}
+              label={entry.foodName}
+              ops
+              onChange={(a, p) => {
+                setQty(a)
+                setPortion(p)
+              }}
+            />
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
-          {editable && (
-            <div className="rounded-card bg-surface-2 p-3">
-              <span className="text-label text-muted">{t('Amount')}</span>
-              <div className="mt-1">
-                <AmountInput
-                  food={unitSource}
-                  amount={qty}
-                  portion={portion}
-                  label={entry.foodName}
-                  ops
-                  onChange={(a, p) => {
-                    setQty(a)
-                    setPortion(p)
-                  }}
-                />
-              </div>
-            </div>
-          )}
           <label className="block rounded-card bg-surface-2 p-3">
             <span className="text-label text-muted">{t('Time')}</span>
             <select

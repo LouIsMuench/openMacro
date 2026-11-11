@@ -34,7 +34,7 @@ export function useAppNumpad() {
   return coarse && choice !== 'system'
 }
 
-type NumInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'inputMode'> & {
+type NumInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'inputMode' | 'defaultValue'> & {
   value: string
   onChange(v: string): void
   /** Shown in the numpad header (defaults to aria-label). */
@@ -42,14 +42,15 @@ type NumInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onCh
   unit?: string
   /** × / ÷ keys on the pad (calculations like "150 ÷ 2"). */
   ops?: boolean
-  inputMode?: 'decimal' | 'numeric'
+  /** Whole numbers only (system keyboard without a decimal key). */
+  integer?: boolean
 }
 
 let nextId = 0
 
 /** Number field that uses the in-app numpad on touch devices (drop-in for `<input inputMode="decimal">`). */
 export const NumInput = forwardRef<HTMLInputElement, NumInputProps>(function NumInput(
-  { value, onChange, label, unit, ops = true, inputMode = 'decimal', onFocus, onBlur, ...rest },
+  { value, onChange, label, unit, ops = true, integer = false, onFocus, onBlur, ...rest },
   ref,
 ) {
   const el = useRef<HTMLInputElement>(null)
@@ -77,7 +78,7 @@ export const NumInput = forwardRef<HTMLInputElement, NumInputProps>(function Num
       {...rest}
       ref={el}
       value={value}
-      inputMode={pad ? 'none' : inputMode}
+      inputMode={pad ? 'none' : integer ? 'numeric' : 'decimal'}
       onChange={(e) => onChange(e.target.value)}
       onFocus={(e) => {
         if (pad && el.current) {
@@ -98,6 +99,16 @@ export const NumInput = forwardRef<HTMLInputElement, NumInputProps>(function Num
     />
   )
 })
+
+/**
+ * Number field that saves when it is left (settings): keeps its own draft and takes `initial` again whenever
+ * the stored value changes.
+ */
+export function DraftNumInput({ initial, onCommit, ...rest }: Omit<NumInputProps, 'value' | 'onChange'> & { initial: string; onCommit(v: string): void }) {
+  const [draft, setDraft] = useState(initial)
+  useEffect(() => setDraft(initial), [initial])
+  return <NumInput {...rest} value={draft} onChange={setDraft} onBlur={() => onCommit(draft)} />
+}
 
 const Pad = lazy(() => import('./NumpadPad').then((m) => ({ default: m.NumpadPad })))
 

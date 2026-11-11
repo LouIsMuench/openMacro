@@ -14,6 +14,7 @@ import { undoable } from '../../store/undo'
 import { Segmented } from '../../components/Segmented'
 import { IconInfo } from '../../components/icons'
 import { pct, Slider, TYPE_LABEL } from './shared'
+import { NumInput } from '../../components/Numpad'
 
 const PACE_LABEL: Record<Pace, TKey> = {
   slower: 'Slower',
@@ -32,16 +33,15 @@ function RateField({ value, unit, onCommit, label }: { value: number; unit: stri
   }
   return (
     <label className="flex min-w-0 items-baseline gap-1 rounded-control border border-line px-3 py-2.5">
-      <input
+      <NumInput
         className="w-full min-w-0 bg-transparent text-body tabular-nums outline-none"
-        inputMode="decimal"
         aria-label={label}
         value={draft ?? value.toLocaleString(locale(), { maximumFractionDigits: 2 })}
         onFocus={(e) => {
           setDraft(e.target.value)
           e.target.select()
         }}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(v) => setDraft(v)}
         onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
@@ -173,9 +173,8 @@ export function GoalSheet() {
             <section>
               <h3 className="text-section font-bold">{t('What is your target weight?')}</h3>
               <label className="mx-auto mt-2 flex w-36 items-baseline justify-center gap-1">
-                <input
+                <NumInput
                   className="w-20 bg-transparent text-center text-value font-bold tabular-nums outline-none"
-                  inputMode="decimal"
                   aria-label={t('Goal weight')}
                   placeholder="–"
                   value={weightText ?? (goalWeight != null ? fmtW(goalWeight) : '')}
@@ -183,7 +182,7 @@ export function GoalSheet() {
                     setWeightText(e.target.value)
                     e.target.select()
                   }}
-                  onChange={(e) => setWeightText(e.target.value)}
+                  onChange={(v) => setWeightText(v)}
                   onBlur={() => {
                     const n = weightText == null ? null : parseNum(weightText)
                     if (n != null && n >= minShown && n <= maxShown) pickShown(Math.round(n * 10) / 10)

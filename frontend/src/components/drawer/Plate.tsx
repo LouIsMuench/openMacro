@@ -1,77 +1,15 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useBackLayer } from '../useBackLayer'
-import { NumInput, useAppNumpad } from '../Numpad'
-import { nutrientsForGrams, portionLabel, portionsFor, sumNutrients } from '../../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, parseNum } from '../../lib/format'
-import type { FoodItem, Portion } from '../../lib/types'
+import { AmountField } from '../AmountField'
+import { nutrientsForGrams, sumNutrients } from '../../lib/foodLog'
+import { eu, fmt0, fmtE, parseNum } from '../../lib/format'
 import type { PlateItem } from '../../store/useUI'
 import { IconChevronDown, IconChevronUp, IconTrash } from '../icons'
 import { t, tn } from '../../i18n'
-import { OperatorKeys, resolveExpression } from './OperatorKeys'
 
 export const plateGrams = (i: PlateItem) => (parseNum(i.amount) ?? 0) * i.portion.grams
 
 export const plateNutrients = (items: PlateItem[]) => sumNutrients(items.map((i) => nutrientsForGrams(i.food.per100g!, plateGrams(i))))
-
-/** Amount input + unit picker (g, ml, serving, slice …) for one food. */
-export function AmountInput({
-  food,
-  amount,
-  portion,
-  onChange,
-  label,
-  ops = false,
-}: {
-  food: Pick<FoodItem, 'portions' | 'defaultServing'>
-  amount: string
-  portion: Portion
-  onChange(amount: string, portion: Portion): void
-  label: string
-  /** Show × / ÷ keys (where there is room). Typed calculations work everywhere. */
-  ops?: boolean
-}) {
-  const options = portionsFor(food)
-  const input = useRef<HTMLInputElement>(null)
-  const appNumpad = useAppNumpad()
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1">
-      <NumInput
-        ref={input}
-        className={`field shrink-0 !px-2 !py-1.5 text-right tabular-nums ${ops && !appNumpad ? '!w-24' : '!w-16'}`}
-        value={amount}
-        aria-label={t('Amount {name}', { name: label })}
-        label={label}
-        unit={portion.label === 'g' ? 'g' : portionLabel(portion.label)}
-        onChange={(v) => onChange(v, portion)}
-        onFocus={(e) => e.target.select()}
-        onBlur={() => onChange(resolveExpression(amount), portion)}
-      />
-      {ops && !appNumpad && <OperatorKeys value={amount} onChange={(v) => onChange(v, portion)} input={input} />}
-      {options.length > 1 ? (
-        <select
-          className="min-w-0 max-w-[9rem] flex-1 rounded-control border border-line bg-surface-2 px-1.5 py-1.5 text-label"
-          value={portion.label}
-          aria-label={t('Unit {name}', { name: label })}
-          onChange={(e) => {
-            const next = options.find((o) => o.label === e.target.value)!
-            // Keep the same total weight when switching units, rounded to a sensible amount.
-            const grams = (parseNum(amount) ?? 0) * portion.grams
-            const q = grams > 0 ? grams / next.grams : next.label === 'g' ? 100 : 1
-            onChange(String(Math.round(q * (next.label === 'g' || next.label === 'ml' ? 1 : 10)) / (next.label === 'g' || next.label === 'ml' ? 1 : 10)), next)
-          }}
-        >
-          {options.map((o) => (
-            <option key={o.label} value={o.label}>
-              {o.label === 'g' ? 'g' : `${portionLabel(o.label)}${o.label === 'ml' ? '' : ` (${fmt1(o.grams)} g)`}`}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <span className="text-label text-muted">g</span>
-      )}
-    </div>
-  )
-}
 
 /** Multi-Add Plate: collects foods from scan/search, adjust amounts, then log all at once. */
 export function Plate({
@@ -99,7 +37,9 @@ export function Plate({
           {items.map((it) => (
             <li key={it.key} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-body">{it.food.name}</span>
-              <AmountInput
+              <AmountField
+                className="w-40 shrink-0"
+                steppers={false}
                 food={it.food}
                 amount={it.amount}
                 portion={it.portion}

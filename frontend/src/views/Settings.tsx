@@ -34,6 +34,7 @@ import { locale, t, type TKey } from '../i18n'
 import { disableNutritionWrite, enableNutritionWrite } from '../store/healthWrite'
 import { daysCsv, foodLogCsv } from '../lib/csvExport'
 import { Switch } from '../components/ui/Switch'
+import { DraftNumInput } from '../components/Numpad'
 
 function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
@@ -704,13 +705,12 @@ export function Algorithm() {
         {PARAMS.map((p) => (
           <label key={p.key} className="block">
             <span className="block text-label">{t(p.label)}</span>
-            <input
+            <DraftNumInput
               className={`field !py-1.5 tabular-nums ${algorithm[p.key] != null ? 'border-focus' : ''}`}
-              inputMode="decimal"
               placeholder={String(DEFAULT_EXPENDITURE_PARAMS[p.key])}
-              defaultValue={algorithm[p.key] ?? ''}
-              key={`${p.key}-${algorithm[p.key] ?? 'd'}`}
-              onBlur={(e) => set(p.key, e.target.value)}
+              initial={String(algorithm[p.key] ?? '')}
+              label={t(p.label)}
+              onCommit={(v) => set(p.key, v)}
               aria-describedby={`hint-${p.key}`}
             />
             <span id={`hint-${p.key}`} className="text-micro text-muted">

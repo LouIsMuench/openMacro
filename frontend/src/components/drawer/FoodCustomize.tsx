@@ -8,6 +8,7 @@ import type { FoodItem } from '../../lib/types'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { IconBack, IconTrash } from '../icons'
+import { NumInput } from '../Numpad'
 
 const save = (food: FoodItem, toast: string) => {
   useStore.getState().saveFood(food)
@@ -43,12 +44,11 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
           autoFocus
         />
         <span className="text-label text-muted">=</span>
-        <input
+        <NumInput
           className="field !w-20 !py-1.5 text-right tabular-nums"
-          inputMode="decimal"
           placeholder="30"
           value={grams}
-          onChange={(e) => setGrams(e.target.value)}
+          onChange={(v) => setGrams(v)}
           aria-label={t('Grams per unit')}
         />
         <span className="text-label text-muted">g</span>
@@ -105,13 +105,12 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
         {fields.map(([k, label, cls]) => (
           <label key={k} className="block">
             <span className={`mb-1 block text-label text-muted ${cls}`}>{label}</span>
-            <input
+            <NumInput
               className="field text-right tabular-nums"
-              inputMode="decimal"
               value={v[k]}
               aria-label={t('{name} per 100 g', { name: label })}
               placeholder={k === 'calories' ? String(roundE(macroKcal)) : '0'}
-              onChange={(e) => setV({ ...v, [k]: e.target.value })}
+              onChange={(x) => setV({ ...v, [k]: x })}
             />
           </label>
         ))}
@@ -191,15 +190,14 @@ export function RecipeSection({ food }: { food: FoodItem }) {
               ×{f.toLocaleString(locale())}
             </button>
           ))}
-          <input
+          <NumInput
             className="field !w-14 !px-2 !py-1 text-center text-label"
-            inputMode="decimal"
             placeholder="×"
             aria-label={t('Custom batch size')}
             value={custom}
-            onChange={(e) => {
-              setCustom(e.target.value)
-              const n = parseNum(e.target.value)
+            onChange={(v) => {
+              setCustom(v)
+              const n = parseNum(v)
               if (n && n > 0) setFactor(n)
             }}
           />

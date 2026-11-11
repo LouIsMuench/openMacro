@@ -7,6 +7,7 @@ import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconInfo, IconUpload } from '../components/icons'
 import { I18N_READY, LANGS, t, type TKey } from '../i18n'
+import { NumInput } from '../components/Numpad'
 
 const ACTIVITY_LABELS: Record<ActivityLevel, TKey> = {
   sedentary: 'Sedentary (little exercise)',
@@ -165,41 +166,27 @@ export function Onboarding() {
         </div>
         <div className="grid grid-cols-3 gap-2">
           <Labeled label={t('Age')}>
-            <input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder={t('e.g. {n}', { n: 30 })} />
+            <NumInput className="field" integer label={t('Age')} value={age} onChange={(v) => setAge(v)} placeholder={t('e.g. {n}', { n: 30 })} />
           </Labeled>
           {imperial ? (
             <fieldset className="min-w-0">
               <legend className="mb-1 block text-label text-muted">{t('Height (ft, in)')}</legend>
               <div className="grid grid-cols-2 gap-1">
-                <input
-                  className="field !px-2"
-                  inputMode="numeric"
-                  aria-label={t('Height: feet')}
-                  value={feet}
-                  onChange={(e) => setFeet(e.target.value)}
-                  placeholder="5′"
-                />
-                <input
-                  className="field !px-2"
-                  inputMode="decimal"
-                  aria-label={t('Height: inches')}
-                  value={inches}
-                  onChange={(e) => setInches(e.target.value)}
-                  placeholder="11″"
-                />
+                <NumInput className="field !px-2" integer aria-label={t('Height: feet')} value={feet} onChange={(v) => setFeet(v)} placeholder="5′" />
+                <NumInput className="field !px-2" aria-label={t('Height: inches')} value={inches} onChange={(v) => setInches(v)} placeholder="11″" />
               </div>
             </fieldset>
           ) : (
             <Labeled label={t('Height (cm)')}>
-              <input className="field" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder={t('e.g. {n}', { n: 180 })} />
+              <NumInput className="field" label={t('Height (cm)')} value={height} onChange={(v) => setHeight(v)} placeholder={t('e.g. {n}', { n: 180 })} />
             </Labeled>
           )}
           <Labeled label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}>
-            <input
+            <NumInput
               className="field"
-              inputMode="decimal"
+              label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}
               value={weight}
-              onChange={(e) => setWeight(e.target.value)}
+              onChange={(v) => setWeight(v)}
               placeholder={t('e.g. {n}', { n: imperial ? 176 : 80 })}
             />
           </Labeled>

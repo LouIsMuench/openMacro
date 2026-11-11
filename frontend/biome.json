@@ -28,7 +28,7 @@
         "noSvgWithoutTitle": "off",
         "noAutofocus": "off",
         "useSemanticElements": "off",
-        "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["NumInput"] } }
+        "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["NumInput", "DraftNumInput"] } }
       },
       "complexity": {
         "useMathMinMax": "off"

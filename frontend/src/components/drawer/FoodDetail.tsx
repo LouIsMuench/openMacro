@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type SVGProps } from 'react'
+import { useMemo, useState, type ComponentType, type SVGProps } from 'react'
 import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
 
@@ -13,8 +13,8 @@ import { IconBack, IconPencil, IconRuler } from '../icons'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t, tn } from '../../i18n'
-import { ExpressionResult, OperatorKeys, resolveExpression } from './OperatorKeys'
-import { NumInput, useAppNumpad } from '../Numpad'
+import { resolveExpression } from './OperatorKeys'
+import { AmountField } from '../AmountField'
 
 /**
  * "Today after logging": one compact strip pinned above the food's own numbers, so it never hides behind the
@@ -57,55 +57,6 @@ function DayAfterStrip({ after, added }: { after: DayAfter; added: number }) {
         <span className="sr-only">g</span>
       </p>
     </section>
-  )
-}
-
-/**
- * − / + that repeats while held (faster after a moment). A press steps on pointer-down; the click that follows is
- * swallowed. Clicks without a pointer-down (TalkBack double-tap, switch access, Enter/Space) step once.
- */
-function StepButton({ label, onStep, children }: { label: string; onStep(times: number): void; children: string }) {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const count = useRef(0)
-  const pressed = useRef(false)
-  const stop = () => {
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = null
-  }
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current)
-    },
-    [],
-  )
-  const start = (e: ReactPointerEvent) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    pressed.current = true
-    count.current = 0
-    onStep(1)
-    const tick = () => {
-      count.current++
-      onStep(count.current > 12 ? 5 : 1)
-      timer.current = setTimeout(tick, 80)
-    }
-    timer.current = setTimeout(tick, 400)
-  }
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="pressable grid h-12 w-12 shrink-0 select-none place-items-center rounded-full bg-surface-2 text-value"
-      onPointerDown={start}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
-      onClick={() => {
-        if (pressed.current) pressed.current = false
-        else onStep(1)
-      }}
-    >
-      {children}
-    </button>
   )
 }
 
@@ -171,16 +122,12 @@ export function FoodDetail({
   const targets = useDayTargets(selectedDate)
   const eaten = useDayTotals(selectedDate)
   const [amount, setAmount] = useState(String(initial.amount))
-  const amountInput = useRef<HTMLInputElement>(null)
-  const appNumpad = useAppNumpad()
   const [portion, setPortion] = useState(initial.portion)
   const qty = parseNum(amount) ?? 0
   const grams = qty * portion.grams
   const { core, micros } = foodAtGrams(food, grams)
   const valid = grams > 0
-  const units = portionsFor(food)
   const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
-  const step = portion.label === 'g' || portion.label === 'ml' ? 10 : 0.5
   // Enter by: the amount itself, or the energy / protein / fat / carbs it should give (the amount follows).
   const [by, setBy] = useState<EnterBy>('amount')
   const [target, setTarget] = useState('')
@@ -201,18 +148,6 @@ export function FoodDetail({
   const onTarget = (v: string) => {
     setTarget(v)
     amountFrom(v, by, portion)
-  }
-  const bump = (times: number, dir: 1 | -1) => {
-    if (by !== 'amount') {
-      const now = parseNum(resolveExpression(target)) ?? 0
-      onTarget(String(Math.max(0, Math.round((now + dir * (by === 'calories' ? 10 : 1) * times) * 10) / 10)))
-      return
-    }
-    setAmount((a) => {
-      const now = parseNum(resolveExpression(a)) ?? 0
-      const next = Math.max(0, Math.round((now + dir * step * times) * 10) / 10)
-      return String(next)
-    })
   }
   const byOptions: { key: EnterBy; text: string; name: string }[] = [
     { key: 'amount', text: unitText(portion.label), name: t('Amount') },
@@ -307,34 +242,23 @@ export function FoodDetail({
       </div>
 
       <div className="pb-safe sticky bottom-0 mt-auto space-y-2.5 border-t border-line bg-surface px-4 py-3">
-        <div className="flex items-center gap-2">
-          <StepButton label={t('Less')} onStep={(n) => bump(n, -1)}>
-            −
-          </StepButton>
-          <label className="flex min-w-0 flex-1 items-center rounded-control border border-focus bg-surface-2 px-3">
-            <NumInput
-              ref={amountInput}
-              className="w-full bg-transparent py-2.5 text-body tabular-nums outline-none"
-              value={by === 'amount' ? amount : target}
-              aria-label={by === 'amount' ? t('Amount') : byOptions.find((o) => o.key === by)!.name}
-              label={food.name}
-              unit={byUnit}
-              onChange={by === 'amount' ? setAmount : onTarget}
-              onFocus={(e) => e.target.select()}
-              onBlur={() => (by === 'amount' ? setAmount(resolveExpression(amount)) : onTarget(resolveExpression(target)))}
-            />
-            <ExpressionResult value={by === 'amount' ? amount : target} />
-            <span className="ml-2 whitespace-nowrap text-muted">{byUnit}</span>
-            {!appNumpad && (
-              <span className="ml-2">
-                <OperatorKeys value={by === 'amount' ? amount : target} onChange={by === 'amount' ? setAmount : onTarget} input={amountInput} />
-              </span>
-            )}
-          </label>
-          <StepButton label={t('More')} onStep={(n) => bump(n, 1)}>
-            +
-          </StepButton>
-        </div>
+        <AmountField
+          food={food}
+          amount={amount}
+          portion={portion}
+          label={food.name}
+          name={t('Amount')}
+          ops
+          onChange={(a, p) => {
+            setAmount(a)
+            setPortion(p)
+          }}
+          enterBy={
+            by === 'amount'
+              ? undefined
+              : { value: target, unit: byUnit, name: byOptions.find((o) => o.key === by)!.name, step: by === 'calories' ? 10 : 1, onChange: onTarget }
+          }
+        />
         {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour), so it
             reads as a different kind of choice than the amounts below. */}
         <div className="flex items-center gap-2">
@@ -395,30 +319,6 @@ export function FoodDetail({
             </button>
           ))}
         </div>
-        {units.length > 1 && (
-          <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label={t('Unit')}>
-            {units.map((u) => (
-              <button
-                key={u.label}
-                role="radio"
-                aria-checked={portion.label === u.label}
-                onClick={() => {
-                  // Keep the weight when switching units (2 servings of 37.5 g → 75 g).
-                  const q = grams > 0 ? grams / u.grams : u.label === 'g' ? 100 : 1
-                  const whole = u.label === 'g' || u.label === 'ml'
-                  setAmount(String(whole ? Math.round(q) : Math.round(q * 10) / 10))
-                  setPortion(u)
-                  // Entering by a nutrient: the target stays, the amount is recalculated in the new unit.
-                  amountFrom(target, by, u)
-                }}
-                className={`shrink-0 rounded-full border px-4 py-2 text-body ${portion.label === u.label ? 'chip-selected border-transparent font-semibold' : 'border-transparent bg-surface-2 text-muted'}`}
-              >
-                {u.label === 'g' ? 'g' : portionLabel(u.label)}
-                {u.label !== 'g' && u.label !== 'ml' ? <span className="font-normal opacity-70"> {fmt1(u.grams)} g</span> : ''}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="grid grid-cols-[2fr_3fr] gap-2">
           <button className="btn !rounded-control !py-3" disabled={!valid} onClick={() => onAdd(qty, portion)}>
             {t('Add to Plate')}

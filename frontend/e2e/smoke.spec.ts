@@ -124,7 +124,12 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   // Food log: entry with a unit, switch unit
   await tab(page, 'Journal')
   await page.getByRole('button', { name: 'Edit Toast' }).click()
-  await page.getByRole('dialog').getByLabel('Unit Toast').selectOption('g')
+  // The unit is a button in the amount field that opens a list of units
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Unit Toast$/ })
+    .click()
+  await page.getByRole('radio', { name: /^g$/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(/Toast/).first()).toBeVisible()
 
@@ -186,7 +191,9 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
     .click() // row → detail page
   await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
   await expect(dlg.getByRole('heading', { name: 'Carb Breakdown', exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: /Unit Toast$/ }).click()
   await dlg.getByRole('radio', { name: /^g$/ }).click()
+  await expect(dlg.getByRole('radio', { name: /^g$/ })).toHaveCount(0) // the unit list closes
   await expect(dlg.getByLabel('Amount')).toHaveValue('75') // 2 servings of 37.5 g → 75 g
   await dlg.getByLabel('Amount').fill('100')
   await expect(dlg.getByText('260', { exact: true })).toBeVisible() // kcal for 100 g
@@ -649,6 +656,7 @@ test('own units, nutrition corrections with reset, and the food manager', async 
   await dlg.getByLabel('Grams per unit').fill('30')
   await dlg.getByRole('button', { name: 'Add', exact: true }).click()
   await dlg.getByRole('button', { name: 'Done' }).click()
+  await dlg.getByRole('button', { name: /Unit Toast$/ }).click()
   await dlg.getByRole('radio', { name: /^slice/ }).click()
   await dlg.getByLabel('Amount').fill('2')
   await expect(dlg.getByText('156', { exact: true })).toBeVisible() // 60 g × 2.6 kcal/g

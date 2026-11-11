@@ -9,6 +9,7 @@ import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
+import { DraftNumInput } from '../components/Numpad'
 import {
   Algorithm,
   Backup,
@@ -226,13 +227,14 @@ function WaterSettingsRow() {
       <span className="flex-1 text-body">{t('Water tracking')}</span>
       {enabled && (
         <label className="flex items-center gap-1 text-label text-muted">
-          <input
+          <DraftNumInput
             className="field !w-20 !py-1 text-right tabular-nums"
-            inputMode="numeric"
+            integer
             aria-label={t('Daily water goal (ml)')}
-            defaultValue={String(goal)}
-            onBlur={(e) => {
-              const v = Number(e.target.value.replace(/\D/g, ''))
+            unit="ml"
+            initial={String(goal)}
+            onCommit={(raw) => {
+              const v = Number(raw.replace(/\D/g, ''))
               if (v >= 250 && v <= 10000) updateSettings({ waterGoalMl: v })
             }}
           />

@@ -1709,6 +1709,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R08 – Ein Mengenfeld, `NumInput` überall
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Mengen und Zahlen gibt man überall auf dieselbe Weise ein.
 - Abhängig von: R07
 - Dateien: neu `components/AmountField.tsx`; geändert `components/drawer/Plate.tsx`, `components/drawer/FoodDetail.tsx`, `components/Sheets.tsx`, `views/Onboarding.tsx`, `views/strategy/GoalSheet.tsx`, `views/strategy/ProgramSheet.tsx`, `components/drawer/FoodEditor.tsx`, `views/More.tsx`, `views/Settings.tsx`
@@ -1721,6 +1723,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Suche nach `inputMode="decimal"` und `inputMode="numeric"` in `.tsx` liefert nur noch Treffer in `components/Numpad.tsx` und im Barcode-Feld (`components/BarcodeScanner.tsx`, `components/drawer/FoodEditor.tsx` Barcode). Auf einem Touch-Gerät öffnet das Gewichtsfeld den App-Ziffernblock. Im Eintrag-Sheet gibt es −/+ und dieselbe Einheiten-Auswahl wie auf der Detailseite.
 - Tests: `e2e/smoke.spec.ts`: „food detail page: units, impact, add to plate and log“ (Einheit jetzt über das Feld), „own units …“, „weight sheet …“ anpassen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `AmountField` nimmt zusätzlich `name` (Name des Zahlenfelds; Detailseite bleibt „Amount“), `ops` (× / ÷ bei System-Tastatur) und `enterBy` (Detailseite „Eingabe in“ kcal/P/F/K: das Feld zeigt dann diesen Wert, −/+ schrittweise 10 kcal bzw. 1 g). Im `enterBy`-Modus ist die Einheit nur Text, kein Knopf: die Einheit wählt man in „Eingabe in → Menge“. Bisher ließ sich die Einheit auch im Nährstoff-Modus wechseln.
+  - Einheiten-Knopf: Name = sichtbare Einheit + „Einheit {name}“ (axe `label-content-name-mismatch` verlangte, dass der sichtbare Text im Namen steht). Tests suchen ihn mit `/Unit Toast$/`.
+  - Ohne −/+ (Teller, Rezept-Editor) ist das Feld kompakt: 44 px hoch, Zahl `text-body`. Im Eintrag-Sheet steht die Menge jetzt in einer eigenen Zeile über „Uhrzeit“ (mit −/+ passt sie nicht in die halbe Breite).
+  - Über die `[X-04]`-Liste hinaus auf `NumInput` umgestellt, damit das Akzeptanzkriterium gilt: `FoodCustomize.tsx` (3), `QuickAdd.tsx`, `DataManager.tsx` (3). `NumInput` hat statt `inputMode` jetzt `integer` (ganze Zahlen → `numeric`).
+  - Felder, die beim Verlassen speichern (Wasserziel, Algorithmus-Parameter, manuelle Ziele), nutzen den neuen `DraftNumInput` (eigener Entwurf, übernimmt neue Werte von außen); `biome.json` kennt ihn als Eingabe-Baustein. Rückmeldung „Gespeichert“ am Feld bleibt R23 (`[M-06]`).
+  - Felder ohne `aria-label` (Alter, Größe, Gewicht im Onboarding; Körperfett, Schritte; Datenpflege) bekommen `label` für den Kopf des App-Ziffernblocks.
+  - Ob das Gewichtsfeld auf einem Touch-Gerät den App-Ziffernblock öffnet, ist im Browser-Pane nicht prüfbar (kein `pointer: coarse`); im Code ist es jetzt ein `NumInput` wie alle anderen.
+  - Visual-Baselines neu erzeugen.
 
 ### R09 – Online-Zustand, Fehlertexte, Zahlenformat
 

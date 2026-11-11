@@ -63,7 +63,7 @@ export function QuickAdd({ onSubmit }: { onSubmit(v: QuickAddValues): void }) {
         </span>
         <NumInput
           className={`field text-right text-body font-semibold tabular-nums ${kcalOverride != null ? 'border-focus' : ''}`}
-          inputMode="numeric"
+          integer
           value={kcalOverride ?? String(roundE(computed))}
           onChange={setKcalOverride}
           aria-label={t('Calories')}

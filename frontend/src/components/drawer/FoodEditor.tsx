@@ -7,11 +7,12 @@ import { newId } from '../../store/useStore'
 import { IconPlus, IconTrash } from '../icons'
 import { Switch } from '../ui/Switch'
 import { t } from '../../i18n'
+import { NumInput } from '../Numpad'
 
 const numField = (label: string, value: string, set: (v: string) => void, extra = '') => (
   <label className="block">
     <span className={`mb-1 block text-label text-muted ${extra}`}>{label}</span>
-    <input className="field text-right tabular-nums" inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} placeholder="0" />
+    <NumInput className="field text-right tabular-nums" label={label} value={value} onChange={(v) => set(v)} placeholder="0" />
   </label>
 )
 
@@ -92,13 +93,7 @@ export function CustomFoodEditor({
         {numField(t('Fat'), f, setF, '!text-fat')}
         <label className="block">
           <span className="mb-1 block text-label text-muted">{eu()}</span>
-          <input
-            className="field text-right tabular-nums"
-            inputMode="decimal"
-            value={kcal}
-            onChange={(e) => setKcal(e.target.value)}
-            placeholder={String(roundE(macrosKcal))}
-          />
+          <NumInput className="field text-right tabular-nums" label={eu()} value={kcal} onChange={(v) => setKcal(v)} placeholder={String(roundE(macrosKcal))} />
         </label>
       </div>
 
@@ -114,12 +109,11 @@ export function CustomFoodEditor({
               onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))}
             />
             <span className="text-label text-muted">=</span>
-            <input
+            <NumInput
               className="field !w-20 !py-1.5 text-right tabular-nums"
-              inputMode="decimal"
               value={u.grams}
               aria-label={t('Grams per {name}', { name: u.label || t('unit') })}
-              onChange={(e) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: e.target.value } : x)))}
+              onChange={(v) => setUnits(units.map((x, k) => (k === i ? { ...x, grams: v } : x)))}
             />
             <span className="text-label text-muted">g</span>
             <button type="button" className="p-1 text-muted" onClick={() => setUnits(units.filter((_, k) => k !== i))} aria-label={t('Remove unit')}>
@@ -137,14 +131,7 @@ export function CustomFoodEditor({
           {liquid && (
             <span className="ml-auto flex items-center gap-1 text-label text-muted">
               1 ml =
-              <input
-                className="field !w-16 !py-1 text-right"
-                inputMode="decimal"
-                value={density}
-                onChange={(e) => setDensity(e.target.value)}
-                aria-label={t('Grams per ml')}
-              />
-              g
+              <NumInput className="field !w-16 !py-1 text-right" value={density} onChange={(v) => setDensity(v)} aria-label={t('Grams per ml')} />g
             </span>
           )}
         </div>

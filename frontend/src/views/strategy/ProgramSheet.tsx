@@ -8,6 +8,7 @@ import { useUI } from '../../store/useUI'
 import { Segmented } from '../../components/Segmented'
 import { highDayOffsets } from '../../lib/program'
 import { Slider, weekdays } from './shared'
+import { DraftNumInput } from '../../components/Numpad'
 
 /** Program sheet: protein / fat preferences of the coached program. */
 export function ProgramSheet() {
@@ -158,13 +159,14 @@ function ManualTargetsForm() {
     <label className="block rounded-card bg-surface-2 p-3">
       <span className="text-label text-muted">{label}</span>
       <span className="flex items-baseline gap-1">
-        <input
+        <DraftNumInput
           className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-          inputMode="numeric"
+          integer
           aria-label={label}
-          defaultValue={String(key === 'kcal' ? roundE(m.kcal) : m[key])}
-          onBlur={(e) => {
-            const v = parseNum(e.target.value)
+          unit={unit}
+          initial={String(key === 'kcal' ? roundE(m.kcal) : m[key])}
+          onCommit={(raw) => {
+            const v = parseNum(raw)
             // Calories are typed in the chosen unit (kcal / kJ) and stored in kcal.
             if (v != null && v >= 0) updateSettings({ manualTargets: { ...m, [key]: key === 'kcal' ? Math.round(fromEnergy(v)) : v } })
           }}
