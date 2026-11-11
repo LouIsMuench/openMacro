@@ -799,8 +799,15 @@ export function SyncSettings() {
           </button>
         </div>
         {test && test !== 'busy' && (
-          <p className="text-label">
-            {test.ok ? `✓ ${t('Connected')} – ${test.hasState ? t('server already has data') : t('server is still empty')}` : `⚠️ ${test.error}`}
+          <p className="flex items-start gap-1.5 text-label">
+            {test.ok ? (
+              `✓ ${t('Connected')} – ${test.hasState ? t('server already has data') : t('server is still empty')}`
+            ) : (
+              <>
+                <IconInfo width={16} height={16} className="mt-px shrink-0" />
+                {test.error}
+              </>
+            )}
           </p>
         )}
         <p className="text-label text-muted">

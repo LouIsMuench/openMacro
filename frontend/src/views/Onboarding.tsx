@@ -5,9 +5,10 @@ import { todayISO } from '../lib/dates'
 import { eu, fmtE, parseNum, kg1 } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { IconInfo, IconUpload } from '../components/icons'
+import { IconUpload } from '../components/icons'
 import { I18N_READY, LANGS, t, type TKey } from '../i18n'
 import { NumInput } from '../components/Numpad'
+import { Notice } from '../components/ui/Notice'
 
 const ACTIVITY_LABELS: Record<ActivityLevel, TKey> = {
   sedentary: 'Sedentary (little exercise)',
@@ -143,10 +144,13 @@ export function Onboarding() {
       </header>
 
       {error && (
-        <p className="flex items-start gap-2 rounded-control border border-line bg-surface-2 p-3 text-body">
-          <IconInfo width={20} height={20} className="shrink-0" />
-          {error}
-        </p>
+        <Notice>
+          <p>{t('That file could not be read. Check that it is an export from this app or a supported spreadsheet.')}</p>
+          <details className="mt-1 text-label">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">{t('Details')}</summary>
+            <p className="break-words">{error}</p>
+          </details>
+        </Notice>
       )}
 
       <Card title={t('Start fresh')} subtitle={t('Initial expenditure via Mifflin-St Jeor – it then adapts to your data.')}>

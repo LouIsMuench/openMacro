@@ -360,6 +360,21 @@ test('week list: swipe pages through weeks, never past the current one; rows ope
   await expect(todayRow).toHaveCount(1)
 })
 
+test('offline: search stays local, no error', async ({ page, context }) => {
+  await seed(page)
+  await context.setOffline(true)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog')
+  await dlg.locator('input[type=search]').fill('reis')
+  await dlg.locator('input[type=search]').press('Enter') // Enter would search online when connected
+  const offline = dlg.getByRole('button', { name: 'Offline – your catalog only' })
+  await expect(offline).toBeVisible()
+  await expect(offline).toBeDisabled()
+  await expect(dlg.getByText('The online search did not answer. Try again.')).toHaveCount(0)
+  await context.setOffline(false)
+  await expect(dlg.getByRole('button', { name: 'Search “reis” online' })).toBeEnabled()
+})
+
 test('food drawer: back steps through its pages and an accidental close keeps the plate', async ({ page }) => {
   await seed(page)
   await page.getByLabel('Log food at 18:00').click()

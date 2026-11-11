@@ -3,7 +3,7 @@ import { todayISO } from '../lib/dates'
 import { defaultAmount, entryFromFood, foodAtGrams, hourToTime, quickAddEntry, sumNutrients } from '../lib/foodLog'
 import { mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
-import { fmtE, formatDayLabel, parseNum, roundE } from '../lib/format'
+import { fmtE, formatDayLabel, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
 import type { FoodItem, SavedMeal } from '../lib/types'
 import { useDayTotals, useDayTargets } from '../store/selectors'
@@ -197,7 +197,7 @@ export function FoodDrawer() {
           </select>
           {targets && (
             <span className="ml-auto rounded-full border-2 border-kcal px-2.5 py-0.5 text-label font-semibold tabular-nums" title={t('Eaten today / target')}>
-              {roundE(dayTotals.calories)} / {roundE(targets.kcal)}
+              {fmtE(dayTotals.calories)} / {fmtE(targets.kcal)}
             </span>
           )}
         </div>

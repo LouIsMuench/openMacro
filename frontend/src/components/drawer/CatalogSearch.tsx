@@ -7,7 +7,9 @@ import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
 import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
-import { IconCheck, IconInfo, IconPlus, IconSearch, IconStar } from '../icons'
+import { IconCheck, IconPlus, IconSearch, IconStar } from '../icons'
+import { Notice } from '../ui/Notice'
+import { useOnline } from '../../store/online'
 import { t, tn } from '../../i18n'
 
 function FoodRow({
@@ -127,6 +129,7 @@ export function CatalogSearch({
   >(null)
   const localCount = foods.filter((f) => !f.isQuickAdd).length
   const canSearchOnline = !recipesOnly && query.trim().length >= 2
+  const isOnline = useOnline()
 
   // A new query invalidates old online results (the user re-triggers explicitly — OFF rate limits searches).
   useEffect(() => {
@@ -135,7 +138,7 @@ export function CatalogSearch({
 
   async function searchOnline() {
     const term = query.trim()
-    if (term.length < 2 || online?.state === 'loading') return
+    if (term.length < 2 || online?.state === 'loading' || !navigator.onLine) return
     setOnline({ query: term, state: 'loading' })
     const result = await searchOffProducts(term, todayISO())
     setOnline({ query: term, state: 'done', result, page: 1 })
@@ -328,33 +331,53 @@ export function CatalogSearch({
           {online?.state === 'done' && online.result.status === 'ok' ? (
             online.result.more && (
               <>
-                {online.moreError && (
-                  <p className="flex items-start gap-2 px-2 py-2 text-body">
-                    <IconInfo width={20} height={20} className="shrink-0" />
-                    {online.moreError}
-                  </p>
+                {online.loadingMore && <LoadingRows />}
+                {online.moreError && !online.loadingMore && <OnlineError onRetry={() => void loadMore()} />}
+                {!online.moreError && (
+                  <button className="btn mt-1 w-full" onClick={() => void loadMore()} disabled={online.loadingMore || !isOnline}>
+                    {isOnline ? t('Load more') : t('Offline – your catalog only')}
+                  </button>
                 )}
-                <button className="btn mt-1 w-full" onClick={() => void loadMore()} disabled={online.loadingMore}>
-                  {online.loadingMore ? t('Loading…') : t('Load more')}
-                </button>
               </>
             )
+          ) : online?.state === 'loading' ? (
+            <LoadingRows />
+          ) : online?.state === 'done' && online.result.status === 'error' && isOnline ? (
+            <OnlineError onRetry={() => void searchOnline()} />
           ) : (
-            <>
-              {online?.state === 'done' && online.result.status === 'error' && (
-                <p className="flex items-start gap-2 px-2 py-2 text-body">
-                  <IconInfo width={20} height={20} className="shrink-0" />
-                  {online.result.error}
-                </p>
-              )}
-              <button className="btn mt-1 w-full" onClick={() => void searchOnline()} disabled={online?.state === 'loading'}>
-                <IconSearch width={16} height={16} />
-                {online?.state === 'loading' ? t('Searching Open Food Facts…') : t('Search “{q}” online', { q: query.trim() })}
-              </button>
-            </>
+            <button className="btn mt-1 w-full" onClick={() => void searchOnline()} disabled={!isOnline}>
+              {isOnline && <IconSearch width={16} height={16} />}
+              {isOnline ? t('Search “{q}” online', { q: query.trim() }) : t('Offline – your catalog only')}
+            </button>
           )}
         </div>
       )}
     </div>
+  )
+}
+
+/** Three grey placeholder rows while the online search loads ([X-02]); the status text is for screen readers. */
+function LoadingRows() {
+  return (
+    <div className="space-y-2 px-2 py-2">
+      <p role="status" className="sr-only">
+        {t('Searching …')}
+      </p>
+      {[0, 1, 2].map((i) => (
+        <div key={i} aria-hidden className="h-12 animate-pulse rounded-control bg-surface-2" />
+      ))}
+    </div>
+  )
+}
+
+/** Plain-language error of the online search with one retry button (no raw message, [X-03]). */
+function OnlineError({ onRetry }: { onRetry(): void }) {
+  return (
+    <Notice className="mt-1">
+      <p>{t('The online search did not answer. Try again.')}</p>
+      <button className="btn mt-2" onClick={onRetry}>
+        {t('Try again')}
+      </button>
+    </Notice>
   )
 }

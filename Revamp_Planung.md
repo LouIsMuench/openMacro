@@ -1735,6 +1735,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R09 – Online-Zustand, Fehlertexte, Zahlenformat
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ohne Netz sagt die App das klar, statt eine Fehlermeldung zu zeigen.
 - Abhängig von: R07
 - Dateien: neu `store/online.ts`; geändert `components/drawer/CatalogSearch.tsx`, `components/FoodDrawer.tsx`, `components/BarcodeScanner.tsx`, `views/Onboarding.tsx`
@@ -1749,6 +1751,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Mit `context.setOffline(true)` zeigt die Suche nach „reis“ den gesperrten Knopf „Offline – nur dein Katalog“ und keine Fehlermeldung. Kein „⚠️“ mehr im Code.
 - Tests: `e2e/smoke.spec.ts`: neuer Fall „offline: search stays local, no error“.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Offline sind auch „Mehr laden“ und die Enter-Taste im Suchfeld gesperrt (Enter startet sonst die Online-Suche). Der Test schaltet danach wieder online und prüft, dass der Knopf „„reis“ online suchen“ zurückkommt.
+  - Ist man offline, zeigt die Suche nach einem früheren Fehler statt der Fehlermeldung den gesperrten Offline-Knopf (offline ist kein Fehler).
+  - Während des Ladens ersetzen die drei Platzhalter-Zeilen den Knopf; „Suche läuft …“ steht nur für Screenreader (`role="status"`, sichtbar wären es zwei Ladeanzeigen).
+  - Onboarding: die einklappbare Fehlermeldung heißt „Details“ (`<details>`, Zusammenfassung ≥ 44 px hoch). Der Text gilt für alle drei Einstiege (Import, Backup, Dev-Seed), weil alle drei eine Datei lesen.
+  - Das letzte „⚠️“ stand im Sync-Test (`Settings.tsx`, R03 hatte es übersehen) → `IconInfo`.
+  - Nicht geändert: die Fehlermeldung beim Barcode-Nachschlagen („Lookup failed …“, `FoodDrawer.tsx`) – Scan-Ergebnis gehört zu R15 und ist dort „Nicht anfassen“ erst ab R11.
+  - Schlüssel `Searching Open Food Facts…` entfernt (nicht mehr benutzt).
+  - Visual-Baselines neu erzeugen.
 
 ### R10 – „+“ öffnet den Logger direkt; Schnellzugriff und Tagebuch-Leiste entfallen
 
