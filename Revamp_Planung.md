@@ -2022,6 +2022,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R19 – Up next / gewohnte Mahlzeit
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich sehe, was genau eingetragen wird, bevor ich tippe.
 - Abhängig von: R12
 - Dateien: `views/foodlog/NextMealCard.tsx`, `store/usualMeal.ts`, `views/DashboardPages.tsx` (Aufrufer der Karte in der Übersicht), `i18n/de.ts`
@@ -2034,6 +2036,14 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Die Karte nennt jedes Lebensmittel mit Menge. Der Knopf nennt die Uhrzeit. Alternativen sind ≥ 44 px hohe Zeilen. Ausblenden lässt sich rückgängig machen.
 - Tests: `e2e/smoke.spec.ts`: „up next: tapping the usual meal opens the logger …“, „phase 10: usual meal …“ anpassen (Test-ID `next-meal` bleibt).
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Der Aufrufer in der Übersicht ist nicht `DashboardPages.tsx`, sondern `NextActions` in `components/TodayCard.tsx` (kompakte Zeile „Wie üblich um …“ mit „+“). Sie bleibt hier unverändert; „Als Nächstes“ wird in R21 neu gegliedert.
+  - Bestandteile: bei „wie gestern“ die gestrigen Einträge mit ihrer Menge, sonst die üblichen Lebensmittel mit üblicher Menge. Die Liste ist ein Knopf („{name} vor dem Eintragen anpassen“), der den Logger mit vorbelegtem Teller bzw. der Detailseite öffnet.
+  - Die Karte liegt jetzt auf `surface` (wie die anderen Karten im Tagebuch) statt `surface-2`; das „✕“ ist ein 44-px-`IconButton`.
+  - Alternativen tragen direkt ein (mit Rückgängig); der Name nennt die Uhrzeit („{name} um {time} eintragen“).
+  - Im Browser-Pane erscheint die Karte mit dem Dev-Seed nicht (Historie endet im Oktober); geprüft per Playwright-Screenshot (dark, sand) und im Test „phase 10“.
+  - Schlüssel `{n}× in {d} days` entfernt.
+  - Visual-Baselines neu erzeugen.
 
 ### R20 – Rezept und eigenes Lebensmittel
 

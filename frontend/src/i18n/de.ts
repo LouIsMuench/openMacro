@@ -1045,7 +1045,6 @@ export const de = {
   'Fold empty hours': 'Leere Stunden zusammenfassen',
 
   // ---- review fixes
-  '{n}× in {d} days': '{n}× in {d} Tagen',
 
   // ---- wording fixes
   'Started today': 'Heute gestartet',
@@ -1223,4 +1222,9 @@ export const de = {
   'More values': 'Weitere Werte',
   'Save {kg} {wu}': '{kg} {wu} speichern',
   'Weight {kg} {wu} · trend {trend} {wu}': 'Gewicht {kg} {wu} · Trend {trend} {wu}',
+
+  // ---- up next (R19)
+  '+{n} more': '+{n} weitere',
+  'Hidden for {time}': 'Für {time} ausgeblendet',
+  Or: 'Oder',
 } as const satisfies Record<string, string>

@@ -1388,8 +1388,15 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
 
   // Food log: the usual breakfast in one tap (undo in the toast)
   const card = page.getByTestId('next-meal')
-  await expect(card).toContainText('Haferflocken')
-  await card.getByRole('button', { name: 'Log', exact: true }).click()
+  // Every food with its amount; the button names the time ([U-01])
+  await expect(card).toContainText('Haferflocken · 80 g')
+  await expect(card).toContainText('Milch 1,5 % · 250 ml')
+  // Hiding can be undone ([U-03])
+  await card.getByRole('button', { name: 'Hide for now' }).click()
+  await expect(page.getByTestId('next-meal')).toHaveCount(0)
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Log · 08:00' }).click()
   await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(1)
   await expect(page.getByTestId('next-meal')).toHaveCount(0) // the hour is used now
   await page.getByRole('button', { name: 'Undo' }).click()
