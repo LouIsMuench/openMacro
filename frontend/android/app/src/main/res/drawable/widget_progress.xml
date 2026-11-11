@@ -4,6 +4,6 @@
         <shape><solid android:color="#FF36312E" /><corners android:radius="2dp" /></shape>
     </item>
     <item android:id="@android:id/progress">
-        <clip><shape><solid android:color="#FFF0764A" /><corners android:radius="2dp" /></shape></clip>
+        <clip><shape><solid android:color="#FFF4EFE9" /><corners android:radius="2dp" /></shape></clip>
     </item>
 </layer-list>

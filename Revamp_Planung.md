@@ -1602,6 +1602,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R04 – App-Icon, Splash, Benachrichtigungsfarbe, Widget
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Icon, Startbild und Widget zeigen kein Orange mehr.
 - Abhängig von: R01
 - Dateien: nach Tabelle 4.5 (`frontend/public/icon.svg`, `frontend/capacitor.config.ts`, `frontend/android/app/src/main/res/drawable/widget_progress.xml`, `…/drawable/ic_launcher_background.xml`, `…/values/ic_launcher_background.xml`, erzeugte PNGs)
@@ -1613,6 +1615,11 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Suche nach `f0764a` (ohne Rücksicht auf Groß-/Kleinschreibung) in `frontend/` außerhalb von `node_modules`, `dist` und `android/app/build` liefert 0 Treffer. `public/icon.svg` zeigt die Kurve in `#d6a8e4`.
 - Tests: keine neuen.
 - Prüfen: Standardprüfung (7.0); zusätzlich `public/pwa-512x512.png` ansehen.
+- Umsetzungsnotiz:
+  - `npx @capacitor/assets generate` formatiert `AndroidManifest.xml` um (nur Zeilenumbruch im `<manifest>`-Tag); die Änderung wurde verworfen.
+  - Vor `npx cap sync android` lief `OPENMACRO_NATIVE=1 vite build` (der Native-Build), damit die Kopie unter `android/app/src/main/assets/public` der Android-Fassung entspricht und das neue `icon.svg` enthält; danach wieder `npm run build` für die Web-Tests. `npm run build:native` selbst scheitert unter Windows-cmd an der Umgebungsvariable (`OPENMACRO_NATIVE=1 …` ist Shell-Syntax) – unverändert gelassen, kein Teil dieser Aufgabe.
+  - `android/app/src/main/assets/` ist in `android/.gitignore`; die synchronisierten Dateien sind deshalb nicht im Commit.
+  - Widget, Launcher-Icon und Benachrichtigungsfarbe sind erst mit einer APK prüfbar.
 
 ### R05 – Sheet: Fokus, reduzierte Bewegung, sicherer Endzustand
 
