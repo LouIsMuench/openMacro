@@ -42,6 +42,7 @@ export function WeightSheet() {
   const [date, setDate] = useState(today)
   const picker = useRef<HTMLInputElement>(null)
   const presetDate = useUI((s) => s.weightDate)
+  const focus = useUI((s) => s.weightFocus)
   useEffect(() => {
     if (open) setDate(presetDate ?? todayISO())
   }, [open, presetDate])
@@ -51,21 +52,23 @@ export function WeightSheet() {
   const [w, setW] = useState('')
   const [steps, setSteps] = useState('')
   const [fat, setFat] = useState('')
+  const [more, setMore] = useState(false)
   const days = useStore((s) => s.days)
-  // The last weigh-in before this day: a suggestion (placeholder), never copied in by itself.
+  // The last weigh-in before this day: the field starts with it (selected, so typing replaces it) ([W-01]).
   const last = useMemo(() => lastWeighIn(days, date, 60), [days, date])
   // The field holds the weight in the chosen unit (kg or lb); everything else works in kg.
   const typed = parseNum(w)
   const typedKg = typed == null ? null : fromW(typed)
-  const kgNow = typedKg != null && typedKg > 20 ? typedKg : null
+  const kgNow = typedKg != null && typedKg >= 20 ? typedKg : null
   const nudge = (delta: number) => {
     const base = kgNow != null ? typed : toW(last?.kg)
     if (base == null) return
     setW(kg1(Math.round((base + delta) * 10) / 10))
   }
-  // What the field showed when the sheet opened: saving it unchanged keeps the stored kg exactly
-  // (a lb value rounded to one decimal would otherwise move it by a few grams).
-  const shown = useRef('')
+  // What the field showed when the sheet opened and the exact kg behind it: saving it unchanged keeps the stored kg
+  // exactly (a lb value rounded to one decimal would otherwise move it by a few grams).
+  const shown = useRef<{ text: string; kg: number | null }>({ text: '', kg: null })
+  const [prefilled, setPrefilled] = useState(false)
   const startDate = useStore((s) => s.startDate)
   const initialTrendWeight = useStore((s) => s.initialTrendWeight)
   // Recomputed when the data changes too (e.g. a Health Connect sync while the sheet is open).
@@ -75,26 +78,53 @@ export function WeightSheet() {
     return after == null ? null : { after, change: before == null ? null : after - before }
   }, [kgNow, date, days, startDate, initialTrendWeight])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fill the form when it opens or the day's values change
   useEffect(() => {
     if (!open) return
-    const text = day?.scaleWeight != null ? (isImperial() ? kg1(toW(day.scaleWeight)) : String(day.scaleWeight)) : ''
-    shown.current = text
+    const own = day?.scaleWeight
+    // Opened for steps: the weight is not suggested (saving steps must not log a weigh-in by itself).
+    const suggest = own == null && focus !== 'steps' ? last?.kg : undefined
+    const kg = own ?? suggest ?? null
+    const text = kg != null ? kg1(toW(kg)) : ''
+    shown.current = { text, kg }
+    setPrefilled(own == null && suggest != null)
     setW(text)
     setSteps(day?.steps != null ? String(day.steps) : '')
     setFat(day?.fatPercent != null ? String(day.fatPercent) : '')
-  }, [open, day?.scaleWeight, day?.steps, day?.fatPercent])
+    setMore(focus === 'steps' || day?.steps != null || day?.fatPercent != null)
+  }, [open, day?.scaleWeight, day?.steps, day?.fatPercent, focus])
+
+  // Extra values: explained at the field instead of silently dropped ([W-02]).
+  const st = parseNum(steps)
+  const f = parseNum(fat)
+  const stepsHint = st != null && st > 0 && st < 1000 ? t('Below 1,000 steps counts as not recorded.') : null
+  const fatHint =
+    f == null || f === 0
+      ? null
+      : f < 1 || f >= 70
+        ? t('Enter a value between 1 and 69 %.')
+        : kgNow == null
+          ? t('Body fat needs a weight on the same day.')
+          : null
+  const stepsOk = st != null && st >= 1000
+  const scaleWeight = w === shown.current.text && shown.current.kg != null ? shown.current.kg : kgNow != null ? Math.round(kgNow * 100) / 100 : null
+  const canSave = scaleWeight != null || stepsOk
 
   const save = () => {
-    const st = parseNum(steps)
-    const f = parseNum(fat)
-    const scaleWeight = w === shown.current && day?.scaleWeight != null ? day.scaleWeight : kgNow != null ? Math.round(kgNow * 100) / 100 : null
-    const patch = {
-      scaleWeight,
+    if (!canSave) return
+    const patch: Parameters<typeof logDay>[1] = {
+      ...(scaleWeight != null ? { scaleWeight } : {}),
       // Body fat belongs to a weigh-in (same as the data manager).
-      fatPercent: scaleWeight != null && f != null && f > 0 && f < 70 ? Math.round(f * 10) / 10 : null,
-      steps: st != null && st >= 1000 ? Math.round(st) : null,
+      ...(scaleWeight != null ? { fatPercent: f != null && !fatHint && f > 0 ? Math.round(f * 10) / 10 : null } : {}),
+      steps: stepsOk ? Math.round(st) : null,
     }
-    undoable(scaleWeight != null ? t('Weight {kg} {wu} saved', { kg: fmtW(scaleWeight) }) : t('Saved'), () => logDay(date, patch))
+    const message =
+      scaleWeight != null
+        ? preview
+          ? t('Weight {kg} {wu} · trend {trend} {wu}', { kg: fmtW(scaleWeight), trend: fmtW(preview.after) })
+          : t('Weight {kg} {wu} saved', { kg: fmtW(scaleWeight) })
+        : t('Saved')
+    undoable(message, () => logDay(date, patch))
     openSheet(null)
   }
   // Removes the weigh-in of this day (scale weight and body fat); steps stay.
@@ -102,11 +132,26 @@ export function WeightSheet() {
     undoable(t('Weigh-in deleted'), () => logDay(date, { scaleWeight: null, fatPercent: null }))
     openSheet(null)
   }
+  const fieldLabel = 'mb-1 block text-label text-muted'
 
   return (
-    <Sheet open={open} onClose={() => openSheet(null)} title={t('Weight')} size="auto">
+    <Sheet
+      open={open}
+      onClose={() => openSheet(null)}
+      title={t('Weight')}
+      size="auto"
+      footer={
+        <div className="space-y-2 px-4 py-3">
+          <button type="submit" form="weight-form" className="btn btn-primary w-full" disabled={!canSave}>
+            {scaleWeight != null ? t('Save {kg} {wu}', { kg: fmtW(scaleWeight) }) : t('Save')}
+          </button>
+          {!canSave && <p className="text-center text-label text-muted">{t('Enter a weight to save.')}</p>}
+        </div>
+      }
+    >
       <form
-        className="space-y-4 p-5"
+        id="weight-form"
+        className="space-y-4 px-4 pb-4 pt-1"
         onSubmit={(e) => {
           e.preventDefault()
           save()
@@ -115,7 +160,7 @@ export function WeightSheet() {
         <div className="relative flex justify-center">
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-full bg-surface-2 px-4 py-2 text-body font-medium"
+            className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-4 text-body font-medium"
             aria-label={t('Date: {date}', { date: formatDate(date, 'weekdayYear') })}
             onClick={() => picker.current?.showPicker?.()}
           >
@@ -150,12 +195,13 @@ export function WeightSheet() {
               <span className="flex items-baseline gap-1">
                 <NumInput
                   unit={wu()}
-                  className="w-32 bg-transparent text-center text-hero font-semibold tabular-nums outline-none placeholder:text-muted/60"
-                  placeholder={last ? fmtW(last.kg) : '–'}
+                  className="w-32 bg-transparent text-center text-hero tabular-nums outline-none"
+                  placeholder={t('e.g. {n}', { n: isImperial() ? 175 : 80 })}
                   value={w}
                   onChange={(v) => setW(v)}
+                  onFocus={(e) => e.target.select()}
                   aria-label={t('Scale weight')}
-                  autoFocus
+                  autoFocus={focus !== 'steps'}
                 />
                 <span className="text-body text-muted">{wu()}</span>
               </span>
@@ -169,56 +215,64 @@ export function WeightSheet() {
               +
             </button>
           </div>
-          <p className="mt-2 text-center text-label text-muted" data-testid="weight-hint">
-            {preview
-              ? t('Trend afterwards {kg} {wu} · {change} {wu}', {
-                  kg: fmtW(preview.after),
-                  change: preview.change == null ? '–' : signed(Math.round(toW(preview.change)! * 10) / 10, kg1),
-                })
-              : last
-                ? t('Suggestion from your last value ({day}, {kg} {wu}) – − / + start there', {
-                    day: formatDayLabel(last.date, today),
-                    kg: fmtW(last.kg),
-                  })
-                : ''}
-          </p>
+          {prefilled && last && w === shown.current.text && (
+            <p className="mt-2 text-center text-label text-muted" data-testid="weight-last">
+              {t('Last value: {day}', { day: formatDayLabel(last.date, today) })}
+            </p>
+          )}
+          {preview && (
+            <p className="mt-1 text-center text-label text-muted" data-testid="weight-hint">
+              {t('Trend afterwards {kg} {wu} · {change} {wu}', {
+                kg: fmtW(preview.after),
+                change: preview.change == null ? '–' : signed(Math.round(toW(preview.change)! * 10) / 10, kg1),
+              })}
+            </p>
+          )}
           {day?.weighIns && day.weighIns.length > 1 && (
             <p className="mt-1 text-center text-label text-muted tabular-nums" data-testid="weight-readings">
               {t('Readings: {list}', { list: readingsText(day.weighIns) })}
             </p>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block rounded-card bg-surface-2 p-4">
-            <span className="text-label text-muted">{t('Body fat (%)')}</span>
-            <NumInput
-              label={t('Body fat (%)')}
-              className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              placeholder="–"
-              value={fat}
-              onChange={(v) => setFat(v)}
-            />
-          </label>
-          <label className="block rounded-card bg-surface-2 p-4">
-            <span className="text-label text-muted">
-              {t('Steps')}
-              {day?.sources?.steps === 'health' ? ` · ${t('Health Connect')}` : ''}
-            </span>
-            <NumInput
-              label={t('Steps')}
-              className="w-full bg-transparent text-value font-semibold tabular-nums outline-none"
-              integer
-              placeholder="–"
-              value={steps}
-              onChange={(v) => setSteps(v)}
-            />
-          </label>
-        </div>
-        <button type="submit" className="btn btn-primary w-full !py-3 text-body">
-          {t('Save')}
+        <button type="button" className="flex min-h-11 w-full items-center justify-between text-body" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          {t('More values')}
+          <IconChevron width={20} height={20} className={`text-muted transition-transform ${more ? '-rotate-90' : 'rotate-90'}`} aria-hidden />
         </button>
+        {more && (
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className={fieldLabel}>{t('Body fat (%)')}</span>
+              <NumInput label={t('Body fat (%)')} className="field tabular-nums" placeholder="–" unit="%" value={fat} onChange={(v) => setFat(v)} />
+              {fatHint && (
+                <span className="mt-1 block text-label" role="status">
+                  {fatHint}
+                </span>
+              )}
+            </label>
+            <label className="block">
+              <span className={fieldLabel}>
+                {t('Steps')}
+                {day?.sources?.steps === 'health' ? ` · ${t('Health Connect')}` : ''}
+              </span>
+              <NumInput
+                label={t('Steps')}
+                className="field tabular-nums"
+                integer
+                placeholder="–"
+                value={steps}
+                onChange={(v) => setSteps(v)}
+                autoFocus={focus === 'steps'}
+              />
+              {stepsHint && (
+                <span className="mt-1 block text-label" role="status">
+                  {stepsHint}
+                </span>
+              )}
+            </label>
+          </div>
+        )}
         {day?.scaleWeight != null && (
-          <button type="button" className="btn w-full !py-3 text-body" onClick={remove}>
+          <button type="button" className="btn w-full" onClick={remove}>
             <IconTrash width={20} height={20} />
             {t('Delete weigh-in')}
           </button>

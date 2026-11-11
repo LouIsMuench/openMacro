@@ -56,7 +56,7 @@ export function DayValues({ date }: { date: ISODate }) {
       <Chip
         Icon={IconFootprints}
         label={`${t('Steps: {n}', { n: steps != null ? fmt0(steps) : '–' })}${stepsFromHealth ? ' · Health Connect' : ''}`}
-        onClick={stepsFromHealth ? undefined : openWeight}
+        onClick={stepsFromHealth ? undefined : () => useUI.getState().openWeight(date, 'steps')}
       >
         {steps != null ? fmt0(steps) : '–'}
       </Chip>

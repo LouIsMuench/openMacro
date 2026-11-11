@@ -77,6 +77,8 @@ export interface UIState {
   detailKey: string | null
   /** Day the weight sheet opens on (`null` = today). */
   weightDate: ISODate | null
+  /** Weight sheet opened from the steps chip: steps get the focus and no weight is suggested. */
+  weightFocus: 'weight' | 'steps'
   /** "date-hour" whose usual-meal card was hidden. */
   nextMealDismissed: string | null
   /** Data manager edit sheets: weigh-in date (or 'new') / nutrition day. */
@@ -127,7 +129,7 @@ export interface UIState {
   setView(view: View): void
   openDetail(detail: Exclude<Detail, null>, key?: string): void
   /** Weight sheet for a day (default today). */
-  openWeight(date?: ISODate): void
+  openWeight(date?: ISODate, focus?: 'weight' | 'steps'): void
   closeDetail(): void
   selectDate(date: ISODate): void
   openDrawer(hour?: number, tab?: DrawerTab): void
@@ -155,6 +157,7 @@ export const useUI = create<UIState>()((set, get) => ({
   prevDetail: null,
   detailKey: null,
   weightDate: null,
+  weightFocus: 'weight',
   nextMealDismissed: null,
   editWeighIn: null,
   editNutritionDay: null,
@@ -185,7 +188,7 @@ export const useUI = create<UIState>()((set, get) => ({
   set: (patch) => set(patch),
   setView: (view) => set({ view, detail: null, prevDetail: null, morePage: null, selection: null }),
   openDetail: (detail, key) => set((s) => ({ detail, prevDetail: s.detail, ...(key != null ? { detailKey: key } : {}) })),
-  openWeight: (date) => set({ sheet: 'weight', weightDate: date ?? null }),
+  openWeight: (date, focus = 'weight') => set({ sheet: 'weight', weightDate: date ?? null, weightFocus: focus }),
   closeDetail: () => set((s) => ({ detail: s.prevDetail, prevDetail: null })),
   selectDate: (selectedDate) => set({ selectedDate, selection: null }),
   openDrawer: (hour, tab = 'search') =>

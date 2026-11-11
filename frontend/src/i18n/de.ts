@@ -1009,7 +1009,6 @@ export const de = {
   // ---- phase 10: weight sheet
   '0.1 {wu} less': '0,1 {wu} weniger',
   '0.1 {wu} more': '0,1 {wu} mehr',
-  'Suggestion from your last value ({day}, {kg} {wu}) – − / + start there': 'Vorschlag aus deinem letzten Wert ({day}, {kg} {wu}) – − / + starten dort',
   'Trend afterwards {kg} {wu} · {change} {wu}': 'Trend danach {kg} {wu} · {change} {wu}',
 
   // ---- phase 10: food page
@@ -1214,4 +1213,14 @@ export const de = {
   'Swipe an entry left to delete or right to copy. Press and hold to move it.':
     'Eintrag nach links wischen zum Löschen, nach rechts zum Kopieren. Gedrückt halten zum Verschieben.',
   'Got it': 'Verstanden',
+
+  // ---- weight (R18)
+  'Below 1,000 steps counts as not recorded.': 'Unter 1.000 Schritten zählt als nicht erfasst.',
+  'Body fat needs a weight on the same day.': 'Körperfett braucht ein Gewicht am selben Tag.',
+  'Enter a value between 1 and 69 %.': 'Gib einen Wert zwischen 1 und 69 % ein.',
+  'Enter a weight to save.': 'Gib ein Gewicht ein, um zu speichern.',
+  'Last value: {day}': 'Letzter Wert: {day}',
+  'More values': 'Weitere Werte',
+  'Save {kg} {wu}': '{kg} {wu} speichern',
+  'Weight {kg} {wu} · trend {trend} {wu}': 'Gewicht {kg} {wu} · Trend {trend} {wu}',
 } as const satisfies Record<string, string>

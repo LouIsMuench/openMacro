@@ -1996,6 +1996,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R18 – Gewicht, Körperfett, Schritte
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich sehe, was gespeichert wird, und nichts wird still verworfen.
 - Abhängig von: R08, R06
 - Dateien: `components/Sheets.tsx` (`WeightSheet`), `i18n/de.ts`
@@ -2010,6 +2012,13 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Sheet öffnen bei letztem Wert 88,2: Feld zeigt „88,2“ in normaler Textfarbe, Knopf „88,2 kg speichern“. Feld leeren → Knopf gesperrt. Schritte „500“ eingeben → Hinweis sichtbar. Nach dem Speichern zeigt der Gewicht-Chip im Tagebuch den Wert.
 - Tests: `e2e/smoke.spec.ts`: „weight sheet starts today …“, „phase 10 … weight stepper“, „several weigh-ins a day …“ anpassen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - **Abweichung (Produktsinn):** Schritte allein bleiben speicherbar. Vom Schritte-Chip im Tagebuch geöffnet (`openWeight(date, 'steps')`, neu: `UIState.weightFocus`) wird **kein** Gewicht vorbelegt, „Weitere Werte“ ist offen und Schritte haben den Fokus – sonst würde „Speichern“ beim Eintragen von Schritten still eine Wiegung mit dem alten Wert anlegen (Prinzip 3). Der Hauptknopf heißt dann „Speichern“; ist weder Gewicht noch gültige Schrittzahl da, ist er gesperrt und darunter steht „Gib ein Gewicht ein, um zu speichern.“
+  - Gesperrt bleibt der Knopf bei leerem Feld oder unter 20 kg (wie verlangt); er sitzt im festen Fuß des Sheets.
+  - Vorbelegter Wert wird beim Fokussieren markiert (Tippen ersetzt ihn); die Zeile „Letzter Wert: …“ verschwindet, sobald man ihn ändert.
+  - Meldung nach dem Speichern: „Gewicht … · Trend …“, wenn die Trend-Vorschau berechenbar ist, sonst die bisherige „Gewicht … gespeichert“.
+  - Körperfett und Schritte haben jetzt die normalen Felder (`field`, Beschriftung darüber), Hinweise darunter mit `role="status"`.
+  - Visual-Baselines neu erzeugen.
 
 ### R19 – Up next / gewohnte Mahlzeit
 

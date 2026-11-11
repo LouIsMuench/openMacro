@@ -1431,12 +1431,22 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
 
   // Weight sheet: + starts at the last weigh-in, with the trend afterwards
   await quickAction(page, 'Weight')
-  const w = page.getByRole('dialog').getByLabel('Scale weight')
-  const last = await w.getAttribute('placeholder')
-  await page.getByRole('dialog').getByRole('button', { name: '0.1 kg more' }).click()
-  await expect(w).not.toHaveValue('')
-  expect(Number((await w.inputValue()).replace(',', '.'))).toBeCloseTo(Number(last!.replace(',', '.')) + 0.1, 5)
+  // The field starts with the last value (normal text, not a placeholder) and the button names it ([W-01])
+  const sheet = page.getByRole('dialog', { name: 'Weight' })
+  const w = sheet.getByLabel('Scale weight')
+  const last = await w.inputValue()
+  expect(last).not.toBe('')
+  await expect(sheet.getByTestId('weight-last')).toContainText('Last value:')
+  await expect(sheet.getByRole('button', { name: `Save ${last} kg` })).toBeEnabled()
+  await sheet.getByRole('button', { name: '0.1 kg more' }).click()
+  expect(Number(await w.inputValue())).toBeCloseTo(Number(last) + 0.1, 5)
   await expect(page.getByTestId('weight-hint')).toContainText('Trend afterwards')
+  // Empty field: nothing to save; steps below 1,000 are explained, not silently dropped
+  await w.fill('')
+  await expect(sheet.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await sheet.getByRole('button', { name: 'More values' }).click()
+  await sheet.getByLabel('Steps').fill('500')
+  await expect(sheet.getByText('Below 1,000 steps counts as not recorded.')).toBeVisible()
   await closeSheet(page)
 
   // Folded empty hours (yesterday: entries at 08 and 12) – tap to show them
