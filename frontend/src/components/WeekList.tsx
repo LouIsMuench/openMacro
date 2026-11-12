@@ -222,7 +222,7 @@ export function WeekList() {
             <div className="text-micro uppercase tracking-wider text-muted">{t('Calendar week {n}', { n: isoWeekNumber(week[0]) })}</div>
             <h3 className="relative">
               <button
-                className="flex items-center gap-1.5 text-left text-section font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="hit-44 flex items-center gap-1.5 text-left text-section font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onClick={() => picker.current?.showPicker?.()}
               >
                 <span>

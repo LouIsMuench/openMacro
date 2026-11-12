@@ -19,7 +19,7 @@ export function Screen({ title, children, action }: { title: string; children: R
     <div className="min-h-dvh pb-dock-12">
       <header className="pt-safe material sticky top-0 z-20">
         <div className="mx-auto flex max-w-xl items-center px-2 py-3">
-          <button className="rounded-full p-2" onClick={closeDetail} aria-label={t('Back')}>
+          <button className="grid h-11 w-11 place-items-center rounded-full" onClick={closeDetail} aria-label={t('Back')}>
             <IconBack width={24} height={24} />
           </button>
           <h1 className="min-w-0 flex-1 truncate pl-1 text-section font-semibold">{title}</h1>

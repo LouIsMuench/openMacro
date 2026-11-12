@@ -170,7 +170,7 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
   return (
     <div className="rounded-card bg-surface p-4" data-testid="today-card">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <button onClick={open} className="text-micro uppercase tracking-wider text-muted">
+        <button onClick={open} className="hit-44 text-micro uppercase tracking-wider text-muted">
           {left ? (over ? t('Over') : t('Left')) : t('Consumed')} · {formatDayLabel(date, todayISO())}
         </button>
         {targets && (
@@ -186,7 +186,7 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
           />
         )}
       </div>
-      <button onClick={open} className="flex w-full items-start justify-between gap-4 text-left">
+      <button onClick={open} className="flex min-h-11 w-full items-start justify-between gap-4 text-left">
         <div className="flex items-baseline gap-1.5 tabular-nums">
           <span className="text-display font-bold leading-none">
             <RollingNumber value={left ? (over ? kcal.over : kcal.remaining) : kcal.eaten} format={fmtE} />

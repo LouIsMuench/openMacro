@@ -284,6 +284,10 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+  /* Sliders: the native thumb is small; the whole 44 px band is the target (4.4). */
+  input[type="range"] {
+    min-height: 44px;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

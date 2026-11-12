@@ -154,7 +154,7 @@ export function NextActions() {
                 title={t('Not weighed in today')}
                 sub={a.last ? t('Last {kg} {wu} · {day}', { kg: fmtW(a.last.kg), day: formatDayLabel(a.last.date, today) }) : ''}
                 action={
-                  <button className="btn btn-primary !px-4 !py-2.5 text-body" onClick={() => openWeight()}>
+                  <button className="btn btn-primary min-h-11 !px-4 !py-2.5 text-body" onClick={() => openWeight()}>
                     {t('Log weight')}
                   </button>
                 }

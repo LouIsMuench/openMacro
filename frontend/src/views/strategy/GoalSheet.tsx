@@ -32,9 +32,9 @@ function RateField({ value, unit, onCommit, label }: { value: number; unit: stri
     setDraft(null)
   }
   return (
-    <label className="flex min-w-0 items-baseline gap-1 rounded-control border border-line px-3 py-2.5">
+    <label className="flex min-w-0 items-center gap-1 rounded-control border border-line px-3">
       <NumInput
-        className="w-full min-w-0 bg-transparent text-body tabular-nums outline-none"
+        className="h-11 w-full min-w-0 bg-transparent text-body tabular-nums outline-none"
         aria-label={label}
         value={draft ?? value.toLocaleString(locale(), { maximumFractionDigits: 2 })}
         onFocus={(e) => {
@@ -174,7 +174,7 @@ export function GoalSheet() {
               <h3 className="text-section font-bold">{t('What is your target weight?')}</h3>
               <label className="mx-auto mt-2 flex w-36 items-baseline justify-center gap-1">
                 <NumInput
-                  className="w-20 bg-transparent text-center text-value font-bold tabular-nums outline-none"
+                  className="h-11 w-20 bg-transparent text-center text-value font-bold tabular-nums outline-none"
                   aria-label={t('Goal weight')}
                   placeholder="–"
                   value={weightText ?? (goalWeight != null ? fmtW(goalWeight) : '')}

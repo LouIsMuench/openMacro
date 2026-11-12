@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, seed, tab, test } from './fixtures'
+import { back, closeSheet, expect, foodMenu, quickAction, seed, tab, test } from './fixtures'
 
 /**
  * Automated accessibility checks (axe-core, WCAG 2.1 A/AA) on the main screens and the most used sheets.
@@ -110,5 +110,199 @@ test.describe('light theme', () => {
     await page.getByRole('radio', { name: 'Dark', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 18)')
+  })
+})
+
+/**
+ * Targets and names: every visible control is at least 44 × 44 px (its own box, or 44 with the
+ * `hit-44` utility) and has an accessible name. Only links inside running text are exempt.
+ * Controls behind an open sheet (inert / aria-hidden) are checked in their own state.
+ */
+const CONTROLS = 'button, a[href], select, input:not([type=hidden]), [role=radio], [role=switch], [role=tab]'
+
+async function scanControls(page: Page) {
+  return page.evaluate((sel) => {
+    const show = (el: Element) => {
+      const id = el.id ? `#${el.id}` : ''
+      const label = el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 40)
+      return `${el.tagName.toLowerCase()}${id} "${label}"`
+    }
+    const textOf = (el: Element | null): string => (el ? (el.textContent ?? '').trim() : '')
+    const nameOf = (el: Element): string => {
+      const aria = el.getAttribute('aria-label')?.trim()
+      if (aria) return aria
+      const by = el.getAttribute('aria-labelledby')
+      if (by) {
+        const t = by
+          .split(/\s+/)
+          .map((i) => textOf(document.getElementById(i)))
+          .join(' ')
+          .trim()
+        if (t) return t
+      }
+      if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) {
+        const labels = el.labels
+          ? [...el.labels]
+              .map((l) => textOf(l))
+              .join(' ')
+              .trim()
+          : ''
+        if (labels) return labels
+        if (el instanceof HTMLInputElement && ['button', 'submit', 'reset'].includes(el.type)) return el.value
+        return el.getAttribute('title') ?? ''
+      }
+      const own = textOf(el)
+      if (own) return own
+      const alt = [...el.querySelectorAll('img[alt]')]
+        .map((i) => i.getAttribute('alt'))
+        .join(' ')
+        .trim()
+      return alt || (el.getAttribute('title') ?? '')
+    }
+    const small: string[] = []
+    const unnamed: string[] = []
+    for (const el of document.querySelectorAll(sel)) {
+      if (el.closest('[inert], [aria-hidden="true"]')) continue
+      if (!(el as HTMLElement).checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) continue
+      // Links in running text are exempt from the size rule.
+      const inText = el.tagName === 'A' && !!el.closest('p')
+      const hit = el.classList.contains('hit-44') ? 44 : 0
+      const w = Math.max(r.width, hit)
+      const h = Math.max(r.height, hit)
+      if (!inText && (w < 43.5 || h < 43.5)) small.push(`${show(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
+      if (!nameOf(el)) unnamed.push(show(el))
+    }
+    return { small, unnamed }
+  }, CONTROLS)
+}
+
+test.describe('targets and names', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  function collector(page: Page) {
+    const found: string[] = []
+    return {
+      async check(state: string) {
+        await page.waitForTimeout(350)
+        const { small, unnamed } = await scanControls(page)
+        for (const s of small) found.push(`[${state}] small: ${s}`)
+        for (const u of unnamed) found.push(`[${state}] unnamed: ${u}`)
+      },
+      done() {
+        expect(found, found.join('\n')).toEqual([])
+      },
+    }
+  }
+
+  test('food log, logger, entry and weight sheets', async ({ page }) => {
+    const c = collector(page)
+    await seed(page)
+    await c.check('food log with entries')
+    // Logger: search, result, detail, plate, quick entry, scan, "When?"
+    await page.getByLabel('Log food at 18:00').click()
+    const dlg = page.getByRole('dialog', { name: 'Log food' })
+    await c.check('logger search')
+    await dlg.locator('input[type=search]').fill('toast')
+    await c.check('logger result')
+    await dlg
+      .getByRole('button', { name: /^Toast/ })
+      .first()
+      .click()
+    await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
+    await c.check('food detail')
+    await dlg.getByRole('button', { name: /^Back/ }).first().click()
+    await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+    await dlg.getByRole('button', { name: /^Plate · 1/ }).click()
+    await c.check('plate')
+    await dlg.getByRole('button', { name: /^Back/ }).first().click()
+    await dlg.getByRole('button', { name: 'Quick entry' }).click()
+    await c.check('quick entry')
+    await dlg.getByRole('button', { name: /^Back/ }).first().click()
+    await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+    await expect(dlg.getByLabel('Barcode', { exact: true })).toBeVisible()
+    await c.check('scan')
+    await dlg.getByRole('button', { name: /^Back/ }).first().click()
+    await dlg.getByRole('button', { name: /^When:/ }).click()
+    await expect(page.getByRole('dialog', { name: 'When?' })).toBeVisible()
+    await c.check('when')
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await expect(page.locator('nav')).toBeVisible()
+    // Edit entry and "Where to?"
+    await page.locator('[data-hour="12"]').getByRole('button', { name: 'Edit Toast' }).click()
+    await c.check('edit entry')
+    await foodMenu(page, 'Copy to …')
+    await expect(page.getByRole('dialog', { name: 'Where to?' })).toBeVisible()
+    await c.check('where to')
+    await page.reload()
+    await expect(page.locator('nav')).toBeVisible()
+    await quickAction(page, 'Weight')
+    await expect(page.getByRole('dialog', { name: 'Weight' })).toBeVisible()
+    await c.check('weight')
+    c.done()
+  })
+
+  test('overview, detail page, plan and its sheets, more', async ({ page }) => {
+    const c = collector(page)
+    await seed(page)
+    await tab(page, 'Overview')
+    await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
+    await c.check('overview')
+    await page
+      .getByRole('button', { name: /^Expenditure/ })
+      .first()
+      .click()
+    await expect(page.getByRole('heading', { name: 'Expenditure', exact: true })).toBeVisible()
+    await c.check('detail page')
+    await page.goBack()
+    await tab(page, 'Plan')
+    await c.check('plan')
+    await page.getByRole('button', { name: 'Start check-in' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await c.check('check-in')
+    await closeSheet(page)
+    await page.getByRole('button', { name: 'Change goal' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await c.check('goal')
+    await closeSheet(page)
+    await page.getByRole('button', { name: 'Adjust', exact: true }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await c.check('program')
+    await closeSheet(page)
+    await tab(page, 'More')
+    await c.check('more')
+    await page.getByRole('button', { name: /^Appearance/ }).click()
+    await c.check('appearance')
+    await back(page)
+    await page.getByRole('button', { name: /^Algorithm/ }).click()
+    await c.check('algorithm')
+    c.done()
+  })
+
+  test('onboarding steps 0–4 and the empty food log', async ({ page }) => {
+    const c = collector(page)
+    await page.goto('./')
+    await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
+    await c.check('onboarding 0')
+    await page.getByRole('button', { name: /^Start fresh/ }).click()
+    await page.getByLabel('Age', { exact: true }).fill('30')
+    await page.getByLabel('Height (cm)').fill('180')
+    await page.getByLabel('Weight (kg)').fill('80')
+    await c.check('onboarding 1')
+    const next = page.getByRole('button', { name: 'Next', exact: true })
+    await next.click()
+    await c.check('onboarding 2')
+    await next.click()
+    await page.getByRole('radio', { name: 'Lose' }).click()
+    await c.check('onboarding 3')
+    await next.click()
+    await expect(page.getByTestId('onboarding-start')).toBeVisible()
+    await c.check('onboarding 4')
+    await page.getByRole('button', { name: /Let's go/ }).click()
+    await expect(page.getByText('Nothing logged yet today')).toBeVisible()
+    await c.check('empty food log')
+    c.done()
   })
 })

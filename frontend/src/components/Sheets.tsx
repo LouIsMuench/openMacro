@@ -203,7 +203,7 @@ export function WeightSheet() {
               <span className="flex items-baseline gap-1">
                 <NumInput
                   unit={wu()}
-                  className="w-32 bg-transparent text-center text-hero tabular-nums outline-none"
+                  className="h-11 w-32 bg-transparent text-center text-hero tabular-nums outline-none"
                   placeholder={t('e.g. {n}', { n: isImperial() ? 175 : 80 })}
                   value={w}
                   onChange={(v) => setW(v)}

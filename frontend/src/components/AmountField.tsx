@@ -135,7 +135,7 @@ export function AmountField({
       >
         <NumInput
           ref={input}
-          className={`w-full min-w-0 flex-1 bg-transparent text-right tabular-nums outline-none ${big ? 'text-value' : 'text-body'}`}
+          className={`h-11 w-full min-w-0 flex-1 bg-transparent text-right tabular-nums outline-none ${big ? 'text-value' : 'text-body'}`}
           value={value}
           aria-label={enterBy ? enterBy.name : (name ?? t('Amount {name}', { name: label }))}
           label={label}

@@ -2226,6 +2226,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R26 – Automatische Prüfung der Trefferflächen und Namen
 
+- Status: erledigt (2026-11-12)
+
 - Ziel: Kein Bedienelement ist kleiner als 44 px oder ohne Namen – und das bleibt so.
 - Abhängig von: R10–R25
 - Dateien: `frontend/e2e/a11y.spec.ts`, ggf. einzelne Komponenten
@@ -2238,6 +2240,11 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Beide Listen sind in allen genannten Zuständen leer.
 - Tests: neuer Block „targets and names“ in `e2e/a11y.spec.ts`.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Prüfung in drei Tests (Tagebuch/Logger/Eintrag/Gewicht; Übersicht/Detail/Plan/Mehr; Onboarding 0–4 und leeres Tagebuch), Viewport 375 × 812, dark. Elemente hinter einem offenen Sheet (`inert`/`aria-hidden`) werden im eigenen Zustand geprüft, nicht doppelt. Der Name wird wie im Plan bestimmt (`aria-label`, `aria-labelledby`, Textinhalt, `label`), zusätzlich `title` und `alt` als Rückfall.
+  - Funde und Behebung: Tageskarte (Tageszeile `hit-44`, Kartenknopf `min-h-11`), „Gewicht eintragen“ in „Als Nächstes“ (`min-h-11`), Wochen-Datum (`hit-44`), Zurück auf Detailseiten (44 px), Felder im Ziel-Sheet, `AmountField` und Gewicht-Sheet (Eingabe selbst 44 px hoch statt nur der umgebende Rahmen), Schieber (`input[type=range]` global `min-height: 44px`).
+  - Unbenannte Elemente gab es keine.
+  - Visual-Baselines neu erzeugen.
 
 ### R27 – Kleine Einstellungen: Scans auf den Teller, automatische Online-Suche, Schnelleintrag als Lebensmittel
 
