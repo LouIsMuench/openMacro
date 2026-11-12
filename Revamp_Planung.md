@@ -2370,6 +2370,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R33 – Einstellungen „KI-Assistent“ und Einwilligung
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Ich schalte das Modul ein, trage meinen Schlüssel ein, teste ihn und sehe, was das Gerät verlässt.
 - Abhängig von: R32, R23
 - Dateien: `views/More.tsx`, neu `views/settings/AiSettings.tsx`, neu `components/ai/ConsentSheet.tsx`, neu `components/ai/AiError.tsx`, `store/useUI.ts` (`MorePage 'ai'`, `SheetKind 'aiconsent'`), `i18n/de.ts`
@@ -2383,6 +2385,14 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Frische App: nirgends außer in „Mehr → KI-Assistent“ ist KI sichtbar. Einschalten ohne Schlüssel: Einstiege bleiben unsichtbar. „Testen“ mit abgefangener 401-Antwort zeigt „Der Anbieter hat den Schlüssel abgelehnt …“; mit gültiger Antwort „Schlüssel funktioniert“. Der Schlüssel erscheint nie im Klartext im DOM, nachdem er gespeichert wurde.
 - Tests: neu `e2e/ai.spec.ts`: „AI is invisible by default“, „key test: ok and 401“ (mit `page.route('**/chat/completions', …)`), „provider switch: OpenAI and own address change the request URL“, „consent appears once“.
 - Prüfen: Standardprüfung (7.0) plus `npx playwright test ai`.
+- Umsetzungsnotiz:
+  - **Abweichung Einwilligung:** Statt `SheetKind 'aiconsent'` ein eigener UI-Zustand `aiConsent: { next? } | null`, weil `sheet` nur ein Sheet gleichzeitig kennt und die Einwilligung über anderen Sheets (z. B. „Was passt noch?“) erscheinen muss. `withAiConsent(action)` fragt nur beim ersten Mal; das Sheet wird nachgeladen (`OnDemandWhen`).
+  - Test „consent appears once“: In R33 gibt es noch keine Funktion, die eine Anfrage mit Nutzerdaten stellt („Testen“ braucht keine Einwilligung, siehe R32). Der Fall prüft deshalb hier Lesen/Ablehnen/Zustimmen über „Was verlässt das Gerät?“; das „nur einmal vor der ersten Anfrage“ prüft der Etikett-Fall in R34.
+  - Schlüssel: nach „Speichern“ ist das Feld leer, angezeigt wird nur „Gespeicherter Schlüssel: sk-…abcd“ (Test: Klartext nicht im DOM). „Nur für diese Sitzung merken“ gilt beim Speichern. „Löschen“ über `ConfirmSheet` (Rückgängig ist für einen gelöschten Schlüssel nicht sinnvoll möglich), danach Meldung.
+  - Anbieter-Wechsel setzt das Modell zurück (die Modell-ID des alten Anbieters passt nicht). „Eigene Adresse“ prüft auf `http(s)://` und zeigt „Gespeichert“ bzw. den Fehler am Feld. Bei OpenAI/eigener Adresse steht „Bei diesem Anbieter nötig.“, solange keine Modell-ID gespeichert ist.
+  - E2E „provider switch“ nutzt als eigene Adresse die Herkunft der Vorschau selbst, weil die CSP des Web-Builds andere Adressen (richtig) sperrt.
+  - Die Seite ist zusätzlich in der Trefferflächen-Prüfung (R26). Start-Bundle 159,5 kB; Adapter als eigener Chunk (1,6 kB).
+  - Visual-Baselines neu erzeugen.
 
 ### R34 – F2: Nährwerttabelle fotografieren
 

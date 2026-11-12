@@ -9,6 +9,7 @@ import {
   IconCheck,
   IconChef,
   IconChevron,
+  IconDescribe,
   IconDrop,
   IconGlobe,
   IconHeart,
@@ -32,6 +33,7 @@ import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
+import { AiSettings } from './settings/AiSettings'
 import { DraftNumInput } from '../components/Numpad'
 import { useFieldNote } from '../components/useFieldNote'
 import {
@@ -81,6 +83,7 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle?: TKey; Icon
     ),
   },
   { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconBell, render: () => <ReminderSettingsPage /> },
+  { page: 'ai', title: 'AI assistant', Icon: IconDescribe, render: () => <AiSettings /> },
   { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSync, render: () => <SyncSettings /> },
   { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSliders, render: () => <Algorithm /> },
   {
@@ -197,6 +200,7 @@ export function More() {
               {row('health')}
               {row('reminders')}
               {row('sync')}
+              {row('ai', settings.ai?.enabled ? t('On') : t('Off'))}
             </Group>
             <Group title={t('Advanced')}>
               {row('algorithm')}

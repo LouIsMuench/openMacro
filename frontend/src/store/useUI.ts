@@ -21,7 +21,20 @@ export type Detail =
   | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
 export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'dietbreak' | 'opengym' | null
-export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | 'appearance' | 'units' | 'logging' | null
+export type MorePage =
+  | 'foods'
+  | 'import'
+  | 'backup'
+  | 'sync'
+  | 'health'
+  | 'reminders'
+  | 'algorithm'
+  | 'device'
+  | 'appearance'
+  | 'units'
+  | 'logging'
+  | 'ai'
+  | null
 
 /** Entries waiting for "Where to?": copy or move them to a day and hour ([C-03]). */
 export interface TargetRequest {
@@ -131,6 +144,8 @@ export interface UIState {
   /** Hour whose menu sheet (`sheet: 'hour'`) is open. */
   sheetHour: number | null
   toast: { id: number; text: string; action?: ToastAction } | null
+  /** "What leaves this device" (AI): open, with the action waiting for the consent (none when opened to read). */
+  aiConsent: { next?: () => void } | null
   sync: SyncStatus
   /** Automatic folder backup could not run (permission lost after a restart, or a write error). */
   autoBackupStatus: 'needs-permission' | 'error' | null
@@ -193,6 +208,7 @@ export const useUI = create<UIState>()((set, get) => ({
   overlays: [],
   sheetHour: null,
   toast: null,
+  aiConsent: null,
   sync: { state: 'local' },
   autoBackupStatus: null,
   healthStatus: null,

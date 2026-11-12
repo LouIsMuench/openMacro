@@ -49,6 +49,7 @@ const WeighInsManager = lazy(() => loadData().then((m) => ({ default: m.WeighIns
 const NutritionManager = lazy(() => loadData().then((m) => ({ default: m.NutritionManager })))
 const WeighInSheet = lazy(() => loadData().then((m) => ({ default: m.WeighInSheet })))
 const NutritionDaySheet = lazy(() => loadData().then((m) => ({ default: m.NutritionDaySheet })))
+const ConsentSheet = lazy(() => import('./components/ai/ConsentSheet').then((m) => ({ default: m.ConsentSheet })))
 // The overview is not the first screen (the app opens on the journal); it loads on idle like the other pages.
 const loadDashboard = () => import('./views/Dashboard')
 const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
@@ -169,6 +170,7 @@ export function App() {
   const detail = useUI((s) => s.detail)
   const editWeighIn = useUI((s) => s.editWeighIn)
   const editNutritionDay = useUI((s) => s.editNutritionDay)
+  const aiConsent = useUI((s) => s.aiConsent)
   const initialized = useStore((s) => s.initialized)
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
@@ -246,6 +248,9 @@ export function App() {
       </OnDemandWhen>
       <OnDemandWhen open={editNutritionDay != null}>
         <NutritionDaySheet />
+      </OnDemandWhen>
+      <OnDemandWhen open={aiConsent != null}>
+        <ConsentSheet />
       </OnDemandWhen>
       <NumpadHost />
       <Toast />

@@ -278,6 +278,10 @@ test.describe('targets and names', () => {
     await back(page)
     await page.getByRole('button', { name: /^Algorithm/ }).click()
     await c.check('algorithm')
+    await back(page)
+    await page.getByRole('button', { name: /^AI assistant/ }).click()
+    await page.getByRole('switch', { name: 'AI assistant' }).click()
+    await c.check('ai settings')
     c.done()
   })
 
