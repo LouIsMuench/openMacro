@@ -475,6 +475,7 @@ test('what fits: suggestion to plate', async ({ page }) => {
   await page.route('**/chat/completions', (route) => answer(suggestions)(route))
   await enableAi(page)
   const sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').fill('Something with oats')
   await sheet.getByRole('button', { name: 'Show suggestions' }).click()
   await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
   const cards = sheet.getByTestId('whatfits-list').locator(':scope > li')
@@ -505,7 +506,7 @@ test('what fits: request body carries only candidates and remaining targets', as
   const sheet = page.getByRole('dialog', { name: 'What fits?' })
   const rest = (await sheet.getByTestId('whatfits-rest').textContent()) ?? ''
   const kcal = rest.match(/Left today: ([\d,]+) kcal/)![1].replace(/,/g, '')
-  await sheet.getByRole('button', { name: '+30 g protein' }).click()
+  await sheet.getByLabel('Or ask in your own words').fill('+30 g protein')
   await sheet.getByRole('button', { name: 'Show suggestions' }).click()
   await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
   const body = JSON.parse(bodies[0]) as { messages: { content: unknown }[] }
@@ -717,4 +718,197 @@ test.describe('speech by model', () => {
     await expect(page.getByTestId('ai-assign-speech')).toBeFocused()
     expect(calls).toBe(0)
   })
+})
+
+// ---- R42: chips from the rest, day plan, new foods
+const clockAt = async (page: Page, hour: number) => {
+  const d = new Date()
+  d.setHours(hour, 30, 0, 0)
+  await page.clock.setFixedTime(d)
+}
+const part = (id: string, grams: number) => ({ id, grams, name: null, estimate: null })
+const newPart = (name: string, grams: number, estimate: Record<string, number> | null) => ({ id: null, name, grams, estimate })
+const consent = (page: Page) => page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+
+test('what fits: chips come from today’s rest, with numbers', async ({ page }) => {
+  await seedFoods(page)
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  const rest = (await sheet.getByTestId('whatfits-rest').textContent()) ?? ''
+  const [, kcal, p, f, c] = rest.match(/Left today: ([\d,]+) kcal · P (\d+) · F (\d+) · C (\d+)/)!
+  expect(Number(kcal.replace(/,/g, ''))).toBeGreaterThanOrEqual(400)
+  const chips = sheet.getByRole('group', { name: 'Quick questions' }).getByRole('button')
+  const texts = await chips.allInnerTexts()
+  expect(texts[0]).toBe('Rest of the day')
+  expect(texts.at(-1)).toBe('~300 kcal snack')
+  // Each open macro shows what is left; they are in the order of the largest relative gap
+  expect(texts).toContain(`+${p} g protein`)
+  expect(texts).toContain(`+${f} g fat`)
+  expect(texts).toContain(`Fill carbs (~${c} g)`)
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true')
+  await chips.nth(1).click()
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheet.getByLabel('Or ask in your own words')).toHaveValue(texts[1])
+})
+
+test('what fits: rest of the day is a plan of the meals still ahead, each to the plate with its time', async ({ page }) => {
+  await clockAt(page, 9)
+  await seedFoods(page)
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/chat/completions', (route) => {
+    sent.push(route.request().postDataJSON())
+    return answer({
+      meals: [
+        { slot: 'dinner', title: 'Egg toast', reason: 'Eggs bring protein.', parts: [part('eggs', 120), part('toast', 75)] },
+        { slot: 'lunch', title: 'Porridge', reason: 'Oats and milk.', parts: [part('oats', 60), part('milk', 200)] },
+        { slot: 'snack', title: 'Milk', reason: 'A light snack.', parts: [part('milk', 250)] },
+        { slot: 'breakfast', title: 'Not asked', reason: '', parts: [part('oats', 40)] },
+      ],
+    })(route)
+  })
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  // Breakfast is over at 09:30: lunch, snack and dinner; the order is the order of the day
+  const cards = sheet.getByTestId('whatfits-list').locator(':scope > li')
+  await expect(cards).toHaveCount(3)
+  await expect(cards.nth(0)).toContainText('12:00 · Lunch · about')
+  await expect(cards.nth(1)).toContainText('15:00 · Snack')
+  await expect(cards.nth(2)).toContainText('19:00 · Dinner')
+  const asked = JSON.stringify(sent[0].messages)
+  expect(asked).toContain('Meals to plan')
+  for (const slot of ['lunch', 'snack', 'dinner']) expect(asked).toContain(`\\"slot\\":\\"${slot}\\"`)
+  expect(asked).not.toContain('breakfast')
+  // Numbers: the app computes them, the plan total is the sum of the meals
+  await expect(cards.nth(0).getByTestId('whatfits-sum')).toHaveText('317 kcal · 15 P · 7 F · 45 C')
+  await expect(sheet.getByTestId('whatfits-plan-total')).toContainText('Plan:')
+  // The lunch goes to the plate at 12:00
+  await cards.nth(0).getByRole('button', { name: 'Add to plate · 12:00' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await expect(dlg.getByText('Plate · 2 foods')).toBeVisible()
+  await expect(dlg.getByRole('button', { name: /When: .* · 12:00/ })).toBeVisible()
+  // The plan stays: the other meals can still be added, the added one is marked
+  await closeSheet(page)
+  const again = await openWhatFits(page)
+  await expect(again.getByTestId('whatfits-meal-dinner')).toBeVisible()
+  await expect(again.getByTestId('whatfits-meal-lunch')).toContainText('Added to the plate')
+})
+
+test('what fits: after the last meal slot there is one evening meal in the next hour', async ({ page }) => {
+  await clockAt(page, 21)
+  await seedFoods(page)
+  await page.route('**/chat/completions', (route) => answer({ meals: [{ slot: 'evening', title: 'Milk', reason: 'r', parts: [part('milk', 300)] }] })(route))
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(1)
+  await expect(sheet.getByTestId('whatfits-meal-evening')).toContainText('22:00 · Evening')
+})
+
+const offProduct = (code: string, name: string, kcal: number, p: number, c: number, f: number) => ({
+  code,
+  product_name: name,
+  nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: c, fat_100g: f },
+})
+
+test('new foods: own catalog → Open Food Facts (selectable) → estimate; saved only when added', async ({ page }) => {
+  await seedFoods(page)
+  const searches: string[] = []
+  await page.route('**/cgi/search.pl**', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('search_terms') ?? ''
+    searches.push(q)
+    const products = /banane/i.test(q) ? [offProduct('4001', 'Banane Bio', 90, 1.1, 20, 0.3), offProduct('4002', 'Banane Chips', 520, 2, 58, 30)] : []
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: products.length, products }) })
+  })
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/chat/completions', (route) => {
+    sent.push(route.request().postDataJSON())
+    return answer({
+      suggestions: [
+        {
+          title: 'Oats and fruit',
+          reason: 'Fruit adds carbs.',
+          parts: [part('oats', 60), newPart('Banane', 120, { kcal: 89, protein: 1.1, fat: 0.3, carbs: 20.2 }), newPart('Eier', 60, { kcal: 155, protein: 13, fat: 11, carbs: 1 })],
+        },
+        { title: 'Fruit bowl', reason: '', parts: [part('oats', 40), newPart('Seltsamfrucht', 100, { kcal: 60, protein: 1, fat: 0.5, carbs: 12 })] },
+      ],
+    })(route)
+  })
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').fill('Something sweet')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  const card = sheet.getByTestId('whatfits-list').locator(':scope > li').first()
+  await expect(card).toContainText('Oats')
+  // Own catalog first: "Eier" is found there and is not searched online; "Banane" and "Seltsamfrucht" are
+  expect(searches.sort()).toEqual(['Banane', 'Seltsamfrucht'])
+  await expect(card).toContainText('Eier · 60 g')
+  await expect(card.getByText('Open Food Facts', { exact: false })).toHaveCount(1)
+  await expect(card.getByText('Estimated – check this value', { exact: false })).toHaveCount(0)
+  // Open Food Facts: the best hit, 120 g · 90 kcal/100 g = 108 kcal; the other hit can be picked
+  await expect(card).toContainText('Banane Bio · 120 g')
+  await card.getByRole('button', { name: 'Other matches' }).click()
+  await card.getByRole('radio', { name: /Banane Chips/ }).click()
+  await expect(card).toContainText('Banane Chips · 120 g')
+  await card.getByRole('radio', { name: /Banane Bio/ }).click()
+  // The sum is computed by the app: oats 223 + banana (Open Food Facts, 90 kcal/100 g) 108 + eggs 93 = 424 kcal
+  await expect(card.getByTestId('whatfits-sum')).toHaveText('424 kcal · 17 P · 11 F · 60 C')
+  // No hit at all: the estimate, always marked, in the second suggestion
+  const second = sheet.getByTestId('whatfits-list').locator(':scope > li').nth(1)
+  await expect(second).toContainText('Seltsamfrucht · 100 g')
+  await expect(second.getByText('Estimated – check this value', { exact: false })).toHaveCount(1)
+  await expect(card.getByText('Estimated – check this value', { exact: false })).toHaveCount(0)
+  await expect(sheet.getByText('Estimated foods are saved to your catalog when you add them.')).toBeVisible()
+  // The estimate says "Estimated" and the prompt let the model name new foods
+  expect(JSON.stringify(sent[0].messages)).toContain('not in the list')
+  // Nothing is stored before adding
+  const stored = () =>
+    page.evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const open = indexedDB.open('keyval-store')
+          open.onsuccess = () => {
+            const get = open.result.transaction('keyval').objectStore('keyval').get('openmacro_state_v1')
+            get.onsuccess = () => resolve(String(get.result))
+          }
+        }),
+    )
+  expect(await stored()).not.toContain('Seltsamfrucht')
+  expect(await stored()).not.toContain('Banane Bio')
+  await second.getByRole('button', { name: 'Add to Plate' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await expect(dlg.getByText('Plate · 2 foods')).toBeVisible()
+  // Adding is the confirmation: the estimated food is in the catalog now, marked as estimated
+  await expect.poll(stored).toContain('Seltsamfrucht')
+  expect(await stored()).toContain('"estimated":true')
+  expect(await stored()).not.toContain('Banane Bio')
+})
+
+test('new foods: offline or nothing found → the estimate; an implausible estimate leaves the food out', async ({ page }) => {
+  await seedFoods(page)
+  await page.route('**/cgi/search.pl**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 0, products: [] }) }))
+  await page.route('**/chat/completions', (route) =>
+    answer({
+      suggestions: [
+        {
+          title: 'Mixed',
+          reason: '',
+          parts: [part('oats', 50), newPart('Wunderbeere', 80, { kcal: 40, protein: 1, fat: 0.2, carbs: 8 }), newPart('Fantasiepulver', 30, { kcal: 900, protein: 80, fat: 5, carbs: 5 })],
+        },
+      ],
+    })(route),
+  )
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').fill('Something')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  const card = sheet.getByTestId('whatfits-list').locator(':scope > li').first()
+  await expect(card).toContainText('Wunderbeere · 80 g')
+  await expect(card.getByText('Estimated – check this value', { exact: false })).toHaveCount(1)
+  // Implausible estimate (900 kcal with 80 g protein) is dropped, and there is no hit either: left out
+  await expect(card).not.toContainText('Fantasiepulver')
 })

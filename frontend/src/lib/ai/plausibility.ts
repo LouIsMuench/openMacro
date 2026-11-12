@@ -32,3 +32,14 @@ export function checkLabel(v: Pick<LabelResult, LabelNumberField>): LabelHint[] 
   if ((v.kcal ?? 0) > 900) hints.push({ kind: 'kcal900', fields: ['kcal'] })
   return hints
 }
+
+/**
+ * "What fits?" (R42): an estimate per 100 g from the model is kept only if it passes the same checks as a label
+ * (finite, not negative, ≤ 100 g per 100 g, ≤ 900 kcal, energy within 15 % of 4·P + 4·C + 9·F) and a food with
+ * no energy has no real macros either.
+ */
+export function plausibleEstimate(e: { kcal: number; protein: number; fat: number; carbs: number }): boolean {
+  if (![e.kcal, e.protein, e.fat, e.carbs].every((v) => Number.isFinite(v) && v >= 0)) return false
+  if (e.kcal === 0 && 4 * e.protein + 4 * e.carbs + 9 * e.fat > 20) return false
+  return checkLabel({ kcal: e.kcal, kj: null, protein: e.protein, carbs: e.carbs, sugar: null, fat: e.fat, saturatedFat: null, fiber: null, salt: null }).length === 0
+}

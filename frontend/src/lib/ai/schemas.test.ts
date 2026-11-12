@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LABEL_SCHEMA, PARSE_SCHEMA, PING_SCHEMA, SUGGEST_SCHEMA } from './schemas'
+import { LABEL_SCHEMA, PARSE_SCHEMA, PING_SCHEMA, PLAN_SCHEMA, SUGGEST_SCHEMA } from './schemas'
 
 /** Strict structured output: every object lists all properties as required and forbids extra ones. */
 function objects(schema: unknown, out: Record<string, unknown>[] = []): Record<string, unknown>[] {
@@ -16,6 +16,7 @@ describe('AI schemas', () => {
     ['parse', PARSE_SCHEMA],
     ['label', LABEL_SCHEMA],
     ['suggest', SUGGEST_SCHEMA],
+    ['plan', PLAN_SCHEMA],
   ])('%s: every object is strict', (_, schema) => {
     const all = objects(schema)
     expect(all.length).toBeGreaterThan(0)

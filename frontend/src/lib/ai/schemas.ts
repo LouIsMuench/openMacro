@@ -85,10 +85,20 @@ export const LABEL_SCHEMA: JsonSchema = {
   additionalProperties: false,
 }
 
-// ---- F3: "What fits?" → up to three combinations of the sent candidates
+// ---- F3: "What fits?" → up to three combinations of the sent candidates (and a few new foods)
+/** Estimated nutrition per 100 g of a food that is neither in the catalog nor (yet) in Open Food Facts. */
+export interface Per100Estimate {
+  kcal: number
+  protein: number
+  fat: number
+  carbs: number
+}
+/** `id` is a candidate's id; '' = a new food (then `name` is set and `estimate` may be given). */
 export interface SuggestPart {
   id: string
   grams: number
+  name?: string
+  estimate?: Per100Estimate | null
 }
 export interface Suggestion {
   title: string
@@ -98,32 +108,57 @@ export interface Suggestion {
 export interface SuggestResult {
   suggestions: Suggestion[]
 }
+/** One meal of the day plan: the slot it was asked for ('lunch' …) and one combination. */
+export interface PlanMeal extends Suggestion {
+  slot: string
+}
+export interface PlanResult {
+  meals: PlanMeal[]
+}
+
+const PART_SCHEMA: JsonSchema = {
+  type: 'object',
+  properties: {
+    id: nullable('string'),
+    name: nullable('string'),
+    grams: { type: 'number' },
+    estimate: {
+      type: ['object', 'null'],
+      properties: { kcal: { type: 'number' }, protein: { type: 'number' }, fat: { type: 'number' }, carbs: { type: 'number' } },
+      required: ['kcal', 'protein', 'fat', 'carbs'],
+      additionalProperties: false,
+    },
+  },
+  required: ['id', 'name', 'grams', 'estimate'],
+  additionalProperties: false,
+}
+
+const COMBINATION = {
+  title: { type: 'string' },
+  reason: { type: 'string' },
+  parts: { type: 'array', items: PART_SCHEMA },
+}
 
 export const SUGGEST_SCHEMA: JsonSchema = {
   type: 'object',
   properties: {
     suggestions: {
       type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          reason: { type: 'string' },
-          parts: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: { id: { type: 'string' }, grams: { type: 'number' } },
-              required: ['id', 'grams'],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ['title', 'reason', 'parts'],
-        additionalProperties: false,
-      },
+      items: { type: 'object', properties: COMBINATION, required: ['title', 'reason', 'parts'], additionalProperties: false },
     },
   },
   required: ['suggestions'],
+  additionalProperties: false,
+}
+
+export const PLAN_SCHEMA: JsonSchema = {
+  type: 'object',
+  properties: {
+    meals: {
+      type: 'array',
+      items: { type: 'object', properties: { slot: { type: 'string' }, ...COMBINATION }, required: ['slot', 'title', 'reason', 'parts'], additionalProperties: false },
+    },
+  },
+  required: ['meals'],
   additionalProperties: false,
 }

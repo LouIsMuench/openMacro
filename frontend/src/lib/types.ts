@@ -120,6 +120,8 @@ export interface FoodItem {
   originalNutrition?: { per100g: Nutrients }
   /** Recipes only: preparation steps. */
   recipeSteps?: string[]
+  /** Nutrition per 100 g was estimated by the AI ("What fits?") and not read from a label or a database. */
+  estimated?: boolean
 }
 
 /** One food of a saved meal, with the amount and unit it was saved with. */

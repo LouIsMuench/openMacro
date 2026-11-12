@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodItem } from '../types'
+import { newFoodKey } from './newFoods'
 import { scoreSuggestion } from './recompute'
 
 const foods: FoodItem[] = [
@@ -29,5 +30,25 @@ describe('scoreSuggestion', () => {
     const r = scoreSuggestion([{ id: 'gone', grams: 100 }], foods, eaten, targets)
     expect(r.parts).toEqual([])
     expect(r.sum.calories).toBe(0)
+  })
+  it('new foods are scored with the food they were resolved to', () => {
+    const banana: FoodItem = { id: 'b', name: 'Banane', logCount: 0, lastLogged: '2026-11-01', estimated: true, per100g: { calories: 89, protein: 1.1, carbs: 20.2, fat: 0.3 } }
+    const r = scoreSuggestion(
+      [
+        { id: 'oats', grams: 60 },
+        { id: '', name: ' banane', grams: 120, estimate: null },
+        { id: '', name: 'Unbekannt', grams: 50, estimate: null },
+      ],
+      foods,
+      eaten,
+      targets,
+      new Map([[newFoodKey('Banane'), banana]]),
+    )
+    expect(r.parts.map((p) => [p.food.id, p.newKey])).toEqual([
+      ['oats', undefined],
+      ['b', newFoodKey('Banane')],
+    ])
+    expect(r.parts[1].nutrients.calories).toBeCloseTo(106.8)
+    expect(r.sum.calories).toBeCloseTo(223.2 + 106.8)
   })
 })

@@ -1,7 +1,7 @@
 import type { AiError, AiRequest } from '../../lib/ai/provider'
-import type { LabelResult, ParseResult, SuggestResult } from '../../lib/ai/schemas'
+import type { LabelResult, ParseResult, PlanResult, SuggestResult } from '../../lib/ai/schemas'
 import type { AiFeature } from '../../lib/ai/models'
-import { validateLabel, validateParse, validatePing, validateSuggestions, type Valid } from '../../lib/ai/validate'
+import { validateLabel, validateParse, validatePing, validatePlan, validateSuggestions, type Valid } from '../../lib/ai/validate'
 import { useStore } from '../../store/useStore'
 import { getProvider } from './index'
 
@@ -22,18 +22,19 @@ type Kinds = {
   speech: ParseResult
   label: LabelResult
   suggest: SuggestResult
+  plan: PlanResult
 }
 export type AiKind = keyof Kinds
 
 /** Which assigned model answers which kind of request (the connection test uses the text model). */
-export const FEATURE_OF: Record<AiKind, AiFeature> = { ping: 'describe', parse: 'describe', speech: 'speech', label: 'label', suggest: 'suggest' }
+export const FEATURE_OF: Record<AiKind, AiFeature> = { ping: 'describe', parse: 'describe', speech: 'speech', label: 'label', suggest: 'suggest', plan: 'suggest' }
 export type AiOutcome<T> = { ok: true; value: T } | { ok: false; error: AiError }
 
 export async function runAi<K extends AiKind>(
   kind: K,
   request: AiRequest,
   signal: AbortSignal,
-  ctx: { candidateIds?: ReadonlySet<string>; feature?: AiFeature } = {},
+  ctx: { candidateIds?: ReadonlySet<string>; slotIds?: readonly string[]; feature?: AiFeature } = {},
 ): Promise<AiOutcome<Kinds[K]>> {
   // "Test" on the settings page sends only "ping": no data of the user, so no consent needed for it.
   const feature = ctx.feature
@@ -48,6 +49,8 @@ export async function runAi<K extends AiKind>(
         ? validateParse(r.json)
         : kind === 'label'
           ? validateLabel(r.json)
-          : validateSuggestions(r.json, ctx.candidateIds ?? new Set())
+          : kind === 'plan'
+            ? validatePlan(r.json, ctx.candidateIds ?? new Set(), ctx.slotIds ?? [])
+            : validateSuggestions(r.json, ctx.candidateIds ?? new Set())
   return checked.ok ? { ok: true, value: checked.value as Kinds[K] } : { ok: false, error: 'bad-response' }
 }

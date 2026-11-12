@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasNutrition, MAX_PARSE_ITEMS, validateLabel, validateParse, validatePing, validateSuggestions } from './validate'
+import { hasNutrition, MAX_PARSE_ITEMS, validateLabel, validateParse, validatePing, validatePlan, validateSuggestions } from './validate'
 
 describe('validateParse (F1)', () => {
   it('accepts a valid answer', () => {
@@ -122,5 +122,78 @@ describe('validatePing', () => {
   it('needs a boolean', () => {
     expect(validatePing({ ok: true })).toEqual({ ok: true, value: { ok: true } })
     expect(validatePing({ ok: 'yes' }).ok).toBe(false)
+  })
+})
+
+describe('new foods in suggestions (R42)', () => {
+  const ids = new Set(['oats', 'milk'])
+  const banana = { id: null, name: ' Banane ', grams: 120.4, estimate: { kcal: 89, protein: 1.1, fat: 0.3, carbs: 20.2 } }
+  it('keeps a new food with a plausible estimate', () => {
+    const r = validateSuggestions({ suggestions: [{ title: 'T', reason: 'r', parts: [{ id: 'oats', grams: 50, name: null, estimate: null }, banana] }] }, ids)
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.suggestions[0].parts).toEqual([
+      { id: 'oats', grams: 50 },
+      { id: '', name: 'Banane', grams: 120, estimate: { kcal: 89, protein: 1.1, fat: 0.3, carbs: 20.2 } },
+    ])
+  })
+  it('drops an implausible or incomplete estimate but keeps the food (Open Food Facts may know it)', () => {
+    const r = validateSuggestions(
+      {
+        suggestions: [
+          {
+            title: 'T',
+            reason: '',
+            parts: [
+              { id: null, name: 'A', grams: 100, estimate: { kcal: 900, protein: 5, fat: 1, carbs: 1 } },
+              { id: null, name: 'B', grams: 100, estimate: { kcal: 50, protein: 1 } },
+              { id: null, name: 'C', grams: 100, estimate: null },
+            ],
+          },
+        ],
+      },
+      ids,
+    )
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.suggestions[0].parts.map((p) => p.estimate)).toEqual([null, null])
+    expect(r.value.suggestions[0].parts).toHaveLength(2) // third new food: more than two per combination
+  })
+  it('a foreign id counts as a new food by name; without a name it is dropped; bad amounts are dropped', () => {
+    const r = validateSuggestions(
+      {
+        suggestions: [
+          {
+            title: 'T',
+            reason: '',
+            parts: [
+              { id: 'pizza', grams: 100, name: 'Pizza', estimate: null },
+              { id: 'pizza2', grams: 100, name: null, estimate: null },
+              { id: null, name: 'Reis', grams: 0, estimate: null },
+              { id: null, name: 'Reis', grams: 5000, estimate: null },
+            ],
+          },
+        ],
+      },
+      ids,
+    )
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.suggestions[0].parts).toEqual([{ id: '', name: 'Pizza', grams: 100, estimate: null }])
+  })
+})
+
+describe('validatePlan (R42)', () => {
+  const ids = new Set(['oats', 'milk'])
+  const slots = ['lunch', 'dinner']
+  const meal = (slot: string, id = 'oats') => ({ slot, title: slot, reason: 'r', parts: [{ id, grams: 80, name: null, estimate: null }] })
+  it('one meal per asked slot, in the order of the slots', () => {
+    const r = validatePlan({ meals: [meal('dinner'), meal('lunch'), meal('lunch', 'milk'), meal('breakfast')] }, ids, slots)
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.meals.map((m) => m.slot)).toEqual(['lunch', 'dinner'])
+    expect(r.value.meals[0].parts).toEqual([{ id: 'oats', grams: 80 }])
+  })
+  it('drops meals without a valid part; rejects a missing list', () => {
+    const r = validatePlan({ meals: [meal('lunch', 'pizza'), meal('dinner')] }, ids, slots)
+    if (!r.ok) throw new Error(r.reason)
+    expect(r.value.meals.map((m) => m.slot)).toEqual(['dinner'])
+    expect(validatePlan({ nope: 1 }, ids, slots).ok).toBe(false)
   })
 })

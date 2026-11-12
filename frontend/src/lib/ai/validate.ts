@@ -6,9 +6,13 @@ import {
   type ParseItem,
   type ParseResult,
   type ParseUnit,
+  type PlanMeal,
+  type PlanResult,
+  type SuggestPart,
   type SuggestResult,
   type Suggestion,
 } from './schemas'
+import { plausibleEstimate } from './plausibility'
 
 /**
  * Every AI answer passes one of these before anything reaches the app: types, ranges and lengths are checked,
@@ -23,6 +27,8 @@ export const MAX_ALTERNATIVES = 4
 export const MAX_SUGGESTIONS = 3
 export const MAX_PARTS = 5
 export const MAX_PART_GRAMS = 2000
+/** New foods (not in the sent list) per combination. */
+export const MAX_NEW_PER_SUGGESTION = 2
 
 type Obj = Record<string, unknown>
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -96,23 +102,66 @@ export function validateLabel(json: unknown): Valid<LabelResult> {
 export const hasNutrition = (l: LabelResult) => (['kcal', 'protein', 'carbs', 'fat'] as const).some((f) => l[f] != null)
 
 /**
- * F3: up to three suggestions with up to five parts each. Parts whose id was not sent, or whose amount is ≤ 0 or
- * above 2,000 g, are dropped; a suggestion without a valid part is dropped.
+ * Parts of one combination: a sent candidate (known id), or a new food (no known id, a name, an amount; at most
+ * two per combination) with an estimate per 100 g that passed the plausibility check, else without estimate.
+ * Amounts ≤ 0 or above 2,000 g are dropped; at most five parts.
+ */
+function validateParts(raw: unknown, candidateIds: ReadonlySet<string>): SuggestPart[] {
+  if (!Array.isArray(raw)) return []
+  const parts: SuggestPart[] = []
+  let fresh = 0
+  for (const p of raw) {
+    if (!isObj(p)) continue
+    const grams = num(p.grams) ?? 0
+    if (!(grams > 0 && grams <= MAX_PART_GRAMS)) continue
+    const id = typeof p.id === 'string' ? p.id : ''
+    if (id && candidateIds.has(id)) {
+      parts.push({ id, grams: Math.round(grams) })
+    } else {
+      const name = text(p.name)
+      if (!name || fresh >= MAX_NEW_PER_SUGGESTION) continue
+      fresh++
+      let estimate: SuggestPart['estimate'] = null
+      if (isObj(p.estimate)) {
+        const e = { kcal: num(p.estimate.kcal), protein: num(p.estimate.protein), fat: num(p.estimate.fat), carbs: num(p.estimate.carbs) }
+        if (e.kcal != null && e.protein != null && e.fat != null && e.carbs != null) {
+          const v = { kcal: r1(e.kcal), protein: r1(e.protein), fat: r1(e.fat), carbs: r1(e.carbs) }
+          if (plausibleEstimate(v)) estimate = v
+        }
+      }
+      parts.push({ id: '', name, grams: Math.round(grams), estimate })
+    }
+    if (parts.length === MAX_PARTS) break
+  }
+  return parts
+}
+
+/**
+ * F3: up to three suggestions with up to five parts each (see `validateParts`); a suggestion without a valid
+ * part is dropped.
  */
 export function validateSuggestions(json: unknown, candidateIds: ReadonlySet<string>): Valid<SuggestResult> {
   if (!isObj(json) || !Array.isArray(json.suggestions)) return { ok: false, reason: 'suggestions missing' }
   const suggestions: Suggestion[] = []
   for (const raw of json.suggestions) {
-    if (!isObj(raw) || !Array.isArray(raw.parts)) continue
-    const parts = raw.parts
-      .filter(isObj)
-      .map((p) => ({ id: typeof p.id === 'string' ? p.id : '', grams: num(p.grams) ?? 0 }))
-      .filter((p) => candidateIds.has(p.id) && p.grams > 0 && p.grams <= MAX_PART_GRAMS)
-      .map((p) => ({ id: p.id, grams: Math.round(p.grams) }))
-      .slice(0, MAX_PARTS)
+    if (!isObj(raw)) continue
+    const parts = validateParts(raw.parts, candidateIds)
     if (!parts.length) continue
     suggestions.push({ title: text(raw.title) ?? '', reason: text(raw.reason, MAX_REASON) ?? '', parts })
     if (suggestions.length === MAX_SUGGESTIONS) break
   }
   return { ok: true, value: { suggestions } }
+}
+
+/** F3 day plan: one combination per asked slot (each slot once, unknown slots dropped), in the order of the slots. */
+export function validatePlan(json: unknown, candidateIds: ReadonlySet<string>, slotIds: readonly string[]): Valid<PlanResult> {
+  if (!isObj(json) || !Array.isArray(json.meals)) return { ok: false, reason: 'meals missing' }
+  const bySlot = new Map<string, PlanMeal>()
+  for (const raw of json.meals) {
+    if (!isObj(raw) || typeof raw.slot !== 'string' || !slotIds.includes(raw.slot) || bySlot.has(raw.slot)) continue
+    const parts = validateParts(raw.parts, candidateIds)
+    if (!parts.length) continue
+    bySlot.set(raw.slot, { slot: raw.slot, title: text(raw.title) ?? '', reason: text(raw.reason, MAX_REASON) ?? '', parts })
+  }
+  return { ok: true, value: { meals: slotIds.flatMap((id) => bySlot.get(id) ?? []) } }
 }

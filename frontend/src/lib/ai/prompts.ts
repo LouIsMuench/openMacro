@@ -1,6 +1,7 @@
 import type { AiAudio, AiImage, AiRequest } from './provider'
 import type { Candidate } from './candidates'
-import { LABEL_SCHEMA, PARSE_SCHEMA, SUGGEST_SCHEMA } from './schemas'
+import type { PlanSlot } from './dayPlan'
+import { LABEL_SCHEMA, PARSE_SCHEMA, PLAN_SCHEMA, SUGGEST_SCHEMA } from './schemas'
 
 /**
  * Instructions for the AI requests: fixed English text, deterministic (same input → same text). The model only
@@ -71,9 +72,16 @@ export function buildSpeechPrompt(audio: AiAudio, lang: string): AiRequest {
   }
 }
 
+const NEW_FOODS_RULE = [
+  'Prefer foods from the list of candidates (use their ids).',
+  'You may add at most two foods per combination that are not in the list: set id to null, give a common name in the language of the question, and your estimate of kcal, protein, fat and carbs per 100 g.',
+  'For a food from the list, name and estimate are null.',
+].join(' ')
+
 const SUGGEST_SYSTEM = [
   'You suggest what to eat for the rest of the day in a nutrition tracking app.',
-  'Choose up to three combinations, each of 1 to 5 foods with grams, from the list of candidates only (use their ids).',
+  'Choose up to three combinations, each of 1 to 5 foods with grams.',
+  NEW_FOODS_RULE,
   'They should fit the question and the remaining targets. Use realistic portions, close to the usual amount.',
   '"reason" is one neutral sentence without numbers and without judgement (no "should", "too much", "healthy").',
   'Write title and reason in the language of the question. Answer only with JSON that matches the schema.',
@@ -93,4 +101,21 @@ export function buildSuggestPrompt(
   ]
   if (avoid.length) lines.push(`Do not suggest these again: ${avoid.join('; ')}`)
   return { system: SUGGEST_SYSTEM, text: lines.join(' | '), schema: SUGGEST_SCHEMA, schemaName: 'what_fits' }
+}
+
+const PLAN_SYSTEM = [
+  'You plan the rest of the day in a nutrition tracking app: one combination of 1 to 5 foods with grams for each meal that is asked for.',
+  'Each meal should come close to its kcal and macro targets; the meals together use up the remaining day.',
+  NEW_FOODS_RULE,
+  'Use realistic portions. Do not repeat the same main food in every meal.',
+  '"slot" is the slot of the meal as given. "reason" is one neutral sentence without numbers and without judgement (no "should", "too much", "healthy").',
+  'Write title and reason in the language of the question. Answer only with JSON that matches the schema.',
+].join(' ')
+
+/** F3 "Rest of the day": the meals still ahead with their targets (computed by the app) and the candidate list. */
+export function buildPlanPrompt(question: string, meals: PlanSlot[], candidates: Candidate[], avoid: string[] = []): AiRequest {
+  const slots = meals.map((m) => ({ slot: m.slot, time: `${String(m.hour).padStart(2, '0')}:00`, kcal: m.kcal, protein: m.protein, fat: m.fat, carbs: m.carbs }))
+  const lines = [`Question: ${question.trim()}`, `Meals to plan: ${JSON.stringify(slots)}`, `Candidates (per 100 g; usual amount): ${JSON.stringify(candidates)}`]
+  if (avoid.length) lines.push(`Do not suggest these again: ${avoid.join('; ')}`)
+  return { system: PLAN_SYSTEM, text: lines.join(' | '), schema: PLAN_SCHEMA, schemaName: 'day_plan' }
 }

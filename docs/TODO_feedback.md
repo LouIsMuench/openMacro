@@ -52,27 +52,27 @@ Dateien: `components/AmountField.tsx`, `components/Numpad.tsx`
 
 ### 7. „Was passt?“ – dynamische Schnellvorschläge
 Dateien: `components/ai/WhatFitsSheet.tsx`, `lib/ai/candidates.ts`, `lib/ai/prompts.ts`
-- [ ] Feste Chips ersetzen durch Chips aus dem heutigen Rest (reine Funktion in `lib/ai/`, mit Test):
+- [x] Feste Chips ersetzen durch Chips aus dem heutigen Rest (reine Funktion in `lib/ai/`, mit Test):
   - „Rest of the day“ (immer, wenn Rest ≥ ~400 kcal)
   - „+{fehlendes P} g protein“ nur wenn P offen
   - „Fill carbs (~{C} g)“ nur wenn C offen  ← neue Carbs-Option
   - „+{F} g fat“ nur wenn F offen
   - „~{Rest} kcal snack“
-- [ ] Reihenfolge nach größter relativer Lücke (Rest / Ziel); erledigte Makros ausblenden.
+- [x] Reihenfolge nach größter relativer Lücke (Rest / Ziel); erledigte Makros ausblenden.
 - Vorschlag: Chips zeigen die konkrete Zahl, damit klar ist, worauf die KI zielt.
 
 ### 8. „Rest of the day“ = Mehrmahlzeiten-Plan
-- [ ] Ab ~400 kcal Rest: Plan aus mehreren Mahlzeiten (z. B. Mittag/Snack/Abend), Anzahl dynamisch nach Rest-kcal und Uhrzeit (nur noch kommende Mahlzeiten).
-- [ ] Unter ~400 kcal: eine Kleinigkeit statt Plan.
-- [ ] Logik (Anzahl/Slots/kcal-Aufteilung) als reine Funktion in `lib/ai/` mit Test; KI füllt nur Inhalte.
-- [ ] Ergebnis pro Mahlzeit einzeln auf den Teller übernehmbar, mit Uhrzeit.
+- [x] Ab ~400 kcal Rest: Plan aus mehreren Mahlzeiten (z. B. Mittag/Snack/Abend), Anzahl dynamisch nach Rest-kcal und Uhrzeit (nur noch kommende Mahlzeiten).
+- [x] Unter ~400 kcal: eine Kleinigkeit statt Plan.
+- [x] Logik (Anzahl/Slots/kcal-Aufteilung) als reine Funktion in `lib/ai/` mit Test; KI füllt nur Inhalte.
+- [x] Ergebnis pro Mahlzeit einzeln auf den Teller übernehmbar, mit Uhrzeit.
 
 ### 9. Vorschläge nicht nur aus eigener Datenbank
-- [ ] KI darf neue Lebensmittel/Gerichte vorschlagen (Name + Menge).
-- [ ] Nährwerte: zuerst Open Food Facts suchen (bester Treffer, wählbar); ohne Treffer KI-Schätzung.
-- [ ] Geschätzte Werte sichtbar als „Estimated – check this value“ markiert; nichts wird ohne Bestätigung gespeichert.
-- [ ] Alle Summen/Restwerte rechnet weiter die App (`recompute.ts`).
-- [ ] Schema + Validierung in `lib/ai/schemas.ts` / `validate.ts` erweitern (Tests).
+- [x] KI darf neue Lebensmittel/Gerichte vorschlagen (Name + Menge).
+- [x] Nährwerte: zuerst Open Food Facts suchen (bester Treffer, wählbar); ohne Treffer KI-Schätzung.
+- [x] Geschätzte Werte sichtbar als „Estimated – check this value“ markiert; nichts wird ohne Bestätigung gespeichert.
+- [x] Alle Summen/Restwerte rechnet weiter die App (`recompute.ts`).
+- [x] Schema + Validierung in `lib/ai/schemas.ts` / `validate.ts` erweitern (Tests).
 - [x] CLAUDE.md §5 Punkt 2 ergänzt (Ausnahme: geschätzte Nährwerte, Reihenfolge Katalog → OFF → Schätzung, immer markiert).
 
 ### 10. Sprache über das gewählte Modell

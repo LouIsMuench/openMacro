@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildLabelPrompt, buildParsePrompt, buildSpeechPrompt } from './prompts'
-import { LABEL_SCHEMA } from './schemas'
+import { buildLabelPrompt, buildParsePrompt, buildPlanPrompt, buildSpeechPrompt, buildSuggestPrompt } from './prompts'
+import { LABEL_SCHEMA, PLAN_SCHEMA, SUGGEST_SCHEMA } from './schemas'
 
 describe('prompts', () => {
   it('label: deterministic, sends only the photos and a fixed text', () => {
@@ -29,5 +29,19 @@ describe('prompts', () => {
     expect(a.text).toBe('App language: de. Text: 2 Eier, 1 Scheibe Toast')
     expect(a.images).toBeUndefined()
     expect(a.system).toMatch(/Do not invent amounts/)
+  })
+
+  it('suggest and plan: new foods are allowed, deterministic, only numbers of the day are sent', () => {
+    const rest = { kcal: 900, protein: 60, fat: 30, carbs: 100 }
+    const s = buildSuggestPrompt('About 40 g more protein', rest, [])
+    expect(s).toEqual(buildSuggestPrompt('About 40 g more protein', rest, []))
+    expect(s.schema).toBe(SUGGEST_SCHEMA)
+    expect(s.system).toMatch(/not in the list/)
+    const meals = [{ slot: 'lunch' as const, hour: 12, kcal: 500, protein: 30, fat: 15, carbs: 60 }]
+    const p = buildPlanPrompt('Plan the rest of the day', meals, [], ['Old'])
+    expect(p.schema).toBe(PLAN_SCHEMA)
+    expect(p.text).toContain('"slot":"lunch","time":"12:00","kcal":500')
+    expect(p.text).toContain('Do not suggest these again: Old')
+    expect(p.system).toMatch(/not in the list/)
   })
 })
