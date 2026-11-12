@@ -85,6 +85,10 @@ export interface Settings {
   keyboard?: 'app' | 'system'
   /** Device-local: reminder times (Android app). */
   reminders?: ReminderSettings
+  /** Device-local: a barcode hit goes straight onto the plate and the scanner keeps running (default off). */
+  scanToPlate?: boolean
+  /** Device-local: search Open Food Facts by itself when the catalog finds nothing (default off). */
+  autoOnlineSearch?: boolean
 }
 
 /** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
@@ -168,6 +172,8 @@ export const DEVICE_LOCAL_SETTINGS = [
   'showAllHours',
   'keyboard',
   'dismissedActions',
+  'scanToPlate',
+  'autoOnlineSearch',
 ] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {

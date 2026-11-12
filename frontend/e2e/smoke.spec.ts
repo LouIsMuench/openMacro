@@ -1762,3 +1762,121 @@ test('several weigh-ins a day: both kept with their time, the chosen one counts'
   row = await showDay()
   await expect(row).toContainText(/^81\.0 kg/)
 })
+
+/** More → Logging: both shortcuts start off and are switched on there. */
+async function switchOn(page: import('@playwright/test').Page, name: string) {
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Logging/ }).click()
+  const sw = page.getByRole('switch', { name })
+  await expect(sw).toHaveAttribute('aria-checked', 'false')
+  await sw.click()
+  await expect(sw).toHaveAttribute('aria-checked', 'true')
+  await back(page)
+  await tab(page, 'Journal')
+}
+
+test('scan to plate setting: hits land on the plate, the scanner stays open', async ({ page }) => {
+  await seed(page)
+  await page.route('**/api/v2/product/**', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        status: 1,
+        product: {
+          code: route
+            .request()
+            .url()
+            .match(/product\/(\d+)/)![1],
+          product_name: 'Scan Yoghurt',
+          nutriments: { 'energy-kcal_100g': 60, proteins_100g: 4, carbohydrates_100g: 5, fat_100g: 2 },
+        },
+      }),
+    }),
+  )
+  await switchOn(page, 'Put scans straight on the plate')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+  const scan = async (code: string) => {
+    await dlg.getByLabel('Barcode', { exact: true }).fill(code)
+    await dlg.getByRole('button', { name: 'Search', exact: true }).click()
+  }
+  await scan('4000000000011')
+  await expect(page.getByRole('status')).toContainText('Scan Yoghurt is on the plate')
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
+  await expect(dlg.getByLabel('Barcode', { exact: true })).toBeVisible() // still scanning
+  await scan('4000000000011') // a known product now: found in the catalog
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
+})
+
+test('auto online search fires once per query, and not offline', async ({ page, context }) => {
+  await seed(page)
+  const queries: string[] = []
+  await page.route('**/cgi/search.pl**', (route) => {
+    queries.push(new URL(route.request().url()).searchParams.get('search_terms') ?? '')
+    return route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        count: 1,
+        products: [
+          {
+            code: '4000000000021',
+            product_name: 'Skyr Natur',
+            nutriments: { 'energy-kcal_100g': 63, proteins_100g: 11, carbohydrates_100g: 4, fat_100g: 0.2 },
+          },
+        ],
+      }),
+    })
+  })
+  // Off by default: nothing is sent without a tap
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.locator('input[type=search]').fill('skyr')
+  await page.waitForTimeout(900)
+  expect(queries).toEqual([])
+  await closeSheet(page)
+
+  await switchOn(page, 'Search online automatically')
+  await page.getByLabel('Log food at 18:00').click()
+  await dlg.locator('input[type=search]').pressSequentially('skyr', { delay: 80 })
+  await expect(dlg.getByRole('button', { name: /^Skyr Natur/ }).first()).toBeVisible()
+  expect(queries).toEqual(['skyr']) // the timer restarted on every keystroke: one request
+  await dlg.locator('input[type=search]').fill('toast') // local hit: no request
+  await page.waitForTimeout(900)
+  await dlg.locator('input[type=search]').fill('skyr') // same text again: no second request
+  await page.waitForTimeout(900)
+  expect(queries).toEqual(['skyr'])
+
+  await context.setOffline(true)
+  await dlg.locator('input[type=search]').fill('quark')
+  await page.waitForTimeout(900)
+  expect(queries).toEqual(['skyr'])
+  await expect(dlg.getByRole('button', { name: 'Offline – your catalog only' })).toBeVisible()
+  await context.setOffline(false)
+})
+
+test('a quick entry can be saved as a food', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 20:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Quick entry' }).click()
+  await dlg.getByLabel('Calories').fill('420')
+  await dlg.getByText('Protein (g)').locator('..').locator('input').fill('30')
+  await dlg.getByRole('button', { name: /^Log · 20:00$/ }).click()
+  await page
+    .locator('[data-hour="20"]')
+    .getByRole('button', { name: /^Edit Quick Add/ })
+    .click()
+  await page.getByRole('dialog', { name: 'Entry' }).getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Save as a food' }).click()
+  const editor = page.getByRole('dialog', { name: 'Log food' })
+  await expect(editor.getByRole('heading', { name: 'New food' })).toBeVisible()
+  // No weight: the entry's values with one unit "serving = 100 g"
+  await expect(editor.getByLabel('kcal', { exact: true })).toHaveValue('420')
+  await expect(editor.getByLabel('Protein', { exact: true })).toHaveValue('30')
+  await editor.getByRole('textbox', { name: /^Name/ }).fill('Shake')
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor.getByRole('heading', { name: /Shake/ })).toBeVisible() // its page, ready to log
+})

@@ -6,6 +6,7 @@ import type { ISODate } from '../lib/types'
 import { ConfirmSheet } from './ConfirmSheet'
 import { TimeChip } from './drawer/TimeChip'
 import { entryMenu } from './entryMenu'
+import { saveEntryAsFood } from './drawer/foodActions'
 import { Menu } from './ui/Menu'
 import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
 import { previewTrend } from '../lib/preview'
@@ -14,7 +15,7 @@ import { useDayLogs } from '../store/selectors'
 import { undoable, undoableLog } from '../store/undo'
 import { newId, useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { IconBarcode, IconBolt, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
+import { IconBarcode, IconBolt, IconBox, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
 import { ListRow } from './ui/ListRow'
 import { Notice } from './ui/Notice'
@@ -503,7 +504,20 @@ export function EntrySheet() {
             {fmtE(entry.calories)} {eu()} · {fmt0(entry.protein)} {t('P')} · {fmt0(entry.fat)} {t('F')} · {fmt0(entry.carbs)} {t('C')}
           </div>
         </div>
-        <Menu label={t('More actions')} items={entryMenu(entry, close)} />
+        <Menu
+          label={t('More actions')}
+          items={[
+            ...entryMenu(entry, close),
+            {
+              Icon: IconBox,
+              label: t('Save as a food'),
+              onClick: () => {
+                close()
+                saveEntryAsFood(entry)
+              },
+            },
+          ]}
+        />
       </div>
       <ConfirmSheet
         open={confirm}

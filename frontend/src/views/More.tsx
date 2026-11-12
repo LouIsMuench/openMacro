@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from 'react'
 import type { ThemeChoice } from '../lib/theme'
 import {
   IconArchive,
+  IconBarcode,
   IconBack,
   IconBell,
   IconBurger,
@@ -14,8 +15,10 @@ import {
   IconKeypad,
   IconPalette,
   IconPhone,
+  IconSettings,
   IconRuler,
   IconScale,
+  IconSearch,
   IconSliders,
   IconSync,
   IconUpload,
@@ -50,6 +53,7 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>
 const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle?: TKey; Icon: Icon; render(): ReactNode }[] = [
   { page: 'appearance', title: 'Appearance', Icon: IconPalette, render: () => <AppearancePage /> },
   { page: 'units', title: 'Units', Icon: IconRuler, render: () => <UnitsPage /> },
+  { page: 'logging', title: 'Logging', subtitle: 'Shortcuts for scanning and searching', Icon: IconSettings, render: () => <LoggingPage /> },
   { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager /> },
   {
     page: 'import',
@@ -169,6 +173,7 @@ export function More() {
               {I18N_READY && <LanguageRow value={langLabel} />}
               {row('units', `${settings.energyUnit ?? 'kcal'} · ${settings.unitSystem === 'imperial' ? 'lb' : 'kg'}`)}
               <KeyboardRow />
+              {row('logging')}
               <WaterSettingsRow />
             </Group>
             <Group title={t('Your Data')}>
@@ -302,6 +307,27 @@ function AppearancePage() {
         ))}
       </div>
     </div>
+  )
+}
+
+/** Logging shortcuts (device-local, both off until switched on): scans straight onto the plate, online search by itself. */
+function LoggingPage() {
+  const scanToPlate = useStore((s) => !!s.settings.scanToPlate)
+  const autoOnline = useStore((s) => !!s.settings.autoOnlineSearch)
+  const { updateSettings } = useStore.getState()
+  return (
+    <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">
+      <ControlRow Icon={IconBarcode} title={t('Put scans straight on the plate')} subtitle={t('For scanning several products in a row')}>
+        <Switch checked={scanToPlate} label={t('Put scans straight on the plate')} onChange={(on) => updateSettings({ scanToPlate: on || undefined })} />
+      </ControlRow>
+      <ControlRow
+        Icon={IconSearch}
+        title={t('Search online automatically')}
+        subtitle={t('When your catalog finds nothing. Sends your search text to Open Food Facts.')}
+      >
+        <Switch checked={autoOnline} label={t('Search online automatically')} onChange={(on) => updateSettings({ autoOnlineSearch: on || undefined })} />
+      </ControlRow>
+    </section>
   )
 }
 

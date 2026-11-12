@@ -114,10 +114,19 @@ export function FoodDrawer() {
     async (code: string) => {
       // A hit opens the product's page with its usual amount ([B-01]): log it there or put it on the plate (which
       // returns to the scanner, ready for the next one).
+      // With "Put scans straight on the plate" (R27) the hit lands on the plate and the scanner keeps running.
       const show = (food: FoodItem) => {
         haptic()
         setScan({ state: 'scanning' })
         setScanKey((k) => k + 1)
+        if (useStore.getState().settings.scanToPlate) {
+          const key = addToPlate(food)
+          useUI.getState().showToast(t('{name} is on the plate', { name: food.name }), {
+            label: t('Undo'),
+            run: () => useUI.setState((s) => ({ plate: s.plate.filter((i) => i.key !== key) })),
+          })
+          return
+        }
         useUI.getState().set({ drawerDetailId: food.id, drawerDetailInitial: null })
       }
       const local = findByBarcode(useStore.getState().foods, code)
@@ -403,6 +412,7 @@ export function FoodDrawer() {
           key={editorFood?.id ?? 'new'}
           barcode={editor.barcode}
           name={editor.name}
+          prefill={editor.prefill}
           initial={editorFood}
           onSave={editorFood ? saveEdited : saveNew}
           onCancel={leaveEditor}

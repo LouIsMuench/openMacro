@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { buildDayGrid, createEmptyData, deriveSeries, fromPortable, initFromDataset, initFromOnboarding, toPortable, upsertDay } from './appState'
+import {
+  buildDayGrid,
+  createEmptyData,
+  DEVICE_LOCAL_SETTINGS,
+  deriveSeries,
+  fromPortable,
+  initFromDataset,
+  initFromOnboarding,
+  toPortable,
+  upsertDay,
+} from './appState'
 import type { ImportedDataset } from './types'
 
 const onboarding = {
@@ -97,6 +107,21 @@ describe('portable payloads (backup / sync)', () => {
     expect(p.settings).not.toHaveProperty('syncMode')
     expect(p.settings).not.toHaveProperty('serverUrl')
     expect(p.settings.proteinGPerKg).toBe(2.2)
+  })
+
+  it('keeps the logging shortcuts on this device (scan to plate, automatic online search)', () => {
+    expect(DEVICE_LOCAL_SETTINGS).toContain('scanToPlate')
+    expect(DEVICE_LOCAL_SETTINGS).toContain('autoOnlineSearch')
+    const d = createEmptyData()
+    d.settings = { ...d.settings, scanToPlate: true, autoOnlineSearch: true }
+    const p = toPortable(d)
+    expect(p.settings).not.toHaveProperty('scanToPlate')
+    expect(p.settings).not.toHaveProperty('autoOnlineSearch')
+    const local = createEmptyData()
+    local.settings = { ...local.settings, scanToPlate: true }
+    const merged = fromPortable(local, { ...d, settings: { ...d.settings, scanToPlate: false, autoOnlineSearch: true } })
+    expect(merged.settings.scanToPlate).toBe(true)
+    expect(merged.settings.autoOnlineSearch).toBeUndefined()
   })
 
   it('keeps this device’s sync settings when importing a payload', () => {

@@ -4,6 +4,7 @@ import { kcalFromMacros } from '../../lib/foodLog'
 import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
+import type { FoodPrefill } from '../../store/useUI'
 import { IconChevron, IconPlus, IconTrash } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { Switch } from '../ui/Switch'
@@ -37,6 +38,7 @@ export function CustomFoodEditor({
   barcode = '',
   name: initialName = '',
   initial,
+  prefill,
   onSave,
   onCancel,
   onDirty,
@@ -45,32 +47,37 @@ export function CustomFoodEditor({
   /** Name to start with (the search text of "Create … as a food"). */
   name?: string
   initial?: FoodItem
+  /** Values a new food starts with (a journal entry, a label photo); counted as unsaved until saved. */
+  prefill?: FoodPrefill
   onSave(f: FoodItem): void
   onCancel(): void
   onDirty?(dirty: boolean): void
 }) {
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
   const ml = initial?.portions?.find((u) => u.label === 'ml')
-  const [name, setName] = useState(initial?.name ?? initialName)
-  const [brand, setBrand] = useState(initial?.brand ?? '')
-  const [code, setCode] = useState(initial?.barcode ?? barcode)
+  const per100 = initial?.per100g ?? prefill?.per100g
+  const startPortions = initial?.portions ?? prefill?.portions
+  const [name, setName] = useState(initial?.name ?? prefill?.name ?? initialName)
+  const [brand, setBrand] = useState(initial?.brand ?? prefill?.brand ?? '')
+  const [code, setCode] = useState(initial?.barcode ?? prefill?.barcode ?? barcode)
   // Energy is typed in the chosen unit (kcal / kJ) and stored in kcal.
-  const [kcal, setKcal] = useState(s(initial?.per100g?.calories == null ? null : roundE(initial.per100g.calories)))
-  const [p, setP] = useState(s(initial?.per100g?.protein))
-  const [c, setC] = useState(s(initial?.per100g?.carbs))
-  const [f, setF] = useState(s(initial?.per100g?.fat))
+  const [kcal, setKcal] = useState(s(per100?.calories == null ? null : roundE(per100.calories)))
+  const [p, setP] = useState(s(per100?.protein))
+  const [c, setC] = useState(s(per100?.carbs))
+  const [f, setF] = useState(s(per100?.fat))
   const [units, setUnits] = useState<{ label: string; grams: string }[]>(
-    initial
-      ? (initial.portions ?? []).filter((u) => u.label !== 'ml').map((u) => ({ label: u.label, grams: String(u.grams) }))
+    startPortions
+      ? startPortions.filter((u) => u.label !== 'ml').map((u) => ({ label: u.label, grams: String(u.grams) }))
       : [{ label: 'serving', grams: '100' }],
   )
-  const [liquid, setLiquid] = useState(!!ml)
+  const [liquid, setLiquid] = useState(!!ml || !!prefill?.liquid)
   const [density, setDensity] = useState(ml ? String(ml.grams) : '1')
-  const [more, setMore] = useState(!!(barcode || initial?.brand || initial?.barcode || ml))
+  const [more, setMore] = useState(!!(barcode || initial?.brand || initial?.barcode || ml || prefill?.brand || prefill?.barcode || prefill?.liquid))
 
-  // Unsaved changes: anything differs from how the page opened.
+  // Unsaved changes: anything differs from how the page opened. Prefilled values count as unsaved (nothing is
+  // dropped silently when leaving).
   const snapshot = JSON.stringify([name, brand, code, kcal, p, c, f, units, liquid, density])
-  const start = useRef(snapshot)
+  const start = useRef(prefill ? '' : snapshot)
   const dirty = snapshot !== start.current
   useEffect(() => onDirty?.(dirty), [dirty, onDirty])
 
@@ -112,7 +119,13 @@ export function CustomFoodEditor({
         <h3 className="text-section font-semibold">{initial ? t('Edit food') : t('New food')}</h3>
         <label className="block">
           <FieldLabel text={t('Name')} required />
-          <input className="field" placeholder={t('e.g. Greek yoghurt')} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!initialName} />
+          <input
+            className="field"
+            placeholder={t('e.g. Greek yoghurt')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus={!initialName && !prefill?.name}
+          />
         </label>
 
         <section className="space-y-2">

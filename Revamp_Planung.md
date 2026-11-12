@@ -2248,6 +2248,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R27 – Kleine Einstellungen: Scans auf den Teller, automatische Online-Suche, Schnelleintrag als Lebensmittel
 
+- Status: erledigt (2026-11-12)
+
 - Ziel: Wer es schneller mag, kann zwei Abkürzungen einschalten.
 - Abhängig von: R15, R23
 - Dateien: `lib/appState.ts` (`Settings`, `DEVICE_LOCAL_SETTINGS`), `views/More.tsx`, `components/FoodDrawer.tsx`, `components/drawer/CatalogSearch.tsx`, `components/Sheets.tsx` bzw. das Eintrag-Sheet aus R17, `i18n/de.ts`
@@ -2261,6 +2263,13 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Beide Schalter sind aus, bis man sie einschaltet. Mit „Scans direkt auf den Teller“ bleibt nach einem Treffer der Scanner offen und der Teller-Fuß zählt hoch. Mit automatischer Suche und Suchtext ohne lokalen Treffer erscheinen Online-Ergebnisse ohne Tap; offline passiert nichts.
 - Tests: `e2e/smoke.spec.ts`: neuer Fall „scan to plate setting“, neuer Fall „auto online search fires once per query“ (Open Food Facts per `page.route` bedienen). `lib/appState.test.ts`: die zwei neuen Schlüssel sind geräte-lokal.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Unterseite „Eintragen“ in der Gruppe „App“ (zwischen „Zahleneingabe“ und „Wasser“) mit Zahnrad-Symbol: Das vorgesehene freie Symbol `IconRocket` ist zeichengleich mit dem Blitz von „Schnelleintrag“; das Zahnrad ist seit R23 sonst unbenutzt (eine Bedeutung je Symbol).
+  - Scan auf den Teller: Rückgängig nimmt genau diese Teller-Zeile wieder herunter (der Teller liegt im UI-Zustand, nicht im Store, daher nicht über `undoable`). `addToPlate` gibt dafür den Schlüssel der neuen Zeile zurück.
+  - Automatische Suche: höchstens eine Anfrage pro Suchtext und Sitzung des Loggers (gemerkte Suchtexte); Filter „Alle“ ist Voraussetzung, wie beim Knopf.
+  - „Als Lebensmittel speichern“ steht nur im Eintrag-Sheet (Einträge ohne Lebensmittel), Symbol `IconBox` wie „In eigenes Lebensmittel umwandeln“. Der Editor bekommt dafür die allgemeine Vorbelegung `prefill` (`FoodPrefill` in `store/useUI.ts`), die R34 wiederverwendet; vorbelegte Werte zählen als ungespeichert (Schließen fragt nach). Der Standardname „Quick Add“ wird nicht übernommen (Feld bleibt leer). Hat der Eintrag eine Einheit mit Gewicht (z. B. „Scheibe“), wird sie als Einheit übernommen.
+  - Zusätzlicher E2E-Fall „a quick entry can be saved as a food“.
+  - Visual-Baselines neu erzeugen.
 
 ### R28 – Dokumentation und Schlussprüfung der Oberfläche
 

@@ -218,6 +218,20 @@ export function CatalogSearch({
     setOnline({ query: term, state: 'done', result, page: 1 })
   }
 
+  // "Search online automatically" (R27, device-local, off by default): no local hit for 600 ms → one request per text.
+  const autoOnline = useStore((s) => !!s.settings.autoOnlineSearch)
+  const autoTried = useRef(new Set<string>())
+  // biome-ignore lint/correctness/useExhaustiveDependencies: searchOnline reads the current query; the timer restarts on every keystroke
+  useEffect(() => {
+    if (!autoOnline || !isOnline || filter !== 'all' || term.length < 3 || results.length > 0 || online) return
+    if (autoTried.current.has(term)) return
+    const timer = setTimeout(() => {
+      autoTried.current.add(term)
+      void searchOnline()
+    }, 600)
+    return () => clearTimeout(timer)
+  }, [autoOnline, isOnline, filter, term, results.length, online])
+
   /** Next page of online results, appended (OFF rate limit: only on tap). */
   async function loadMore() {
     if (online?.state !== 'done' || online.result.status !== 'ok' || online.loadingMore) return

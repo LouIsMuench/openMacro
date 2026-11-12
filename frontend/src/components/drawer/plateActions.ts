@@ -5,9 +5,11 @@ import { newId } from '../../store/useStore'
 import { type PlateItem, type QuickValues, useUI } from '../../store/useUI'
 
 /** Puts a food on the plate — with its usual amount and unit ("2 servings", "250 ml") unless one is chosen. */
-export function addToPlate(food: FoodItem, chosen?: { amount: number; portion: Portion }) {
+export function addToPlate(food: FoodItem, chosen?: { amount: number; portion: Portion }): string {
   const { amount, portion } = chosen ?? defaultAmount(food)
-  useUI.setState((s) => ({ plate: [...s.plate, { key: newId(), food, amount: String(amount), portion }] }))
+  const key = newId()
+  useUI.setState((s) => ({ plate: [...s.plate, { key, food, amount: String(amount), portion }] }))
+  return key
 }
 
 /** Puts a quick entry on the plate as its own line (no food). */

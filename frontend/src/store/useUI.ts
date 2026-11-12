@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { SyncStatus } from '../lib/api'
 import { todayISO } from '../lib/dates'
-import type { FoodItem, ISODate, Portion } from '../lib/types'
+import type { FoodItem, ISODate, Nutrients, Portion } from '../lib/types'
 
 export type View = 'dashboard' | 'foodlog' | 'strategy' | 'more'
 export type Detail =
@@ -21,7 +21,7 @@ export type Detail =
   | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
 export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'dietbreak' | 'opengym' | null
-export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | 'appearance' | 'units' | null
+export type MorePage = 'foods' | 'import' | 'backup' | 'sync' | 'health' | 'reminders' | 'algorithm' | 'device' | 'appearance' | 'units' | 'logging' | null
 
 /** Entries waiting for "Where to?": copy or move them to a day and hour ([C-03]). */
 export interface TargetRequest {
@@ -52,7 +52,18 @@ export interface PlateItem {
 }
 
 /** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
-export type DrawerEditor = { kind: 'food'; foodId?: string; barcode?: string; name?: string } | { kind: 'recipe'; foodId?: string; fromPlate?: boolean }
+/** Values a new food starts with (from a journal entry or a label photo); the editor treats them as unsaved. */
+export interface FoodPrefill {
+  name?: string
+  brand?: string
+  barcode?: string
+  per100g?: Partial<Nutrients>
+  portions?: Portion[]
+  liquid?: boolean
+}
+export type DrawerEditor =
+  | { kind: 'food'; foodId?: string; barcode?: string; name?: string; prefill?: FoodPrefill }
+  | { kind: 'recipe'; foodId?: string; fromPlate?: boolean }
 
 /** Optional toast button, e.g. "Undo". */
 export interface ToastAction {
