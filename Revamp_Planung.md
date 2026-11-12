@@ -2344,6 +2344,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R32 – KI-Kern: Schemas, Prüfung, Adapter
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Es gibt einen geprüften Weg, eine Anfrage zu stellen und nur gültige Antworten weiterzugeben.
 - Abhängig von: R31
 - Dateien: neu `lib/ai/provider.ts`, `lib/ai/defaults.ts`, `lib/ai/schemas.ts`, `lib/ai/validate.ts`, `lib/ai/errors.ts`, je `*.test.ts`; neu `platform/ai/openaiCompatible.ts` + `openaiCompatible.test.ts`, `platform/ai/index.ts`; `i18n/de.ts` (kein neues Paket)
@@ -2357,6 +2359,14 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: `npm run size` bleibt grün (Adapter nicht im Start-Bundle; im Build als eigener Chunk sichtbar). Adapter-Tests decken Körperform, Rückfall auf `json_object`, jede Status-Zuordnung und den OpenRouter-Fehler im 200-Körper ab. Unit-Tests decken für jede `validate…`-Funktion ab: gültig; fehlendes Pflichtfeld; falscher Typ; Zusatzfeld; Liste zu lang (wird gekürzt); F3 mit fremder ID (wird entfernt).
 - Tests: die genannten `*.test.ts`. Kein Test ruft den echten Anbieter auf.
 - Prüfen: Standardprüfung (7.0) plus `npm run size`.
+- Umsetzungsnotiz:
+  - Doku geprüft am 2026-11-12 (OpenRouter: Structured Outputs, Fehler; OpenAI-Format). Modell-IDs über `GET https://openrouter.ai/api/v1/models`: `anthropic/claude-opus-5.5` („Genau“) und `anthropic/claude-haiku-5.5` („Günstig“) existieren, lesen Bilder und unterstützen `response_format`/`structured_outputs` – keine Abweichung.
+  - Abweichungen nach Doku: (1) OpenRouter liefert Fehler eines Anbieters, der nach den Kopfzeilen ausfällt, als Status 200 mit `error` und **ohne** `code`; der Adapter wertet das als 502 (`overloaded`) und versucht es einmal neu. (2) 403 bedeutet bei OpenRouter auch Moderation/Guardrail → `refused`, wenn die Meldung das sagt, sonst `invalid-key`. (3) 408 → `timeout`. (4) Bei OpenRouter zusätzlich `provider: { require_parameters: true }`, damit nur Anbieter des Modells mit strukturierter Ausgabe gewählt werden (laut Doku sonst Fehler „lack of support“). (5) Sonstige 400 ohne Modellbezug → `bad-response`.
+  - Strikte Schemas: „darf fehlen“ ist `null` (Typ `[x, 'null']`), alle Felder `required`, `additionalProperties: false` (Test prüft das für alle vier Schemas). Zusätzliches Mini-Schema `PING_SCHEMA` für „Testen“.
+  - Prüf-Funktionen entfernen Zusatzfelder statt die Antwort abzulehnen; fehlende Pflicht-Struktur (z. B. `items`, `suggestions`, jedes Nährwertfeld) → nicht gültig. `validateLabel` behält negative Werte, damit `checkLabel` (R34) sie benennen kann; kJ → kcal dort. `hasNutrition` erkennt „keine Nährwerttabelle“.
+  - `runAi` verlangt die Einwilligung nicht für „Testen“ (`ping` sendet keine Nutzerdaten). „Über meinen Server“ gilt nur bei `syncMode === 'server'` (`aiRoute`). `useAiAvailable`/`useHasAiKey` in `platform/ai/index.ts`; der Adapter wird erst bei einer Anfrage nachgeladen (noch nirgends eingebunden; als eigener Chunk sichtbar ab R33).
+  - `npm run size`: Start-Bundle unverändert 159,4 kB.
+  - Visual-Baselines neu erzeugen (keine sichtbare Änderung).
 
 ### R33 – Einstellungen „KI-Assistent“ und Einwilligung
 

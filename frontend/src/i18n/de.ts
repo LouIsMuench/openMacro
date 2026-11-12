@@ -1276,4 +1276,16 @@ export const de = {
   years: 'Jahre',
   'Your scale weight jumps around. The trend smooths it – that is the number to watch.':
     'Dein Waagengewicht schwankt. Der Trend glättet es – auf diese Zahl kommt es an.',
+  // ---- AI assistant (optional module)
+  'Add your API key under More → AI assistant.': 'Trage deinen API-Schlüssel unter Mehr → KI-Assistent ein.',
+  'The provider rejected the key. Check it under More → AI assistant.': 'Der Anbieter hat den Schlüssel abgelehnt. Prüfe ihn unter Mehr → KI-Assistent.',
+  'The provider reports no credit left on this key. Top it up at the provider.':
+    'Der Anbieter meldet kein Guthaben mehr für diesen Schlüssel. Lade es beim Anbieter auf.',
+  'The provider does not know this model. Check the model ID under More → AI assistant.':
+    'Der Anbieter kennt dieses Modell nicht. Prüfe die Modell-ID unter Mehr → KI-Assistent.',
+  'The provider’s limit is reached. Try again in a moment.': 'Das Limit beim Anbieter ist erreicht. Versuch es gleich noch einmal.',
+  'The provider is busy right now. Try again or enter it by hand.': 'Der Anbieter ist gerade ausgelastet. Versuch es noch einmal oder trag es von Hand ein.',
+  'No connection. Enter it by hand or try again later.': 'Keine Verbindung. Trag es von Hand ein oder versuch es später.',
+  'That took too long. Try again or enter it by hand.': 'Das hat zu lange gedauert. Versuch es noch einmal oder trag es von Hand ein.',
+  'No usable answer came back. Enter it by hand.': 'Es kam keine brauchbare Antwort. Trag es von Hand ein.',
 } as const satisfies Record<string, string>
