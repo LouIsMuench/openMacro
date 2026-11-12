@@ -1,20 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Segmented } from '../../components/Segmented'
+import { Chip } from '../../components/ui/Chip'
 import { IconInfo } from '../../components/icons'
 import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
 import { useFieldNote } from '../../components/useFieldNote'
 import { t, type TKey } from '../../i18n'
-import { AI_PROVIDERS, CHEAP_AI_MODEL, DEFAULT_AI_MODEL, providerOf, type AiProviderId } from '../../lib/ai/defaults'
+import { AI_PROVIDERS, DEFAULT_AI_MODEL, providerOf, type AiProviderId } from '../../lib/ai/defaults'
+import { AI_FEATURES, filterModels, inputOf, migrateAiModels, missingInput, removeModel, type AiFeature, type AiInput, type ListedModel } from '../../lib/ai/models'
 import { aiErrorText } from '../../lib/ai/errors'
 import { PING_SCHEMA } from '../../lib/ai/schemas'
 import type { AiSettings as AiSettingsValue } from '../../lib/appState'
 import { isNative } from '../../platform'
 import { aiRoute } from '../../platform/ai'
+import { fetchModelList } from '../../platform/ai/listModels'
 import { runAi } from '../../platform/ai/run'
 import { clearAiKey, getAiKey, isSessionKey, maskKey, setAiKey } from '../../platform/secrets'
-import { useStore } from '../../store/useStore'
+import { newId, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 
 type TestState = { state: 'idle' } | { state: 'running' } | { state: 'ok' } | { state: 'error'; text: string }
@@ -43,6 +46,8 @@ export function AiSettings() {
         <>
           <KeySection />
           <ProviderSection update={update} />
+          <ModelsSection />
+          <AssignSection />
           {syncMode === 'server' && (
             <section className="space-y-2 rounded-card bg-surface p-4">
               <h2 className="text-body font-semibold">{t('Route')}</h2>
@@ -195,19 +200,15 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
   const ai = useStore((s) => s.settings.ai)
   const [picked, setPicked] = useState<AiProviderId>(providerOf(ai?.baseUrl))
   const [url, setUrl] = useState(picked === 'custom' ? (ai?.baseUrl ?? '') : '')
-  const [model, setModel] = useState(ai?.model ?? '')
-  const [ownModel, setOwnModel] = useState(!!ai?.model && ai.model !== CHEAP_AI_MODEL && ai.model !== DEFAULT_AI_MODEL)
   const urlNote = useFieldNote()
-  const modelNote = useFieldNote()
 
   const pick = (p: AiProviderId) => {
     setPicked(p)
-    setModel('')
-    setOwnModel(false)
-    // Another provider: the model of the old one does not fit.
-    if (p === 'openrouter') update({ baseUrl: undefined, model: undefined })
-    else if (p === 'openai') update({ baseUrl: AI_PROVIDERS.openai, model: undefined })
-    else update({ baseUrl: url.trim() || undefined, model: undefined })
+    // Another provider: the saved models of the old one do not fit.
+    const none = { model: undefined, models: [], assign: undefined }
+    if (p === 'openrouter') update({ baseUrl: undefined, ...none })
+    else if (p === 'openai') update({ baseUrl: AI_PROVIDERS.openai, ...none })
+    else update({ baseUrl: url.trim() || undefined, ...none })
   }
   const saveUrl = () => {
     const v = url.trim()
@@ -218,31 +219,6 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
       urlNote.saved()
     }
   }
-  const saveModel = () => {
-    const v = model.trim()
-    if (v === (ai?.model ?? '')) return
-    update({ model: v || undefined })
-    modelNote.saved()
-  }
-  const modelField = (label: string, required: boolean) => (
-    <label className="block">
-      <span className="mb-1 block text-label text-muted">{label}</span>
-      <input
-        className="field"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder={t('e.g. {n}', { n: picked === 'openai' ? 'gpt-…' : picked === 'custom' ? 'llava' : DEFAULT_AI_MODEL })}
-        value={model}
-        aria-required={required}
-        onChange={(e) => setModel(e.target.value)}
-        onBlur={saveModel}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-      />
-      {modelNote.view}
-      {required && !ai?.model && <span className="block text-label">{t('Required for this provider.')}</span>}
-    </label>
-  )
-
   return (
     <section className="space-y-5 rounded-card bg-surface p-4">
       <div className="space-y-2">
@@ -283,34 +259,238 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
         )}
         <p className="text-label text-muted">{t('Any service with an OpenAI-compatible API works.')}</p>
       </div>
-      <div className="space-y-2">
-        <h2 className="text-body font-semibold">{t('Model')}</h2>
-        {picked === 'openrouter' ? (
-          <>
-            <Segmented
-              label={t('Model')}
-              stretch
-              value={ai?.model === CHEAP_AI_MODEL ? 'cheap' : ownModel ? 'own' : 'accurate'}
-              onChange={(v) => {
-                setOwnModel(false)
-                setModel('')
-                update({ model: v === 'cheap' ? CHEAP_AI_MODEL : undefined })
-              }}
-              options={[
-                ['accurate', t('Accurate')],
-                ['cheap', t('Cheap')],
-              ]}
-            />
-            <button type="button" className="btn-text -ml-3" aria-expanded={ownModel} onClick={() => setOwnModel((v) => !v)}>
-              {t('Own model ID')}
-            </button>
-            {ownModel && modelField(t('Model ID'), false)}
-          </>
-        ) : (
-          modelField(t('Model ID'), true)
-        )}
-        <p className="text-label text-muted">{t('The model must read images and return structured answers (JSON).')}</p>
+    </section>
+  )
+}
+
+/** Writes `settings.ai` after the old single model was migrated (once). */
+function mutateAi(fn: (ai: AiSettingsValue) => AiSettingsValue) {
+  const cur = migrateAiModels({ enabled: false, ...useStore.getState().settings.ai }, newId)
+  useStore.getState().updateSettings({ ai: fn(cur) })
+}
+
+const FEATURE_LABEL: Record<AiFeature, TKey> = {
+  label: 'Label photo',
+  describe: 'Describe',
+  speech: 'Speech',
+  suggest: 'What fits?',
+}
+const INPUT_LABEL: Record<AiInput, TKey> = { image: 'Image', audio: 'Audio' }
+
+function Badges({ input }: { input?: AiInput[] }) {
+  if (!input?.length) return null
+  return (
+    <>
+      {input.map((i) => (
+        <span key={i} className="rounded-full bg-surface-2 px-2 py-0.5 text-micro">
+          {t(INPUT_LABEL[i])}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** Saved models: own names, remove, and adding from the live list or by ID. */
+function ModelsSection() {
+  const ai = useStore((s) => s.settings.ai)
+  const models = migrateAiModels({ enabled: false, ...ai }).models ?? []
+  const [adding, setAdding] = useState(false)
+  return (
+    <section className="space-y-3 rounded-card bg-surface p-4">
+      <h2 className="text-body font-semibold">{t('Models')}</h2>
+      {models.length === 0 ? (
+        <p className="text-label text-muted">
+          {providerOf(ai?.baseUrl) === 'openrouter'
+            ? t('No model saved. The default model {model} is used.', { model: DEFAULT_AI_MODEL })
+            : t('Add a model. This provider has no default.')}
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {models.map((m) => (
+            <li key={m.id} className="space-y-1">
+              <label className="block">
+                <span className="mb-1 block text-label text-muted">{t('Name')}</span>
+                <input
+                  className="field"
+                  autoComplete="off"
+                  defaultValue={m.name}
+                  aria-label={t('Name of {id}', { id: m.modelId })}
+                  onBlur={(e) => {
+                    const name = e.target.value.trim() || m.modelId
+                    if (name !== m.name) mutateAi((cur) => ({ ...cur, models: cur.models?.map((x) => (x.id === m.id ? { ...x, name } : x)) }))
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                />
+              </label>
+              <div className="flex flex-wrap items-center gap-1.5 text-label text-muted">
+                <span className="break-all">{m.modelId}</span>
+                <Badges input={m.input} />
+                <button
+                  type="button"
+                  className="btn-text ml-auto"
+                  onClick={() => {
+                    // `ai` is device-local, so the store's checkpoint does not cover it: undo restores it directly.
+                    const before = useStore.getState().settings.ai
+                    mutateAi((cur) => removeModel(cur, m.id))
+                    useUI.getState().showToast(t('Model removed'), { label: t('Undo'), run: () => useStore.getState().updateSettings({ ai: before }) })
+                  }}
+                >
+                  {t('Remove')}
+                  <span className="sr-only"> {m.name}</span>
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <AddModel onDone={() => setAdding(false)} />
+      ) : (
+        <button type="button" className="btn" onClick={() => setAdding(true)}>
+          {t('Add model')}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function AddModel({ onDone }: { onDone(): void }) {
+  const [list, setList] = useState<ListedModel[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [query, setQuery] = useState('')
+  const [image, setImage] = useState(false)
+  const [audio, setAudio] = useState(false)
+  const [manual, setManual] = useState('')
+  useEffect(() => {
+    const ctrl = new AbortController()
+    void fetchModelList(ctrl.signal).then((r) => {
+      if (ctrl.signal.aborted) return
+      if (r.ok) setList(r.models)
+      else setFailed(true)
+    })
+    return () => ctrl.abort()
+  }, [])
+  const shown = useMemo(() => filterModels(list ?? [], query, { image, audio }), [list, query, image, audio])
+  const add = (modelId: string, name: string, input?: AiInput[]) => {
+    const id = newId()
+    mutateAi((cur) => {
+      const first = !(cur.models ?? []).length
+      // The first model goes to every feature that has none yet.
+      const assign = first ? { ...Object.fromEntries(AI_FEATURES.map((f) => [f, id])), ...cur.assign } : cur.assign
+      return { ...cur, models: [...(cur.models ?? []), { id, modelId, name, ...(input ? { input } : {}) }], assign }
+    })
+    useUI.getState().showToast(t('Model saved'))
+    onDone()
+  }
+  return (
+    <div className="space-y-3">
+      {!list && !failed && <p className="text-label text-muted">{t('Loading models…')}</p>}
+      {failed && <Notice>{t('The model list could not be loaded. Enter the model ID by hand.')}</Notice>}
+      {list && (
+        <>
+          <input
+            className="field"
+            type="search"
+            autoComplete="off"
+            aria-label={t('Search models')}
+            placeholder={t('Search models')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Chip selected={image} onClick={() => setImage((v) => !v)}>
+              {t('Image')}
+            </Chip>
+            <Chip selected={audio} onClick={() => setAudio((v) => !v)}>
+              {t('Audio')}
+            </Chip>
+          </div>
+          <ul className="max-h-72 space-y-1 overflow-y-auto" aria-label={t('Search results')}>
+            {shown.slice(0, 60).map((m) => (
+              <li key={m.modelId}>
+                <button
+                  type="button"
+                  className="hit-44 flex w-full flex-col items-start rounded-control bg-surface-2 px-3 py-2 text-left"
+                  onClick={() => add(m.modelId, m.name, inputOf(m))}
+                >
+                  <span className="text-body">{m.name}</span>
+                  <span className="flex flex-wrap items-center gap-1.5 text-label text-muted">
+                    <span className="break-all">{m.modelId}</span>
+                    <Badges input={inputOf(m)} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {shown.length === 0 && <p className="text-label text-muted">{t('No model found.')}</p>}
+          {shown.length > 60 && <p className="text-label text-muted">{t('Showing 60. Narrow the search.')}</p>}
+        </>
+      )}
+      <label className="block">
+        <span className="mb-1 block text-label text-muted">{t('Model ID')}</span>
+        <input
+          className="field"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={t('e.g. {n}', { n: DEFAULT_AI_MODEL })}
+          value={manual}
+          onChange={(e) => setManual(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && manual.trim() && add(manual.trim(), manual.trim())}
+        />
+      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="btn btn-primary" disabled={!manual.trim()} onClick={() => add(manual.trim(), manual.trim())}>
+          {t('Add by ID')}
+        </button>
+        <button type="button" className="btn" onClick={onDone}>
+          {t('Cancel')}
+        </button>
       </div>
+    </div>
+  )
+}
+
+/** Which saved model answers which feature, with a warning when it does not report the needed input. */
+function AssignSection() {
+  const ai = useStore((s) => s.settings.ai)
+  const migrated = migrateAiModels({ enabled: false, ...ai })
+  const models = migrated.models ?? []
+  if (!models.length) return null
+  return (
+    <section className="space-y-3 rounded-card bg-surface p-4">
+      <h2 className="text-body font-semibold">{t('Model per feature')}</h2>
+      {AI_FEATURES.map((f) => {
+        const missing = missingInput(migrated, f)
+        return (
+          <div key={f} className="space-y-1">
+            <label className="block">
+              <span className="mb-1 block text-label text-muted">{t(FEATURE_LABEL[f])}</span>
+              <select
+                className="field"
+                data-testid={`ai-assign-${f}`}
+                value={migrated.assign?.[f] ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value
+                  mutateAi((cur) => ({ ...cur, assign: { ...cur.assign, [f]: v || undefined } }))
+                }}
+              >
+                <option value="">{t('Default model')}</option>
+                {models.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {missing && (
+              <p role="status" className="flex gap-1.5 text-label">
+                <IconInfo width={16} height={16} className="mt-0.5 shrink-0" aria-hidden />
+                {missing === 'audio' ? t('This model does not report audio input.') : t('This model does not report image input.')}
+              </p>
+            )}
+          </div>
+        )
+      })}
     </section>
   )
 }

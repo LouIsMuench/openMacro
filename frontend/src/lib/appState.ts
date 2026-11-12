@@ -8,6 +8,7 @@ import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
 import type { DietBreak, ProgramSettings } from './program'
 import type { ThemeChoice } from './theme'
+import type { AiFeature, AiModelEntry } from './ai/models'
 import type { UnitSystem } from './units'
 import type { ManualTargets } from './coachedProgram'
 import type { DismissedActions } from './nextActions'
@@ -97,7 +98,11 @@ export interface Settings {
 export interface AiSettings {
   enabled: boolean
   baseUrl?: string
+  /** Legacy single model; migrated to `models` + `assign` (lib/ai/models.ts). */
   model?: string
+  /** Saved models (one provider, one key) and the model per feature (id of an entry). */
+  models?: AiModelEntry[]
+  assign?: Partial<Record<AiFeature, string>>
   route?: 'direct' | 'server'
   /** When "What leaves this device" was accepted (ms epoch); absent = ask before the first request. */
   consentAt?: number

@@ -1,5 +1,6 @@
 import type { AiError, AiRequest } from '../../lib/ai/provider'
 import type { LabelResult, ParseResult, SuggestResult } from '../../lib/ai/schemas'
+import type { AiFeature } from '../../lib/ai/models'
 import { validateLabel, validateParse, validatePing, validateSuggestions, type Valid } from '../../lib/ai/validate'
 import { useStore } from '../../store/useStore'
 import { getProvider } from './index'
@@ -22,17 +23,21 @@ type Kinds = {
   suggest: SuggestResult
 }
 export type AiKind = keyof Kinds
+
+/** Which assigned model answers which kind of request (the connection test uses the text model). */
+export const FEATURE_OF: Record<AiKind, AiFeature> = { ping: 'describe', parse: 'describe', label: 'label', suggest: 'suggest' }
 export type AiOutcome<T> = { ok: true; value: T } | { ok: false; error: AiError }
 
 export async function runAi<K extends AiKind>(
   kind: K,
   request: AiRequest,
   signal: AbortSignal,
-  ctx: { candidateIds?: ReadonlySet<string> } = {},
+  ctx: { candidateIds?: ReadonlySet<string>; feature?: AiFeature } = {},
 ): Promise<AiOutcome<Kinds[K]>> {
   // "Test" on the settings page sends only "ping": no data of the user, so no consent needed for it.
+  const feature = ctx.feature
   if (kind !== 'ping' && !useStore.getState().settings.ai?.consentAt) throw new NeedsConsentError()
-  const provider = await getProvider()
+  const provider = await getProvider(feature ?? FEATURE_OF[kind])
   const r = await provider.complete(request, { signal })
   if (!r.ok) return r
   const checked: Valid<unknown> =

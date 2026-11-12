@@ -85,14 +85,14 @@ Dateien: `platform/speech.ts`, `components/ai/DescribeFlow.tsx`, `platform/ai/op
 
 ### 11 + 12 + 13. Mehrere Modelle, Namen, Zuweisung
 Dateien: `views/settings/AiSettings.tsx`, `lib/appState.ts` (`settings.ai`), `lib/ai/provider.ts`, `lib/ai/defaults.ts`, `platform/ai/run.ts`
-- [ ] Ein Anbieter + ein Key für alle Modelle (vorerst).
-- [ ] Modellliste live von `GET {baseUrl}/models` (OpenRouter-kompatibel), durchsuchbar, Filter/Badges für Bild- und Audio-Eingabe; offline/Fehler → manuelle ID-Eingabe.
-- [ ] Mehrere Modelle speichern: `{ id, modelId, name }`, Name frei vergebbar.
-- [ ] Zuweisung pro Funktion: Label photo, Describe (text), Speech (audio), What fits → je ein gespeichertes Modell.
-- [ ] Warnung, wenn zugewiesenes Modell die Fähigkeit nicht meldet (z. B. kein Audio).
-- [ ] Migration bestehender Einstellung (bisheriges Modell → Eintrag, allen Funktionen zugewiesen).
-- [ ] CSP prüfen (`vite.config.ts`, `web/security-headers.inc.template`) für `/models`-Abruf.
-- [ ] Server-Route (`api/server.js`): Modellwahl pro Anfrage durchreichen.
+- [x] Ein Anbieter + ein Key für alle Modelle (vorerst).
+- [x] Modellliste live von `GET {baseUrl}/models` (OpenRouter-kompatibel), durchsuchbar, Filter/Badges für Bild- und Audio-Eingabe; offline/Fehler → manuelle ID-Eingabe.
+- [x] Mehrere Modelle speichern: `{ id, modelId, name }`, Name frei vergebbar.
+- [x] Zuweisung pro Funktion: Label photo, Describe (text), Speech (audio), What fits → je ein gespeichertes Modell.
+- [x] Warnung, wenn zugewiesenes Modell die Fähigkeit nicht meldet (z. B. kein Audio).
+- [x] Migration bestehender Einstellung (bisheriges Modell → Eintrag, allen Funktionen zugewiesen).
+- [x] CSP prüfen (`vite.config.ts`, `web/security-headers.inc.template`) für `/models`-Abruf.
+- [x] Server-Route (`api/server.js`): Modellwahl pro Anfrage durchreichen.
 
 ## Abschluss
 - [ ] `npm test`, e2e (`a11y.spec.ts`, `ai.spec.ts`), Kontrast-Test.

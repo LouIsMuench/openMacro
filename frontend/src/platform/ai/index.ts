@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { aiModel } from '../../lib/ai/defaults'
+import { modelForFeature, type AiFeature } from '../../lib/ai/models'
 import type { AiProvider } from '../../lib/ai/provider'
 import type { AiSettings, Settings } from '../../lib/appState'
 import { useOnline } from '../../store/online'
@@ -58,7 +58,7 @@ export function useAiAvailable(): boolean {
 }
 
 /** The provider for the current settings. Direct without a key → a provider that answers "no-key". */
-export async function getProvider(): Promise<AiProvider> {
+export async function getProvider(feature: AiFeature = 'describe'): Promise<AiProvider> {
   const settings = useStore.getState().settings
   const route = aiRoute(settings)
   const apiKey = route === 'direct' ? await getAiKey() : null
@@ -67,7 +67,7 @@ export async function getProvider(): Promise<AiProvider> {
   return createOpenAiCompatibleProvider({
     baseUrl: settings.ai?.baseUrl,
     apiKey,
-    model: aiModel(settings.ai),
+    model: modelForFeature(settings.ai, feature),
     route,
     serverUrl: settings.serverUrl,
     syncToken: settings.syncToken,

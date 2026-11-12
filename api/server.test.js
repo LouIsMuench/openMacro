@@ -190,6 +190,11 @@ describe('AI route (optional, key stays on the server)', () => {
       const chunks = []
       req.on('data', (c) => chunks.push(c))
       req.on('end', () => {
+        if (req.method === 'GET') {
+          seen.push({ url: req.url, authorization: req.headers.authorization })
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          return res.end(JSON.stringify({ data: [{ id: 'a/b' }] }))
+        }
         seen.push({ url: req.url, authorization: req.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) })
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
         res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '{"ok":true}' } }] }))
@@ -230,6 +235,18 @@ describe('AI route (optional, key stays on the server)', () => {
     assert.equal(last.body.model, 'from-app')
     // Only POST
     assert.equal((await s.req('/api/ai/v1/chat/completions', { headers: auth })).status, 405)
+    await s.close()
+  })
+
+  it('passes the model list through with the server key (GET only, token required)', async () => {
+    s = await start({ syncToken: token, aiApiKey: 'sk-server', aiBaseUrl: providerUrl })
+    assert.equal((await s.req('/api/ai/v1/models')).status, 401)
+    const res = await s.req('/api/ai/v1/models', { headers: auth })
+    assert.equal(res.status, 200)
+    assert.deepEqual(await res.json(), { data: [{ id: 'a/b' }] })
+    assert.equal(seen.at(-1).url, '/v1/models')
+    assert.equal(seen.at(-1).authorization, 'Bearer sk-server')
+    assert.equal((await s.req('/api/ai/v1/models', post({}, auth))).status, 405)
     await s.close()
   })
 

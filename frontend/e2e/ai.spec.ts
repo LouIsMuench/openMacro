@@ -21,6 +21,19 @@ function answer(json: unknown, status = 200) {
     })
 }
 
+/** The provider's model list (OpenRouter shape: input modalities per model). */
+const MODEL_LIST = {
+  data: [
+    { id: 'anthropic/claude-haiku-5.5', name: 'Haiku Five', architecture: { input_modalities: ['text', 'image'] } },
+    { id: 'vendor/voice-one', name: 'Voice One', architecture: { input_modalities: ['text', 'audio'] } },
+    { id: 'vendor/text-only', name: 'Text Only', architecture: { input_modalities: ['text'] } },
+  ],
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/models', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MODEL_LIST) }))
+})
+
 /** More → AI assistant, switched on, with a saved key. */
 async function enableAi(page: Page, { key = true }: { key?: boolean } = {}) {
   await tab(page, 'More')
@@ -81,9 +94,10 @@ test('key test: ok and 401; the key never shows in clear text after saving', asy
   status = 401
   await page.getByRole('button', { name: 'Test', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('The provider rejected the key. Check it under More → AI assistant.')
-  // "Cheap" sends the other model
+  // A saved model is the one that is sent
   status = 200
-  await page.getByRole('radio', { name: 'Cheap' }).click()
+  await page.getByRole('button', { name: 'Add model' }).click()
+  await page.getByRole('button', { name: /Haiku Five/ }).click()
   await page.getByRole('button', { name: 'Test', exact: true }).click()
   await expect(page.getByText('Key works')).toBeVisible()
   expect(bodies.at(-1)).toMatchObject({ model: 'anthropic/claude-haiku-5.5' })
@@ -102,7 +116,7 @@ test('provider switch: OpenAI and own address change the request URL', async ({ 
   })
   await enableAi(page)
   await page.getByRole('radio', { name: 'OpenAI' }).click()
-  await expect(page.getByText('Required for this provider.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add model' }).click()
   await page.getByLabel('Model ID').fill('gpt-test')
   await page.getByLabel('Model ID').press('Enter')
   await page.getByRole('button', { name: 'Test', exact: true }).click()
@@ -113,11 +127,72 @@ test('provider switch: OpenAI and own address change the request URL', async ({ 
   await expect(page.getByText('This web version can only reach OpenRouter and OpenAI.', { exact: false })).toBeVisible()
   await page.getByLabel('API address').fill(own)
   await page.getByLabel('API address').press('Enter')
+  await page.getByRole('button', { name: 'Add model' }).click()
   await page.getByLabel('Model ID').fill('llava')
   await page.getByLabel('Model ID').press('Enter')
   await page.getByRole('button', { name: 'Test', exact: true }).click()
   await expect(page.getByText('Key works')).toBeVisible()
   expect(urls).toEqual(['https://api.openai.com/v1/chat/completions', `${own}/chat/completions`])
+})
+
+test('models: search, badges, filter, own names, one model per feature, warning, removal', async ({ page }) => {
+  await seed(page)
+  const sent: string[] = []
+  await page.route('**/chat/completions', (route) => {
+    sent.push(route.request().postDataJSON().model)
+    return answer({ ok: true })(route)
+  })
+  await enableAi(page)
+  await page.getByRole('button', { name: 'Add model' }).click()
+  const results = page.getByRole('list', { name: 'Search results' })
+  await expect(results.getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Audio', exact: true }).click()
+  await expect(results.getByRole('listitem')).toHaveCount(1)
+  await expect(results).toContainText('Voice One')
+  await page.getByRole('button', { name: 'Audio', exact: true }).click()
+  await page.getByRole('searchbox', { name: 'Search models' }).fill('haiku')
+  await expect(results.getByRole('listitem')).toHaveCount(1)
+  await results.getByRole('button').click()
+  // The first saved model is assigned to every feature; it can be renamed
+  await expect(page.getByTestId('ai-assign-speech')).toHaveValue(/.+/)
+  await page.getByLabel('Name of anthropic/claude-haiku-5.5').fill('My fast one')
+  await page.getByLabel('Name of anthropic/claude-haiku-5.5').press('Enter')
+  await expect(page.getByTestId('ai-assign-label').locator('option', { hasText: 'My fast one' })).toHaveCount(1)
+  // A second model for speech: the provider reports image only for the first → warning
+  await expect(page.getByText('This model does not report audio input.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add model' }).click()
+  await page.getByRole('button', { name: /Voice One/ }).click()
+  await page.getByTestId('ai-assign-speech').selectOption({ label: 'Voice One' })
+  await expect(page.getByText('This model does not report audio input.')).toHaveCount(0)
+  // "Test" uses the text model (Describe): reassign it and check what is sent
+  await page.getByTestId('ai-assign-describe').selectOption({ label: 'Voice One' })
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await expect(page.getByText('Key works')).toBeVisible()
+  expect(sent).toEqual(['vendor/voice-one'])
+  // Removing a model clears its assignments (and can be undone)
+  await page.getByRole('button', { name: 'Remove Voice One' }).click()
+  await expect(page.getByTestId('ai-assign-describe')).toHaveValue('')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Name of vendor/voice-one')).toBeVisible()
+})
+
+test('models: list not reachable → manual ID', async ({ page }) => {
+  await seed(page)
+  await page.route('**/models', (r) => r.abort())
+  const sent: string[] = []
+  await page.route('**/chat/completions', (route) => {
+    sent.push(route.request().postDataJSON().model)
+    return answer({ ok: true })(route)
+  })
+  await enableAi(page)
+  await page.getByRole('button', { name: 'Add model' }).click()
+  await expect(page.getByText('The model list could not be loaded.', { exact: false })).toBeVisible()
+  await page.getByLabel('Model ID').fill('my/own-model')
+  await page.getByRole('button', { name: 'Add by ID' }).click()
+  await expect(page.getByLabel('Name of my/own-model')).toHaveValue('my/own-model')
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await expect(page.getByText('Key works')).toBeVisible()
+  expect(sent).toEqual(['my/own-model'])
 })
 
 test('consent: "What leaves this device" can be read and agreed to', async ({ page }) => {

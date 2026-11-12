@@ -70,6 +70,7 @@ function readBody(req, limit) {
 }
 
 const AI_PATH = '/api/ai/v1/chat/completions'
+const AI_MODELS_PATH = '/api/ai/v1/models'
 const AI_MAX_BODY = 10 * 1024 * 1024
 
 export function createServer({
@@ -137,7 +138,7 @@ export function createServer({
     }
     if (path === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true })
 
-    if (path !== '/api/state' && path !== AI_PATH) throw new HttpError(404, 'not_found')
+    if (path !== '/api/state' && path !== AI_PATH && path !== AI_MODELS_PATH) throw new HttpError(404, 'not_found')
 
     if (syncToken) {
       const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')
@@ -148,6 +149,7 @@ export function createServer({
     }
 
     if (path === AI_PATH) return forwardAi(req, res)
+    if (path === AI_MODELS_PATH) return forwardAiModels(req, res)
 
     if (req.method === 'GET') {
       const stored = await readState()
@@ -190,9 +192,30 @@ export function createServer({
     throw new HttpError(405, 'method_not_allowed')
   }
 
+  /** Model list for the settings page (GET only); the key stays on this server. */
+  async function forwardAiModels(req, res) {
+    if (req.method !== 'GET') {
+      res.setHeader('Allow', 'GET, OPTIONS')
+      throw new HttpError(405, 'method_not_allowed')
+    }
+    if (!aiApiKey) throw new HttpError(503, 'ai_key_missing')
+    let upstream
+    try {
+      upstream = await fetch(`${aiBaseUrl.replace(/\/+$/, '')}/models`, {
+        headers: { Authorization: `Bearer ${aiApiKey}` },
+        signal: AbortSignal.timeout(aiTimeoutMs),
+      })
+    } catch (err) {
+      throw new HttpError(err?.name === 'TimeoutError' ? 504 : 502, err?.name === 'TimeoutError' ? 'ai_timeout' : 'ai_unreachable')
+    }
+    const text = await upstream.text()
+    res.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json', 'Cache-Control': 'no-store' })
+    res.end(text)
+  }
+
   /**
-   * Optional AI route: the key stays on this server. The body goes unchanged to the provider (only `model` is
-   * replaced when AI_MODEL is set); status, content type and body come back unchanged. Nothing is logged.
+   * Optional AI route: the key stays on this server. The body goes unchanged to the provider (the app picks the model per feature; `model` is
+   * replaced only when AI_MODEL is set, which then wins for every feature); status, content type and body come back unchanged. Nothing is logged.
    */
   async function forwardAi(req, res) {
     if (req.method !== 'POST') {
