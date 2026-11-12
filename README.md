@@ -74,6 +74,30 @@ The token is **required**: without `SYNC_TOKEN`, `docker compose up` stops with 
 - In the app: **Settings → Speicherung & Sync → Self-Hosted Pi Sync**, server URL `/api` (or the full URL), and the token from `.env`. *Verbindung testen* checks reachability and the token.
 - Sync merges per record (three-way, against the state of the last sync): changes from several devices to different days, entries, foods or meals are all kept, deletions included; only when the same record changed on both sides does the newer device win. A fresh, empty device adopts the server state. The server itself stays a simple last-writer-wins store. Sync URL, token and backup settings are device settings and never leave the device.
 
+### Optional: AI via your server
+
+The AI assistant is off by default and works with your own API key. If you host openMacro yourself, the key can stay on the server instead of the phone: set it in `.env`, then pick **More → AI assistant → Route → Via my server** in the app (shown while the app syncs with your server).
+
+| Variable | Meaning |
+|---|---|
+| `AI_API_KEY` | Key of your AI provider. Empty = the route `/api/ai/v1/chat/completions` answers 503. |
+| `AI_BASE_URL` | Any OpenAI-compatible API. Default `https://openrouter.ai/api/v1`. |
+| `AI_MODEL` | Empty = the model chosen in the app. Set it to fix one model for everyone using this server. |
+
+The route needs the same sync token as `/api/state`, forwards the request body unchanged (only `model` when `AI_MODEL` is set) and logs no content.
+
+```bash
+# OpenRouter
+echo "AI_API_KEY=sk-or-v1-…" >> .env
+# or a local Ollama on the same machine (its OpenAI-compatible endpoint)
+echo "AI_BASE_URL=http://host.docker.internal:11434/v1" >> .env
+echo "AI_API_KEY=ollama" >> .env     # Ollama ignores the key, but the route needs one
+echo "AI_MODEL=llava" >> .env        # a model that reads images and answers JSON
+docker compose up -d
+```
+
+Set a spending limit at your provider: every request from every device that syncs with this server is billed to this key.
+
 ### HTTPS via Tailscale (needed for install + camera)
 
 Browsers only allow PWA installation, service workers and the camera on HTTPS (or `localhost`). The simplest way on a Pi is [Tailscale](https://tailscale.com):

@@ -15,6 +15,12 @@ services:
       # Empty = same origin only (the PWA served by `web`). Set it only if a PWA on another origin
       # (e.g. https://you.github.io) syncs with this server; "*" allows every website.
       CORS_ORIGIN: ${CORS_ORIGIN:-}
+      # Optional AI route (More → AI assistant → Route "Via my server"): the provider key stays on this server.
+      # Empty AI_API_KEY = the route answers 503. AI_BASE_URL: any OpenAI-compatible API. AI_MODEL: empty = the
+      # model chosen in the app; set it to fix the model for everyone using this server.
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://openrouter.ai/api/v1}
+      AI_MODEL: ${AI_MODEL:-}
     volumes:
       - ./data:/data
 

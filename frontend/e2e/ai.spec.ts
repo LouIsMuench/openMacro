@@ -460,3 +460,24 @@ test('what fits: fewer than five foods sends nothing', async ({ page }) => {
   await expect(sheet.getByRole('alert')).toHaveText('Log a few more foods first – suggestions come from your own catalog.')
   expect(requests).toBe(0)
 })
+
+test('route via my server: the request goes to the own server with the sync token, no key needed', async ({ page }) => {
+  await seed(page)
+  await page.route('**/api/state', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }))
+  const calls: { url: string; auth?: string }[] = []
+  await page.route('**/api/ai/v1/chat/completions', (route) => {
+    calls.push({ url: new URL(route.request().url()).pathname, auth: route.request().headers().authorization })
+    return answer({ ok: true })(route)
+  })
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Storage & Sync/ }).click()
+  await page.getByLabel('Sync token (optional)').fill('sync-tok')
+  await page.getByRole('radio', { name: /^Self-Hosted Pi Sync/ }).click()
+  await back(page)
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  await page.getByRole('switch', { name: 'AI assistant' }).click()
+  await page.getByRole('radio', { name: 'Via my server' }).click()
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await expect(page.getByText('Key works')).toBeVisible()
+  expect(calls).toEqual([{ url: '/api/ai/v1/chat/completions', auth: 'Bearer sync-tok' }])
+})

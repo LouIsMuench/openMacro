@@ -2484,6 +2484,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R37 – Server-Weg für Self-Hosting
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Wer selbst hostet, kann den Schlüssel auf dem Server lassen.
 - Abhängig von: R33
 - Dateien: `api/server.js`, `api/server.d.ts`, `api/server.test.js` (vorhanden, `node:test`), `docker-compose.yml`, `web/nginx.conf.template` (nur falls `/api/ai` eine größere Körpergrenze braucht), `README.md`, `platform/ai/openaiCompatible.ts`, `views/settings/AiSettings.tsx`
@@ -2496,6 +2498,12 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Ohne `AI_API_KEY` antwortet die Route 503; ohne oder mit falschem Token 401; mit beidem wird an `${AI_BASE_URL}/chat/completions` (im Test ersetzte Adresse) weitergeleitet, `Authorization` trägt den Server-Schlüssel statt des Sync-Tokens, und mit `AI_MODEL` ist `model` überschrieben. `/api/state` verhält sich unverändert.
 - Tests: Server-Tests für die vier Fälle (Zieladresse über eine Option von `createServer` ersetzbar machen, Vorgabe die echte Adresse).
 - Prüfen: Standardprüfung (7.0) plus die Server-Tests (`cd api && npm test`).
+- Umsetzungsnotiz:
+  - Route `POST /api/ai/v1/chat/completions` in `api/server.js` mit den Optionen `aiApiKey`, `aiBaseUrl`, `aiModel`, `aiTimeoutMs` (Vorgaben aus den Umgebungsvariablen; `aiBaseUrl` ersetzt im Test die Zieladresse durch einen lokalen Stand-in-Anbieter). Reihenfolge: erst Token (401), dann Schlüssel (503 `ai_key_missing`) – ein fehlender Schlüssel wird nur Berechtigten verraten. Andere Methoden → 405. Körpergrenze 10 MB, Zeitlimit 60 s (504), nicht erreichbar → 502. Kein Logging von Inhalten.
+  - Die App-Seite (Weg „Über meinen Server“, nur bei `syncMode === 'server'`) war schon in R32/R33 angelegt; neuer E2E-Fall „route via my server“: Anfrage geht an `/api/ai/v1/chat/completions` mit dem Sync-Token, ohne Schlüssel auf dem Gerät.
+  - nginx: `client_max_body_size 50m` für `/api/` reicht; keine Änderung.
+  - README: Abschnitt „Optional: AI via your server“ mit OpenRouter- und Ollama-Beispiel und Hinweis aufs Ausgabenlimit. (Hinweis: `host.docker.internal` braucht unter Linux ggf. `extra_hosts`; im Beispiel nicht ausgeführt.)
+  - Visual-Baselines neu erzeugen (keine sichtbare Änderung).
 
 ### R38 – KI-Abschluss
 

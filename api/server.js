@@ -3,13 +3,16 @@
 //   GET    /api/health   → { ok: true }
 //   GET    /api/state    → stored state JSON | 404 | 500 corrupt_state (POST replaces a corrupt file)
 //   POST   /api/state    → store state (last-writer-wins on `updatedAt`; 409 + server copy if older; ?force=1 overrides)
+//   POST   /api/ai/v1/chat/completions → optional AI route: forwards the body to ${AI_BASE_URL}/chat/completions
+//                                         with the server's AI_API_KEY (same bearer token as /api/state; 503 without key)
 //   OPTIONS *            → CORS preflight
 //
 // Env: PORT (8787), HOST (0.0.0.0), DATA_DIR (../data),
 //      SYNC_TOKEN (Bearer token — required: without it /api/state answers 503 unless ALLOW_NO_TOKEN=1),
 //      ALLOW_NO_TOKEN ("1" = serve /api/state without a token, e.g. for localhost-only testing),
 //      CORS_ORIGIN (empty = same origin only; "*" or comma-separated origins to allow other sites),
-//      MAX_BODY_MB (50).
+//      MAX_BODY_MB (50),
+//      AI_API_KEY (empty = AI route off), AI_BASE_URL (https://openrouter.ai/api/v1), AI_MODEL (empty = model from the app).
 
 import { createServer as createHttpServer } from 'node:http'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
@@ -66,12 +69,19 @@ function readBody(req, limit) {
   })
 }
 
+const AI_PATH = '/api/ai/v1/chat/completions'
+const AI_MAX_BODY = 10 * 1024 * 1024
+
 export function createServer({
   dataDir = process.env.DATA_DIR ?? resolve(HERE, '..', 'data'),
   syncToken = process.env.SYNC_TOKEN ?? '',
   allowNoToken = process.env.ALLOW_NO_TOKEN === '1',
   corsOrigin = process.env.CORS_ORIGIN ?? '',
   maxBodyBytes = Number(process.env.MAX_BODY_MB ?? 50) * 1024 * 1024,
+  aiApiKey = process.env.AI_API_KEY ?? '',
+  aiBaseUrl = process.env.AI_BASE_URL || 'https://openrouter.ai/api/v1',
+  aiModel = process.env.AI_MODEL ?? '',
+  aiTimeoutMs = 60_000,
 } = {}) {
   const stateFile = join(dataDir, 'state.json')
   const allowed = corsOrigin.split(',').map((o) => o.trim()).filter(Boolean)
@@ -127,7 +137,7 @@ export function createServer({
     }
     if (path === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true })
 
-    if (path !== '/api/state') throw new HttpError(404, 'not_found')
+    if (path !== '/api/state' && path !== AI_PATH) throw new HttpError(404, 'not_found')
 
     if (syncToken) {
       const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')
@@ -136,6 +146,8 @@ export function createServer({
       // A forgotten token must never leave the health data open to everyone on the network.
       throw new HttpError(503, 'sync_token_missing')
     }
+
+    if (path === AI_PATH) return forwardAi(req, res)
 
     if (req.method === 'GET') {
       const stored = await readState()
@@ -176,6 +188,43 @@ export function createServer({
 
     res.setHeader('Allow', 'GET, POST, OPTIONS')
     throw new HttpError(405, 'method_not_allowed')
+  }
+
+  /**
+   * Optional AI route: the key stays on this server. The body goes unchanged to the provider (only `model` is
+   * replaced when AI_MODEL is set); status, content type and body come back unchanged. Nothing is logged.
+   */
+  async function forwardAi(req, res) {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST, OPTIONS')
+      throw new HttpError(405, 'method_not_allowed')
+    }
+    if (!aiApiKey) throw new HttpError(503, 'ai_key_missing')
+    let body = await readBody(req, AI_MAX_BODY)
+    if (aiModel) {
+      let parsed
+      try {
+        parsed = JSON.parse(body)
+      } catch {
+        throw new HttpError(400, 'invalid_json')
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new HttpError(400, 'invalid_json')
+      body = JSON.stringify({ ...parsed, model: aiModel })
+    }
+    let upstream
+    try {
+      upstream = await fetch(`${aiBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${aiApiKey}`, 'Content-Type': 'application/json', 'X-Title': 'openMacro' },
+        body,
+        signal: AbortSignal.timeout(aiTimeoutMs),
+      })
+    } catch (err) {
+      throw new HttpError(err?.name === 'TimeoutError' ? 504 : 502, err?.name === 'TimeoutError' ? 'ai_timeout' : 'ai_unreachable')
+    }
+    const text = await upstream.text()
+    res.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json', 'Cache-Control': 'no-store' })
+    res.end(text)
   }
 
   return createHttpServer((req, res) => {

@@ -174,3 +174,73 @@ describe('atomicWrite', () => {
     await rm(dir, { recursive: true, force: true })
   })
 })
+
+describe('AI route (optional, key stays on the server)', () => {
+  const token = 'sync-token-123'
+  const auth = { Authorization: `Bearer ${token}` }
+  const seen = []
+  let provider
+  let providerUrl
+  let s
+
+  before(async () => {
+    // A stand-in provider that records what it receives.
+    const { createServer: http } = await import('node:http')
+    provider = http((req, res) => {
+      const chunks = []
+      req.on('data', (c) => chunks.push(c))
+      req.on('end', () => {
+        seen.push({ url: req.url, authorization: req.headers.authorization, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) })
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: '{"ok":true}' } }] }))
+      })
+    })
+    await new Promise((r) => provider.listen(0, '127.0.0.1', r))
+    providerUrl = `http://127.0.0.1:${provider.address().port}/v1`
+  })
+  after(() => new Promise((r) => provider.close(r)))
+
+  const ask = (srv, headers = auth) => srv.req('/api/ai/v1/chat/completions', post({ model: 'from-app', messages: [{ role: 'user', content: 'ping' }] }, headers))
+
+  it('answers 503 without AI_API_KEY', async () => {
+    s = await start({ syncToken: token, aiBaseUrl: providerUrl })
+    const res = await ask(s)
+    assert.equal(res.status, 503)
+    assert.deepEqual(await res.json(), { error: 'ai_key_missing' })
+    await s.close()
+  })
+
+  it('answers 401 without or with a wrong token', async () => {
+    s = await start({ syncToken: token, aiApiKey: 'sk-server', aiBaseUrl: providerUrl })
+    assert.equal((await ask(s, {})).status, 401)
+    assert.equal((await ask(s, { Authorization: 'Bearer nope' })).status, 401)
+    assert.equal(seen.length, 0)
+    await s.close()
+  })
+
+  it('forwards with the server key instead of the sync token; the model stays the app’s', async () => {
+    s = await start({ syncToken: token, aiApiKey: 'sk-server', aiBaseUrl: providerUrl })
+    const res = await ask(s)
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('content-type'), /application\/json/)
+    assert.equal((await res.json()).choices[0].message.content, '{"ok":true}')
+    const last = seen.at(-1)
+    assert.equal(last.url, '/v1/chat/completions')
+    assert.equal(last.authorization, 'Bearer sk-server')
+    assert.equal(last.body.model, 'from-app')
+    // Only POST
+    assert.equal((await s.req('/api/ai/v1/chat/completions', { headers: auth })).status, 405)
+    await s.close()
+  })
+
+  it('AI_MODEL overrides the model; /api/state is unchanged', async () => {
+    s = await start({ syncToken: token, aiApiKey: 'sk-server', aiBaseUrl: providerUrl, aiModel: 'operator/model' })
+    await ask(s)
+    assert.equal(seen.at(-1).body.model, 'operator/model')
+    const state = { schemaVersion: 1, updatedAt: 5, days: {} }
+    assert.equal((await s.req('/api/state', post(state, auth))).status, 200)
+    assert.deepEqual(await (await s.req('/api/state', { headers: auth })).json(), state)
+    assert.equal((await s.req('/api/state')).status, 401)
+    await s.close()
+  })
+})
