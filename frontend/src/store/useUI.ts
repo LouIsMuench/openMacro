@@ -73,9 +73,16 @@ export interface FoodPrefill {
   per100g?: Partial<Nutrients>
   portions?: Portion[]
   liquid?: boolean
+  micros100g?: Record<string, number>
+  /** Read from a label photo (F2): the hint above the fields, plausibility hints, and fields to check. */
+  fromPhoto?: boolean
+  hints?: string[]
+  flags?: Partial<Record<FoodField, string>>
 }
+/** Editor fields a hint can point at. */
+export type FoodField = 'name' | 'brand' | 'kcal' | 'protein' | 'fat' | 'carbs' | 'units'
 export type DrawerEditor =
-  | { kind: 'food'; foodId?: string; barcode?: string; name?: string; prefill?: FoodPrefill }
+  | { kind: 'food'; foodId?: string; barcode?: string; name?: string; prefill?: FoodPrefill; stamp?: number }
   | { kind: 'recipe'; foodId?: string; fromPlate?: boolean }
 
 /** Optional toast button, e.g. "Undo". */
@@ -146,6 +153,8 @@ export interface UIState {
   toast: { id: number; text: string; action?: ToastAction } | null
   /** "What leaves this device" (AI): open, with the action waiting for the consent (none when opened to read). */
   aiConsent: { next?: () => void } | null
+  /** "Photograph the nutrition table" (F2), with the barcode of an unknown scan. */
+  labelPhoto: { barcode?: string } | null
   sync: SyncStatus
   /** Automatic folder backup could not run (permission lost after a restart, or a write error). */
   autoBackupStatus: 'needs-permission' | 'error' | null
@@ -209,6 +218,7 @@ export const useUI = create<UIState>()((set, get) => ({
   sheetHour: null,
   toast: null,
   aiConsent: null,
+  labelPhoto: null,
   sync: { state: 'local' },
   autoBackupStatus: null,
   healthStatus: null,

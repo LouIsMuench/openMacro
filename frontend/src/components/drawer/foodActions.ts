@@ -123,5 +123,5 @@ export function prefillFromEntry(e: FoodLogEntry): FoodPrefill {
 export function saveEntryAsFood(e: FoodLogEntry) {
   const ui = useUI.getState()
   ui.openDrawer(Number((e.time ?? '12:00').slice(0, 2)), 'search')
-  ui.set({ drawerEditor: { kind: 'food', prefill: prefillFromEntry(e) } })
+  ui.set({ drawerEditor: { kind: 'food', prefill: prefillFromEntry(e), stamp: Date.now() } })
 }

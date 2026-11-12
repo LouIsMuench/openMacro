@@ -16,6 +16,8 @@ import { BarcodeScanner } from './BarcodeScanner'
 import { haptic } from './motion'
 import { Notice } from './ui/Notice'
 import { useOnline } from '../store/online'
+import { useAiAvailable } from '../platform/ai'
+import { IconCamera } from './icons'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
 import { foodActions, toggleFavorite } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
@@ -84,6 +86,7 @@ export function FoodDrawer() {
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
   const isOnline = useOnline()
+  const aiOn = useAiAvailable()
   const plateTotals = useMemo(() => plateNutrients(plate), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
@@ -409,10 +412,11 @@ export function FoodDrawer() {
 
       {page === 'food' && editor?.kind === 'food' && (
         <CustomFoodEditor
-          key={editorFood?.id ?? 'new'}
+          key={editorFood?.id ?? `new-${editor.stamp ?? 0}`}
           barcode={editor.barcode}
           name={editor.name}
           prefill={editor.prefill}
+          onPhoto={aiOn && !editorFood ? () => setUI({ labelPhoto: { barcode: editor.barcode } }) : undefined}
           initial={editorFood}
           onSave={editorFood ? saveEdited : saveNew}
           onCancel={leaveEditor}
@@ -455,11 +459,17 @@ export function FoodDrawer() {
                               ? t('The lookup did not answer.')
                               : t('Offline. Your catalog does not know this barcode.')}
                         </Notice>
+                        {aiOn && (
+                          <button className="btn btn-primary w-full" onClick={() => setUI({ labelPhoto: { barcode: scan.code } })}>
+                            <IconCamera width={20} height={20} aria-hidden />
+                            {t('Photograph the nutrition table')}
+                          </button>
+                        )}
                         <div className="grid grid-cols-[2fr_3fr] gap-2">
                           <button className="btn" onClick={rescan}>
                             {t('Scan again')}
                           </button>
-                          <button className="btn btn-primary" onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
+                          <button className={`btn ${aiOn ? '' : 'btn-primary'}`} onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
                             {t('Create as a food')}
                           </button>
                         </div>

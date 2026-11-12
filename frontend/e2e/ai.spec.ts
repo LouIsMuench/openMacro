@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import type { Page, Route } from '@playwright/test'
 import { back, closeSheet, expect, plusButton, seed, tab, test } from './fixtures'
 
@@ -130,4 +131,119 @@ test('consent: "What leaves this device" can be read and agreed to', async ({ pa
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
   await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+const LABEL_IMAGE = fileURLToPath(new URL('./fixtures/label.png', import.meta.url))
+
+const label = (over: Record<string, unknown> = {}) => ({
+  name: 'Skyr Natur',
+  brand: 'Hof',
+  basis: 'per100g',
+  kcal: 63,
+  kj: 266,
+  protein: 11,
+  carbs: 4,
+  sugar: 4,
+  fat: 0.2,
+  saturatedFat: 0.1,
+  fiber: null,
+  salt: 0.1,
+  servingSize: { amount: 150, unit: 'g' },
+  uncertain: ['protein'],
+  ...over,
+})
+
+/** Logger → scan an unknown barcode (Open Food Facts answers "not found"). */
+async function unknownBarcode(page: Page, code: string) {
+  await page.route('**/api/v2/product/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: 0 }) }))
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+  await dlg.getByLabel('Barcode', { exact: true }).fill(code)
+  await dlg.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(dlg.getByText(`No product found for ${code}.`)).toBeVisible()
+  return dlg
+}
+
+async function photographTable(page: Page) {
+  const sheet = page.getByRole('dialog', { name: 'Photograph the label' })
+  const chooser = page.waitForEvent('filechooser')
+  await sheet.getByRole('button', { name: 'Take photo' }).first().click()
+  await (await chooser).setFiles(LABEL_IMAGE)
+  await expect(sheet.getByRole('img', { name: 'Nutrition table' })).toBeVisible()
+  return sheet
+}
+
+test('label photo: unknown barcode to saved food', async ({ page, context }) => {
+  await seed(page)
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/chat/completions', (route) => {
+    sent.push(route.request().postDataJSON())
+    return answer(label())(route)
+  })
+  await enableAi(page)
+  const dlg = await unknownBarcode(page, '4000000000041')
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  const sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  // Consent once before the first request
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await expect(dlg.getByRole('heading', { name: 'New food' })).toBeVisible()
+  // One image as a JPEG data URL, the fixed prompt, the label schema
+  const content = (sent[0].messages as { content: { type: string; image_url?: { url: string } }[] }[])[1].content
+  expect(content[0].image_url?.url).toMatch(/^data:image\/jpeg;base64,/)
+  expect(sent[0]).toMatchObject({ response_format: { json_schema: { name: 'nutrition_label' } } })
+  // Filled in, with the hint and "Check this value" at the unsure field
+  await expect(dlg.getByText('Read from your photo. Compare with the label before saving.')).toBeVisible()
+  await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('Skyr Natur')
+  await expect(dlg.getByLabel('Protein', { exact: true })).toHaveValue('11')
+  await expect(dlg.getByLabel('Protein', { exact: true })).toHaveAccessibleDescription('Check this value')
+  await expect(dlg.getByPlaceholder('Barcode (optional)')).toHaveValue('4000000000041')
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dlg.getByRole('heading', { name: /Skyr Natur/ })).toBeVisible()
+
+  // The same barcode again, offline: found in the own catalog
+  await closeSheet(page)
+  await context.setOffline(true)
+  await page.getByLabel('Log food at 18:00').click()
+  await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+  await dlg.getByLabel('Barcode', { exact: true }).fill('4000000000041')
+  await dlg.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(dlg.getByRole('heading', { name: /Skyr Natur/ })).toBeVisible()
+  await context.setOffline(false)
+  expect(sent).toHaveLength(1)
+})
+
+test('label photo: implausible values are named; no table found', async ({ page }) => {
+  await seed(page)
+  let reply: unknown = label({ kcal: 780, protein: 60, carbs: 0, fat: 60, uncertain: [] })
+  await page.route('**/chat/completions', (route) => answer(reply)(route))
+  await enableAi(page)
+  const dlg = await unknownBarcode(page, '4000000000051')
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  let sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await expect(dlg.getByText('Protein, carbs and fat add up to more than 100 g.')).toBeVisible()
+  await expect(dlg.getByLabel('Fat', { exact: true })).toHaveAccessibleDescription('Check this value')
+
+  // From the editor of a new food: a photo without a table
+  reply = label({ kcal: null, kj: null, protein: null, carbs: null, fat: null, sugar: null, name: null })
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click() // consent was given: no second question
+  await expect(sheet.getByRole('alert')).toHaveText('No nutrition table found in the photo.')
+  await expect(sheet.getByRole('button', { name: 'Retake' }).last()).toBeVisible()
+  await sheet.getByRole('button', { name: 'Fill in by hand' }).click()
+  await expect(dlg.getByRole('heading', { name: 'New food' })).toBeVisible()
+  await expect(dlg.getByText('Read from your photo.', { exact: false })).toHaveCount(0)
+})
+
+test('label photo: without AI there is no photo button', async ({ page }) => {
+  await seed(page)
+  const dlg = await unknownBarcode(page, '4000000000061')
+  await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Create as a food' }).click()
+  await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
 })

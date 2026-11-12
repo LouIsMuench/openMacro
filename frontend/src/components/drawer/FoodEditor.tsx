@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { kcalFromMacros } from '../../lib/foodLog'
 import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import type { FoodPrefill } from '../../store/useUI'
-import { IconChevron, IconPlus, IconTrash } from '../icons'
+import { IconCamera, IconChevron, IconInfo, IconPlus, IconTrash } from '../icons'
+import { Notice } from '../ui/Notice'
 import { IconButton } from '../ui/IconButton'
 import { Switch } from '../ui/Switch'
 import { t } from '../../i18n'
@@ -23,11 +24,32 @@ function FieldLabel({ text, required, className = '' }: { text: string; required
   )
 }
 
-const numField = (label: string, value: string, set: (v: string) => void, color = '', placeholder = '0') => (
-  <label className="block min-w-0">
-    <FieldLabel text={label} className={color} />
-    <NumInput className="field text-right tabular-nums" label={label} value={value} onChange={(v) => set(v)} placeholder={placeholder} />
-  </label>
+/** "Check this value" under a field (4.4: text with an info icon, no colour). */
+function FieldFlag({ id, text }: { id: string; text?: string }) {
+  if (!text) return null
+  return (
+    <span id={id} className="mt-1 flex gap-1 text-label text-text">
+      <IconInfo width={16} height={16} className="mt-0.5 shrink-0" aria-hidden />
+      {text}
+    </span>
+  )
+}
+
+const numField = (label: string, value: string, set: (v: string) => void, color = '', placeholder = '0', flag?: string, flagId = '') => (
+  <div className="min-w-0">
+    <label className="block">
+      <FieldLabel text={label} className={color} />
+      <NumInput
+        className="field text-right tabular-nums"
+        label={label}
+        value={value}
+        onChange={(v) => set(v)}
+        placeholder={placeholder}
+        aria-describedby={flag ? flagId : undefined}
+      />
+    </label>
+    <FieldFlag id={flagId} text={flag} />
+  </div>
 )
 
 /**
@@ -42,6 +64,7 @@ export function CustomFoodEditor({
   onSave,
   onCancel,
   onDirty,
+  onPhoto,
 }: {
   barcode?: string
   /** Name to start with (the search text of "Create … as a food"). */
@@ -52,7 +75,11 @@ export function CustomFoodEditor({
   onSave(f: FoodItem): void
   onCancel(): void
   onDirty?(dirty: boolean): void
+  /** "Photograph the nutrition table" (only for a new food, only while AI is available). */
+  onPhoto?(): void
 }) {
+  const fid = useId()
+  const flags = prefill?.flags ?? {}
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
   const ml = initial?.portions?.find((u) => u.label === 'ml')
   const per100 = initial?.per100g ?? prefill?.per100g
@@ -72,7 +99,19 @@ export function CustomFoodEditor({
   )
   const [liquid, setLiquid] = useState(!!ml || !!prefill?.liquid)
   const [density, setDensity] = useState(ml ? String(ml.grams) : '1')
-  const [more, setMore] = useState(!!(barcode || initial?.brand || initial?.barcode || ml || prefill?.brand || prefill?.barcode || prefill?.liquid))
+  const [more, setMore] = useState(
+    !!(
+      barcode ||
+      initial?.brand ||
+      initial?.barcode ||
+      ml ||
+      prefill?.brand ||
+      prefill?.barcode ||
+      prefill?.liquid ||
+      prefill?.flags?.brand ||
+      prefill?.flags?.units
+    ),
+  )
 
   // Unsaved changes: anything differs from how the page opened. Prefilled values count as unsaved (nothing is
   // dropped silently when leaving).
@@ -106,7 +145,8 @@ export function CustomFoodEditor({
           source: 'custom',
           logCount: initial?.logCount ?? 0,
           lastLogged: initial?.lastLogged ?? todayISO(),
-          per100g: { ...(initial?.per100g ?? {}), calories, protein: parseNum(p) ?? 0, carbs: parseNum(c) ?? 0, fat: parseNum(f) ?? 0 },
+          ...(!initial && prefill?.micros100g ? { micros100g: prefill.micros100g } : {}),
+          per100g: { ...(initial?.per100g ?? prefill?.per100g ?? {}), calories, protein: parseNum(p) ?? 0, carbs: parseNum(c) ?? 0, fat: parseNum(f) ?? 0 },
           portions,
           // Default: one of the first unit (e.g. "1 serving"), otherwise 100 g.
           defaultServing: first
@@ -117,24 +157,44 @@ export function CustomFoodEditor({
     >
       <div className="space-y-5 px-4 pb-4 pt-1">
         <h3 className="text-section font-semibold">{initial ? t('Edit food') : t('New food')}</h3>
-        <label className="block">
-          <FieldLabel text={t('Name')} required />
-          <input
-            className="field"
-            placeholder={t('e.g. Greek yoghurt')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus={!initialName && !prefill?.name}
-          />
-        </label>
+        {onPhoto && !initial && (
+          <button type="button" className="btn w-full" onClick={onPhoto}>
+            <IconCamera width={20} height={20} aria-hidden />
+            {t('Photograph the nutrition table')}
+          </button>
+        )}
+        {prefill?.fromPhoto && (
+          <Notice>
+            <p>{t('Read from your photo. Compare with the label before saving.')}</p>
+            {prefill.hints?.map((h) => (
+              <p key={h} className="mt-1">
+                {h}
+              </p>
+            ))}
+          </Notice>
+        )}
+        <div>
+          <label className="block">
+            <FieldLabel text={t('Name')} required />
+            <input
+              className="field"
+              placeholder={t('e.g. Greek yoghurt')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoFocus={!initialName && !prefill?.name}
+              aria-describedby={flags.name ? `${fid}-name` : undefined}
+            />
+          </label>
+          <FieldFlag id={`${fid}-name`} text={flags.name} />
+        </div>
 
         <section className="space-y-2">
           <h4 className="text-body font-semibold">{t('Nutrition per 100 g')}</h4>
           <div className="grid grid-cols-4 gap-2">
-            {numField(eu(), kcal, setKcal, '', String(roundE(macrosKcal)))}
-            {numField(t('Protein'), p, setP, '!text-protein')}
-            {numField(t('Fat'), f, setF, '!text-fat')}
-            {numField(t('Carbs'), c, setC, '!text-carbs')}
+            {numField(eu(), kcal, setKcal, '', String(roundE(macrosKcal)), flags.kcal, `${fid}-kcal`)}
+            {numField(t('Protein'), p, setP, '!text-protein', '0', flags.protein, `${fid}-p`)}
+            {numField(t('Fat'), f, setF, '!text-fat', '0', flags.fat, `${fid}-f`)}
+            {numField(t('Carbs'), c, setC, '!text-carbs', '0', flags.carbs, `${fid}-c`)}
           </div>
         </section>
 
@@ -152,14 +212,16 @@ export function CustomFoodEditor({
             <div className="space-y-4 pt-2">
               <label className="block">
                 <FieldLabel text={t('Brand (optional)')} />
-                <input className="field" value={brand} onChange={(e) => setBrand(e.target.value)} />
+                <input className="field" value={brand} onChange={(e) => setBrand(e.target.value)} aria-describedby={flags.brand ? `${fid}-brand` : undefined} />
               </label>
+              <FieldFlag id={`${fid}-brand`} text={flags.brand} />
               <label className="block">
                 <FieldLabel text={t('Barcode (optional)')} />
                 <input className="field" placeholder={t('Barcode (optional)')} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} />
               </label>
               <div className="space-y-2">
                 <p className="text-label text-muted">{t('Units (weight of one unit) – grams are always available')}</p>
+                <FieldFlag id={`${fid}-units`} text={flags.units} />
                 {units.map((u, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <input

@@ -13,7 +13,6 @@ import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
 import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
-import { Strategy } from './views/Strategy'
 import { setEnergyUnit, setUnitSystem } from './lib/format'
 
 // Screens opened less often load on demand (keeps the startup bundle small, see scripts/check-bundle.mjs) and are
@@ -50,8 +49,11 @@ const NutritionManager = lazy(() => loadData().then((m) => ({ default: m.Nutriti
 const WeighInSheet = lazy(() => loadData().then((m) => ({ default: m.WeighInSheet })))
 const NutritionDaySheet = lazy(() => loadData().then((m) => ({ default: m.NutritionDaySheet })))
 const ConsentSheet = lazy(() => import('./components/ai/ConsentSheet').then((m) => ({ default: m.ConsentSheet })))
+const LabelPhotoSheet = lazy(() => import('./components/ai/LabelPhotoSheet').then((m) => ({ default: m.LabelPhotoSheet })))
 // The overview is not the first screen (the app opens on the journal); it loads on idle like the other pages.
 const loadDashboard = () => import('./views/Dashboard')
+const loadStrategy = () => import('./views/Strategy')
+const Strategy = lazy(() => loadStrategy().then((m) => ({ default: m.Strategy })))
 const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
 const WeightDetail = lazy(() => loadDetails().then((m) => ({ default: m.WeightDetail })))
 const NutrientDetail = lazy(() => metricPages.nutrient().then((m) => ({ default: m.NutrientDetail })))
@@ -67,7 +69,8 @@ const Dashboard = lazy(() => loadDashboard().then((m) => ({ default: m.Dashboard
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
 function preloadScreens() {
-  const run = () => void Promise.all([loadDashboard(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets(), loadData()]).catch(() => {})
+  const run = () =>
+    void Promise.all([loadDashboard(), loadStrategy(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets(), loadData()]).catch(() => {})
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
 }
@@ -171,6 +174,7 @@ export function App() {
   const editWeighIn = useUI((s) => s.editWeighIn)
   const editNutritionDay = useUI((s) => s.editNutritionDay)
   const aiConsent = useUI((s) => s.aiConsent)
+  const labelPhoto = useUI((s) => s.labelPhoto)
   const initialized = useStore((s) => s.initialized)
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
@@ -248,6 +252,9 @@ export function App() {
       </OnDemandWhen>
       <OnDemandWhen open={editNutritionDay != null}>
         <NutritionDaySheet />
+      </OnDemandWhen>
+      <OnDemandWhen open={labelPhoto != null}>
+        <LabelPhotoSheet />
       </OnDemandWhen>
       <OnDemandWhen open={aiConsent != null}>
         <ConsentSheet />

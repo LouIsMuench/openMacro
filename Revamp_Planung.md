@@ -2396,6 +2396,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R34 – F2: Nährwerttabelle fotografieren
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Ein unbekanntes Produkt lege ich mit einem Foto des Etiketts an.
 - Abhängig von: R33, R20, R15
 - Dateien: neu `lib/ai/prompts.ts` (`buildLabelPrompt`), `lib/ai/plausibility.ts`, `lib/ai/image.ts`, je Test; neu `platform/image.ts`, `platform/camera.ts`; neu `components/ai/LabelPhotoSheet.tsx`; geändert `components/FoodDrawer.tsx`, `components/drawer/FoodEditor.tsx`, `store/useUI.ts`, `frontend/package.json`, `frontend/android/app/src/main/AndroidManifest.xml` (Kamera-Berechtigung, falls das Plugin sie nicht selbst einträgt), `i18n/de.ts`
@@ -2411,6 +2413,17 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Unbekannter Barcode → „Nährwerttabelle fotografieren“ → (abgefangene Antwort) → Editor zeigt Werte, Barcode und Hinweis „Aus deinem Foto gelesen …“; Feld aus `uncertain` trägt „Bitte prüfen“. Antwort mit 60 g Protein, 60 g Fett pro 100 g → Hinweis zur Summe. „Speichern“ → Detailseite; erneute Handeingabe desselben Barcodes findet das Lebensmittel ohne Netz. Ohne KI gibt es den Foto-Knopf nicht.
 - Tests: `lib/ai/plausibility.test.ts` (jede Regel aus 6.2), `lib/ai/image.test.ts`, `lib/ai/validate.test.ts` (kJ-Umrechnung, `per100ml`). `e2e/ai.spec.ts`: „label photo: unknown barcode to saved food“ (Datei-Upload über `setInputFiles` mit einem kleinen Testbild aus `e2e/fixtures/`), „label photo: no table found“.
 - Prüfen: Standardprüfung (7.0) plus `npx playwright test ai`.
+- Umsetzungsnotiz:
+  - `@capacitor/camera@8.2.6` (Hauptversion 8). `Camera.getPhoto` ist in v8 als veraltet markiert, ist aber der einzige Aufruf mit Kamera **oder** Galerie in einer Abfrage (`source: Prompt`); umgestellt wird, wenn das Plugin ihn entfernt. Die Kamera-Berechtigung steht bereits über das Barcode-Plugin im Manifest; `npx cap sync android`, keine APK – Kamera auf dem Gerät ungeprüft.
+  - Die Daten-URL des Plugins wird von Hand in einen Blob umgewandelt (`fetch(data:…)` bräuchte `data:` in `connect-src`). Im Browser ein verstecktes `<input type="file" capture="environment">`, das bei jedem Tippen neu entsteht; der E2E-Test bedient es über `filechooser` (statt `setInputFiles` an einem festen Element) mit `e2e/fixtures/label.png`.
+  - Vorschau als `blob:`-URL (in der CSP erlaubt), nach dem Schließen verworfen; Bilder liegen nur im Zustand des Sheets.
+  - **Abweichung Zustand:** Statt eines neuen `SheetKind` ein eigener UI-Zustand `labelPhoto: { barcode? } | null` (das Sheet liegt über dem Logger, der selbst kein `sheet` ist). Sheet nachgeladen.
+  - Editor: `prefill` erweitert um `fromPhoto`, `hints`, `flags` (Feld → „Bitte prüfen“, mit `aria-describedby`) und `micros100g`. Zucker, gesättigte Fettsäuren und Salz (als Natrium = Salz × 400 mg) werden als Nährstoffe gespeichert, Ballaststoffe in `per100g`. Portion aus dem Etikett als Einheit „Portion“; `per100ml` setzt „Flüssig“. Damit ein neuer Vorschlag den offenen Editor ersetzt, trägt `drawerEditor` einen `stamp` (Schlüssel der Komponente).
+  - Einstiege: Karte „unbekannt“ im Scan (Foto = Hauptknopf, „Als Lebensmittel anlegen“ wird dann Zweitknopf) und Zweitknopf oben im Editor „Neues Lebensmittel“ – beide nur bei `useAiAvailable()`.
+  - Einwilligung: „Werte auslesen“ fragt beim ersten Mal (`withAiConsent`); der E2E-Fall prüft, dass sie beim zweiten Mal nicht mehr kommt.
+  - Zusätzlicher Fall „label photo: without AI there is no photo button“; „no table found“ startet aus dem Editor (prüft den zweiten Einstieg mit).
+  - `npm run size`: Start-Bundle lag bei 161,3 kB. Der Tab „Plan“ (`views/Strategy.tsx`) wird jetzt wie „Übersicht“ und „Mehr“ nachgeladen (im Leerlauf vorgeladen): 159,2 kB.
+  - Visual-Baselines neu erzeugen.
 
 ### R35 – F1: Beschreiben oder Sprechen → Teller
 
