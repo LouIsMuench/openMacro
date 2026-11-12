@@ -2427,6 +2427,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R35 – F1: Beschreiben oder Sprechen → Teller
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Ich tippe oder sage, was ich gegessen habe, und bekomme einen Teller zum Prüfen.
 - Abhängig von: R34
 - Dateien: `lib/ai/prompts.ts` (`buildParsePrompt`), neu `lib/ai/match.ts` + Test; neu `platform/speech.ts`; neu `components/ai/DescribePage.tsx`, `components/ai/ReviewPage.tsx`; geändert `components/FoodDrawer.tsx`, `components/drawer/CatalogSearch.tsx`, `store/useUI.ts`, `frontend/package.json`, `AndroidManifest.xml` (`RECORD_AUDIO`), `i18n/de.ts`
@@ -2441,6 +2443,17 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Text „2 Eier, 1 Scheibe Toast, Brot“ mit abgefangener Antwort → Prüfseite: „Eier“ eindeutig mit Menge 2 in der Stück-Einheit (falls vorhanden, sonst Standardmenge × 2), „Toast“ mit Einheit Scheibe, „Brot“ als offene Auswahl; „Auf den Teller“ ist gesperrt, bis „Brot“ gewählt oder entfernt ist. Fehler der Anfrage lässt den Text im Feld. Ohne Spracherkennung gibt es keinen Mikrofon-Knopf.
 - Tests: `lib/ai/match.test.ts` (eindeutig, mehrdeutig, kein Treffer, Einheiten-Abgleich DE/EN, fehlende Menge). `e2e/ai.spec.ts`: „describe: ambiguous and missing items“, „describe: error keeps the text“.
 - Prüfen: Standardprüfung (7.0) plus `npx playwright test ai`.
+- Umsetzungsnotiz:
+  - `@capacitor-community/speech-recognition@7.0.1`: Eine Version 8 gibt es nicht; 7.0.1 verlangt `@capacitor/core >= 7` und passt damit zu Capacitor 8. `RECORD_AUDIO` bringt das Plugin selbst mit; zur Sichtbarkeit zusätzlich mit Kommentar im App-Manifest. Mit Teilergebnissen kehrt `start()` sofort zurück; das Ende kommt über den Zustand „stopped“. `npx cap sync android`, keine APK – Spracheingabe auf dem Gerät ungeprüft.
+  - Self-Hosting: `Permissions-Policy` erlaubt jetzt `microphone=(self)` (vorher gesperrt, sonst ginge die Browser-Spracheingabe dort nie); README angepasst.
+  - Abgleich `match.ts`: „eindeutig“ gelesen als (genau ein Treffer **oder** erster ≥ 3 × so oft wie zweiter) **und** keine `alternatives`. Treffer für die `alternatives` kommen mit in die Auswahl (höchstens vier). Wortvergleich nach Kleinschreibung und ohne Akzente (`Stück` = `stuck`); Einheiten über eine kleine Wortliste DE/EN.
+  - Logger: eigener UI-Zustand `drawerDescribe` (Seite, Text, Zeilen, Uhrzeit-Hinweis, gerade ersetzte Zeile) statt Komponenten-Zustand, damit der Text auf jedem Weg zurück erhalten bleibt und eine Zeile über Suche/Scan/Schnelleintrag ersetzt werden kann. „Suchen“ öffnet die Suche mit dem Namen der Zeile; das Gewählte ersetzt die Zeile, „‹“ führt zurück zur Prüfseite.
+  - **Abweichung:** Die Menge einer gefundenen Zeile ist auf der Prüfseite nicht antippbar; nach „Auf den Teller“ öffnet sich der Teller, wo jede Zeile wie gewohnt ihre Detailseite mit Mengenfeld hat (ein Weg, Prinzip 1).
+  - Online-Nachschlag für nicht gefundene Zeilen (höchstens fünf, nacheinander): der erste Treffer wird als Auswahl angeboten; gewählt wird er wie in der Online-Suche in den Katalog übernommen.
+  - „aus: …“ zeigt Menge und Einheit in der App-Sprache (z. B. „aus: 1 Tasse Zaubertrank“), Stück ohne Einheitswort („aus: 2 Eier“).
+  - Knöpfe innerhalb von Hinweis-Flächen (`Notice`) tragen jetzt `on-bg` (Fläche + Kante), auch in `AiError` und im Etikett-Sheet – vorher hoben sie sich von der Hinweis-Fläche nicht ab.
+  - Start-Bundle: Der Rezept-Editor wird jetzt nachgeladen (sonst 160,1 kB); jetzt 158,0 kB. Die neuen Seiten sind ein eigener Chunk.
+  - Visual-Baselines neu erzeugen.
 
 ### R36 – F3: „Was passt noch?“
 

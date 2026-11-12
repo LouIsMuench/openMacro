@@ -3,7 +3,7 @@
 # Rendered by the nginx image's envsubst step like nginx.conf.template (→ /etc/nginx/conf.d/security-headers.inc).
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "no-referrer" always;
-add_header Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" always;
+add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
 # Same policy as the static web build (frontend/vite.config.ts → CSP): itself, Open Food Facts, and the two AI
 # providers with a fixed address. CSP_CONNECT_EXTRA (docker-compose.yml, empty by default) adds addresses for a
 # sync server or an own AI service on another origin, e.g. "https://pi.tailnet.ts.net http://localhost:11434".

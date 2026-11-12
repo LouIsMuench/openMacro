@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { defaultAmount, hourToTime, quickAddEntry } from '../lib/foodLog'
 import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
@@ -11,7 +11,7 @@ import { ConfirmSheet } from './ConfirmSheet'
 import { entryMenu } from './entryMenu'
 import { newId, useStore } from '../store/useStore'
 import { undoableLog } from '../store/undo'
-import { useUI, type PlateItem } from '../store/useUI'
+import { type QuickValues, type ReviewLine, useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
 import { haptic } from './motion'
 import { Notice } from './ui/Notice'
@@ -26,11 +26,14 @@ import { CustomFoodEditor } from './drawer/FoodEditor'
 import { PlateFooter, PlateLogButton, PlatePage } from './drawer/Plate'
 import { addQuickToPlate, addToPlate, plateEntry, plateNutrients } from './drawer/plateActions'
 import { QuickAdd } from './drawer/QuickAdd'
-import { RecipeBuilder } from './drawer/RecipeBuilder'
 import { TimeChip } from './drawer/TimeChip'
 import { useBackLayer } from './useBackLayer'
 import { Sheet } from './Sheet'
 import { t, tn } from '../i18n'
+
+// Recipe editor and AI pages are loaded when first opened (start bundle budget, scripts/check-bundle.mjs).
+const RecipeBuilder = lazy(() => import('./drawer/RecipeBuilder').then((m) => ({ default: m.RecipeBuilder })))
+const DescribeFlow = lazy(() => import('./ai/DescribeFlow').then((m) => ({ default: m.DescribeFlow })))
 
 /** Pages of the logger below the food/meal pages: the search (start), and the scan and quick-entry sub-pages. */
 type Mode = 'search' | 'scan' | 'quick'
@@ -87,6 +90,8 @@ export function FoodDrawer() {
   const [scanKey, setScanKey] = useState(0)
   const isOnline = useOnline()
   const aiOn = useAiAvailable()
+  const describe = useUI((s) => s.drawerDescribe)
+  const replacingLine = describe?.replacing ? describe.lines.find((l) => l.key === describe.replacing) : undefined
   const plateTotals = useMemo(() => plateNutrients(plate), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
@@ -110,9 +115,38 @@ export function FoodDrawer() {
   const setPlate = (items: PlateItem[]) => setUI({ plate: items })
   // Scan and quick entry are pages on top of the search: back returns to it.
   useBackLayer(open && mode !== 'search' && !detailId && !mealId && !editor && !plateOpen && !plateEditKey, () => setMode('search'))
-  const openFood = (f: FoodItem) => setUI({ drawerDetailId: f.id })
+  // F1 "Describe": review → describe → search; while a line is being replaced, back returns to the review.
+  const describeBack = () => {
+    const d = useUI.getState().drawerDescribe
+    if (!d) return
+    if (d.replacing) {
+      setMode('search')
+      setUI({ drawerDescribe: { ...d, replacing: null } })
+    } else if (d.page === 'review') setUI({ drawerDescribe: { ...d, page: 'describe' } })
+    else setUI({ drawerDescribe: null })
+  }
+  useBackLayer(open && !!describe && !detailId && !editor && !plateOpen && !plateEditKey, describeBack)
+  /** A line of "Check the suggestion" is replaced by what was picked; back to the review. */
+  const replaceLine = (patch: (l: ReviewLine) => ReviewLine) => {
+    const d = useUI.getState().drawerDescribe
+    if (!d?.replacing) return false
+    setMode('search')
+    setUI({ drawerDescribe: { ...d, replacing: null, lines: d.lines.map((l) => (l.key === d.replacing ? patch(l) : l)) }, drawerDetailId: null })
+    return true
+  }
+  const replaceWithFood = (food: FoodItem) =>
+    replaceLine((l) => {
+      const { amount, portion } = defaultAmount(food)
+      return { ...l, status: 'found', food, amount, portion, quick: undefined, candidates: undefined }
+    })
+  const replaceWithQuick = (quick: QuickValues) => replaceLine((l) => ({ ...l, status: 'found', quick, food: undefined, candidates: undefined }))
+  const pickFood = (f: FoodItem, chosen?: { amount: number; portion: Portion }) => {
+    if (!replaceWithFood(f)) addToPlate(f, chosen)
+  }
+  const openFood = (f: FoodItem) => (replaceWithFood(f) ? undefined : setUI({ drawerDetailId: f.id }))
   const backToSearch = () => setUI({ drawerDetailId: null })
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: replaceWithFood reads the current UI state itself
   const onBarcode = useCallback(
     async (code: string) => {
       // A hit opens the product's page with its usual amount ([B-01]): log it there or put it on the plate (which
@@ -122,6 +156,10 @@ export function FoodDrawer() {
         haptic()
         setScan({ state: 'scanning' })
         setScanKey((k) => k + 1)
+        if (useUI.getState().drawerDescribe?.replacing) {
+          replaceWithFood(food)
+          return
+        }
         if (useStore.getState().settings.scanToPlate) {
           const key = addToPlate(food)
           useUI.getState().showToast(t('{name} is on the plate', { name: food.name }), {
@@ -228,22 +266,26 @@ export function FoodDrawer() {
                 ? 'recipe'
                 : editor?.kind === 'food'
                   ? 'food'
-                  : 'search'
+                  : describe && !describe.replacing
+                    ? 'describe'
+                    : 'search'
   // One button top left: "✕" on the search page, "‹" (one step back) on every page the logger itself shows on top.
   const back =
-    page === 'detail'
-      ? { label: t('Back to search'), onClick: backToSearch }
-      : page === 'plate'
-        ? { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }
-        : page === 'plateFood' || page === 'plateQuick'
-          ? { label: t('Back'), onClick: () => setUI({ drawerPlateEdit: null }) }
-          : page === 'search' && mode !== 'search'
-            ? { label: t('Back to search'), onClick: () => setMode('search') }
-            : page === 'recipe' && picking
-              ? { label: t('Back to recipe'), onClick: () => setUI({ drawerPicking: false }) }
-              : page === 'food' || page === 'recipe'
-                ? { label: t('Back'), onClick: leaveEditor }
-                : undefined
+    page === 'describe' || (page === 'search' && describe?.replacing)
+      ? { label: t('Back'), onClick: describeBack }
+      : page === 'detail'
+        ? { label: t('Back to search'), onClick: backToSearch }
+        : page === 'plate'
+          ? { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }
+          : page === 'plateFood' || page === 'plateQuick'
+            ? { label: t('Back'), onClick: () => setUI({ drawerPlateEdit: null }) }
+            : page === 'search' && mode !== 'search'
+              ? { label: t('Back to search'), onClick: () => setMode('search') }
+              : page === 'recipe' && picking
+                ? { label: t('Back to recipe'), onClick: () => setUI({ drawerPicking: false }) }
+                : page === 'food' || page === 'recipe'
+                  ? { label: t('Back'), onClick: leaveEditor }
+                  : undefined
   const editChanges = () => {
     if (!editing || !editWhen) return null
     const d = editDraft.current
@@ -283,7 +325,7 @@ export function FoodDrawer() {
       <div className="px-4 py-3">
         <PlateLogButton items={plate} time={time} onLog={logPlate} className="w-full" />
       </div>
-    ) : page === 'plateFood' || page === 'plateQuick' || page === 'recipe' || page === 'edit' || editor ? undefined : (
+    ) : page === 'plateFood' || page === 'plateQuick' || page === 'recipe' || page === 'edit' || page === 'describe' || editor ? undefined : (
       <PlateFooter items={plate} time={time} onOpen={() => setUI({ drawerPlateOpen: true })} onLog={logPlate} />
     )
 
@@ -400,14 +442,16 @@ export function FoodDrawer() {
       )}
 
       {page === 'recipe' && editor?.kind === 'recipe' && (
-        <RecipeBuilder
-          key={editorFood?.id ?? 'new'}
-          initial={editorFood}
-          start={editor.fromPlate ? plate.flatMap((i) => (i.food ? [{ food: i.food, amount: i.amount, portion: i.portion }] : [])) : undefined}
-          onSave={editorFood ? saveEdited : saveNew}
-          onCancel={leaveEditor}
-          onDirty={setEditorDirty}
-        />
+        <Suspense fallback={null}>
+          <RecipeBuilder
+            key={editorFood?.id ?? 'new'}
+            initial={editorFood}
+            start={editor.fromPlate ? plate.flatMap((i) => (i.food ? [{ food: i.food, amount: i.amount, portion: i.portion }] : [])) : undefined}
+            onSave={editorFood ? saveEdited : saveNew}
+            onCancel={leaveEditor}
+            onDirty={setEditorDirty}
+          />
+        </Suspense>
       )}
 
       {page === 'food' && editor?.kind === 'food' && (
@@ -436,6 +480,28 @@ export function FoodDrawer() {
           closeEditor()
         }}
       />
+
+      {page === 'describe' && hour != null && (
+        <Suspense fallback={null}>
+          <DescribeFlow
+            hour={hour}
+            onSearch={() => setUI({ drawerDescribe: null })}
+            onReplace={(key, how) => {
+              const d = useUI.getState().drawerDescribe
+              if (!d) return
+              setUI({ drawerDescribe: { ...d, replacing: key } })
+              setMode(how)
+            }}
+            onToPlate={(lines) => {
+              for (const l of lines) {
+                if (l.quick) addQuickToPlate(l.quick)
+                else if (l.food && l.amount != null && l.portion) addToPlate(l.food, { amount: l.amount, portion: l.portion })
+              }
+              setUI({ drawerDescribe: null, drawerPlateOpen: true })
+            }}
+          />
+        </Suspense>
+      )}
 
       {page === 'search' && (
         <>
@@ -486,8 +552,11 @@ export function FoodDrawer() {
             <>
               <SubHeader title={t('Quick entry')} />
               <QuickAdd
-                submitLabel={plate.length ? t('Add to plate ({n})', { n: plate.length + 1 }) : t('Log · {time}', { time })}
+                key={describe?.replacing ?? 'quick'}
+                initial={replacingLine ? { name: replacingLine.name, calories: 0, protein: 0, carbs: 0, fat: 0 } : undefined}
+                submitLabel={replacingLine ? t('Apply') : plate.length ? t('Add to plate ({n})', { n: plate.length + 1 }) : t('Log · {time}', { time })}
                 onSubmit={(v) => {
+                  if (replaceWithQuick(v)) return
                   if (plate.length) {
                     // With a plate, the quick entry becomes one of its lines and is logged with it ([E-05], [Q-02]).
                     addQuickToPlate(v)
@@ -504,14 +573,21 @@ export function FoodDrawer() {
 
           {!editor && mode === 'search' && (
             <CatalogSearch
-              onPick={(f) => addToPlate(f)}
+              key={describe?.replacing ?? 'search'}
+              initialQuery={replacingLine?.name ?? ''}
+              onDescribe={
+                aiOn && !describe?.replacing
+                  ? (text) => setUI({ drawerDescribe: { page: 'describe', text, lines: [], hourHint: null, replacing: null } })
+                  : undefined
+              }
+              onPick={(f) => pickFood(f)}
               onUnpick={(f) => setPlate(useUI.getState().plate.filter((i) => i.food?.id !== f.id))}
               onOpen={openFood}
               onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
               onAddMeal={addMeal}
               suggestions={suggestions}
               hour={hour}
-              onPickSuggestion={(sg) => addToPlate(sg.food, { amount: sg.qty, portion: sg.portion })}
+              onPickSuggestion={(sg) => pickFood(sg.food, { amount: sg.qty, portion: sg.portion })}
               yesterday={{
                 count: yesterdayEntries.length,
                 kcal: yesterdayEntries.reduce((a, e) => a + (e.calories ?? 0), 0),

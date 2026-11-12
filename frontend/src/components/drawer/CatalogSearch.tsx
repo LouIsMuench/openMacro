@@ -7,7 +7,7 @@ import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
 import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
-import { IconBarcode, IconBolt, IconCheck, IconPlus, IconSearch, IconStar } from '../icons'
+import { IconBarcode, IconBolt, IconCheck, IconDescribe, IconPlus, IconSearch, IconStar } from '../icons'
 import { Chip } from '../ui/Chip'
 import { EmptyState } from '../ui/EmptyState'
 import { Notice } from '../ui/Notice'
@@ -141,6 +141,8 @@ export function CatalogSearch({
   onFilter,
   autoFocus = true,
   multi = false,
+  initialQuery = '',
+  onDescribe,
 }: {
   onPick(food: FoodItem): void
   /** Takes every plate line of this food off again ("✓" → "+"). */
@@ -164,6 +166,10 @@ export function CatalogSearch({
   onScan?(): void
   /** "Quick entry" chip at the end of the filter row (opens a page, is never shown as selected). */
   onQuick?(): void
+  /** Search text to start with (a line of "Check the suggestion" being replaced). */
+  initialQuery?: string
+  /** AI "Describe" (F1): button in the search field and the row for texts with several foods; only while AI is available. */
+  onDescribe?(text: string): void
   filter?: CatalogFilter
   /** Without it there is no chip row (e.g. the ingredient picker). */
   onFilter?(filter: CatalogFilter): void
@@ -173,7 +179,7 @@ export function CatalogSearch({
 }) {
   const foods = useStore((s) => s.foods)
   const meals = useStore((s) => s.meals)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const input = useRef<HTMLInputElement>(null)
   const q = useDeferredValue(query)
   const showMeals = !!onOpenMeal && (filter === 'all' || filter === 'meals')
@@ -278,6 +284,8 @@ export function CatalogSearch({
           : localCount
             ? t('Nothing found.')
             : t('Your catalog is still empty. Type a name and search Open Food Facts online, scan a barcode or create a custom food.')
+  // A text with a comma or an amount with a unit ("2 eggs, toast", "150 g skyr") and nothing in the catalog: offer F1.
+  const severalFoods = filter === 'all' && !results.length && (term.includes(',') || /\d\s*[a-zäöüß]+/i.test(term))
   const nothingHere = !foodsHere.length && !mealHits.length && !shownSuggestions.length && !showYesterday && !canSearchOnline
 
   return (
@@ -293,7 +301,7 @@ export function CatalogSearch({
           <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width={20} height={20} />
           <input
             ref={input}
-            className={`field !pl-10 ${onScan ? '!pr-14' : ''}`}
+            className={`field !pl-10 ${onScan && onDescribe ? '!pr-24' : onScan || onDescribe ? '!pr-14' : ''}`}
             type="search"
             enterKeyHint="search"
             aria-label={t('Search foods')}
@@ -310,6 +318,16 @@ export function CatalogSearch({
               className="pressable absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-control"
             >
               <IconBarcode width={20} height={20} />
+            </button>
+          )}
+          {onDescribe && (
+            <button
+              type="button"
+              onClick={() => onDescribe(term)}
+              aria-label={t('Describe what you ate')}
+              className={`pressable absolute top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-control ${onScan ? 'right-11' : 'right-0.5'}`}
+            >
+              <IconDescribe width={20} height={20} />
             </button>
           )}
         </form>
@@ -453,6 +471,15 @@ export function CatalogSearch({
           <button className="btn w-full" onClick={() => onCreateFood(term)}>
             <IconPlus width={20} height={20} />
             {t('Create “{q}” as a food', { q: term })}
+          </button>
+        </div>
+      )}
+
+      {onDescribe && severalFoods && (
+        <div className="px-4 pt-3">
+          <button className="btn w-full" onClick={() => onDescribe(term)}>
+            <IconDescribe width={20} height={20} aria-hidden />
+            <span className="min-w-0 truncate">{t('Add “{q}” as several foods', { q: term })}</span>
           </button>
         </div>
       )}

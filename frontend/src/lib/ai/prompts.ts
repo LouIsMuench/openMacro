@@ -1,5 +1,5 @@
 import type { AiImage, AiRequest } from './provider'
-import { LABEL_SCHEMA } from './schemas'
+import { LABEL_SCHEMA, PARSE_SCHEMA } from './schemas'
 
 /**
  * Instructions for the AI requests: fixed English text, deterministic (same input → same text). The model only
@@ -27,5 +27,24 @@ export function buildLabelPrompt(images: AiImage[]): AiRequest {
     images,
     schema: LABEL_SCHEMA,
     schemaName: 'nutrition_label',
+  }
+}
+
+const PARSE_SYSTEM = [
+  'You split a short description of a meal into single foods for a nutrition tracking app.',
+  'For each food give the name as written, the quantity and the unit (g, ml, piece, slice, cup, tbsp, tsp, serving).',
+  'Do not invent amounts: quantity and unit are null when the text does not say them.',
+  'If a name is vague (e.g. "bread"), give up to four more precise names in "alternatives"; otherwise an empty list.',
+  'hourHint is the hour (0-23) only if the text names a time or a meal: breakfast 8, lunch 12, dinner 19; otherwise null.',
+  'Write the names in the language of the text. Answer only with JSON that matches the schema.',
+].join(' ')
+
+/** F1: only the typed or spoken text and the app language are sent; the catalog is matched on the device. */
+export function buildParsePrompt(text: string, lang: string): AiRequest {
+  return {
+    system: PARSE_SYSTEM,
+    text: `App language: ${lang}. Text: ${text.trim()}`,
+    schema: PARSE_SCHEMA,
+    schemaName: 'meal_description',
   }
 }

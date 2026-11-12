@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { SyncStatus } from '../lib/api'
 import { todayISO } from '../lib/dates'
+import type { ParseItem } from '../lib/ai/schemas'
 import type { FoodItem, ISODate, Nutrients, Portion } from '../lib/types'
 
 export type View = 'dashboard' | 'foodlog' | 'strategy' | 'more'
@@ -79,6 +80,29 @@ export interface FoodPrefill {
   hints?: string[]
   flags?: Partial<Record<FoodField, string>>
 }
+/** One line of "Check the suggestion" (F1): found, open choice, or not found (skipped unless replaced). */
+export interface ReviewLine {
+  key: string
+  /** The words of the answer the line came from ("2 Eier"). */
+  source: string
+  name: string
+  item: ParseItem
+  status: 'found' | 'ambiguous' | 'missing'
+  food?: FoodItem
+  amount?: number
+  portion?: Portion
+  quick?: QuickValues
+  candidates?: FoodItem[]
+}
+/** "Describe what you ate" in the logger: the text (always kept), the checked lines, a line being replaced. */
+export interface DescribeState {
+  page: 'describe' | 'review'
+  text: string
+  lines: ReviewLine[]
+  hourHint: number | null
+  replacing: string | null
+}
+
 /** Editor fields a hint can point at. */
 export type FoodField = 'name' | 'brand' | 'kcal' | 'protein' | 'fat' | 'carbs' | 'units'
 export type DrawerEditor =
@@ -153,6 +177,8 @@ export interface UIState {
   toast: { id: number; text: string; action?: ToastAction } | null
   /** "What leaves this device" (AI): open, with the action waiting for the consent (none when opened to read). */
   aiConsent: { next?: () => void } | null
+  /** F1 "Describe" in the logger (a back-button layer). */
+  drawerDescribe: DescribeState | null
   /** "Photograph the nutrition table" (F2), with the barcode of an unknown scan. */
   labelPhoto: { barcode?: string } | null
   sync: SyncStatus
@@ -219,6 +245,7 @@ export const useUI = create<UIState>()((set, get) => ({
   toast: null,
   aiConsent: null,
   labelPhoto: null,
+  drawerDescribe: null,
   sync: { state: 'local' },
   autoBackupStatus: null,
   healthStatus: null,
@@ -240,6 +267,7 @@ export const useUI = create<UIState>()((set, get) => ({
       drawerPlateOpen: false,
       drawerPlateEdit: null,
       drawerEditEntryId: null,
+      drawerDescribe: null,
       drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
     }),
   logFood: (tab, hour) => {
@@ -259,6 +287,7 @@ export const useUI = create<UIState>()((set, get) => ({
       drawerPlateOpen: false,
       drawerPlateEdit: null,
       drawerEditEntryId: null,
+      drawerDescribe: null,
     }),
   openSheet: (sheet) => set({ sheet }),
   openTarget: (target) => set({ target, selection: null }),

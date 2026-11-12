@@ -113,10 +113,10 @@ export function LabelPhotoSheet() {
           <Notice>
             <p role="alert">{t('No nutrition table found in the photo.')}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" className="btn" onClick={() => void shoot(setTable)}>
+              <button type="button" className="btn on-bg" onClick={() => void shoot(setTable)}>
                 {t('Retake')}
               </button>
-              <button type="button" className="btn" onClick={byHand}>
+              <button type="button" className="btn on-bg" onClick={byHand}>
                 {t('Fill in by hand')}
               </button>
             </div>
@@ -125,7 +125,7 @@ export function LabelPhotoSheet() {
         {state.s === 'denied' && (
           <Notice>
             <p role="alert">{t('The camera is not allowed. Allow it in the system settings or fill in the values by hand.')}</p>
-            <button type="button" className="btn mt-3 w-full" onClick={byHand}>
+            <button type="button" className="btn on-bg mt-3 w-full" onClick={byHand}>
               {t('Fill in by hand')}
             </button>
           </Notice>

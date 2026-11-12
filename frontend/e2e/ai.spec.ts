@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { Page, Route } from '@playwright/test'
-import { back, closeSheet, expect, plusButton, seed, tab, test } from './fixtures'
+import { back, closeSheet, expect, plusButton, seed, syntheticState, tab, test } from './fixtures'
 
 /**
  * Optional AI module. Every request to a provider is answered by page.route — no test calls a real provider.
@@ -246,4 +246,122 @@ test('label photo: without AI there is no photo button', async ({ page }) => {
   await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
   await dlg.getByRole('button', { name: 'Create as a food' }).click()
   await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
+})
+
+/** The seed plus foods with their own units (eggs by the piece, toast by the slice) and several breads. */
+async function seedFoods(page: Page) {
+  await page.goto('./')
+  const s = syntheticState()
+  const extra = [
+    {
+      id: 'eggs',
+      name: 'Eier',
+      logCount: 30,
+      lastLogged: '2026-11-01',
+      per100g: { calories: 155, protein: 13, carbs: 1, fat: 11 },
+      portions: [{ label: 'Stück', grams: 60 }],
+    },
+    { id: 'wbread', name: 'Vollkornbrot', logCount: 10, lastLogged: '2026-11-01', per100g: { calories: 220, protein: 8, carbs: 40, fat: 2 } },
+    { id: 'rbread', name: 'Roggenbrot', logCount: 9, lastLogged: '2026-11-01', per100g: { calories: 210, protein: 7, carbs: 41, fat: 1 } },
+  ]
+  // The seed's toast is logged by the slice here
+  const foods = (s.state.foods as { id: string; portions?: unknown[]; defaultServing?: unknown }[]).map((f) =>
+    f.id === 'toast' ? { ...f, portions: [{ label: 'Scheibe', grams: 37.5 }], defaultServing: { label: 'Scheibe', qty: 2, grams: 75 } } : f,
+  )
+  s.state.foods = [...foods, ...extra] as typeof s.state.foods
+  await page.evaluate(async (payload) => {
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('keyval-store')
+      open.onupgradeneeded = () => open.result.createObjectStore('keyval')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const tx = open.result.transaction('keyval', 'readwrite')
+        tx.objectStore('keyval').put(payload, 'openmacro_state_v1')
+        tx.oncomplete = () => {
+          open.result.close()
+          resolve()
+        }
+      }
+    })
+  }, JSON.stringify(s))
+  await page.reload()
+  await expect(page.locator('nav')).toBeVisible()
+}
+
+const parsed = {
+  hourHint: null,
+  items: [
+    { name: 'Eier', quantity: 2, unit: 'piece', alternatives: [] },
+    { name: 'Toast', quantity: 1, unit: 'slice', alternatives: [] },
+    { name: 'Brot', quantity: null, unit: null, alternatives: ['Vollkornbrot', 'Roggenbrot'] },
+    { name: 'Zaubertrank', quantity: 1, unit: 'cup', alternatives: [] },
+  ],
+}
+
+test('describe: ambiguous and missing items', async ({ page }) => {
+  await seedFoods(page)
+  const sent: Record<string, unknown>[] = []
+  await page.route('**/chat/completions', (route) => {
+    sent.push(route.request().postDataJSON())
+    return answer(parsed)(route)
+  })
+  await page.route('**/cgi/search.pl**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 0, products: [] }) }))
+  await enableAi(page)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  // Speech is off by default: no microphone
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await expect(dlg.getByRole('button', { name: 'Speak' })).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Back', exact: true }).click()
+  // A text with commas and nothing in the catalog offers "as several foods"
+  const text = '2 Eier, 1 Scheibe Toast, Brot, Zaubertrank'
+  await dlg.locator('input[type=search]').fill(text)
+  await dlg.getByRole('button', { name: `Add “${text}” as several foods` }).click()
+  await expect(dlg.getByLabel('What did you eat?')).toHaveValue(text)
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+
+  const review = dlg.getByTestId('describe-review')
+  await expect(review.locator('li').nth(0)).toContainText('Eier')
+  await expect(review.locator('li').nth(0)).toContainText('2 Stück')
+  await expect(review.locator('li').nth(0)).toContainText('from: 2 Eier')
+  await expect(review.locator('li').nth(1)).toContainText('1 Scheibe')
+  await expect(review.getByText('Brot – which one?')).toBeVisible()
+  await expect(review.getByText('Not found: Zaubertrank')).toBeVisible()
+  const toPlate = dlg.getByRole('button', { name: /^Add to plate/ })
+  await expect(toPlate).toBeDisabled()
+  await expect(dlg.getByText('Choose a food for 1 line first.')).toBeVisible()
+  await review.getByRole('radio', { name: /^Vollkornbrot/ }).click()
+  await expect(toPlate).toHaveText('Add to plate (3)')
+  await expect(dlg.getByText('1 line without a food is left out.')).toBeVisible()
+  // Replace the missing line from the search (prefilled with its name)
+  await review.locator('li').nth(3).getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(dlg.locator('input[type=search]')).toHaveValue('Zaubertrank')
+  await dlg.locator('input[type=search]').fill('milch')
+  await dlg.getByRole('button', { name: 'Add Milch 1,5 % to plate' }).click()
+  await expect(review.locator('li').nth(3)).toContainText('Milch 1,5 %')
+  await toPlate.click()
+  await expect(dlg.getByText('Plate · 4 foods')).toBeVisible()
+  // Only the text and the language were sent
+  const user = (sent[0].messages as { role: string; content: { type: string; text?: string }[] }[])[1].content
+  expect(user).toEqual([{ type: 'text', text: `App language: en. Text: ${text}` }])
+})
+
+test('describe: an error keeps the text', async ({ page }) => {
+  await seedFoods(page)
+  await page.route('**/chat/completions', (route) => answer({}, 503)(route))
+  await enableAi(page)
+  await page.getByRole('button', { name: 'What leaves this device?' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').fill('Porridge mit Banane')
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await expect(dlg.getByRole('alert')).toHaveText('The provider is busy right now. Try again or enter it by hand.')
+  await expect(dlg.getByLabel('What did you eat?')).toHaveValue('Porridge mit Banane')
+  await dlg.getByRole('button', { name: 'To the search' }).click()
+  await expect(dlg.locator('input[type=search]')).toBeVisible()
 })

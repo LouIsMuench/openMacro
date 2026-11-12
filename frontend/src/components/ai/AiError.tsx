@@ -11,10 +11,10 @@ export function AiError({ error, onRetry, manualLabel, onManual }: { error: AiEr
     <Notice>
       <p role="alert">{t(text as TKey)}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button type="button" className="btn" onClick={onRetry}>
+        <button type="button" className="btn on-bg" onClick={onRetry}>
           {t('Try again')}
         </button>
-        <button type="button" className="btn" onClick={onManual}>
+        <button type="button" className="btn on-bg" onClick={onManual}>
           {manualLabel}
         </button>
       </div>
