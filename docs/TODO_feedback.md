@@ -77,11 +77,11 @@ Dateien: `components/ai/WhatFitsSheet.tsx`, `lib/ai/candidates.ts`, `lib/ai/prom
 
 ### 10. Sprache über das gewählte Modell
 Dateien: `platform/speech.ts`, `components/ai/DescribeFlow.tsx`, `platform/ai/openaiCompatible.ts`
-- [ ] Aufnahme per `MediaRecorder`, Audio als `input_audio` an das Sprach-Modell (Funktion „Speech“).
-- [ ] Modell gibt Transkript bzw. direkt die Lebensmittel-Struktur zurück (gleiches Schema wie F1).
-- [ ] Modell kann kein Audio → Fehlermeldung mit zwei Aktionen: „Change model“ (springt zu More → AI assistant → Speech) und „Use browser speech recognition“.
-- [ ] Consent-Text anpassen (Audio verlässt das Gerät); Mikrofon-Berechtigung (APK) prüfen.
-- [ ] e2e mit abgefangenem Provider-Call.
+- [x] Aufnahme per `MediaRecorder`, Audio als `input_audio` an das Sprach-Modell (Funktion „Speech“).
+- [x] Modell gibt Transkript bzw. direkt die Lebensmittel-Struktur zurück (gleiches Schema wie F1).
+- [x] Modell kann kein Audio → Fehlermeldung mit zwei Aktionen: „Change model“ (springt zu More → AI assistant → Speech) und „Use browser speech recognition“.
+- [x] Consent-Text anpassen (Audio verlässt das Gerät); Mikrofon-Berechtigung (APK) geprüft: `RECORD_AUDIO` steht im Manifest, Capacitors `BridgeWebChromeClient` fragt sie bei `getUserMedia` zur Laufzeit ab (kein Plugin nötig); Format: `MediaRecorder` webm/ogg/mp4 je nach Browser, auf dem Gerät nach 16-kHz-WAV gewandelt (Fallback: Container unverändert).
+- [x] e2e mit abgefangenem Provider-Call.
 
 ### 11 + 12 + 13. Mehrere Modelle, Namen, Zuweisung
 Dateien: `views/settings/AiSettings.tsx`, `lib/appState.ts` (`settings.ai`), `lib/ai/provider.ts`, `lib/ai/defaults.ts`, `platform/ai/run.ts`

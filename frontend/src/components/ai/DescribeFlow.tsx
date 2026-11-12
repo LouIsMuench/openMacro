@@ -4,12 +4,15 @@ import { todayISO } from '../../lib/dates'
 import { hourToTime, nutrientsForGrams } from '../../lib/foodLog'
 import { eu, fmt0, fmt1, fmtE } from '../../lib/format'
 import { matchItem, resolveAmount } from '../../lib/ai/match'
-import { buildParsePrompt } from '../../lib/ai/prompts'
-import type { AiError as AiErrorCode } from '../../lib/ai/provider'
+import { entryForFeature, missingInput } from '../../lib/ai/models'
+import { buildParsePrompt, buildSpeechPrompt } from '../../lib/ai/prompts'
+import type { ParseResult } from '../../lib/ai/schemas'
+import type { AiAudio, AiError as AiErrorCode } from '../../lib/ai/provider'
 import { dayAfter } from '../../lib/progress'
 import { findByBarcode, searchOffProducts } from '../../lib/openFoodFacts'
 import type { FoodItem } from '../../lib/types'
 import { runAi } from '../../platform/ai/run'
+import { recorderAvailable, startRecording, type Recording } from '../../platform/recorder'
 import { speechAvailable, startListening } from '../../platform/speech'
 import { useOnline } from '../../store/online'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
@@ -83,8 +86,14 @@ export function DescribeFlow({
 
 function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): void }) {
   const speechOn = useStore((s) => !!s.settings.ai?.speech)
+  // A model assigned to "Speech" listens to a recording; without one (or after "Use browser speech recognition") the browser does.
+  const modelAssigned = useStore((s) => !!entryForFeature(s.settings.ai, 'speech'))
+  const [browserOnly, setBrowserOnly] = useState(false)
+  const byModel = modelAssigned && !browserOnly && recorderAvailable()
   const [canSpeak, setCanSpeak] = useState(false)
   const [listening, setListening] = useState(false)
+  const recording = useRef<Recording | null>(null)
+  const lastAudio = useRef<AiAudio | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<AiErrorCode | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -94,14 +103,67 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
   const online = useOnline()
 
   useEffect(() => {
-    if (speechOn) void speechAvailable().then(setCanSpeak)
+    if (speechOn) void (byModel ? Promise.resolve(true) : speechAvailable()).then(setCanSpeak)
     return () => {
       stop.current?.()
+      recording.current?.cancel()
       abort.current?.abort()
     }
-  }, [speechOn])
+  }, [speechOn, byModel])
+
+  /** Speech by recording: on the device, then to the model assigned to "Speech" (consent first). */
+  const record = () => {
+    if (listening) return recording.current?.stop()
+    setNote(null)
+    setError(null)
+    // The provider says the model takes no audio: nothing is recorded or sent.
+    if (missingInput(useStore.getState().settings.ai, 'speech') === 'audio') return setError('no-audio')
+    withAiConsent(() => {
+      setListening(true)
+      void startRecording({
+        onDone: (audio) => {
+          recording.current = null
+          setListening(false)
+          lastAudio.current = audio
+          void create(audio)
+        },
+        onError: (why) => {
+          recording.current = null
+          setListening(false)
+          setNote(why === 'denied' ? t('The microphone is not allowed. Type instead.') : t('Nothing understood. Try again or type.'))
+        },
+      }).then((r) => {
+        recording.current = r
+      })
+    })
+  }
+
+  const useBrowser = () => {
+    setBrowserOnly(true)
+    setError(null)
+    void speechAvailable().then((ok) => {
+      setCanSpeak(ok)
+      if (!ok) setNote(t('Speech recognition is not available here. Type instead.'))
+    })
+  }
+
+  const changeModel = () => {
+    const ui = useUI.getState()
+    ui.closeDrawer()
+    ui.setView('more')
+    ui.set({ morePage: 'ai' })
+    // The page is not there yet: wait for it, then bring "Speech" into view.
+    let tries = 0
+    const focus = () => {
+      const el = document.querySelector<HTMLElement>('[data-testid="ai-assign-speech"]')
+      if (el) return el.focus()
+      if (++tries < 20) requestAnimationFrame(focus)
+    }
+    requestAnimationFrame(focus)
+  }
 
   const listen = () => {
+    if (byModel) return record()
     if (listening) return stop.current?.()
     setNote(null)
     setListening(true)
@@ -122,7 +184,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
     })
   }
 
-  const create = async () => {
+  const create = async (audio?: AiAudio) => {
     abort.current?.abort()
     const ctrl = new AbortController()
     abort.current = ctrl
@@ -130,13 +192,15 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
     setError(null)
     setNote(null)
     try {
-      const r = await runAi('parse', buildParsePrompt(state.text, getLang()), ctrl.signal)
+      const r: { ok: true; value: ParseResult } | { ok: false; error: AiErrorCode } = audio
+        ? await runAi('speech', buildSpeechPrompt(audio, getLang()), ctrl.signal)
+        : await runAi('parse', buildParsePrompt(state.text, getLang()), ctrl.signal)
       if (ctrl.signal.aborted) return
       if (!r.ok) {
         if (r.error !== 'cancelled') setError(r.error)
         return
       }
-      if (!r.value.items.length) return setNote(t('Nothing to log was found in the text.'))
+      if (!r.value.items.length) return setNote(audio ? t('Nothing to log was heard.') : t('Nothing to log was found in the text.'))
       const foods = useStore.getState().foods
       const lines: ReviewLine[] = r.value.items.map((item) => {
         const m = matchItem(item, foods)
@@ -185,6 +249,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
             <button
               type="button"
               aria-pressed={listening}
+              disabled={busy}
               aria-label={listening ? t('Stop') : t('Speak')}
               onClick={listen}
               className="pressable absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-control"
@@ -195,7 +260,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
         </div>
         {listening && (
           <p role="status" className="text-label">
-            {t('Listening …')}
+            {byModel ? t('Recording … tap to stop') : t('Listening …')}
           </p>
         )}
         {note && (
@@ -203,7 +268,22 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
             <p role="alert">{note}</p>
           </Notice>
         )}
-        {error && <AiError error={error} onRetry={() => void create()} manualLabel={t('To the search')} onManual={onSearch} />}
+        {error && (
+          <AiError
+            error={error}
+            onRetry={() => void create(lastAudio.current && !state.text.trim() ? lastAudio.current : undefined)}
+            manualLabel={t('To the search')}
+            onManual={onSearch}
+            actions={
+              error === 'no-audio'
+                ? [
+                    { label: t('Change model'), onClick: changeModel },
+                    { label: t('Use browser speech recognition'), onClick: useBrowser },
+                  ]
+                : undefined
+            }
+          />
+        )}
       </div>
       <div className="sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
         {busy ? (

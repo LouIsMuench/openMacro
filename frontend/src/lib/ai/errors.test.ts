@@ -9,6 +9,7 @@ describe('aiErrorText', () => {
       'invalid-key',
       'no-credit',
       'bad-model',
+      'no-audio',
       'rate-limit',
       'overloaded',
       'offline',

@@ -50,6 +50,17 @@ describe('OpenAI-compatible adapter', () => {
     ])
   })
 
+  it('audio is sent as an input_audio part before the text', async () => {
+    const f = fakeFetch(ok('{"ok":true}'))
+    const p = createOpenAiCompatibleProvider({ apiKey: 'sk-1', model: 'm', fetchImpl: f.impl })
+    await p.complete({ ...req, audio: { format: 'wav', base64: 'UklGRg==' } }, { signal: signal() })
+    const messages = f.calls[0].body.messages as { content: unknown }[]
+    expect(messages[1].content).toEqual([
+      { type: 'input_audio', input_audio: { data: 'UklGRg==', format: 'wav' } },
+      { type: 'text', text: 'ping' },
+    ])
+  })
+
   it('OpenAI and own addresses: no OpenRouter headers or provider field; the server route uses the sync token', async () => {
     const f = fakeFetch(ok('{"ok":true}'), ok('{"ok":true}'), ok('{"ok":true}'))
     await createOpenAiCompatibleProvider({ baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-2', model: 'gpt-x', fetchImpl: f.impl }).complete(req, {
@@ -105,6 +116,9 @@ describe('OpenAI-compatible adapter', () => {
       [400, 'model xyz is not a valid model ID', 'bad-model', 1],
       [404, 'The model `gpt-9` does not exist', 'bad-model', 1],
       [400, 'something else', 'bad-response', 1],
+      [400, 'This model does not support audio input', 'no-audio', 1],
+      [404, 'No endpoints found that support input audio', 'no-audio', 1],
+      [422, 'Unsupported modalities: audio', 'no-audio', 1],
     ]
     for (const [status, message, error, calls] of cases) {
       const reply = { status, body: { error: { code: status, message } } }

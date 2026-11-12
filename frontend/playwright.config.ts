@@ -24,7 +24,13 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [{ name: 'chromium-mobile', use: { browserName: 'chromium' } }],
+  projects: [
+    {
+      name: 'chromium-mobile',
+      // A fake microphone (a beep) for the speech tests; permissions are granted per test.
+      use: { browserName: 'chromium', launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } },
+    },
+  ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {

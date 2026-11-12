@@ -1353,13 +1353,15 @@ export const de = {
   'The key stays on this device.': 'Der Schlüssel bleibt auf diesem Gerät.',
   'The key stays on your server only.': 'Der Schlüssel liegt nur auf deinem Server.',
   'Speech input': 'Spracheingabe',
-  'Speech is turned into text by your browser or phone, which may use its maker’s online service.':
-    'Sprache wird von deinem Browser oder Handy in Text umgewandelt; dafür kann der Onlinedienst des Herstellers genutzt werden.',
+  'Shows a microphone in “Describe”. With a model assigned to Speech, your recording is sent to it as audio. Without one, your browser or phone turns it into text and may use its maker’s online service.':
+    'Zeigt in „Beschreiben“ ein Mikrofon. Ist der Funktion „Sprache“ ein Modell zugewiesen, geht deine Aufnahme als Audio an dieses Modell. Ohne Modell wandelt dein Browser oder Handy die Sprache in Text um und nutzt dafür eventuell den Onlinedienst des Herstellers.',
   'What leaves this device?': 'Was verlässt das Gerät?',
   'What leaves this device': 'Was dieses Gerät verlässt',
-  'Only what the request needs goes to the AI provider you set up: the text you type or speak, the photo you take, or a short list of your foods with their nutrition per 100 g and today’s remaining targets. Your history, weight and goals stay here.':
-    'An den von dir eingerichteten KI-Anbieter geht nur, was die Anfrage braucht: der Text, den du tippst oder sprichst, das Foto, das du aufnimmst, oder eine kurze Liste deiner Lebensmittel mit Nährwerten pro 100 g und den Restwerten von heute. Dein Verlauf, dein Gewicht und deine Ziele bleiben hier.',
+  'Only what the request needs goes to the AI provider you set up: the text you type, the recording you speak, the photo you take, or a short list of your foods with their nutrition per 100 g and today’s remaining targets. Your history, weight and goals stay here.':
+    'An den von dir eingerichteten KI-Anbieter geht nur, was die Anfrage braucht: der Text, den du tippst, die Aufnahme, die du sprichst, das Foto, das du aufnimmst, oder eine kurze Liste deiner Lebensmittel mit Nährwerten pro 100 g und den Restwerten von heute. Dein Verlauf, dein Gewicht und deine Ziele bleiben hier.',
   'Photos are sent once and not stored in the app.': 'Fotos werden einmal gesendet und in der App nicht gespeichert.',
+  'If you use the model for speech, your voice recording is sent to it as audio and not stored in the app.':
+    'Nutzt du ein Modell für Sprache, geht deine Sprachaufnahme als Audio an dieses Modell und wird in der App nicht gespeichert.',
   'The provider bills your key for each request.': 'Der Anbieter rechnet jede Anfrage über deinen Schlüssel ab.',
   'Agree and continue': 'Einverstanden, weiter',
   'Not now': 'Jetzt nicht',
@@ -1389,6 +1391,12 @@ export const de = {
   Speak: 'Sprechen',
   Stop: 'Stopp',
   'Listening …': 'Höre zu …',
+  'Recording … tap to stop': 'Aufnahme läuft … zum Beenden tippen',
+  'This model cannot listen to audio.': 'Dieses Modell kann keine Audioaufnahmen verarbeiten.',
+  'Change model': 'Modell ändern',
+  'Use browser speech recognition': 'Spracherkennung des Browsers nutzen',
+  'Speech recognition is not available here. Type instead.': 'Spracherkennung ist hier nicht verfügbar. Tippe stattdessen.',
+  'Nothing to log was heard.': 'Es war nichts zum Eintragen zu hören.',
   'The microphone is not allowed. Type instead.': 'Das Mikrofon ist nicht erlaubt. Tippe stattdessen.',
   'Nothing understood. Try again or type.': 'Nichts verstanden. Versuch es noch einmal oder tippe.',
   'Nothing to log was found in the text.': 'Im Text wurde nichts zum Eintragen gefunden.',

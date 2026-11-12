@@ -1,4 +1,4 @@
-import type { AiImage, AiRequest } from './provider'
+import type { AiAudio, AiImage, AiRequest } from './provider'
 import type { Candidate } from './candidates'
 import { LABEL_SCHEMA, PARSE_SCHEMA, SUGGEST_SCHEMA } from './schemas'
 
@@ -45,6 +45,27 @@ export function buildParsePrompt(text: string, lang: string): AiRequest {
   return {
     system: PARSE_SYSTEM,
     text: `App language: ${lang}. Text: ${text.trim()}`,
+    schema: PARSE_SCHEMA,
+    schemaName: 'meal_description',
+  }
+}
+
+const SPEECH_SYSTEM = [
+  'You listen to a short spoken description of a meal and split it into single foods for a nutrition tracking app.',
+  'For each food give the name as spoken, the quantity and the unit (g, ml, piece, slice, cup, tbsp, tsp, serving).',
+  'Do not invent amounts: quantity and unit are null when the recording does not say them.',
+  'If a name is vague (e.g. "bread"), give up to four more precise names in "alternatives"; otherwise an empty list.',
+  'hourHint is the hour (0-23) only if a time or a meal is named: breakfast 8, lunch 12, dinner 19; otherwise null.',
+  'Use only what is said. If nothing about food can be heard, return an empty list of items.',
+  'Write the names in the language spoken. Answer only with JSON that matches the schema.',
+].join(' ')
+
+/** F1 by voice: the recording and the app language; same answer schema as the text version. */
+export function buildSpeechPrompt(audio: AiAudio, lang: string): AiRequest {
+  return {
+    system: SPEECH_SYSTEM,
+    text: `App language: ${lang}. The recording is a spoken description of what was eaten.`,
+    audio,
     schema: PARSE_SCHEMA,
     schemaName: 'meal_description',
   }

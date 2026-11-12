@@ -9,10 +9,17 @@ export interface AiImage {
   base64: string
 }
 
+/** Spoken input: base64 audio and its `input_audio.format` (wav, mp3, ogg, webm, m4a …). */
+export interface AiAudio {
+  format: string
+  base64: string
+}
+
 export interface AiRequest {
   system: string
   text: string
   images?: AiImage[]
+  audio?: AiAudio
   schema: JsonSchema
   schemaName: string
 }
@@ -22,6 +29,7 @@ export type AiError =
   | 'invalid-key'
   | 'no-credit'
   | 'bad-model'
+  | 'no-audio'
   | 'rate-limit'
   | 'overloaded'
   | 'offline'

@@ -71,7 +71,7 @@ export function AiSettings() {
               <span className="flex-1 text-body">{t('Speech input')}</span>
               <Switch checked={!!ai?.speech} label={t('Speech input')} onChange={(on) => update({ speech: on || undefined })} />
             </div>
-            <p className="mt-1 text-label text-muted">{t('Speech is turned into text by your browser or phone, which may use its maker’s online service.')}</p>
+            <p className="mt-1 text-label text-muted">{t('Shows a microphone in “Describe”. With a model assigned to Speech, your recording is sent to it as audio. Without one, your browser or phone turns it into text and may use its maker’s online service.')}</p>
           </section>
           <button type="button" className="btn-text" onClick={() => useUI.getState().set({ aiConsent: {} })}>
             {t('What leaves this device?')}

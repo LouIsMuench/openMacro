@@ -629,3 +629,92 @@ test('refusal and truncated answers show the manual way', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Fill in by hand' }).click()
   await expect(dlg.getByRole('heading', { name: 'New food' })).toBeVisible()
 })
+
+// ---- Speech through the model assigned to "Speech" (R41): fake microphone, provider call intercepted
+test.describe('speech by model', () => {
+  // The fake microphone comes from the launch flags in playwright.config.ts
+  test.use({ permissions: ['microphone'] })
+
+  /** AI on, Voice One saved and assigned to Speech, speech input switched on; the Describe page open. */
+  async function openSpeech(page: Page, { model = 'Voice One' }: { model?: string } = {}) {
+    await seedFoods(page)
+    await enableAi(page)
+    await page.getByRole('button', { name: 'Add model' }).click()
+    await page.getByRole('button', { name: new RegExp(model) }).click()
+    await page.getByTestId('ai-assign-speech').selectOption({ label: model })
+    await page.getByRole('switch', { name: 'Speech input' }).click()
+    await tab(page, 'Journal')
+    await page.getByLabel('Log food at 18:00').click()
+    const dlg = page.getByRole('dialog', { name: 'Log food' })
+    await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+    return dlg
+  }
+
+  test('recording goes to the Speech model as audio and ends in the review', async ({ page }) => {
+    const sent: Record<string, unknown>[] = []
+    await page.route('**/chat/completions', (route) => {
+      sent.push(route.request().postDataJSON())
+      return answer({ hourHint: null, items: [{ name: 'Eier', quantity: 2, unit: 'piece', alternatives: [] }] })(route)
+    })
+    await page.route('**/cgi/search.pl**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 0, products: [] }) }))
+    const dlg = await openSpeech(page)
+    await dlg.getByRole('button', { name: 'Speak' }).click()
+    // Audio leaves the device: the consent says so, and nothing is sent before it is agreed to
+    const consent = page.getByRole('dialog', { name: 'What leaves this device' })
+    await expect(consent).toContainText('voice recording is sent to it as audio')
+    expect(sent).toHaveLength(0)
+    await consent.getByRole('button', { name: 'Agree and continue' }).click()
+    await expect(dlg.getByText('Recording … tap to stop')).toBeVisible()
+    await page.waitForTimeout(1200)
+    await dlg.getByRole('button', { name: 'Stop' }).click()
+    const review = dlg.getByTestId('describe-review')
+    await expect(review.locator('li').nth(0)).toContainText('Eier')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ model: 'vendor/voice-one' })
+    const user = (sent[0].messages as { content: { type: string; input_audio?: { data: string; format: string }; text?: string }[] }[])[1].content
+    expect(user[0].type).toBe('input_audio')
+    expect(user[0].input_audio?.format).toBe('wav')
+    expect(atob(user[0].input_audio!.data).slice(0, 4)).toBe('RIFF')
+    expect(user[1]).toMatchObject({ type: 'text', text: expect.stringContaining('App language: en') })
+    expect(user).toHaveLength(2)
+  })
+
+  test('a model that cannot take audio: change model or browser recognition', async ({ page }) => {
+    let calls = 0
+    await page.route('**/chat/completions', (route) => {
+      calls++
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 400, message: 'No endpoints found that support input audio' } }),
+      })
+    })
+    const dlg = await openSpeech(page)
+    await dlg.getByRole('button', { name: 'Speak' }).click()
+    await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+    await page.waitForTimeout(1200)
+    await dlg.getByRole('button', { name: 'Stop' }).click()
+    await expect(dlg.getByRole('alert')).toHaveText('This model cannot listen to audio.')
+    expect(calls).toBe(1)
+    // Browser recognition: the old way, no further request
+    await dlg.getByRole('button', { name: 'Use browser speech recognition' }).click()
+    await expect(dlg.getByRole('alert')).toHaveCount(0)
+    expect(calls).toBe(1)
+  })
+
+  test('the provider reports no audio for the model: nothing is sent; Change model lands on the Speech field', async ({ page }) => {
+    let calls = 0
+    await page.route('**/chat/completions', (route) => {
+      calls++
+      return route.abort()
+    })
+    const dlg = await openSpeech(page, { model: 'Haiku Five' })
+    await dlg.getByRole('button', { name: 'Speak' }).click()
+    await expect(dlg.getByRole('alert')).toHaveText('This model cannot listen to audio.')
+    await expect(page.getByRole('dialog', { name: 'What leaves this device' })).toHaveCount(0)
+    expect(calls).toBe(0)
+    await dlg.getByRole('button', { name: 'Change model' }).click()
+    await expect(page.getByTestId('ai-assign-speech')).toBeFocused()
+    expect(calls).toBe(0)
+  })
+})

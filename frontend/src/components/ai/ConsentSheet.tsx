@@ -43,10 +43,11 @@ export function ConsentSheet() {
       <div className="space-y-3 px-4 pb-4 pt-1 text-body">
         <p>
           {t(
-            'Only what the request needs goes to the AI provider you set up: the text you type or speak, the photo you take, or a short list of your foods with their nutrition per 100 g and today’s remaining targets. Your history, weight and goals stay here.',
+            'Only what the request needs goes to the AI provider you set up: the text you type, the recording you speak, the photo you take, or a short list of your foods with their nutrition per 100 g and today’s remaining targets. Your history, weight and goals stay here.',
           )}
         </p>
         <p>{t('Photos are sent once and not stored in the app.')}</p>
+        <p>{t('If you use the model for speech, your voice recording is sent to it as audio and not stored in the app.')}</p>
         <p>{t('The provider bills your key for each request.')}</p>
       </div>
     </Sheet>

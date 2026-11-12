@@ -19,13 +19,14 @@ export class NeedsConsentError extends Error {
 type Kinds = {
   ping: { ok: boolean }
   parse: ParseResult
+  speech: ParseResult
   label: LabelResult
   suggest: SuggestResult
 }
 export type AiKind = keyof Kinds
 
 /** Which assigned model answers which kind of request (the connection test uses the text model). */
-export const FEATURE_OF: Record<AiKind, AiFeature> = { ping: 'describe', parse: 'describe', label: 'label', suggest: 'suggest' }
+export const FEATURE_OF: Record<AiKind, AiFeature> = { ping: 'describe', parse: 'describe', speech: 'speech', label: 'label', suggest: 'suggest' }
 export type AiOutcome<T> = { ok: true; value: T } | { ok: false; error: AiError }
 
 export async function runAi<K extends AiKind>(
@@ -43,7 +44,7 @@ export async function runAi<K extends AiKind>(
   const checked: Valid<unknown> =
     kind === 'ping'
       ? validatePing(r.json)
-      : kind === 'parse'
+      : kind === 'parse' || kind === 'speech'
         ? validateParse(r.json)
         : kind === 'label'
           ? validateLabel(r.json)

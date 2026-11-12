@@ -34,6 +34,8 @@ export function statusToError(status: number, message = ''): AiError {
   if (status === 429) return 'rate-limit'
   if (status === 502 || status === 503 || status === 529) return 'overloaded'
   if (status >= 500) return 'server'
+  // The model (or every provider of it) takes no audio: "does not support audio", "No endpoints … input audio" …
+  if ((status === 400 || status === 404 || status === 415 || status === 422) && /audio|modalit/i.test(message)) return 'no-audio'
   if ((status === 400 || status === 404) && /model/i.test(message)) return 'bad-model'
   return 'bad-response'
 }
@@ -75,6 +77,7 @@ export function createOpenAiCompatibleProvider(o: ProviderOptions): AiProvider {
 
   function body(req: AiRequest, jsonObject: boolean): Body {
     const parts: Body[] = (req.images ?? []).map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mediaType};base64,${i.base64}` } }))
+    if (req.audio) parts.push({ type: 'input_audio', input_audio: { data: req.audio.base64, format: req.audio.format } })
     parts.push({ type: 'text', text: req.text })
     const system = jsonObject ? `${req.system}\n\nAnswer with one JSON object that matches this JSON schema:\n${JSON.stringify(req.schema)}` : req.system
     return {

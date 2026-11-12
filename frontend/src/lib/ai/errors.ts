@@ -11,6 +11,8 @@ export function aiErrorText(error: AiError): string | null {
       return 'The provider reports no credit left on this key. Top it up at the provider.'
     case 'bad-model':
       return 'The provider does not know this model. Check the model ID under More → AI assistant.'
+    case 'no-audio':
+      return 'This model cannot listen to audio.'
     case 'rate-limit':
       return 'The provider’s limit is reached. Try again in a moment.'
     case 'overloaded':
