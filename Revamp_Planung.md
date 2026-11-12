@@ -2322,6 +2322,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R31 – Schlüssel-Speicher
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Mein API-Schlüssel liegt nur auf diesem Gerät und landet in keinem Backup.
 - Abhängig von: R30
 - Dateien: neu `platform/secrets.ts`, `platform/secrets.test.ts`; `frontend/package.json`, `frontend/android/` (durch `npx cap sync`), `platform/pluginGuard.test.ts` (falls dort Plugins aufgelistet werden)
@@ -2334,6 +2336,11 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Schlüssel speichern, Seite neu laden → `getAiKey()` liefert ihn. Mit `sessionOnly` nach dem Neuladen `null`. `JSON.stringify(useStore.getState().exportBackup())` enthält den Schlüssel nicht.
 - Tests: `platform/secrets.test.ts` mit `fake-indexeddb`: speichern/lesen/löschen, Sitzungsmodus, Maskierung; **Kernfall**: nach `setAiKey('sk-test-123456')` enthalten `exportBackup()`, `toPortable(selectData(...))`, die Auto-Backup-Nutzlast (`lib/autoBackup.ts`) und die CSV-Exporte (`lib/csvExport.ts`) die Zeichenfolge `sk-test-123456` nicht.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `@aparajita/capacitor-secure-storage@8.0.1` (Hauptversion 8 = installiertes Capacitor 8, exakt gepinnt wie die anderen Plugins). Das Paket nennt `@capacitor/ios` als Peer-Abhängigkeit; npm legt es nur im Lockfile ab (kein iOS-Projekt, keine Wirkung auf Android). `OPENMACRO_NATIVE=1 vite build` + `npx cap sync android`: Plugin ist in `capacitor.settings.gradle`/`capacitor.build.gradle` eingetragen. Keine APK gebaut; Keystore-Verhalten ungeprüft bis zum Geräte-Test.
+  - Zusätzlich zu den Funktionen aus 6.2: `onAiKeyChange(listener)` (für „Schlüssel vorhanden“ in R32) und `isSessionKey()`. Der Browser-Speicher nutzt den Standard-Store von `idb-keyval` mit eigenem Schlüssel `openmacro_secret_ai_v1`, getrennt von `openmacro_state_v1`.
+  - Der Kerntest prüft außerdem den gespeicherten App-Zustand in IndexedDB und dass `settings.ai` nicht im Backup steht. „Neu laden“ wird im Test durch das Vergessen der Modul-Variable nachgestellt.
+  - Visual-Baselines neu erzeugen (keine sichtbare Änderung).
 
 ### R32 – KI-Kern: Schemas, Prüfung, Adapter
 
