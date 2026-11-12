@@ -1518,7 +1518,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R01 – Neue Palette und Tokens
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Die App zeigt in allen vier Themes Pflaume statt Orange; Flächen bleiben wie bisher.
 - Abhängig von: –
@@ -1543,7 +1543,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R02 – Farben nach Rolle, Alias `highlight` entfernen
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Aktion, Auswahl, aktiver Ort und Messwert sind an der Farbe unterscheidbar; keine Datenfarbe wird zweckentfremdet.
 - Abhängig von: R01
@@ -1574,7 +1574,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R03 – Typografie-Skala, Ecken, Symbole
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Schriftgrößen, Radien und Symbole folgen überall derselben Skala; keine Textzeichen als Symbole.
 - Abhängig von: R02
@@ -1602,7 +1602,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R04 – App-Icon, Splash, Benachrichtigungsfarbe, Widget
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Icon, Startbild und Widget zeigen kein Orange mehr.
 - Abhängig von: R01
@@ -1623,7 +1623,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R05 – Sheet: Fokus, reduzierte Bewegung, sicherer Endzustand
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Sheets sind mit Tastatur und Screenreader bedienbar und bleiben nie halb offen stehen.
 - Abhängig von: R01
@@ -1650,7 +1650,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R06 – Meldungen unten, Rückgängig für jede schreibende Aktion
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Jede Bestätigung erscheint über dem Dock und bietet „Rückgängig“.
 - Abhängig von: R05
@@ -1676,7 +1676,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R07 – Gemeinsame Bausteine
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Schalter, Chips, Options-Kacheln, Symbol-Knöpfe, Zeilen und Hinweise sehen überall gleich aus und sind groß genug.
 - Abhängig von: R03
@@ -1709,7 +1709,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R08 – Ein Mengenfeld, `NumInput` überall
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Mengen und Zahlen gibt man überall auf dieselbe Weise ein.
 - Abhängig von: R07
@@ -1735,7 +1735,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R09 – Online-Zustand, Fehlertexte, Zahlenformat
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ohne Netz sagt die App das klar, statt eine Fehlermeldung zu zeigen.
 - Abhängig von: R07
@@ -1763,7 +1763,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R10 – „+“ öffnet den Logger direkt; Schnellzugriff und Tagebuch-Leiste entfallen
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ein Tap auf „+“ und ich kann Essen suchen.
 - Abhängig von: R06
@@ -1790,7 +1790,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R11 – Logger: Suchzustand ohne Tabs
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Der Logger startet in der Suche; Scannen, Schnelleintrag, Mahlzeiten, Rezepte und Favoriten sind von dort mit einem Tap erreichbar.
 - Abhängig von: R10, R09
@@ -1823,7 +1823,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R12 – Eine Speicherregel; Teller neu
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich sehe immer, was eingetragen wird, und nur der Teller trägt mehrere Lebensmittel ein.
 - Abhängig von: R11, R08
@@ -1856,7 +1856,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R13 – Lebensmittel-Detail: Menge zuerst
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Auf der Detailseite sehe ich sofort die Menge, das Ergebnis und den Knopf – ohne zu scrollen.
 - Abhängig von: R12
@@ -1883,7 +1883,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R14 – Nach dem Eintragen: zur Stunde scrollen und hervorheben
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Nach dem Eintragen sehe ich den neuen Eintrag an seinem Platz.
 - Abhängig von: R12
@@ -1906,7 +1906,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R15 – Barcode und Schnelleintrag
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Nach einem Scan lande ich auf dem Produkt und kann sofort eintragen; ohne Netz komme ich trotzdem weiter.
 - Abhängig von: R13
@@ -1932,7 +1932,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R16 – Tagebuch: kleiner Kopf, Tageswerte, klare Stundenzeile
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich sehe mehr vom Tag, und Gewicht, Schritte und Wasser haben einen festen Platz.
 - Abhängig von: R14, R07
@@ -1964,7 +1964,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R17 – Eintrag bearbeiten, kopieren, verschieben über „Wohin?“
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich ändere einen Eintrag an derselben Stelle wie beim Eintragen und kopiere ihn mit einer Frage an sein Ziel.
 - Abhängig von: R16, R13
@@ -1996,7 +1996,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R18 – Gewicht, Körperfett, Schritte
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich sehe, was gespeichert wird, und nichts wird still verworfen.
 - Abhängig von: R08, R06
@@ -2022,7 +2022,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R19 – Up next / gewohnte Mahlzeit
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich sehe, was genau eingetragen wird, bevor ich tippe.
 - Abhängig von: R12
@@ -2047,7 +2047,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R20 – Rezept und eigenes Lebensmittel
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich lege ein Lebensmittel oder Rezept an, ohne Eingaben zu verlieren, und kann einen Teller als Rezept speichern.
 - Abhängig von: R12, R13
@@ -2077,7 +2077,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R21 – Übersicht
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Die Übersicht zeigt das Wichtige zuerst und nichts doppelt.
 - Abhängig von: R07, R19
@@ -2106,7 +2106,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R22 – Plan und Check-in
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ein Weg zum Check-in, ein Weg zum Ziel, und ich sehe vorher und nachher.
 - Abhängig von: R06, R07
@@ -2135,7 +2135,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R23 – Mehr und Einstellungen
 
-- Status: erledigt (2026-11-11)
+- Status: ✅ erledigt (2026-11-11)
 
 - Ziel: Ich finde jede Einstellung über eine klare Gruppe, und nichts Zerstörendes passiert ohne Rückweg.
 - Abhängig von: R07, R21
@@ -2166,7 +2166,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R24 – Import und Backup
 
-- Status: erledigt (2026-11-12)
+- Status: ✅ erledigt (2026-11-12)
 
 - Ziel: Vor jedem Import sehe ich, was passieren wird, und kann es zurücknehmen.
 - Abhängig von: R23
@@ -2195,7 +2195,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R25 – Onboarding in fünf Schritten
 
-- Status: erledigt (2026-11-12)
+- Status: ✅ erledigt (2026-11-12)
 
 - Ziel: Ich verstehe beim Start, was ich eingebe und was dabei herauskommt.
 - Abhängig von: R08, R24
@@ -2226,7 +2226,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R26 – Automatische Prüfung der Trefferflächen und Namen
 
-- Status: erledigt (2026-11-12)
+- Status: ✅ erledigt (2026-11-12)
 
 - Ziel: Kein Bedienelement ist kleiner als 44 px oder ohne Namen – und das bleibt so.
 - Abhängig von: R10–R25
@@ -2248,7 +2248,7 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R27 – Kleine Einstellungen: Scans auf den Teller, automatische Online-Suche, Schnelleintrag als Lebensmittel
 
-- Status: erledigt (2026-11-12)
+- Status: ✅ erledigt (2026-11-12)
 
 - Ziel: Wer es schneller mag, kann zwei Abkürzungen einschalten.
 - Abhängig von: R15, R23
@@ -2285,6 +2285,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: `CLAUDE.md` nennt weder „Glut auf Tinte“ noch die Tagebuch-Leiste noch die Logger-Tabs. Die Tap-Zahlen der Tabelle in 3.0 („Soll“) stimmen.
 - Tests: keine neuen; alle Suiten grün.
 - Prüfen: Standardprüfung (7.0) plus `npm run size`.
+- Status: ✅ erledigt (2026-11-12)
+- Umsetzungsnotiz:
+  - `CLAUDE.md` Abschnitt 4 neu (Pflaume auf Sand, Rollenfarben, Bausteine, Rückgängig, Navigation, Tagebuch, Logger mit Speicherregel, Plan, Mehr in vier Gruppen). Mathematik-Abschnitte unverändert.
+  - Statusmarken: alle erledigten Aufgaben tragen „✅ erledigt (Datum)“; die Umsetzungsnotizen wurden gelesen und passen zum Code.
+  - Tap-Zahlen (3.0, „Soll“) nachgezählt mit einem Skript bei 375 × 812 in dark und sand: ein Lebensmittel in gewohnter Menge 3 (+ → „+“ an der Zeile → „1 eintragen · 09:00“), Menge über Chip 4, drei Lebensmittel 5, Scannen 2 (+ → Barcode), gewohnte Mahlzeit 1 (Up next, abgedeckt durch den Smoke-Test „phase 10“). Alle stimmen.
+  - Durchlauf dark/sand (Tagebuch, Logger, Detail, Teller, Eintrag, Übersicht, Plan, Check-in, Mehr, Algorithmus): keine Farb- oder Layoutfehler. Gefunden und behoben: „no target“ in der Nährwert-Aufschlüsselung war unübersetzt („kein Ziel“). Offen und nur vermerkt (eigene Aufgabe, betrifft die Mengenlogik): im deutschen Mengenfeld steht nach einem Wert-Chip oder −/+ „0.5“ mit Punkt (Chips zeigen „0,5“); Einheiten im Singular nach Zahlen ≠ 1 („2 Portion“); im Plan steht „−0,5 %“ über „% Körpergewicht / Woche“ (Prozentzeichen doppelt).
+  - `npm run size`: das Start-Bundle lag mit 161,3 kB über 160 kB. Behoben ohne Budget-Erhöhung: `views/DataManager.tsx` (Wiegungen, Ernährungsdaten und ihre Sheets) wird nachgeladen (`OnDemandWhen` in `App.tsx`, im Leerlauf vorgeladen). Jetzt 159,4 kB.
+  - `docs/FEEDBACK_PLAN.md`: nur die Statuszeile (verweist auf den Revamp).
+  - Visual-Baselines neu erzeugen (nach R28 einmal im CI-Container, siehe 8.3).
 
 ### R30 – KI als optionales Modul: Regeln, Einstellung, CSP
 

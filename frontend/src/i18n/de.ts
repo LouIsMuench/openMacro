@@ -802,6 +802,7 @@ export const de = {
   // ---- quick amounts
   'Day total with this: {total} / {target} {unit} (+{n})': 'Tag gesamt damit: {total} / {target} {unit} (+{n})',
   'Common sizes': 'Übliche Mengen',
+  'no target': 'kein Ziel',
 
   // ---- manual targets
   Coached: 'Coaching',

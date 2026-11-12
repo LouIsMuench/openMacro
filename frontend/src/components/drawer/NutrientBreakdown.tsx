@@ -27,7 +27,7 @@ function NutrientLine({ row }: { row: Row }) {
             </span>
           )}
         </span>
-        <span className="w-16 text-right text-label tabular-nums text-muted">{pct != null ? `${pct} %` : 'no target'}</span>
+        <span className="w-16 text-right text-label tabular-nums text-muted">{pct != null ? `${pct} %` : t('no target')}</span>
       </div>
       {row.target && (
         <div className="relative mt-1 h-1.5 rounded-full bg-surface-3">

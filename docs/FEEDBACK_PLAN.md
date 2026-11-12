@@ -1,7 +1,7 @@
 # Feedback-Planung (Screenshot-Runde, Nov 2026)
 
 Sammelt Änderungswünsche aus den Screenshots. Wird nach und nach ergänzt.
-Status: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt — Umsetzung 2026-11-11 (Unit- + E2E-Tests grün; Screenshot-Baselines in `e2e/visual.spec.ts` müssen im CI-Container neu erzeugt werden).
+Status: `[ ]` offen · `[~]` in Arbeit · `[x]` erledigt — Umsetzung 2026-11-11; seit 2026-11-12 durch den Revamp (`Revamp_Planung.md`, R01–R28) überholt, dort ist der aktuelle Stand beschrieben (Screenshot-Baselines in `e2e/visual.spec.ts` müssen im CI-Container neu erzeugt werden).
 
 ---
 

@@ -11,7 +11,6 @@ import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
-import { NutritionDaySheet, NutritionManager, WeighInSheet, WeighInsManager } from './views/DataManager'
 import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
 import { Strategy } from './views/Strategy'
@@ -44,6 +43,12 @@ const DietBreakSheet = lazy(() => sheets.dietbreak().then((m) => ({ default: m.D
 const OpenGymImportSheet = lazy(() => sheets.opengym().then((m) => ({ default: m.OpenGymImportSheet })))
 const loadBody = () => import('./views/Body')
 const loadMore = () => import('./views/More')
+// Data managers and their sheets (More → Your data, weigh-in list): not needed for the first screen.
+const loadData = () => import('./views/DataManager')
+const WeighInsManager = lazy(() => loadData().then((m) => ({ default: m.WeighInsManager })))
+const NutritionManager = lazy(() => loadData().then((m) => ({ default: m.NutritionManager })))
+const WeighInSheet = lazy(() => loadData().then((m) => ({ default: m.WeighInSheet })))
+const NutritionDaySheet = lazy(() => loadData().then((m) => ({ default: m.NutritionDaySheet })))
 // The overview is not the first screen (the app opens on the journal); it loads on idle like the other pages.
 const loadDashboard = () => import('./views/Dashboard')
 const ExpenditureDetail = lazy(() => loadDetails().then((m) => ({ default: m.ExpenditureDetail })))
@@ -61,7 +66,7 @@ const Dashboard = lazy(() => loadDashboard().then((m) => ({ default: m.Dashboard
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
 function preloadScreens() {
-  const run = () => void Promise.all([loadDashboard(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets()]).catch(() => {})
+  const run = () => void Promise.all([loadDashboard(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets(), loadData()]).catch(() => {})
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
 }
@@ -72,6 +77,13 @@ function preloadScreens() {
  */
 function OnDemand({ kind, children }: { kind: Exclude<SheetKind, null>; children: ReactNode }) {
   const open = useUI((s) => s.sheet === kind)
+  const [used, setUsed] = useState(open)
+  if (open && !used) setUsed(true)
+  return used ? <Suspense fallback={null}>{children}</Suspense> : null
+}
+
+/** Like `OnDemand`, for sheets opened through their own UI state instead of `sheet`. */
+function OnDemandWhen({ open, children }: { open: boolean; children: ReactNode }) {
   const [used, setUsed] = useState(open)
   if (open && !used) setUsed(true)
   return used ? <Suspense fallback={null}>{children}</Suspense> : null
@@ -155,6 +167,8 @@ export function App() {
   const hydrated = useUI((s) => s.hydrated)
   const view = useUI((s) => s.view)
   const detail = useUI((s) => s.detail)
+  const editWeighIn = useUI((s) => s.editWeighIn)
+  const editNutritionDay = useUI((s) => s.editNutritionDay)
   const initialized = useStore((s) => s.initialized)
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
@@ -227,8 +241,12 @@ export function App() {
       <OnDemand kind="opengym">
         <OpenGymImportSheet />
       </OnDemand>
-      <WeighInSheet />
-      <NutritionDaySheet />
+      <OnDemandWhen open={editWeighIn != null}>
+        <WeighInSheet />
+      </OnDemandWhen>
+      <OnDemandWhen open={editNutritionDay != null}>
+        <NutritionDaySheet />
+      </OnDemandWhen>
       <NumpadHost />
       <Toast />
     </div>
