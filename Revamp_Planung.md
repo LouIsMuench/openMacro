@@ -2166,6 +2166,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R24 – Import und Backup
 
+- Status: erledigt (2026-11-12)
+
 - Ziel: Vor jedem Import sehe ich, was passieren wird, und kann es zurücknehmen.
 - Abhängig von: R23
 - Dateien: `views/Settings.tsx` (`TrackerImport`, `Backup`), `views/Onboarding.tsx` (nur der Aufruf), `i18n/de.ts`
@@ -2181,6 +2183,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Datei wählen → es wird noch nichts geschrieben, die Vorschau nennt Zeitraum und Anzahlen. „Alles ersetzen“ → Rückfrage → danach Meldung mit „Rückgängig“, die den alten Stand herstellt.
 - Tests: `e2e/smoke.spec.ts`: „spreadsheet import: preview, then merge …“, „first start: restore a backup file“, „OpenGym import …“ (unverändertes Verhalten prüfen), „health data CSV import …“ anpassen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Vorschau immer, auch beim ersten Import: ohne vorhandene Daten zeigt sie die Zahlen aus dem Import-Ergebnis (`meta`), der Hauptknopf heißt dann „Importieren“ und „Alles ersetzen“ entfällt (es gibt nichts zu ersetzen).
+  - Übersprungene Zeilen: `lib/importer.ts` liefert weder Gründe noch eine Anzahl. Angezeigt wird nur, was das Ergebnis hergibt: der Abschnitt vor `cutoffDate` („Einzelne frühe Zeilen vor dem … werden weggelassen.“).
+  - Fortschritt „Lese Datei {i} von {n} …“: die Dateien werden nacheinander eingelesen (Fortschritt), dann gemeinsam an `parseTrackerFiles` übergeben (sie gehören zu einem Export); der Datei-Knopf ist währenddessen gesperrt.
+  - Ergebnis als `Notice` mit „Zum Tagebuch“; Fehler mit dem Klartext aus R09 und einklappbaren „Details“.
+  - Backup laden: Vorschau „Backup vom …“ aus der Datei selbst (Zeitstempel, Anzahl Tage und Einträge). Hauptknopf „Wiederherstellen“ (mit Rückfrage über `ConfirmSheet`, wenn schon Daten da sind; `undoable`). **Abweichung:** „Mit diesem Gerät zusammenführen“ bleibt als Zweitknopf erhalten, weil es der Weg zum Umziehen zwischen Geräten ist.
+  - Onboarding (nur der Aufruf): die Import-Karte ist jetzt dieselbe `TrackerImport`-Ansicht wie unter „Mehr“ (mit Vorschau statt sofortigem Schreiben). Der Neuaufbau des Onboardings folgt in R25.
+  - Nicht mehr benutzte Schlüssel entfernt (alte Ergebnis- und Knopftexte).
+  - Visual-Baselines neu erzeugen.
 
 ### R25 – Onboarding in fünf Schritten
 

@@ -61,31 +61,38 @@ export function OpenGymImport() {
   )
 }
 
-export function TrackerImport() {
+export function TrackerImport({ onDone }: { onDone?(): void } = {}) {
   const parseTrackerFiles = useStore((s) => s.parseTrackerFiles)
-  const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview } | null>(null)
+  const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview | null } | null>(null)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
   const [drag, setDrag] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState<{ i: number; n: number } | null>(null)
   const [result, setResult] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [ask, setAsk] = useState<'replace' | 'seed' | null>(null)
+  const busy = reading != null
 
-  /** Read first, then let the user choose: merge into the existing data or replace it. */
+  /** Read first and show what would happen ([IM-02]); nothing is written before a button is pressed. */
   async function handle(files: File[]) {
     const relevant = files.filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name))
-    if (!relevant.length) return setResult(t('Please choose .xlsx or .csv export files.'))
-    setBusy(true)
     setResult(null)
+    setError(null)
+    if (!relevant.length) return setError(t('Please choose .xlsx or .csv export files.'))
     try {
+      // Progress per file ([IM-04]): read each one, then parse them together (they belong to one export).
+      for (let i = 0; i < relevant.length; i++) {
+        setReading({ i: i + 1, n: relevant.length })
+        await relevant[i].arrayBuffer()
+      }
       const ds = await parseTrackerFiles(relevant)
       const data = selectData(useStore.getState())
-      if (!data.initialized || (!data.foodLogs.length && !Object.keys(data.days).length)) apply(ds, 'replace')
-      else setPending({ ds, preview: previewMerge(data, ds) })
+      const hasData = data.initialized && (data.foodLogs.length > 0 || Object.keys(data.days).length > 0)
+      setPending({ ds, preview: hasData ? previewMerge(data, ds) : null })
     } catch (e) {
-      setResult(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) }))
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setBusy(false)
+      setReading(null)
     }
   }
 
@@ -96,20 +103,7 @@ export function TrackerImport() {
       else useStore.getState().importDataset(ds, 'file-import')
     })
     setPending(null)
-    setResult(
-      t(
-        mode === 'merge'
-          ? 'Merged {days} days, {logs} food logs, {foods} foods ({from} – {to}).'
-          : 'Imported {days} days, {logs} food logs, {foods} foods ({from} – {to}).',
-        {
-          days: meta.dayCount,
-          logs: meta.foodLogCount,
-          foods: meta.foodCount,
-          from: meta.startDate,
-          to: meta.endDate,
-        },
-      ),
-    )
+    setResult(t('{days} days, {entries} entries and {foods} foods imported.', { days: meta.dayCount, entries: meta.foodLogCount, foods: meta.foodCount }))
   }
 
   const onDrop = (e: DragEvent) => {
@@ -118,13 +112,26 @@ export function TrackerImport() {
     void handle([...e.dataTransfer.files])
   }
 
+  const recognised: [TKey, TKey][] = [
+    ['Weight and day values', 'Scale weight, body fat, steps and daily totals by date.'],
+    ['Food entries', 'Each logged food with date, time, amount and nutrients.'],
+    ['Food catalog', 'Your foods with nutrients per 100 g and their units.'],
+  ]
+
   return (
     <Section
       title={t('Import from another app')}
-      subtitle={t(
-        'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.',
-      )}
+      subtitle={t('CSV exports of common tracking apps and compatible spreadsheets. Files are read on this device only.')}
     >
+      {/* What the importer understands, before any file is chosen ([IM-01]). */}
+      <h3 className="mb-1 text-body font-semibold">{t('What is recognised')}</h3>
+      <ul className="mb-3 space-y-1.5">
+        {recognised.map(([title, text]) => (
+          <li key={title} className="text-label">
+            <span className="font-medium">{t(title)}</span> <span className="text-muted">{t(text)}</span>
+          </li>
+        ))}
+      </ul>
       <label
         onDragOver={(e) => {
           e.preventDefault()
@@ -132,15 +139,16 @@ export function TrackerImport() {
         }}
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-body ${drag ? 'border-focus text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed p-6 text-center text-body focus-within:outline-2 focus-within:outline-focus ${drag ? 'border-focus text-accent' : 'border-line text-muted'} ${busy ? 'pointer-events-none opacity-50' : ''}`}
       >
         <IconUpload />
-        {busy ? t('Importing…') : t('Drop files here or tap to choose')}
+        {t('Drop files here or tap to choose')}
         <input
           type="file"
           multiple
           accept=".xlsx,.xls,.csv"
           className="sr-only"
+          disabled={busy}
           onChange={(e) => {
             const f = [...(e.target.files ?? [])]
             e.target.value = ''
@@ -148,42 +156,78 @@ export function TrackerImport() {
           }}
         />
       </label>
+      {reading && (
+        <p role="status" className="mt-2 text-label text-muted">
+          {t('Reading file {i} of {n} …', { i: reading.i, n: reading.n })}
+        </p>
+      )}
       {pending && (
         <div className="mt-3 space-y-3 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Import preview')}>
           <div className="font-medium">
             {t('{days} days · {entries} entries · {foods} new foods', {
-              days: pending.preview.importedDays,
-              entries: pending.preview.importedEntries,
-              foods: pending.preview.newFoods,
+              days: pending.preview?.importedDays ?? pending.ds.meta.dayCount,
+              entries: pending.preview?.importedEntries ?? pending.ds.meta.foodLogCount,
+              foods: pending.preview?.newFoods ?? pending.ds.meta.foodCount,
             })}
             <span className="block text-label font-normal text-muted">
-              {pending.preview.range[0]} – {pending.preview.range[1]}
+              {pending.ds.meta.startDate} – {pending.ds.meta.endDate}
             </span>
           </div>
-          <p className="text-label text-muted">
-            {t(
-              "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.",
-              {
-                overlap: pending.preview.overlapDays,
-                replaced: pending.preview.replacedEntries,
-                kept: pending.preview.keptEntries,
-              },
-            )}
-          </p>
-          <button className="btn btn-primary w-full" onClick={() => apply(pending.ds, 'merge')}>
-            {t('Merge (recommended)')}
+          {pending.ds.meta.cutoffDate && (
+            <p className="text-label text-muted">{t('Isolated early rows before {date} are left out.', { date: pending.ds.meta.cutoffDate })}</p>
+          )}
+          {pending.preview && (
+            <p className="text-label text-muted">
+              {t(
+                "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.",
+                {
+                  overlap: pending.preview.overlapDays,
+                  replaced: pending.preview.replacedEntries,
+                  kept: pending.preview.keptEntries,
+                },
+              )}
+            </p>
+          )}
+          <button className="btn btn-primary w-full" onClick={() => apply(pending.ds, pending.preview ? 'merge' : 'replace')}>
+            {pending.preview ? t('Merge') : t('Import')}
           </button>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid gap-2 ${pending.preview ? 'grid-cols-2' : ''}`}>
             <button className="btn" onClick={() => setPending(null)}>
               {t('Cancel')}
             </button>
-            <button className="btn" onClick={() => setAsk('replace')}>
-              {t('Replace everything')}
-            </button>
+            {pending.preview && (
+              <button className="btn" onClick={() => setAsk('replace')}>
+                {t('Replace everything')}
+              </button>
+            )}
           </div>
         </div>
       )}
-      {result && <p className="mt-2 text-label text-muted">{result}</p>}
+      {result && (
+        <Notice className="mt-3">
+          <p>{result}</p>
+          <button
+            className="btn mt-2"
+            onClick={() => {
+              const ui = useUI.getState()
+              ui.set({ morePage: null })
+              ui.setView('foodlog')
+              onDone?.()
+            }}
+          >
+            {t('Open journal')}
+          </button>
+        </Notice>
+      )}
+      {error && (
+        <Notice className="mt-3">
+          <p>{t('That file could not be read. Check that it is an export from this app or a supported spreadsheet.')}</p>
+          <details className="mt-1 text-label text-muted">
+            <summary className="flex min-h-11 cursor-pointer items-center">{t('Details')}</summary>
+            {error}
+          </details>
+        </Notice>
+      )}
       {devSeedAvailable && (
         <button className="btn mt-3 w-full" disabled={busy} onClick={() => setAsk('seed')}>
           {t('Load local dev seed (development only)')}
@@ -210,7 +254,7 @@ export function TrackerImport() {
         onCancel={() => setAsk(null)}
         onConfirm={async () => {
           setAsk(null)
-          setBusy(true)
+          setReading({ i: 1, n: 1 })
           // Undo like every other replacing action: a restore point first, "Undo" in the message afterwards.
           const undo = useStore.getState().checkpoint()
           try {
@@ -220,9 +264,9 @@ export function TrackerImport() {
               t('Dev seed loaded: {days} days, {logs} food logs, {foods} foods.', { days: meta.dayCount, logs: meta.foodLogCount, foods: meta.foodCount }),
             )
           } catch (e) {
-            setResult(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) }))
+            setError(e instanceof Error ? e.message : String(e))
           } finally {
-            setBusy(false)
+            setReading(null)
           }
         }}
       />
@@ -605,6 +649,18 @@ function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onE
 export function Backup() {
   const lastBackupAt = useStore((s) => s.settings.lastBackupAt)
   const [pending, setPending] = useState<unknown>(null)
+  const [ask, setAsk] = useState(false)
+  const hasData = useStore((s) => s.initialized && (s.foodLogs.length > 0 || Object.keys(s.days).length > 0))
+  // What the chosen backup holds ([IM-02]): read from the file as it is, without applying anything.
+  const info = (() => {
+    const b = pending as { updatedAt?: number; days?: Record<string, unknown>; foodLogs?: unknown[] } | null
+    if (!b || typeof b !== 'object') return null
+    return {
+      date: b.updatedAt ? new Date(b.updatedAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '–',
+      days: b.days && typeof b.days === 'object' ? Object.keys(b.days).length : 0,
+      entries: Array.isArray(b.foodLogs) ? b.foodLogs.length : 0,
+    }
+  })()
   const restore = (mode: 'merge' | 'replace') => {
     try {
       undoable(mode === 'merge' ? t('Backup merged') : t('Backup restored'), () =>
@@ -661,22 +717,37 @@ export function Backup() {
         </p>
         {pending != null && (
           <div className="mt-3 space-y-2 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Restore backup')}>
+            {info && <p className="font-medium">{t('Backup from {date}: {days} days, {entries} entries.', info)}</p>}
             <p className="text-label text-muted">
               {t(
                 'Merge keeps everything from this device and the backup (the newer one wins where both changed the same item). Replace makes this device exactly like the backup.',
               )}
             </p>
-            <button className="btn btn-primary w-full" onClick={() => restore('merge')}>
-              {t('Merge with this device')}
+            <button className="btn btn-primary w-full" onClick={() => (hasData ? setAsk(true) : restore('replace'))}>
+              {t('Restore')}
             </button>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${hasData ? 'grid-cols-2' : ''}`}>
               <button className="btn" onClick={() => setPending(null)}>
                 {t('Cancel')}
               </button>
-              <button className="btn" onClick={() => restore('replace')}>
-                {t('Replace')}
-              </button>
+              {hasData && (
+                <button className="btn" onClick={() => restore('merge')}>
+                  {t('Merge with this device')}
+                </button>
+              )}
             </div>
+            <ConfirmSheet
+              open={ask}
+              title={t('Restore this backup?')}
+              text={t('This device becomes exactly like the backup. You can undo it right afterwards.')}
+              confirmLabel={t('Restore')}
+              cancelLabel={t('Cancel')}
+              onCancel={() => setAsk(false)}
+              onConfirm={() => {
+                setAsk(false)
+                restore('replace')
+              }}
+            />
           </div>
         )}
         {error && (

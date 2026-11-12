@@ -978,12 +978,20 @@ test('spreadsheet import: preview, then merge keeps your other days', async ({ p
   ].join('\n')
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Import Data/ }).click()
-  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'export-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await expect(page.getByRole('heading', { name: 'What is recognised' })).toBeVisible()
+  const file = { name: 'export-test.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }
+  // "Replace everything" asks in an app sheet and can be undone
+  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles(file)
   const preview = page.getByRole('group', { name: 'Import preview' })
+  await preview.getByRole('button', { name: 'Replace everything' }).click()
+  await page.getByRole('dialog', { name: 'Replace everything?' }).getByRole('button', { name: 'Replace everything' }).click()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  // Choosing the file writes nothing yet: the preview names range and counts
+  await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles(file)
   await expect(preview.getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
   await expect(preview.getByText(/3 of your entries on those dates are replaced/)).toBeVisible()
-  await preview.getByRole('button', { name: 'Merge (recommended)' }).click()
-  await expect(page.getByText(/^Merged 1 days/)).toBeVisible()
+  await preview.getByRole('button', { name: 'Merge', exact: true }).click()
+  await expect(page.getByText('1 days, 1 entries and 1 foods imported.')).toBeVisible()
 
   await tab(page, 'Journal')
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible() // today: untouched
@@ -1163,8 +1171,8 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   const csv = 'Day,Time,Group,Food Name,Amount,Energy (kcal),Protein (g),Carbs (g),Fat (g)\n2026-01-05,,Lunch,Lentil soup,300.00 g,330,21,48,4\n'
   await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'servings.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   await expect(page.getByRole('group', { name: 'Import preview' }).getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
-  await page.getByRole('button', { name: 'Merge (recommended)' }).click()
-  await expect(page.getByText(/^Merged 1 days/)).toBeVisible()
+  await page.getByRole('button', { name: 'Merge', exact: true }).click()
+  await expect(page.getByText(/imported\.$/)).toBeVisible()
 
   // CSV export (download in the browser)
   await page.getByRole('button', { name: 'Back', exact: true }).click()

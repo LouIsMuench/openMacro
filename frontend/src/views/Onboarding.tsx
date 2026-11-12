@@ -9,6 +9,7 @@ import { IconUpload } from '../components/icons'
 import { I18N_READY, LANGS, t, type TKey } from '../i18n'
 import { NumInput } from '../components/Numpad'
 import { Notice } from '../components/ui/Notice'
+import { TrackerImport } from './Settings'
 
 const ACTIVITY_LABELS: Record<ActivityLevel, TKey> = {
   sedentary: 'Sedentary (little exercise)',
@@ -47,7 +48,6 @@ function Labeled({ label, children }: { label: string; children: ReactNode }) {
 /** First-launch screen for an empty IndexedDB: onboarding, file import or dev seed. */
 export function Onboarding() {
   const completeOnboarding = useStore((s) => s.completeOnboarding)
-  const importTrackerFiles = useStore((s) => s.importTrackerFiles)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const restoreBackup = useStore((s) => s.restoreBackup)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
@@ -254,28 +254,8 @@ export function Onboarding() {
         )}
       </Card>
 
-      <Card
-        title={t('Import from another app')}
-        subtitle={t(
-          'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.',
-        )}
-      >
-        <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
-          <IconUpload />
-          {busy === 'import' ? t('Importing…') : t('Choose files')}
-          <input
-            type="file"
-            multiple
-            accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-            className="sr-only"
-            onChange={(e) => {
-              const files = [...(e.target.files ?? [])]
-              e.target.value = ''
-              if (files.length) void run('import', () => importTrackerFiles(files))
-            }}
-          />
-        </label>
-      </Card>
+      {/* The same import as in More: what is recognised, a preview, then import ([IM-02]). */}
+      <TrackerImport />
 
       <Card title={t('Restore a backup')} subtitle={t('Moving from the browser version or another device? Choose an openMacro backup file (.json).')}>
         <label className={`btn w-full cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>

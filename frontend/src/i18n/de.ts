@@ -113,8 +113,6 @@ export const de = {
   'Imported data merged': 'Importierte Daten zusammengeführt',
   'Import complete': 'Import abgeschlossen',
   Imported: 'Importiert',
-  'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.':
-    'Cronometer, MyFitnessPal oder Lose It (.csv-Exporte) und kompatible Tabellen-Exporte (.xlsx/.csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Calendar week {n}': 'KW {n}',
   'Nothing logged this week yet': 'Diese Woche ist noch nichts eingetragen',
   'Days of the week': 'Tage der Woche',
@@ -475,8 +473,6 @@ export const de = {
 
   // ---- settings (templates)
   'Error: {msg}': 'Fehler: {msg}',
-  'Merged {days} days, {logs} food logs, {foods} foods ({from} – {to}).': '{days} Tage, {logs} Einträge, {foods} Lebensmittel zusammengeführt ({from} – {to}).',
-  'Imported {days} days, {logs} food logs, {foods} foods ({from} – {to}).': '{days} Tage, {logs} Einträge, {foods} Lebensmittel importiert ({from} – {to}).',
   '{days} days · {entries} entries · {foods} new foods': '{days} Tage · {entries} Einträge · {foods} neue Lebensmittel',
   "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.":
     'Zusammenführen behält deine Daten: {overlap} überlappende Tage übernehmen die Werte des Exports, wo er welche hat, {replaced} deiner Einträge an diesen Tagen werden durch den Export ersetzt, {kept} andere Einträge bleiben.',
@@ -514,10 +510,8 @@ export const de = {
   'Persistent storage:': 'Dauerhafter Speicher:',
 
   // ---- settings
-  'Importing…': 'Importiere…',
   'Drop files here or tap to choose': 'Dateien hier ablegen oder zum Auswählen tippen',
   'Import preview': 'Import-Vorschau',
-  'Merge (recommended)': 'Zusammenführen (empfohlen)',
   'Replace everything': 'Alles ersetzen',
   'Load local dev seed (development only)': 'Lokalen Dev-Seed laden (nur Entwicklung)',
   'Backup written to the folder': 'Backup in den Ordner geschrieben',
@@ -572,7 +566,6 @@ export const de = {
   Restore: 'Wiederherstellen',
   'Restore backup': 'Backup wiederherstellen',
   'Merge with this device': 'Mit diesem Gerät zusammenführen',
-  Replace: 'Ersetzen',
   'Reset to defaults': 'Auf Standard zurücksetzen',
   'Standalone Local Mode': 'Nur lokal',
   'No server. Everything stays in this browser (IndexedDB).': 'Kein Server. Alles bleibt in diesem Browser (IndexedDB).',
@@ -632,7 +625,6 @@ export const de = {
   'e.g. {n}': 'z. B. {n}',
   'Enter age, height and weight to start.': 'Alter, Größe und Gewicht eintragen, um zu starten.',
   'Check the values: age 14–100, height {height}, weight {weight}.': 'Werte prüfen: Alter 14–100, Größe {height}, Gewicht {weight}.',
-  'Choose files': 'Dateien wählen',
   'Restore a backup': 'Backup wiederherstellen',
   'Moving from the browser version or another device? Choose an openMacro backup file (.json).':
     'Umzug aus der Browser-Version oder von einem anderen Gerät? Wähle eine openMacro-Backupdatei (.json).',
@@ -851,7 +843,7 @@ export const de = {
   'CSV export': 'CSV-Export',
   'For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.': 'Für Tabellen und andere Apps. Datum als JJJJ-MM-TT, Dezimalpunkt.',
   'Daily values': 'Tageswerte',
-  'Food entries': 'Lebensmitteleinträge',
+  'Food entries': 'Essens-Einträge',
 
   // ---- tracker import
   'Import from another app': 'Aus einer anderen App importieren',
@@ -1256,4 +1248,23 @@ export const de = {
   'A backup file is saved first. This cannot be undone inside the app.':
     'Vorher wird eine Backup-Datei gespeichert. In der App lässt sich das nicht rückgängig machen.',
   'Delete everything on this device': 'Alles auf diesem Gerät löschen',
+
+  // ---- import, backup (R24)
+  'Weight and day values': 'Gewicht und Tageswerte',
+  'Scale weight, body fat, steps and daily totals by date.': 'Waagengewicht, Körperfett, Schritte und Tagessummen je Datum.',
+  'Each logged food with date, time, amount and nutrients.': 'Jedes eingetragene Lebensmittel mit Datum, Uhrzeit, Menge und Nährwerten.',
+  'Food catalog': 'Lebensmittel-Katalog',
+  'Your foods with nutrients per 100 g and their units.': 'Deine Lebensmittel mit Nährwerten pro 100 g und ihren Einheiten.',
+  'Backup from {date}: {days} days, {entries} entries.': 'Backup vom {date}: {days} Tage, {entries} Einträge.',
+  'CSV exports of common tracking apps and compatible spreadsheets. Files are read on this device only.':
+    'CSV-Exporte gängiger Tracking-Apps und kompatible Tabellen. Die Dateien werden nur auf diesem Gerät gelesen.',
+  Import: 'Importieren',
+  'Isolated early rows before {date} are left out.': 'Einzelne frühe Zeilen vor dem {date} werden weggelassen.',
+  'Open journal': 'Zum Tagebuch',
+  'Reading file {i} of {n} …': 'Lese Datei {i} von {n} …',
+  'Restore this backup?': 'Dieses Backup wiederherstellen?',
+  'This device becomes exactly like the backup. You can undo it right afterwards.':
+    'Dieses Gerät wird genau wie das Backup. Direkt danach kannst du es rückgängig machen.',
+  'What is recognised': 'Was erkannt wird',
+  '{days} days, {entries} entries and {foods} foods imported.': '{days} Tage, {entries} Einträge und {foods} Lebensmittel importiert.',
 } as const satisfies Record<string, string>
