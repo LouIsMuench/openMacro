@@ -157,7 +157,6 @@ export function WeekList() {
   const s = weekSummary(week, days, targetsFor, today)
   const max = (k: MacroKey) => Math.max(0, ...s.days.map((d) => d.eaten[k]))
   const nothing = s.loggedDays === 0
-  const todayIdx = s.days.findIndex((d) => d.isToday)
 
   const shiftWeek = (dir: 1 | -1) => {
     const { selectedDate } = useUI.getState()
@@ -267,32 +266,19 @@ export function WeekList() {
           ) : (
             <div className="flex items-baseline justify-between gap-3">
               <p className="tabular-nums">
-                <span className="text-value font-semibold">
-                  <RollingNumber value={s.eaten.calories} format={fmtE} />
-                </span>{' '}
-                <span className="text-label text-muted">{s.target ? `/ ${fmtE(s.target.calories)} ${eu()}` : eu()}</span>
+                {s.average && (
+                  <>
+                    <span className="text-value font-semibold">
+                      <RollingNumber value={s.average.calories} format={fmtE} />
+                    </span>{' '}
+                    <span className="text-label text-muted">{t('{unit} Ø / day', { unit: eu() })}</span>
+                  </>
+                )}
               </p>
-              {s.average && <p className="text-label text-muted tabular-nums">{t('Ø {n} / day', { n: fmtE(s.average.calories) })}</p>}
-            </div>
-          )}
-          {s.target && (
-            <div
-              className="relative mt-2 h-1.5"
-              role="img"
-              aria-label={t('{eaten} of {target} {unit} this week', { eaten: fmtE(s.eaten.calories), target: fmtE(s.target.calories), unit: eu() })}
-            >
-              <div className="absolute inset-0 overflow-hidden rounded-full bg-track">
-                <div
-                  className="h-full w-full origin-left rounded-full bg-kcal"
-                  style={fill(s.target.calories > 0 ? Math.min(1, s.eaten.calories / s.target.calories) : 0, grown)}
-                />
-              </div>
-              {s.isCurrentWeek && todayIdx >= 0 && (
-                <span
-                  className="absolute -top-0.5 h-2.5 w-0.5 -translate-x-1/2 rounded-full bg-text/75 outline-1 outline-surface"
-                  style={{ left: `${((todayIdx + 1) / 7) * 100}%` }}
-                />
-              )}
+              <p className="text-right text-label text-muted tabular-nums">
+                {fmtE(s.eaten.calories)}
+                {s.target ? ` / ${fmtE(s.target.calories)}` : ''} {eu()}
+              </p>
             </div>
           )}
         </div>

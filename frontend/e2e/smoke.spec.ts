@@ -119,7 +119,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await page.getByRole('button', { name: 'Previous week' }).focus()
   await page.keyboard.press('Enter')
   await expect(days.getByRole('button', { name: /^Today, / })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Today', exact: true }).click() // back to today for the food log below
+  await page.locator('section').getByRole('button', { name: 'Today', exact: true }).click() // back to today for the food log below
   await expect(days.getByRole('button', { name: /^Today, / })).toHaveAttribute('aria-expanded', 'true')
   // One line per day: eaten / target
   await expect(days.getByRole('button', { name: /^Today, / })).toContainText('/')
@@ -397,8 +397,9 @@ test('overview sections: week, day in detail, energy balance', async ({ page }) 
   await expect(day.getByText(/^Consumed/)).toBeVisible()
   await expect(day.getByText(/g (left|over)/).first()).toBeVisible()
   await day.getByRole('radio', { name: 'Left', exact: true }).click()
-  await expect(day.getByText(/^(Left|Over) ·/)).toBeVisible()
-  await day.getByRole('radio', { name: 'Eaten', exact: true }).click()
+  await expect(day.getByRole('radio', { name: 'Left', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await day.click({ position: { x: 20, y: 120 } }) // a tap on the card switches back
+  await expect(day.getByRole('radio', { name: 'Consumed', exact: true })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('week list: swipe pages through weeks, never past the current one; rows open and close', async ({ page }) => {
@@ -424,7 +425,7 @@ test('week list: swipe pages through weeks, never past the current one; rows ope
   await days.scrollIntoViewIfNeeded()
   await swipe(200) // → previous week
   await expect(todayRow).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Today', exact: true })).toBeVisible()
+  await expect(page.locator('section').getByRole('button', { name: 'Today', exact: true })).toBeVisible()
   await swipe(-200) // → back to this week
   await expect(todayRow).toHaveCount(1)
   await swipe(-200) // nothing after the current week
@@ -819,7 +820,7 @@ test('food log: small header with one energy line, day values, hour row without 
   await expect(page.getByTestId('day-kcal')).toContainText(/left|over target/)
   await tab(page, 'Overview')
   await expect(page.getByTestId('today-card').getByRole('radio', { name: 'Left' })).toHaveAttribute('aria-checked', 'true')
-  await page.getByTestId('today-card').getByRole('radio', { name: 'Eaten' }).click()
+  await page.getByTestId('today-card').getByRole('radio', { name: 'Consumed' }).click()
   await tab(page, 'Journal')
   await expect(page.locator('header').getByRole('radio', { name: 'Eaten' })).toHaveAttribute('aria-checked', 'true')
   // The time is text; one entry → no hour total, two → total
@@ -1108,7 +1109,7 @@ test('custom program: more calories on the weekend, same weekly total; diet brea
   // Diet break: its own sheet with a preview; starting it applies maintenance at once (check-in included)
   await page.getByRole('button', { name: 'Take a diet break …' }).click()
   const brk = page.getByRole('dialog', { name: 'Diet break' })
-  await brk.getByRole('radio', { name: '2 weeks' }).click()
+  await brk.getByRole('radio', { name: '2 wk' }).click()
   await expect(brk.getByTestId('diet-break-preview')).toContainText(/Maintenance until .*: [\d,]+ kcal/)
   await brk.getByRole('button', { name: 'Start break' }).click()
   await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')

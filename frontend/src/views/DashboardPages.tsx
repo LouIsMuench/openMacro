@@ -170,10 +170,17 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
   }
 
   return (
-    <div className="rounded-card bg-surface p-4" data-testid="today-card">
+    // A tap anywhere on the card switches Consumed ⇄ Left; the date opens the journal, the switch stays for keyboards.
+    <div
+      className="rounded-card bg-surface p-4"
+      data-testid="today-card"
+      onClick={(e) => {
+        if (targets && !(e.target as HTMLElement).closest('button, [role="radio"]')) setView(left ? 'eaten' : 'left')
+      }}
+    >
       <div className="mb-3 flex items-center justify-between gap-3">
         <button onClick={open} className="hit-44 text-micro uppercase tracking-wider text-muted">
-          {left ? (over ? t('Over') : t('Left')) : t('Consumed')} · {formatDayLabel(date, todayISO())}
+          {formatDayLabel(date, todayISO())}
         </button>
         {targets && (
           <Segmented
@@ -182,13 +189,17 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
             value={view}
             onChange={setView}
             options={[
-              ['eaten', t('Eaten')],
+              ['eaten', t('Consumed')],
               ['left', t('Left')],
             ]}
           />
         )}
       </div>
-      <button onClick={open} className="flex min-h-11 w-full items-start justify-between gap-4 text-left">
+      <button
+        onClick={() => (targets ? setView(left ? 'eaten' : 'left') : open())}
+        aria-pressed={targets ? left : undefined}
+        className="hit-44 flex min-h-11 w-full items-start justify-between gap-4 text-left"
+      >
         <div className="flex items-baseline gap-1.5 tabular-nums">
           <span className="text-display font-bold leading-none">
             <RollingNumber value={left ? (over ? kcal.over : kcal.remaining) : kcal.eaten} format={fmtE} />
@@ -200,7 +211,7 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
           <dd className="font-semibold">{fmtE(targets?.kcal)}</dd>
           {left ? (
             <>
-              <dt className="text-muted">{t('Eaten')}</dt>
+              <dt className="text-muted">{t('Consumed')}</dt>
               <dd className="font-semibold">{fmtE(kcal.eaten)}</dd>
             </>
           ) : (

@@ -9,7 +9,7 @@ import { useBasis } from '../../store/selectors'
 import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { t, tn } from '../../i18n'
+import { t } from '../../i18n'
 
 /**
  * Diet break ([P-07]): 1–4 weeks at maintenance. Shows the maintenance calories it will set (as the check-in would
@@ -59,9 +59,10 @@ export function DietBreakSheet() {
         <Segmented
           label={t('Diet break length')}
           stretch
+          tone="select"
           value={weeks}
           onChange={setWeeks}
-          options={['1', '2', '3', '4'].map((w) => [w, tn(Number(w), '{n} week', '{n} weeks')] as const)}
+          options={['1', '2', '3', '4'].map((w) => [w, t('{n} wk', { n: w })] as const)}
         />
         {maintenance != null ? (
           <p className="text-body tabular-nums" data-testid="diet-break-preview">

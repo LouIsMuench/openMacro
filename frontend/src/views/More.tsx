@@ -233,13 +233,15 @@ function HealthStatusRow() {
       onClick={() => useUI.getState().set({ morePage: 'health' })}
       className="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left active:bg-surface-2"
     >
-      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-text' : 'border-2 border-text'}`} />
+      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-protein' : 'border-2 border-muted'}`} />
       <span className="min-w-0 flex-1">
-        <span className="block text-body">{ok ? t('Health Connect connected') : t('Health Connect: check permissions')}</span>
+        <span className="block text-body">{t('Health Connect')}</span>
         <span className="block truncate text-label text-muted">
           {ok
-            ? [when ? t('Synced {time}', { time: when }) : t('not imported yet'), status?.text].filter(Boolean).join(' · ')
-            : t('The last import did not work. Tap to check the connection.')}
+            ? when
+              ? t('Connected · {time}', { time: when })
+              : t('Connected')
+            : t('Health Connect: check permissions')}
         </span>
       </span>
       <IconChevron width={20} height={20} className="text-muted" />

@@ -11,6 +11,7 @@ export function Segmented<T extends string>({
   label,
   stretch = false,
   size = 'md',
+  tone = 'surface',
   className = '',
 }: {
   value: T
@@ -19,6 +20,8 @@ export function Segmented<T extends string>({
   label: string
   stretch?: boolean
   size?: 'sm' | 'md'
+  /** 'select': the chosen segment follows the selection rule (chip-selected) — for option choices in sheets. */
+  tone?: 'surface' | 'select'
   className?: string
 }) {
   const index = options.findIndex(([v]) => v === value)
@@ -30,7 +33,7 @@ export function Segmented<T extends string>({
     >
       <span
         aria-hidden
-        className={`segmented-thumb pointer-events-none absolute inset-y-0.5 left-0.5 rounded-[calc(var(--radius-control)-2px)] bg-surface transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] ${index < 0 ? 'opacity-0' : ''}`}
+        className={`segmented-thumb pointer-events-none absolute inset-y-0.5 left-0.5 rounded-[calc(var(--radius-control)-2px)] ${tone === 'select' ? 'chip-selected' : 'bg-surface'} transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] ${index < 0 ? 'opacity-0' : ''}`}
         style={{ width: `calc((100% - 0.25rem) / ${options.length})`, transform: `translateX(${Math.max(0, index) * 100}%)` }}
       />
       {options.map(([v, text]) => (
@@ -40,7 +43,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === v}
           onClick={() => onChange(v)}
-          className={`hit-44 relative h-8 rounded-control ${size === 'sm' ? 'px-3' : 'px-4'} ${value === v ? 'font-semibold text-text' : 'text-muted'}`}
+          className={`hit-44 relative h-8 whitespace-nowrap rounded-control ${size === 'sm' ? 'px-3' : 'px-2'} ${value === v ? (tone === 'select' ? 'font-semibold text-on-select' : 'font-semibold text-text') : 'text-muted'}`}
         >
           {text}
         </button>

@@ -91,14 +91,14 @@ export function Strategy() {
             <dl className="grid grid-cols-4 gap-2 tabular-nums">
               {(
                 [
-                  [fmtE(targets.kcal), eu()],
-                  [targets.proteinG, t('Protein')],
-                  [targets.fatG, t('Fat')],
-                  [targets.carbsG, t('Carbs')],
+                  [fmtE(targets.kcal), eu(), ''],
+                  [targets.proteinG, t('Protein'), 'text-protein'],
+                  [targets.fatG, t('Fat'), 'text-fat'],
+                  [targets.carbsG, t('Carbs'), 'text-carbs'],
                 ] as const
-              ).map(([v, l]) => (
+              ).map(([v, l, color]) => (
                 <div key={l}>
-                  <dd className="text-value">{v}</dd>
+                  <dd className={`text-value ${color}`}>{v}</dd>
                   <dt className="text-label text-muted">{l}</dt>
                 </div>
               ))}
