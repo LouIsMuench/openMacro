@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-openMacro is an open-source, local-first nutrition, weight-trend & expenditure (TDEE) coaching PWA (no AI/photo logging, no workouts).
+openMacro is an open-source, local-first nutrition, weight-trend & expenditure (TDEE) coaching PWA (no workouts; AI is an optional module, off by default).
 It is built for **Dual-Mode operation** and is ready for public GitHub releases:
 1. **Standalone Local-Only Mode (Default):** Runs 100% client-side in the browser (IndexedDB via `idb-keyval`). Can be hosted as static files on GitHub Pages, Cloudflare Pages, or Vercel with zero backend. Only external network requests go directly from the client to the public Open Food Facts API (`world.openfoodfacts.org`) during barcode scans or food searches.
 2. **Optional Self-Hosted Sync Mode (`api` + `web`):** Inspired by `openGym`, users who self-host via Docker (e.g., on a Raspberry Pi) get an optional `node:http` backup/sync server (`api/server.js`) persisting state to `./data/state.json`.
@@ -133,3 +133,14 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
 - **Plan (`views/Strategy.tsx`):** check-in strip with one entry to the check-in (before/after, undo), daily targets (`Adjust` → custom program), goal (one entry), diet break.
 - **Detail screens (`views/Details.tsx`, `views/metrics/`):** charts with solid grid, labels inside on the left, soft area, open rings on holding days.
 - **More (`views/More.tsx`, `views/Settings.tsx`):** four groups – App (appearance with preview tiles, language, units, number entry, logging shortcuts, water), Your data (nutrition data, weigh-ins, foods & recipes, import with preview, backup), Connections (Health Connect, reminders, sync), Advanced (algorithm with plain names and reset, device & error log).
+
+### 5. Optional AI module (off by default)
+1. **Optional add-on:** off by default, each user brings their own API key; the app works completely without AI.
+2. **AI calculates nothing:** trend, expenditure, targets and every nutrient sum come from `src/lib/`. The AI only returns structure (names, amounts, a choice among candidates, values read from a label).
+3. **Every AI output is an editable suggestion** (plate or food form). Nothing is stored until the user confirms.
+4. **Answers are JSON with a fixed schema** and pass a pure validation function in `src/lib/ai/` before anything reaches the store.
+5. **Before the first request** the app shows once what leaves the device; only what the request needs is sent.
+6. **Without network, without a key or with the module off** AI entry points are invisible; only More → AI assistant explains how to turn it on.
+7. **Neutral texts:** no "you must", no "too much", no judgement.
+- Places: `src/lib/ai/` (pure functions with tests: schemas, validation, prompts, matching, plausibility, candidates, recompute), `src/platform/ai/` (OpenAI-compatible Chat Completions adapter with plain `fetch`, loaded with `import()`), `src/platform/secrets.ts` (the API key — never in the app state, backups, sync or exports).
+- Settings: `settings.ai` (`lib/appState.ts`, device-local). Content-Security-Policy: `frontend/vite.config.ts` (static web build) and `web/security-headers.inc.template` (self-hosting, `CSP_CONNECT_EXTRA`).

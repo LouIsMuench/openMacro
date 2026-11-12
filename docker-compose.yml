@@ -25,5 +25,10 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    environment:
+      # Content-Security-Policy: extra addresses the app may connect to, space-separated (empty = only this
+      # server, Open Food Facts, OpenRouter and OpenAI). Needed for an own AI address, e.g. a local Ollama:
+      #   CSP_CONNECT_EXTRA=http://localhost:11434
+      CSP_CONNECT_EXTRA: ${CSP_CONNECT_EXTRA:-}
     ports:
       - "${WEB_PORT:-8080}:80"

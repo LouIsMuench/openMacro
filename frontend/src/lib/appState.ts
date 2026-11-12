@@ -89,6 +89,19 @@ export interface Settings {
   scanToPlate?: boolean
   /** Device-local: search Open Food Facts by itself when the catalog finds nothing (default off). */
   autoOnlineSearch?: boolean
+  /** Device-local: optional AI module (off when absent). The API key is never here (platform/secrets.ts). */
+  ai?: AiSettings
+}
+
+/** Optional AI module: OpenAI-compatible provider, model, route (direct or via the own server), consent, speech. */
+export interface AiSettings {
+  enabled: boolean
+  baseUrl?: string
+  model?: string
+  route?: 'direct' | 'server'
+  /** When "What leaves this device" was accepted (ms epoch); absent = ask before the first request. */
+  consentAt?: number
+  speech?: boolean
 }
 
 /** One weight goal phase (Strategy → Goal history). The open goal has `end: null`. */
@@ -174,6 +187,7 @@ export const DEVICE_LOCAL_SETTINGS = [
   'dismissedActions',
   'scanToPlate',
   'autoOnlineSearch',
+  'ai',
 ] as const satisfies readonly (keyof Settings)[]
 
 export const DEFAULT_SETTINGS: Settings = {

@@ -1880,3 +1880,37 @@ test('a quick entry can be saved as a food', async ({ page }) => {
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(editor.getByRole('heading', { name: /Shake/ })).toBeVisible() // its page, ready to log
 })
+
+test('no CSP violations on start', async ({ page }) => {
+  // The production build carries the Content-Security-Policy as a meta tag (vite.config.ts).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __csp: string[] }
+    w.__csp = []
+    document.addEventListener('securitypolicyviolation', (e) => w.__csp.push(`${e.violatedDirective} ${e.blockedURI}`))
+  })
+  await page.route('**/cgi/search.pl**', (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        count: 1,
+        products: [
+          { code: '4000000000031', product_name: 'CSP Bread', nutriments: { 'energy-kcal_100g': 250, proteins_100g: 8, carbohydrates_100g: 45, fat_100g: 3 } },
+        ],
+      }),
+    }),
+  )
+  await seed(page)
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
+    'content',
+    /connect-src 'self' https:\/\/world\.openfoodfacts\.org https:\/\/openrouter\.ai https:\/\/api\.openai\.com/,
+  )
+  await tab(page, 'Overview')
+  await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
+  await tab(page, 'Journal')
+  await plusButton(page).click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.locator('input[type=search]').fill('csp bread')
+  await dlg.getByRole('button', { name: 'Search “csp bread” online' }).click()
+  await expect(dlg.getByRole('button', { name: /^CSP Bread/ }).first()).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([])
+})

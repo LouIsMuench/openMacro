@@ -11,6 +11,7 @@ import {
   upsertDay,
 } from './appState'
 import type { ImportedDataset } from './types'
+import { mergeStates } from './syncMerge'
 
 const onboarding = {
   sex: 'male' as const,
@@ -122,6 +123,22 @@ describe('portable payloads (backup / sync)', () => {
     const merged = fromPortable(local, { ...d, settings: { ...d.settings, scanToPlate: false, autoOnlineSearch: true } })
     expect(merged.settings.scanToPlate).toBe(true)
     expect(merged.settings.autoOnlineSearch).toBeUndefined()
+  })
+
+  it('never exports or syncs the AI settings', () => {
+    const ai = { enabled: true, baseUrl: 'https://openrouter.ai/api/v1', model: 'm', route: 'direct' as const, consentAt: 1 }
+    const local = createEmptyData()
+    local.settings = { ...local.settings, ai }
+    expect(toPortable(local).settings).not.toHaveProperty('ai')
+    expect(JSON.stringify(toPortable(local))).not.toContain('openrouter')
+    // Sync: the remote side's AI settings never arrive, this device's stay
+    const remote = createEmptyData()
+    remote.settings = { ...remote.settings, ai: { enabled: false, model: 'other' } }
+    remote.updatedAt = local.updatedAt + 1000
+    const merged = mergeStates(null, local, remote).data
+    expect(merged.settings.ai).toEqual(ai)
+    const fresh = mergeStates(null, createEmptyData(), remote).data
+    expect(fresh.settings.ai).toBeUndefined()
   })
 
   it('keeps this device’s sync settings when importing a payload', () => {

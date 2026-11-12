@@ -13,7 +13,9 @@ RUN rm -f public/local_seed.json && npm run build && test ! -e dist/local_seed.j
 
 FROM nginx:1.27-alpine
 ENV API_UPSTREAM=http://api:8787
+# Extra connect-src addresses for the Content-Security-Policy (see web/security-headers.inc.template).
+ENV CSP_CONNECT_EXTRA=""
 COPY web/nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY web/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY web/security-headers.inc.template /etc/nginx/templates/security-headers.inc.template
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 80

@@ -37,7 +37,10 @@ jobs:
         working-directory: api
         run: npm test
 
+      # Repository variable CSP_CONNECT_EXTRA (optional): extra connect-src addresses, e.g. a sync server.
       - run: npm run build
+        env:
+          CSP_CONNECT_EXTRA: ${{ vars.CSP_CONNECT_EXTRA }}
 
       - name: Bundle-size budget
         run: npm run size

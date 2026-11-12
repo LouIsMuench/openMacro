@@ -2297,6 +2297,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R30 – KI als optionales Modul: Regeln, Einstellung, CSP
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Die Projektregeln erlauben ein abschaltbares KI-Modul, und die App darf nur die nötigen Adressen erreichen.
 - Abhängig von: R28
 - Dateien: `CLAUDE.md`, `lib/appState.ts`, `lib/appState.test.ts`, `frontend/vite.config.ts`, `web/nginx.conf.template`, `docker-compose.yml` (nur neue Umgebungsvariable), `README.md` (falls dort Self-Hosting beschrieben ist)
@@ -2309,6 +2311,14 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: `dist/index.html` enthält das CSP-Meta-Tag mit genau den Adressen aus 6.2; der Dev-Server nicht. `npm run build && npm run preview`: App lädt ohne CSP-Fehler in der Konsole; eine Online-Suche funktioniert.
 - Tests: `lib/appState.test.ts` (siehe Schritt 2). `e2e/smoke.spec.ts`: neuer Fall „no CSP violations on start“ (hört auf `securitypolicyviolation` und erwartet 0 Ereignisse auf Tagebuch, Übersicht, Logger).
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - `CLAUDE.md`: Satz in „What this is“ ersetzt; neuer Abschnitt „5. Optional AI module“ (am Ende, nach Abschnitt 4, damit die Mathematik-Abschnitte unberührt bleiben).
+  - `Settings.ai` als eigener Typ `AiSettings`; Test für `toPortable` und `mergeStates` (die Gegenseite überträgt `ai` nie, die eigene bleibt).
+  - **Abweichung nginx:** Es gab schon eine CSP (`web/security-headers.conf`, in jedem `location` eingebunden). Statt eines zweiten Headers im `location /`-Block wurde diese Datei zur Vorlage `web/security-headers.inc.template` (envsubst des nginx-Images → `/etc/nginx/conf.d/security-headers.inc`), mit der Richtlinie aus 6.2 plus den vorhandenen Härtungen (`object-src`, `frame-ancestors`, `base-uri`, `form-action`, `manifest-src`) und `${CSP_CONNECT_EXTRA}` in `connect-src`. `img-src` jetzt genau `images.openfoodfacts.org` (die App zeigt keine Produktbilder). Geprüft mit einem nginx-Container: Header kommt auf `/` und `/index.html`, Zusatzadresse wird eingesetzt. `CSP_CONNECT_EXTRA` steht in `docker-compose.yml` beim Dienst `web` (Vorgabe leer) und als `ENV` im Dockerfile (sonst ersetzt envsubst den Platzhalter nicht).
+  - **Ergänzung im Sinne von Prinzip 8:** Der statische Web-Build hätte mit fester CSP den dokumentierten Fall „PWA auf GitHub Pages synchronisiert mit einem Pi“ gebrochen. Deshalb liest `vite.config.ts` beim Build optional dieselbe Variable `CSP_CONNECT_EXTRA` (Pages-Workflow: Repository-Variable). Ohne sie gilt genau die Richtlinie aus 6.2.
+  - Die Richtlinie steht als `CSP` in `vite.config.ts`; das Meta-Tag kommt nur bei `vite build` ohne `OPENMACRO_NATIVE`. Kein vorhandenes Skript brauchte `'unsafe-inline'`.
+  - `README.md`: Abschnitt zu Sicherheits-Headern und `CSP_CONNECT_EXTRA` aktualisiert.
+  - Visual-Baselines neu erzeugen.
 
 ### R31 – Schlüssel-Speicher
 
