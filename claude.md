@@ -143,4 +143,10 @@ It is built for **Dual-Mode operation** and is ready for public GitHub releases:
 6. **Without network, without a key or with the module off** AI entry points are invisible; only More → AI assistant explains how to turn it on.
 7. **Neutral texts:** no "you must", no "too much", no judgement.
 - Places: `src/lib/ai/` (pure functions with tests: schemas, validation, prompts, matching, plausibility, candidates, recompute), `src/platform/ai/` (OpenAI-compatible Chat Completions adapter with plain `fetch`, loaded with `import()`), `src/platform/secrets.ts` (the API key — never in the app state, backups, sync or exports).
+- Features (entry points only while `useAiAvailable()`: module on, online, key stored or server route):
+  - **F2 Label photo** (`components/ai/LabelPhotoSheet.tsx`, `labelPrefill.ts`; `lib/ai/plausibility.ts`, `image.ts`; `platform/camera.ts`, `platform/image.ts`): unknown barcode or "New food" → photo of the nutrition table → food editor filled in, unsure / implausible fields marked "Check this value".
+  - **F1 Describe or speak** (`components/ai/DescribeFlow.tsx`; `lib/ai/match.ts`; `platform/speech.ts`): text or speech → foods matched on the device (catalog never sent) → "Check the suggestion" (open choices, not found lines replaceable) → plate.
+  - **F3 What fits?** (`components/ai/WhatFitsSheet.tsx`; `lib/ai/candidates.ts`, `recompute.ts`): up to three combinations from up to 40 own foods for today's rest; every number is recomputed by the app.
+  - Shared: `components/ai/ConsentSheet.tsx` (`withAiConsent`), `AiError.tsx`, `views/settings/AiSettings.tsx` (More → AI assistant), `platform/ai/run.ts` (the only caller), optional server route `POST /api/ai/v1/chat/completions` in `api/server.js` (`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`).
+  - Tests: `e2e/ai.spec.ts` (all provider calls intercepted); `e2e/fixtures.ts` fails any test that reaches a provider it did not intercept.
 - Settings: `settings.ai` (`lib/appState.ts`, device-local). Content-Security-Policy: `frontend/vite.config.ts` (static web build) and `web/security-headers.inc.template` (self-hosting, `CSP_CONNECT_EXTRA`).

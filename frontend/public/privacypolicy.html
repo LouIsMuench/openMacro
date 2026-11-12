@@ -30,7 +30,18 @@
   <h2>Network connections</h2>
   <ul>
     <li><strong>Open Food Facts</strong> (world.openfoodfacts.org): when you search for a food or scan a barcode, the search term or barcode is sent to look up nutrition data.</li>
-    <li><strong>Optional sync</strong>: if you enter a sync server in the settings, your data is sent to that server – one you run yourself. Nothing is sent anywhere else.</li>
+    <li><strong>Optional sync</strong>: if you enter a sync server in the settings, your data is sent to that server – one you run yourself.</li>
+    <li><strong>Optional AI assistant</strong> (below): only if you turn it on and agree. Nothing is sent anywhere else.</li>
+  </ul>
+
+  <h2>Optional AI assistant</h2>
+  <ul>
+    <li>Off by default. It only works after you turn it on under More → AI assistant, enter your own API key (or use your own server) and agree to “What leaves this device” before the first request.</li>
+    <li>Requests go to the AI provider <em>you</em> set up (for example OpenRouter, OpenAI, or a service you run yourself) – directly from your device, or through your own server if you choose that route. The provider bills your key for each request.</li>
+    <li>Only what a request needs is sent: the text you type or speak to describe a meal; the photo(s) of a nutrition label you take; or, for “What fits?”, a short list of up to 40 of your foods (name, nutrition per 100 g, usual amount) and today’s four remaining values. Your history, weight, goals and other settings are never sent.</li>
+    <li>Photos are only kept in memory for the one request and are never stored by the app. Every answer is shown as a suggestion you can edit; nothing is saved until you confirm it.</li>
+    <li>Your API key is stored only on this device (encrypted in the Android Keystore in the app, in the browser’s own storage on the web) and is never part of backups, sync or exports.</li>
+    <li>Speech input is a separate switch (off by default). Speech is turned into text by your browser or phone’s speech recognition, which may use its maker’s online service; openMacro does not record audio.</li>
   </ul>
 
   <h2>Deleting your data</h2>

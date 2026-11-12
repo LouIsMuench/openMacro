@@ -481,3 +481,76 @@ test('route via my server: the request goes to the own server with the sync toke
   await expect(page.getByText('Key works')).toBeVisible()
   expect(calls).toEqual([{ url: '/api/ai/v1/chat/completions', auth: 'Bearer sync-tok' }])
 })
+
+/** Every AI entry point there is (or not): logger search, its chips, the day card, an unknown scan, a new food. */
+async function entryPoints(page: Page, visible: boolean) {
+  const n = visible ? 1 : 0
+  await tab(page, 'Overview')
+  await page.getByTestId('today-card').getByRole('radio', { name: 'Left' }).click()
+  await expect(page.getByRole('button', { name: 'What fits?' })).toHaveCount(n)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await expect(dlg.getByRole('button', { name: 'Describe what you ate' })).toHaveCount(n)
+  await expect(dlg.getByRole('button', { name: 'What fits?' })).toHaveCount(n)
+  await dlg.locator('input[type=search]').fill('2 eier, toast')
+  await expect(dlg.getByRole('button', { name: /as several foods$/ })).toHaveCount(n)
+  await dlg.locator('input[type=search]').fill('')
+  await dlg.getByRole('button', { name: 'New food' }).click()
+  await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(n)
+  await closeSheet(page)
+  await page
+    .getByRole('dialog', { name: 'Discard draft?' })
+    .waitFor({ timeout: 500 })
+    .catch(() => {})
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+test('offline hides every AI entry point', async ({ page, context }) => {
+  await seedFoods(page)
+  await enableAi(page)
+  await entryPoints(page, true)
+  await context.setOffline(true)
+  await entryPoints(page, false)
+  await context.setOffline(false)
+})
+
+test('switching AI off hides every entry point', async ({ page }) => {
+  await seedFoods(page)
+  await enableAi(page)
+  await entryPoints(page, true)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  await page.getByRole('switch', { name: 'AI assistant' }).click()
+  await back(page)
+  await expect(page.getByRole('button', { name: /^AI assistant/ })).toContainText('Off')
+  await entryPoints(page, false)
+})
+
+test('refusal and truncated answers show the manual way', async ({ page }) => {
+  await seedFoods(page)
+  let reply: Record<string, unknown> = { finish_reason: 'stop', message: { role: 'assistant', content: '', refusal: 'I cannot help with that.' } }
+  await page.route('**/chat/completions', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ choices: [reply] }) }))
+  await enableAi(page)
+  await page.getByRole('button', { name: 'What leaves this device?' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  // Refusal while describing → plain text, "Try again" and the way by hand
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').fill('Kuchen')
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await expect(dlg.getByRole('alert')).toHaveText('No usable answer came back. Enter it by hand.')
+  await expect(dlg.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await dlg.getByRole('button', { name: 'To the search' }).click()
+  // Truncated while reading a label → "Fill in by hand" opens the empty editor
+  reply = { finish_reason: 'length', message: { role: 'assistant', content: '{"name":' } }
+  await dlg.getByRole('button', { name: 'New food' }).click()
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  const sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('No usable answer came back. Enter it by hand.')
+  await sheet.getByRole('button', { name: 'Fill in by hand' }).click()
+  await expect(dlg.getByRole('heading', { name: 'New food' })).toBeVisible()
+})

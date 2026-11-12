@@ -4,11 +4,17 @@ export { expect }
 
 /**
  * `test` whose page fails the test on any JavaScript or console error
- * (network failures — offline CI, Open Food Facts — are not app bugs).
+ * (network failures — offline CI, Open Food Facts — are not app bugs), and on any request to an AI provider that
+ * the test itself did not intercept: with the AI module off (every test that does not switch it on) the app must
+ * never call one (R38). Tests that use AI register their own `page.route`, which takes precedence.
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
     const errors: string[] = []
+    await page.route(/\/chat\/completions(\?|$)/, (route) => {
+      errors.push(`unexpected AI request: ${route.request().url()}`)
+      return route.abort()
+    })
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
     page.on('console', (m) => {
       if (m.type() === 'error' && !/Failed to load resource|net::ERR_|openfoodfacts/i.test(m.text())) errors.push(`console: ${m.text()}`)

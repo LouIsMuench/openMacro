@@ -2507,6 +2507,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R38 – KI-Abschluss
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Das KI-Modul ist dokumentiert, getestet und stört niemanden, der es nicht nutzt.
 - Abhängig von: R30–R37
 - Dateien: `CLAUDE.md`, `Revamp_Planung.md`, `frontend/public/privacypolicy.html`, `e2e/ai.spec.ts`
@@ -2519,6 +2521,13 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Alle Suiten grün. Mit ausgeschaltetem Modul zeigt die App an keiner Stelle außer „Mehr → KI-Assistent“ einen Hinweis auf KI, und es gibt keine Anfrage an den Anbieter.
 - Tests: siehe Schritt 2 und 3.
 - Prüfen: Standardprüfung (7.0) plus `npx playwright test ai` und `npm run size`.
+- Umsetzungsnotiz:
+  - `privacypolicy.html`: Abschnitt „Optional AI assistant“ (aus by default, nur nach Einschalten und Einwilligung, an den selbst gewählten Anbieter direkt oder über den eigenen Server, was genau gesendet wird, Fotos nur im Speicher, Schlüssel nur auf dem Gerät, Spracherkennung über Browser/System).
+  - Schritt 3 umgesetzt als Absicherung in `e2e/fixtures.ts`: Jeder Test schlägt fehl, wenn die App einen Anbieter (`…/chat/completions`) erreicht, den der Test nicht selbst abfängt. Damit gilt „0 Anfragen bei ausgeschaltetem Modul“ für den kompletten Smoke- und a11y-Durchlauf (alle grün), nicht nur für einen Fall.
+  - Neue Fälle „offline hides every AI entry point“, „switching AI off hides every entry point“ (prüfen jeweils Tageskarte, Logger-Suchfeld, Chip, Zeile „als mehrere Lebensmittel“, Editor), „refusal and truncated answers show the manual way“ (Beschreiben → „Zur Suche“, Etikett → „Von Hand ausfüllen“).
+  - `CLAUDE.md`: drei Funktionen mit ihren Dateien, gemeinsamen Bausteinen, Server-Route und Tests.
+  - Abschluss: Unit 510, Server 21, E2E 80 grün; Start-Bundle 158,4 kB.
+  - Visual-Baselines neu erzeugen (nach R38 einmal im CI-Container, siehe 8.3).
 
 ---
 
