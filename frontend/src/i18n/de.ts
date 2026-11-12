@@ -14,7 +14,6 @@ export const de = {
   Save: 'Speichern',
   Done: 'Fertig',
   Next: 'Weiter',
-  Skip: 'Überspringen',
   Undo: 'Rückgängig',
   Delete: 'Löschen',
   Edit: 'Bearbeiten',
@@ -64,18 +63,9 @@ export const de = {
   Automatic: 'Automatisch',
 
   // ---- intro
-  'Welcome to openMacro': 'Willkommen bei openMacro',
   'Trend weight': 'Trendgewicht',
-  'Your scale weight jumps around with water, salt and food. openMacro smooths it into a trend weight – that is the number to watch. Weigh in most mornings.':
-    'Dein Waagengewicht schwankt mit Wasser, Salz und Essen. openMacro glättet es zu einem Trendgewicht – auf diese Zahl kommt es an. Wiege dich an den meisten Morgen.',
   Expenditure: 'Verbrauch',
-  'From what you eat and how your trend weight moves, openMacro learns how much energy you really burn. It starts with an estimate and gets more accurate over the first weeks – log your food as completely as you can.':
-    'Aus dem, was du isst, und wie sich dein Trendgewicht bewegt, lernt openMacro, wie viel Energie du wirklich verbrauchst. Es startet mit einer Schätzung und wird in den ersten Wochen genauer – trage dein Essen so vollständig wie möglich ein.',
   'Weekly check-in': 'Wöchentlicher Check-in',
-  'Once a week, the check-in turns your current expenditure and goal into new daily targets. No streaks, no red numbers – just data.':
-    'Einmal pro Woche macht der Check-in aus deinem aktuellen Verbrauch und deinem Ziel neue Tagesziele. Keine Serien, keine roten Zahlen – nur Daten.',
-  'Get started': 'Los geht’s',
-  'Card {n} of {total}': 'Karte {n} von {total}',
 
   // ---- food log
   P: 'P',
@@ -314,9 +304,6 @@ export const de = {
   Light: 'Hell',
 
   // ---- gestures
-  'Quick gestures': 'Schnelle Gesten',
-  'Swipe an entry left to delete it (with Undo) or right to copy it. Press and hold to drag it to another hour. Tap the round initial to select several entries at once.':
-    'Wische einen Eintrag nach links zum Löschen (mit Rückgängig) oder nach rechts zum Kopieren. Gedrückt halten, um ihn zu einer anderen Stunde zu ziehen. Tippe auf den runden Anfangsbuchstaben, um mehrere Einträge auszuwählen.',
 
   // ---- custom programs
   'Custom program – more calories on some days, the same weekly total. Changes apply at the next check-in.':
@@ -605,15 +592,10 @@ export const de = {
   'Moderately active (3–5×/week)': 'Mäßig aktiv (3–5×/Woche)',
   'Very active (6–7×/week)': 'Sehr aktiv (6–7×/Woche)',
   'Extremely active (physical job + exercise)': 'Extrem aktiv (körperliche Arbeit + Sport)',
-  '−0.5 %/week': '−0,5 %/Woche',
   '±0': '±0',
-  '+0.25 %/week': '+0,25 %/Woche',
-  'Initial expenditure': 'Startverbrauch',
 
   // ---- onboarding
-  'Your data stays on this device. Choose how you want to start.': 'Deine Daten bleiben auf diesem Gerät. Wähle, wie du starten möchtest.',
   'Start fresh': 'Neu starten',
-  'Initial expenditure via Mifflin-St Jeor – it then adapts to your data.': 'Startverbrauch nach Mifflin-St Jeor – danach passt er sich deinen Daten an.',
   Sex: 'Geschlecht',
   Male: 'Männlich',
   Female: 'Weiblich',
@@ -625,12 +607,10 @@ export const de = {
   'e.g. {n}': 'z. B. {n}',
   'Enter age, height and weight to start.': 'Alter, Größe und Gewicht eintragen, um zu starten.',
   'Check the values: age 14–100, height {height}, weight {weight}.': 'Werte prüfen: Alter 14–100, Größe {height}, Gewicht {weight}.',
-  'Restore a backup': 'Backup wiederherstellen',
+  'Restore a backup': 'Backup laden',
   'Moving from the browser version or another device? Choose an openMacro backup file (.json).':
     'Umzug aus der Browser-Version oder von einem anderen Gerät? Wähle eine openMacro-Backupdatei (.json).',
   'Restoring…': 'Stelle wieder her…',
-  'Choose backup file': 'Backupdatei wählen',
-  'Local dev seed': 'Lokaler Dev-Seed',
   '/local_seed.json found (visible in local development only).': '/local_seed.json gefunden (nur in der lokalen Entwicklung sichtbar).',
   'Load Local Dev Seed': 'Lokalen Dev-Seed laden',
 
@@ -1267,4 +1247,24 @@ export const de = {
     'Dieses Gerät wird genau wie das Backup. Direkt danach kannst du es rückgängig machen.',
   'What is recognised': 'Was erkannt wird',
   '{days} days, {entries} entries and {foods} foods imported.': '{days} Tage, {entries} Einträge und {foods} Lebensmittel importiert.',
+
+  // ---- onboarding (R25)
+  'About you': 'Über dich',
+  'Daily life': 'Alltag',
+  'Your start': 'Dein Start',
+  'Age between 14 and 100': 'Alter zwischen 14 und 100',
+  'Answer a few questions, get your daily targets.': 'Ein paar Fragen, dann stehen deine Tagesziele.',
+  'Estimated expenditure': 'Geschätzter Verbrauch',
+  'Goal weight (optional)': 'Zielgewicht (optional)',
+  'Height between {range}': 'Größe zwischen {range}',
+  'Import data': 'Daten importieren',
+  'Step {n} of 5': 'Schritt {n} von 5',
+  'The first weeks are an estimate. It gets more accurate with every day you log.':
+    'Die ersten Wochen sind eine Schätzung. Sie wird mit jedem eingetragenen Tag genauer.',
+  'Weight between {range}': 'Gewicht zwischen {range}',
+  'Your data stays on this device.': 'Deine Daten bleiben auf diesem Gerät.',
+  'per week': 'pro Woche',
+  years: 'Jahre',
+  'Your scale weight jumps around. The trend smooths it – that is the number to watch.':
+    'Dein Waagengewicht schwankt. Der Trend glättet es – auf diese Zahl kommt es an.',
 } as const satisfies Record<string, string>

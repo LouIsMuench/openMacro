@@ -17,6 +17,7 @@ import { useUI } from '../store/useUI'
 import { IconBarcode, IconBolt, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
 import { ListRow } from './ui/ListRow'
+import { Notice } from './ui/Notice'
 import { t, tn } from '../i18n'
 import { NumInput } from './Numpad'
 
@@ -54,6 +55,8 @@ export function WeightSheet() {
   const [fat, setFat] = useState('')
   const [more, setMore] = useState(false)
   const days = useStore((s) => s.days)
+  // Until there are a few weigh-ins, one sentence on why the trend matters (instead of the old intro cards).
+  const weighIns = useMemo(() => Object.values(days).filter((d) => d.scaleWeight != null).length, [days])
   // The last weigh-in before this day: the field starts with it (selected, so typing replaces it) ([W-01]).
   const last = useMemo(() => lastWeighIn(days, date, 60), [days, date])
   // The field holds the weight in the chosen unit (kg or lb); everything else works in kg.
@@ -149,6 +152,11 @@ export function WeightSheet() {
         </div>
       }
     >
+      {weighIns < 3 && (
+        <div className="px-4 pt-1">
+          <Notice>{t('Your scale weight jumps around. The trend smooths it – that is the number to watch.')}</Notice>
+        </div>
+      )}
       <form
         id="weight-form"
         className="space-y-4 px-4 pb-4 pt-1"

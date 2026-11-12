@@ -45,10 +45,10 @@ describe('i18n', () => {
 
   it('translates, fills placeholders and picks plural forms', () => {
     expect(t('Today')).toBe('Today')
-    expect(t('Card {n} of {total}', { n: 1, total: 3 })).toBe('Card 1 of 3')
+    expect(t('Reading file {i} of {n} …', { i: 1, n: 3 })).toBe('Reading file 1 of 3 …')
     setLang('de')
     expect(t('Today')).toBe('Heute')
-    expect(t('Card {n} of {total}', { n: 2, total: 3 })).toBe('Karte 2 von 3')
+    expect(t('Reading file {i} of {n} …', { i: 2, n: 3 })).toBe('Lese Datei 2 von 3 …')
     expect(tn(1, '{n} day', '{n} days')).toBe('1 Tag')
     expect(tn(1500, '{n} day', '{n} days')).toBe('1.500 Tage')
   })

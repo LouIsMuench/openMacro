@@ -217,7 +217,7 @@ export interface OnboardingInput extends Profile {
 export function initFromOnboarding(base: AppData, input: OnboardingInput, now = Date.now()): AppData {
   const { weightKg, goalRatePctPerWeek, date, ...profile } = input
   const initialTdee = initialExpenditure({ ...profile, weightKg })
-  const settings = { ...base.settings, goalRatePctPerWeek, introSeen: false }
+  const settings = { ...base.settings, goalRatePctPerWeek }
   return {
     ...base,
     initialized: true,

@@ -8,36 +8,53 @@ import { back, closeSheet, expect, foodMenu, plusButton, quickAction, seed, synt
 test('new user: onboarding and every tab', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
-  const start = page.getByRole('button', { name: /Let's go/ })
+  await expect(page.getByText('Your data stays on this device.')).toBeVisible()
+  await page.getByRole('button', { name: /^Start fresh/ }).click()
+
+  // 1 About you: one field per row, errors at the field, "Next" locked with its reason
+  await expect(page.getByRole('img', { name: 'Step 2 of 5' })).toBeVisible()
+  const next = page.getByRole('button', { name: 'Next', exact: true })
   const hint = page.getByTestId('onboarding-hint')
   await expect(page.getByLabel('Age', { exact: true })).toHaveAttribute('placeholder', 'e.g. 30')
-  await expect(start).toBeDisabled()
+  await expect(next).toBeDisabled()
   await expect(hint).toHaveText('Enter age, height and weight to start.')
   await page.getByLabel('Age', { exact: true }).fill('30')
   await page.getByLabel('Height (cm)').fill('180')
   await page.getByLabel('Weight (kg)').fill('8')
   await expect(hint).toContainText('Check the values')
+  await expect(page.getByRole('alert')).toHaveText('Weight between 30–300 kg')
   await page.getByLabel('Weight (kg)').fill('80')
   await expect(hint).toHaveCount(0)
-  await expect(start).toBeEnabled()
-  await start.click()
-
-  // Intro cards, once
-  const intro = page.getByRole('dialog', { name: 'Welcome to openMacro' })
-  await expect(intro.getByRole('heading', { name: 'Trend weight' })).toBeVisible()
-  await intro.getByRole('button', { name: 'Next' }).click()
-  await expect(intro.getByRole('heading', { name: 'Expenditure' })).toBeVisible()
-  await intro.getByRole('button', { name: 'Next' }).click()
-  await expect(intro.getByRole('heading', { name: 'Quick gestures' })).toBeVisible()
-  await intro.getByRole('button', { name: 'Next' }).click()
-  await intro.getByRole('button', { name: 'Get started' }).click()
-  await expect(intro).toHaveCount(0)
+  await next.click()
+  // 2 Daily life → back keeps the inputs → forward again
+  await page.getByRole('radio', { name: /^Moderately active/ }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByLabel('Weight (kg)')).toHaveValue('80')
+  await next.click()
+  await expect(page.getByRole('radio', { name: /^Moderately active/ })).toHaveAttribute('aria-checked', 'true')
+  await next.click()
+  // 3 Goal: lose with the default rate and a goal weight
+  await page.getByRole('radio', { name: 'Lose' }).click()
+  await page.getByLabel('Goal weight (optional)').fill('75')
+  await next.click()
+  // 4 Your start: expenditure and the four daily targets — the same the plan shows afterwards
+  const startCard = page.getByTestId('onboarding-start')
+  const values = await startCard.locator('dd').allInnerTexts()
+  expect(values).toHaveLength(4)
+  await expect(page.getByText(/Mifflin/)).toHaveCount(0)
+  await page.getByRole('button', { name: /Let's go/ }).click()
+  // The food log, at the top, with the empty state
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
+  await expect(page.getByText('Nothing logged yet today')).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await tab(page, 'Plan')
+  await expect(page.getByTestId('daily-targets').locator('dd')).toHaveText(values)
+  await tab(page, 'Journal')
   // Changes within 300 ms of the last write are saved together a moment later (store/storage.ts);
   // a reload faster than any person cuts that write off.
   await page.waitForTimeout(400)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
-  await expect(intro).toHaveCount(0)
 
   await expect(page.locator('nav')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible()
@@ -1684,17 +1701,16 @@ test('OpenGym import: preview keeps your own weights, merge can be undone, back 
 
 test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch back to metric in More', async ({ page }) => {
   await page.goto('./')
+  await page.getByRole('button', { name: /^Start fresh/ }).click()
   await page.getByRole('radio', { name: 'Imperial (lb, ft)' }).click()
   await page.getByLabel('Age', { exact: true }).fill('30')
   await page.getByLabel('Height: feet').fill('5')
   await page.getByLabel('Height: inches').fill('11')
   await page.getByLabel('Weight (lb)').fill('176')
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next', exact: true }).click()
   // Same person as 180 cm / 80 kg: the start values must match the metric onboarding closely.
-  await expect(page.getByText(/^[\d,]+ kcal$/)).toBeVisible()
+  await expect(page.getByTestId('onboarding-start')).toContainText('kcal')
   await page.getByRole('button', { name: /Let's go/ }).click()
-  const intro = page.getByRole('dialog', { name: 'Welcome to openMacro' })
-  for (let i = 0; i < 3; i++) await intro.getByRole('button', { name: 'Next' }).click()
-  await intro.getByRole('button', { name: 'Get started' }).click()
 
   await tab(page, 'Overview')
   await expect(page.getByRole('button', { name: /Trend weight/ })).toContainText('176 lb')

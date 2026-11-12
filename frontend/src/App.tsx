@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FoodDrawer } from './components/FoodDrawer'
-import { Intro } from './components/Intro'
 import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
 import { TargetSheet } from './components/TargetSheet'
@@ -174,10 +173,11 @@ export function App() {
 
   // New tab → start at the top (detail pages scroll in their own layer).
   // Block body: newer Chromium returns a Promise from scrollTo, which React would treat as a broken cleanup.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on tab changes on purpose; the dep is the trigger, not an input
+  // Also when the app appears after the onboarding ([ON-04]): the food log starts at the top.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on tab changes on purpose; the deps are triggers, not inputs
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [view])
+  }, [view, initialized])
   useEffect(() => {
     if (hydrated && initialized) preloadScreens()
   }, [hydrated, initialized])
@@ -231,7 +231,6 @@ export function App() {
       <NutritionDaySheet />
       <NumpadHost />
       <Toast />
-      <Intro />
     </div>
   )
 }

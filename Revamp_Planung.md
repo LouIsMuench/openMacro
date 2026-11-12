@@ -2195,6 +2195,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R25 – Onboarding in fünf Schritten
 
+- Status: erledigt (2026-11-12)
+
 - Ziel: Ich verstehe beim Start, was ich eingebe und was dabei herauskommt.
 - Abhängig von: R08, R24
 - Dateien: `views/Onboarding.tsx`, `components/Intro.tsx` (löschen), `App.tsx`, `lib/appState.ts` (nur: `introSeen` nicht mehr auf `false` setzen, Zeile 220), `i18n/de.ts`
@@ -2212,6 +2214,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Jeder Schritt passt bei 375 × 812 ohne Scrollen (Schritt 1 darf scrollen, wenn der Ziffernblock offen ist). „Zurück“ behält Eingaben. Schritt 4 zeigt vier Tagesziele, die nach „Los geht’s“ genau so im Plan stehen. Nach dem Start steht das Tagebuch am Seitenanfang mit dem Leerzustand aus R16. Das Wort „Mifflin“ kommt in der Oberfläche nicht mehr vor.
 - Tests: `e2e/smoke.spec.ts`: „new user: onboarding and every tab“, „imperial units: onboarding in ft/in and lb …“, „first start: restore a backup file“ auf die Schritte umstellen (Test-ID `onboarding-hint` am gesperrten Hauptknopf-Grund behalten). `e2e/fixtures.ts`: falls die Seed-Funktion `introSeen` setzt, bleibt das unschädlich.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Schritt 0 (Willkommen) zählt im Fortschritt mit: Schritt 1 „Über dich“ zeigt „Schritt 2 von 5“. Die Fortschrittsleiste steht ab Schritt 1 (auf dem Willkommens-Bildschirm stehen die drei Wege).
+  - „Daten importieren“ öffnet die Import-Ansicht aus R24 im Onboarding (mit „‹“ zurück); „Backup laden“ ist eine Zeile, die die Dateiauswahl öffnet (Backup wird wie bisher direkt eingelesen – Vorschau gibt es unter „Mehr → Backup“).
+  - Fehlertexte am Feld: „Alter zwischen 14 und 100“, „Größe zwischen …“, „Gewicht zwischen …“ (Grenzen wie bisher); der gesperrte „Weiter“-Knopf nennt darunter den Grund (`onboarding-hint`).
+  - Ziel: drei `OptionTile`, Tempo-Schieber mit Grenzen/Schritt aus `GOALS` (`lib/checkIn.ts`, gelesen), Anzeige in % und kg (bzw. lb) pro Woche; Zielgewicht optional, wird nach dem Start über `editGoal` gesetzt (nur bei Rate ≠ 0).
+  - „Dein Start“ rechnet mit `initialExpenditure` und `computeCoachedTargets` (Standard-Protein und -Fettanteil aus `DEFAULT_SETTINGS`); der Test prüft, dass die vier Werte danach genau so im Plan stehen.
+  - Erklär-Karten entfernt (`components/Intro.tsx`, Einbindung, 16 Texte); `introSeen` bleibt im Typ, `initFromOnboarding` setzt es nicht mehr. Der Trend-Hinweis steht im Gewicht-Sheet, solange es weniger als drei Wiegungen gibt. `i18n.test.ts` prüft Platzhalter jetzt an „Lese Datei {i} von {n} …“ statt am entfernten „Karte {n} von {total}“.
+  - Jeder Schritt passt bei 375 × 812 ohne Scrollen (gemessen in dark und sand: Seitenhöhe 812 px). Nach „Los geht’s“ steht das Tagebuch am Anfang mit dem Leerzustand.
+  - Visual-Baselines neu erzeugen.
 
 ### R26 – Automatische Prüfung der Trefferflächen und Namen
 
