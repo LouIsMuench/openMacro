@@ -3,7 +3,7 @@ import { Sheet } from './Sheet'
 import { Notice } from './ui/Notice'
 
 /**
- * Asks once, in the app's own style (instead of the browser's confirm()): a short text and two named buttons.
+ * Asks once, in the app's own style (never the browser's own dialog): a short text and two named buttons.
  * `safe: 'cancel'` makes the way back the main button (e.g. "Keep editing" before "Discard").
  */
 export function ConfirmSheet({

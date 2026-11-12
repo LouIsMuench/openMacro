@@ -1,7 +1,28 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import type { ThemeChoice } from '../lib/theme'
-import { IconBack, IconBurger, IconCalendar, IconChef, IconChevron, IconCopy, IconHeart, IconScale, IconSettings, IconUpload } from '../components/icons'
+import {
+  IconArchive,
+  IconBack,
+  IconBell,
+  IconBurger,
+  IconCheck,
+  IconChef,
+  IconChevron,
+  IconDrop,
+  IconGlobe,
+  IconHeart,
+  IconKeypad,
+  IconPalette,
+  IconPhone,
+  IconRuler,
+  IconScale,
+  IconSliders,
+  IconSync,
+  IconUpload,
+} from '../components/icons'
 import { ListRow } from '../components/ui/ListRow'
+import { OptionTile } from '../components/ui/OptionTile'
+import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/ui/Switch'
 import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
 import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
@@ -9,6 +30,7 @@ import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
 import { DraftNumInput } from '../components/Numpad'
+import { useFieldNote } from '../components/useFieldNote'
 import {
   Algorithm,
   Backup,
@@ -24,12 +46,15 @@ import {
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
-const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon: Icon; render(): ReactNode; data?: true }[] = [
-  { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager />, data: true },
+/** Sub-pages of More, each with its own icon ([M-01]: one icon, one meaning). */
+const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle?: TKey; Icon: Icon; render(): ReactNode }[] = [
+  { page: 'appearance', title: 'Appearance', Icon: IconPalette, render: () => <AppearancePage /> },
+  { page: 'units', title: 'Units', Icon: IconRuler, render: () => <UnitsPage /> },
+  { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager /> },
   {
     page: 'import',
     title: 'Import Data',
-    subtitle: 'Cronometer, MyFitnessPal, Lose It, OpenGym and compatible spreadsheet exports',
+    subtitle: 'CSV exports of common tracking apps and compatible spreadsheets',
     Icon: IconUpload,
     render: () => (
       <>
@@ -38,7 +63,7 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon:
       </>
     ),
   },
-  { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconCopy, render: () => <Backup /> },
+  { page: 'backup', title: 'Backup', subtitle: 'Export & restore JSON', Icon: IconArchive, render: () => <Backup /> },
   {
     page: 'health',
     title: 'Health Connect',
@@ -51,14 +76,14 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon:
       </>
     ),
   },
-  { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconCalendar, render: () => <ReminderSettingsPage /> },
-  { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSettings, render: () => <SyncSettings /> },
-  { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSettings, render: () => <Algorithm /> },
+  { page: 'reminders', title: 'Reminders', subtitle: 'Weigh-in, logging, check-in', Icon: IconBell, render: () => <ReminderSettingsPage /> },
+  { page: 'sync', title: 'Storage & Sync', subtitle: 'Local or self-hosted server', Icon: IconSync, render: () => <SyncSettings /> },
+  { page: 'algorithm', title: 'Algorithm', subtitle: 'Expenditure parameters', Icon: IconSliders, render: () => <Algorithm /> },
   {
     page: 'device',
     title: 'Device & Data',
     subtitle: 'Storage, reset, error log',
-    Icon: IconSettings,
+    Icon: IconPhone,
     render: () => (
       <>
         <DeviceSettings />
@@ -68,10 +93,51 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle: TKey; Icon:
   },
 ]
 
+const THEME_NAME: Record<ThemeChoice, TKey> = {
+  system: 'Automatic',
+  brand: 'Brand · automatic',
+  dark: 'Dark',
+  light: 'Light',
+  navy: 'Navy',
+  sand: 'Sand',
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <h2 className="px-1 pt-5 text-label font-semibold text-muted">{title}</h2>
+      <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">{children}</section>
+    </>
+  )
+}
+
+/** Row with a control on the right instead of a page behind it (same layout as `ListRow`). */
+function ControlRow({ Icon, title, subtitle, children }: { Icon: Icon; title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-h-14 w-full items-center gap-4 px-4 py-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2">
+        <Icon width={20} height={20} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body">{title}</span>
+        {subtitle != null && <span className="block text-label text-muted">{subtitle}</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 export function More() {
   const page = useUI((s) => s.morePage)
   const set = useUI((s) => s.set)
+  const settings = useStore((s) => s.settings)
   const current = PAGES.find((p) => p.page === page)
+  const open = (p: Exclude<MorePage, null>) => set({ morePage: p })
+  const row = (p: Exclude<MorePage, null>, value?: ReactNode) => {
+    const def = PAGES.find((x) => x.page === p)!
+    return <ListRow key={p} Icon={def.Icon} title={t(def.title)} subtitle={def.subtitle ? t(def.subtitle) : undefined} value={value} onClick={() => open(p)} />
+  }
+  const langLabel = settings.language ? (LANGS.find((l) => l.id === settings.language)?.label ?? '') : t('Automatic')
 
   return (
     <div className="min-h-dvh pb-dock-12">
@@ -79,7 +145,7 @@ export function More() {
         <div className="mx-auto flex max-w-xl items-center px-2 pb-2 pt-3">
           {current ? (
             <>
-              <button className="rounded-full p-2" onClick={() => set({ morePage: null })} aria-label={t('Back')}>
+              <button className="hit-44 grid h-11 w-11 place-items-center rounded-full" onClick={() => set({ morePage: null })} aria-label={t('Back')}>
                 <IconBack width={24} height={24} />
               </button>
               <h1 className="min-w-0 flex-1 truncate pl-1 text-section font-semibold">{t(current.title)}</h1>
@@ -98,32 +164,39 @@ export function More() {
         ) : (
           <>
             <HealthStatusRow />
-            <h2 className="px-1 pt-1 text-label font-semibold text-muted">{t('Your Data')}</h2>
-            <section className="divide-y divide-line rounded-card bg-surface">
-              {(
-                [
-                  ['nutrition', t('Nutrition Data'), t('Review days, mark (in)complete'), IconBurger],
-                  ['weights', t('Scale Weight'), t('Add, correct, delete weigh-ins'), IconScale],
-                ] as const
-              ).map(([d, title, subtitle, Icon]) => (
-                <ListRow key={d} Icon={Icon} title={title} subtitle={subtitle} onClick={() => useUI.getState().openDetail(d)} />
-              ))}
-              {PAGES.filter((p) => p.data).map(({ page: p, title, subtitle, Icon }) => (
-                <ListRow key={p} Icon={Icon} title={t(title)} subtitle={t(subtitle)} onClick={() => set({ morePage: p })} />
-              ))}
-            </section>
-            <h2 className="px-1 pt-3 text-label font-semibold text-muted">{t('Settings')}</h2>
-            <section className="divide-y divide-line rounded-card bg-surface">
-              {PAGES.filter((p) => !p.data).map(({ page: p, title, subtitle, Icon }) => (
-                <ListRow key={p} Icon={Icon} title={t(title)} subtitle={t(subtitle)} onClick={() => set({ morePage: p })} />
-              ))}
-            </section>
-            <ThemeRow />
-            <WaterSettingsRow />
-            <EnergyUnitRow />
-            <UnitSystemRow />
-            <KeyboardRow />
-            {I18N_READY && <LanguageRow />}
+            <Group title={t('App')}>
+              {row('appearance', t(THEME_NAME[settings.theme ?? 'system']))}
+              {I18N_READY && <LanguageRow value={langLabel} />}
+              {row('units', `${settings.energyUnit ?? 'kcal'} · ${settings.unitSystem === 'imperial' ? 'lb' : 'kg'}`)}
+              <KeyboardRow />
+              <WaterSettingsRow />
+            </Group>
+            <Group title={t('Your Data')}>
+              <ListRow
+                Icon={IconBurger}
+                title={t('Nutrition Data')}
+                subtitle={t('Review days, mark (in)complete')}
+                onClick={() => useUI.getState().openDetail('nutrition')}
+              />
+              <ListRow
+                Icon={IconScale}
+                title={t('Scale Weight')}
+                subtitle={t('Add, correct, delete weigh-ins')}
+                onClick={() => useUI.getState().openDetail('weights')}
+              />
+              {row('foods')}
+              {row('import')}
+              {row('backup')}
+            </Group>
+            <Group title={t('Connections')}>
+              {row('health')}
+              {row('reminders')}
+              {row('sync')}
+            </Group>
+            <Group title={t('Advanced')}>
+              {row('algorithm')}
+              {row('device')}
+            </Group>
           </>
         )}
       </main>
@@ -165,14 +238,13 @@ function HealthStatusRow() {
   )
 }
 
-/** Language switch (device-local setting; the whole UI re-renders in the new language). */
-function LanguageRow() {
+/** Language (device-local; a long, rarely changed list → the one place for a select). */
+function LanguageRow({ value }: { value: string }) {
   const current = useStore((s) => s.settings.language)
   return (
-    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-body">{t('Language')}</span>
+    <ControlRow Icon={IconGlobe} title={t('Language')} subtitle={value}>
       <select
-        className="field !w-auto !py-1.5"
+        className="field !w-auto"
         aria-label={t('Language')}
         value={current ?? ''}
         onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
@@ -184,82 +256,128 @@ function LanguageRow() {
           </option>
         ))}
       </select>
-    </section>
+    </ControlRow>
   )
 }
 
-/** Appearance: classic or brand colours, following the system or fixed (device-local setting). */
-function ThemeRow() {
+/** Appearance ([M-02]): automatic choices, then four preview tiles in their own colours; a tap applies at once. */
+function AppearancePage() {
   const current = useStore((s) => s.settings.theme) ?? 'system'
+  const pick = (theme: ThemeChoice) => useStore.getState().updateSettings({ theme })
+  const tiles: { id: ThemeChoice; name: TKey }[] = [
+    { id: 'dark', name: 'Dark' },
+    { id: 'light', name: 'Light' },
+    { id: 'navy', name: 'Navy' },
+    { id: 'sand', name: 'Sand' },
+  ]
   return (
-    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-body">{t('Appearance')}</span>
-      <select
-        className="field !w-auto !py-1.5"
-        aria-label={t('Appearance')}
-        value={current}
-        onChange={(e) => useStore.getState().updateSettings({ theme: e.target.value as ThemeChoice })}
-      >
-        <optgroup label={t('Classic')}>
-          <option value="system">{t('Automatic')}</option>
-          <option value="dark">{t('Dark')}</option>
-          <option value="light">{t('Light')}</option>
-        </optgroup>
-        <optgroup label={t('Brand')}>
-          <option value="brand">{t('Brand · automatic')}</option>
-          <option value="navy">{t('Navy (dark)')}</option>
-          <option value="sand">{t('Sand (light)')}</option>
-        </optgroup>
-      </select>
+    <div className="space-y-3 pt-2" role="radiogroup" aria-label={t('Appearance')}>
+      <div className="grid gap-2">
+        <OptionTile selected={current === 'system'} onClick={() => pick('system')} title={t('Automatic')} hint={t('Follows the system: dark or light')} />
+        <OptionTile selected={current === 'brand'} onClick={() => pick('brand')} title={t('Brand · automatic')} hint={t('Follows the system: navy or sand')} />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {tiles.map(({ id, name }) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={current === id}
+            onClick={() => pick(id)}
+            className={`relative rounded-control p-2 text-left ${current === id ? 'chip-selected' : 'bg-surface-2'}`}
+          >
+            {/* A mini screen in the theme's own colours (data-theme on the tile itself). */}
+            <span data-theme={id} className="block overflow-hidden rounded-[0.6rem] bg-bg p-2" aria-hidden>
+              <span className="block h-6 rounded-md bg-surface" />
+              <span className="mt-1.5 block h-3 w-2/3 rounded-full bg-surface" />
+              <span className="mt-2 ml-auto block h-4 w-10 rounded-full bg-accent" />
+            </span>
+            <span className="mt-1.5 block px-1 text-body font-medium">{t(name)}</span>
+            {current === id && (
+              <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-surface text-accent" aria-hidden>
+                <IconCheck width={16} height={16} />
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Units ([M-01]): energy and body measures in one place (all data stays metric and in kcal). */
+function UnitsPage() {
+  const energy = useStore((s) => s.settings.energyUnit) ?? 'kcal'
+  const system = useStore((s) => s.settings.unitSystem) ?? 'metric'
+  const { updateSettings } = useStore.getState()
+  return (
+    <section className="space-y-5 rounded-card bg-surface p-4">
+      <div className="space-y-2">
+        <h2 className="text-body font-semibold">{t('Energy unit')}</h2>
+        <Segmented
+          label={t('Energy unit')}
+          stretch
+          value={energy}
+          onChange={(v) => updateSettings({ energyUnit: v === 'kJ' ? 'kJ' : undefined })}
+          options={[
+            ['kcal', 'kcal'],
+            ['kJ', 'kJ'],
+          ]}
+        />
+      </div>
+      <div className="space-y-2">
+        <h2 className="text-body font-semibold">{t('Units')}</h2>
+        <Segmented
+          label={t('Units')}
+          stretch
+          value={system}
+          onChange={(v) => updateSettings({ unitSystem: v === 'imperial' ? 'imperial' : undefined })}
+          options={[
+            ['metric', t('Metric (kg, cm)')],
+            ['imperial', t('Imperial (lb, ft)')],
+          ]}
+        />
+      </div>
     </section>
   )
 }
 
-/** Optional water tracking: on/off and daily goal (synced setting). */
+/** Optional water tracking: on/off and daily goal (synced setting); the goal says when it was saved. */
 function WaterSettingsRow() {
   const enabled = useStore((s) => !!s.settings.waterEnabled)
   const goal = useStore((s) => s.settings.waterGoalMl) ?? DEFAULT_WATER_GOAL_ML
   const { updateSettings } = useStore.getState()
+  const note = useFieldNote()
   return (
-    <section className="flex items-center gap-3 rounded-card bg-surface px-4 py-3">
-      <span className="flex-1 text-body">{t('Water tracking')}</span>
+    <div>
+      <ControlRow Icon={IconDrop} title={t('Water tracking')}>
+        <Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />
+      </ControlRow>
       {enabled && (
-        <label className="flex items-center gap-1 text-label text-muted">
+        <label className="flex items-center gap-3 px-4 pb-3 pl-[4.5rem]">
+          <span className="flex-1 text-label text-muted">
+            {t('Daily water goal (ml)')}
+            {note.view}
+          </span>
           <DraftNumInput
-            className="field !w-20 !py-1 text-right tabular-nums"
+            className="field !w-24 text-right tabular-nums"
             integer
             aria-label={t('Daily water goal (ml)')}
             unit="ml"
             initial={String(goal)}
             onCommit={(raw) => {
               const v = Number(raw.replace(/\D/g, ''))
-              if (v >= 250 && v <= 10000) updateSettings({ waterGoalMl: v })
+              if (v >= 250 && v <= 10000) {
+                if (v !== goal) {
+                  updateSettings({ waterGoalMl: v })
+                  note.saved()
+                }
+              } else note.invalid(t('Between {min} and {max}', { min: '250', max: '10,000 ml' }))
             }}
           />
-          ml
         </label>
       )}
-      <Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />
-    </section>
-  )
-}
-
-/** Body weight in kg or lb, height in cm or feet + inches (all data stays metric). */
-function UnitSystemRow() {
-  const system = useStore((s) => s.settings.unitSystem) ?? 'metric'
-  return (
-    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-body">{t('Units')}</span>
-      <select
-        className="field !w-auto !py-1.5"
-        aria-label={t('Units')}
-        value={system}
-        onChange={(e) => useStore.getState().updateSettings({ unitSystem: e.target.value === 'imperial' ? 'imperial' : undefined })}
-      >
-        <option value="metric">{t('Metric (kg, cm)')}</option>
-        <option value="imperial">{t('Imperial (lb, ft)')}</option>
-      </select>
-    </section>
+    </div>
   )
 }
 
@@ -267,36 +385,27 @@ function UnitSystemRow() {
 function KeyboardRow() {
   const choice = useStore((s) => s.settings.keyboard) ?? 'app'
   return (
-    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-body">{t('Number entry')}</span>
-      <select
-        className="field !w-auto !py-1.5"
-        aria-label={t('Number entry')}
+    <div className="space-y-2 px-4 py-3">
+      <div className="flex items-center gap-4">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2">
+          <IconKeypad width={20} height={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body">{t('Number entry')}</span>
+          <span className="block text-label text-muted">{t('The app’s own number pad, or your phone’s keyboard')}</span>
+        </span>
+      </div>
+      <Segmented
+        label={t('Number entry')}
+        stretch
+        size="sm"
         value={choice}
-        onChange={(e) => useStore.getState().updateSettings({ keyboard: e.target.value === 'system' ? 'system' : undefined })}
-      >
-        <option value="app">{t('App numpad')}</option>
-        <option value="system">{t('System keyboard')}</option>
-      </select>
-    </section>
-  )
-}
-
-/** Energy unit for display and input (all data stays in kcal). */
-function EnergyUnitRow() {
-  const unit = useStore((s) => s.settings.energyUnit) ?? 'kcal'
-  return (
-    <section className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
-      <span className="text-body">{t('Energy unit')}</span>
-      <select
-        className="field !w-auto !py-1.5"
-        aria-label={t('Energy unit')}
-        value={unit}
-        onChange={(e) => useStore.getState().updateSettings({ energyUnit: e.target.value === 'kJ' ? 'kJ' : undefined })}
-      >
-        <option value="kcal">kcal</option>
-        <option value="kJ">kJ</option>
-      </select>
-    </section>
+        onChange={(v) => useStore.getState().updateSettings({ keyboard: v === 'system' ? 'system' : undefined })}
+        options={[
+          ['app', t('App numpad')],
+          ['system', t('System keyboard')],
+        ]}
+      />
+    </div>
   )
 }

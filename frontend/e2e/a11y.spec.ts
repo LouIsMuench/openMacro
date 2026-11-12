@@ -106,7 +106,8 @@ test.describe('light theme', () => {
   test('appearance can be fixed to dark', async ({ page }) => {
     await seed(page)
     await tab(page, 'More')
-    await page.getByLabel('Appearance').selectOption('dark')
+    await page.getByRole('button', { name: /^Appearance/ }).click()
+    await page.getByRole('radio', { name: 'Dark', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 18)')
   })

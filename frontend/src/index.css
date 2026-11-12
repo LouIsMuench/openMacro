@@ -83,6 +83,47 @@
   --font-sans: "DM Sans Variable", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
+/* The classic dark colours on any element (preview tiles in More → Appearance). */
+[data-theme="dark"] {
+  --color-bg: #151312;
+  --color-surface: #1e1b19;
+  --color-surface-2: #292523;
+  --color-surface-3: #36312e;
+  --color-line: #302b28;
+  --color-muted: #a39b94;
+  --color-text: #f4efe9;
+  /* Primary action: fill of the main button and the +; as text/icon: active tab, text buttons, links. */
+  --color-accent: #d6a8e4;
+  /* A chosen option (chip, weekday, filter, row): tinted fill, always with a 1.5 px accent edge. */
+  --color-select: #3b3239;
+  --color-on-select: var(--color-text);
+  /* Focus ring, edge of the active field, drop target while dragging. */
+  --color-focus: var(--color-accent);
+  /* Edge of input fields and of controls lying directly on bg (≥ 3 : 1). */
+  --color-border: #7a7068;
+  /* Dimmed backdrop behind sheets. */
+  --color-scrim: rgb(0 0 0 / 0.55);
+  /* Data colours of the classic dark theme. Calories are neutral: the day total needs no colour. */
+  --color-kcal: var(--color-text);
+  --color-protein: #45b8ac;
+  --color-carbs: #e3b341;
+  --color-fat: #7c9cf0;
+  --color-trend: #8fc47a;
+  --color-tdee: #e58aa5;
+  /* Text on the accent colour (primary buttons, the + button). */
+  --color-on-accent: #1d1020;
+  /* Dark text on data-coloured chips in the dark themes, white in the light ones. */
+  --color-ink: #151312;
+  --color-on-kcal: var(--color-ink);
+  --color-on-protein: var(--color-ink);
+  --color-on-fat: var(--color-ink);
+  --color-on-carbs: var(--color-ink);
+  /* Hairline at the top edge of materials. */
+  --color-edge: rgb(255 240 225 / 0.07);
+  /* Empty bar track. */
+  --color-track: var(--color-surface-3);
+}
+
 /* Light theme: follows the system unless the user picked one (More → Appearance sets data-theme). */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
@@ -108,7 +149,8 @@
     color-scheme: light;
   }
 }
-:root[data-theme="light"] {
+:root[data-theme="light"],
+[data-theme="light"] {
   --color-bg: #f4f5f7;
   --color-surface: #ffffff;
   --color-surface-2: #eceef2;
@@ -135,7 +177,8 @@
  * Brand themes (navy = dark, sand = light). Chosen in More → Appearance; "Brand" follows the system with these
  * two. Neutrals and accent are the brand's; the data colours carry the same meaning as in every other theme.
  */
-:root[data-theme="navy"] {
+:root[data-theme="navy"],
+[data-theme="navy"] {
   --color-bg: #121e2c; /* Midnight Dark canvas */
   --color-surface: #1b2a39; /* cards */
   --color-surface-2: #233445; /* Deep Slate Navy: raised controls */
@@ -190,7 +233,8 @@
     --color-line: #a69c94;
   }
 }
-:root[data-theme="sand"] {
+:root[data-theme="sand"],
+[data-theme="sand"] {
   --color-bg: #d9d1c7;
   --color-surface: #f6f2ed;
   --color-surface-2: #e8e1d8;

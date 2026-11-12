@@ -324,3 +324,61 @@ export const IconDrop = (p: P) => (
     <path d="M12 3.5s6 6.4 6 10.8a6 6 0 0 1-12 0c0-4.4 6-10.8 6-10.8z" />
   </svg>
 )
+
+/* Settings rows (one meaning each). */
+export const IconSync = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+    <path d="M4 4v4h4" />
+    <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+    <path d="M20 20v-4h-4" />
+  </svg>
+)
+export const IconPhone = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+    <path d="M10.5 18.5h3" />
+  </svg>
+)
+export const IconArchive = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3" y="4" width="18" height="5" rx="1.5" />
+    <path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9" />
+    <path d="M10 13h4" />
+  </svg>
+)
+export const IconBell = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </svg>
+)
+export const IconPalette = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" />
+    <circle cx="7.5" cy="11" r="1" />
+    <circle cx="10.5" cy="7.5" r="1" />
+    <circle cx="15" cy="7.5" r="1" />
+  </svg>
+)
+export const IconGlobe = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18" />
+    <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18" />
+  </svg>
+)
+export const IconKeypad = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="7" cy="6" r="1.2" />
+    <circle cx="12" cy="6" r="1.2" />
+    <circle cx="17" cy="6" r="1.2" />
+    <circle cx="7" cy="11" r="1.2" />
+    <circle cx="12" cy="11" r="1.2" />
+    <circle cx="17" cy="11" r="1.2" />
+    <circle cx="7" cy="16" r="1.2" />
+    <circle cx="12" cy="16" r="1.2" />
+    <circle cx="17" cy="16" r="1.2" />
+    <circle cx="12" cy="20.5" r="1.2" />
+  </svg>
+)

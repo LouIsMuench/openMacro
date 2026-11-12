@@ -41,7 +41,6 @@ export const de = {
 
   // ---- More
   'Your Data': 'Deine Daten',
-  Settings: 'Einstellungen',
   'Nutrition Data': 'Ernährungsdaten',
   'Review days, mark (in)complete': 'Tage prüfen, als (un)vollständig markieren',
   'Scale Weight': 'Waagengewicht',
@@ -114,7 +113,6 @@ export const de = {
   'Imported data merged': 'Importierte Daten zusammengeführt',
   'Import complete': 'Import abgeschlossen',
   Imported: 'Importiert',
-  'Cronometer, MyFitnessPal, Lose It, OpenGym and compatible spreadsheet exports': 'Cronometer, MyFitnessPal, Lose It, OpenGym und kompatible Tabellen-Exporte',
   'Cronometer, MyFitnessPal or Lose It (.csv exports) and compatible spreadsheet exports (.xlsx/.csv). Files are read locally in your browser only.':
     'Cronometer, MyFitnessPal oder Lose It (.csv-Exporte) und kompatible Tabellen-Exporte (.xlsx/.csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Calendar week {n}': 'KW {n}',
@@ -464,22 +462,13 @@ export const de = {
   unit: 'Einheit',
 
   // ---- algorithm parameters
-  'ρ (kcal/kg)': 'ρ (kcal/kg)',
   'Tissue energy density, damped (up to 7500)': 'Energiedichte des Gewebes, gedämpft (bis 7500)',
-  'Window (days)': 'Fenster (Tage)',
   'Rolling window': 'Gleitendes Fenster',
-  'Min. logged days': 'Min. eingetragene Tage',
   'in window, else holding': 'im Fenster, sonst Halten',
-  'Nutrition days / 7 d': 'Ernährungstage / 7 T',
   'Holding rule (0 = off)': 'Halteregel (0 = aus)',
-  'Weigh-ins / 7 d': 'Wiegungen / 7 T',
-  'β Start': 'β Start',
   'Learning rate, first 35 logged days': 'Lernrate, erste 35 eingetragene Tage',
-  'β Steady': 'β Dauerhaft',
   'Learning rate afterwards': 'Lernrate danach',
-  'Max. Δ/day (kcal)': 'Max. Δ/Tag (kcal)',
   'Rate limiter': 'Begrenzung',
-  'γ (kcal/step)': 'γ (kcal/Schritt)',
   'Step-informed feedforward': 'Schrittbasierte Vorsteuerung',
   'Baseline steps': 'Basis-Schritte',
   'Reference for γ': 'Referenz für γ',
@@ -525,15 +514,11 @@ export const de = {
   'Persistent storage:': 'Dauerhafter Speicher:',
 
   // ---- settings
-  'Export files (.xlsx and/or .csv) are read locally in your browser only.': 'Exportdateien (.xlsx und/oder .csv) werden nur lokal in deinem Browser gelesen.',
   'Importing…': 'Importiere…',
   'Drop files here or tap to choose': 'Dateien hier ablegen oder zum Auswählen tippen',
   'Import preview': 'Import-Vorschau',
   'Merge (recommended)': 'Zusammenführen (empfohlen)',
-  'Replace all daily data, food logs and the catalog with the export? Goals & settings are kept.':
-    'Alle Tagesdaten, Einträge und den Katalog durch den Export ersetzen? Ziele & Einstellungen bleiben.',
   'Replace everything': 'Alles ersetzen',
-  'Load the local dev seed? Daily data, food logs and catalog will be replaced.': 'Lokalen Dev-Seed laden? Tagesdaten, Einträge und Katalog werden ersetzt.',
   'Load local dev seed (development only)': 'Lokalen Dev-Seed laden (nur Entwicklung)',
   'Backup written to the folder': 'Backup in den Ordner geschrieben',
   'Folder access not granted': 'Kein Zugriff auf den Ordner',
@@ -604,7 +589,6 @@ export const de = {
   granted: 'erteilt',
   'not granted (the browser may evict data when space runs low – backup recommended)':
     'nicht erteilt (der Browser kann bei wenig Speicher Daten löschen – Backup empfohlen)',
-  'Delete all local data on this device?': 'Alle lokalen Daten auf diesem Gerät löschen?',
   'Reset all data': 'Alle Daten zurücksetzen',
   'Error log': 'Fehlerprotokoll',
   'The last errors on this device. Stays here – nothing is sent anywhere.':
@@ -648,8 +632,6 @@ export const de = {
   'e.g. {n}': 'z. B. {n}',
   'Enter age, height and weight to start.': 'Alter, Größe und Gewicht eintragen, um zu starten.',
   'Check the values: age 14–100, height {height}, weight {weight}.': 'Werte prüfen: Alter 14–100, Größe {height}, Gewicht {weight}.',
-  'Choose your export (.xlsx and/or .csv). Files are read locally in your browser only.':
-    'Wähle deinen Export (.xlsx und/oder .csv). Die Dateien werden nur lokal in deinem Browser gelesen.',
   'Choose files': 'Dateien wählen',
   'Restore a backup': 'Backup wiederherstellen',
   'Moving from the browser version or another device? Choose an openMacro backup file (.json).':
@@ -917,11 +899,7 @@ export const de = {
   'Targets unchanged until the next check-in': 'Ziele bleiben bis zum nächsten Check-in gleich',
 
   // ---- brand themes
-  Classic: 'Klassisch',
-  Brand: 'Marke',
   'Brand · automatic': 'Marke · automatisch',
-  'Navy (dark)': 'Navy (dunkel)',
-  'Sand (light)': 'Sand (hell)',
 
   // ---- metric pages
   'About {name}': 'Über {name}',
@@ -1243,4 +1221,39 @@ export const de = {
   'new': 'neu',
   'Apply and review check-in': 'Übernehmen und Check-in ansehen',
   'Manual targets saved': 'Manuelle Ziele gespeichert',
+
+  // ---- more, settings (R23)
+  'CSV exports of common tracking apps and compatible spreadsheets': 'CSV-Exporte gängiger Tracking-Apps und kompatible Tabellen',
+  Navy: 'Navy',
+  Sand: 'Sand',
+  Advanced: 'Für Fortgeschrittene',
+  App: 'App',
+  'Between {min} and {max}': 'Zwischen {min} und {max}',
+  Connections: 'Verbindungen',
+  'Follows the system: dark or light': 'Folgt dem System: dunkel oder hell',
+  'Follows the system: navy or sand': 'Folgt dem System: Navy oder Sand',
+  'The app’s own number pad, or your phone’s keyboard': 'Eigener Ziffernblock der App oder die Tastatur deines Handys',
+  'Tissue energy density (ρ)': 'Energiedichte des Gewebes (ρ)',
+  'Window in days': 'Fenster in Tagen',
+  'Minimum logged days': 'Mindestens eingetragene Tage',
+  'Nutrition days per 7 days': 'Ernährungstage pro 7 Tage',
+  'Weigh-ins per 7 days': 'Wiegungen pro 7 Tage',
+  'Learning rate at the start (β)': 'Lernrate am Anfang (β)',
+  'Learning rate later (β)': 'Lernrate später (β)',
+  'Largest change per day': 'Größte Änderung pro Tag',
+  'Energy per step (γ)': 'Energie pro Schritt (γ)',
+  'These values steer how your expenditure is estimated. The defaults are tested; change them only if you know why.':
+    'Diese Werte steuern, wie dein Verbrauch geschätzt wird. Die Vorgaben sind getestet; ändere sie nur, wenn du weißt, warum.',
+  'Defaults restored': 'Standardwerte wiederhergestellt',
+  'Replace everything?': 'Alles ersetzen?',
+  'Daily data, food logs and the catalog are replaced by the export. Goals and settings are kept.':
+    'Tageswerte, Einträge und Katalog werden durch den Export ersetzt. Ziele und Einstellungen bleiben.',
+  'Load the local dev seed?': 'Lokalen Dev-Seed laden?',
+  'Daily data, food logs and catalog will be replaced.': 'Tageswerte, Einträge und Katalog werden ersetzt.',
+  'Load dev seed': 'Dev-Seed laden',
+  'Dev seed loaded': 'Dev-Seed geladen',
+  'Delete all local data?': 'Alle lokalen Daten löschen?',
+  'A backup file is saved first. This cannot be undone inside the app.':
+    'Vorher wird eine Backup-Datei gespeichert. In der App lässt sich das nicht rückgängig machen.',
+  'Delete everything on this device': 'Alles auf diesem Gerät löschen',
 } as const satisfies Record<string, string>

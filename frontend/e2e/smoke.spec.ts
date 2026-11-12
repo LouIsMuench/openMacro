@@ -348,7 +348,10 @@ test('recipe builder, recipe actions (favorite, explode, edit, delete)', async (
 })
 
 test('overview sections: week, day in detail, energy balance', async ({ page }) => {
-  await seed(page)
+  // A Wednesday: the page length depends on how many days of the week have passed (measured mid-week)
+  const wed = new Date('2026-11-11T12:00:00')
+  await page.clock.setFixedTime(wed)
+  await seed(page, wed)
   await tab(page, 'Overview')
   // The day card is on top, the page is short, the week has one line per day
   const first = await page
@@ -1103,6 +1106,9 @@ test.describe('German', () => {
       await expect(page.locator('header h1')).toHaveText(p)
       await page.getByRole('button', { name: 'Zurück', exact: true }).click()
     }
+    // Groups with headings; appearance and language in the first one
+    await expect(page.getByRole('heading', { name: 'App', exact: true })).toBeVisible()
+    for (const g of ['Deine Daten', 'Verbindungen', 'Für Fortgeschrittene']) await expect(page.getByRole('heading', { name: g, exact: true })).toBeVisible()
     // Switch to English and back
     await page.getByLabel('Sprache').selectOption('en')
     await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible()
@@ -1168,10 +1174,41 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   expect((await download).suggestedFilename()).toMatch(/^openmacro-days-\d{4}-\d{2}-\d{2}\.csv$/)
 })
 
+test('More: appearance tiles apply at once; algorithm reset; deleting everything asks in an app sheet', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Appearance/ }).click()
+  await page.getByRole('radio', { name: 'Sand', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'sand')
+  await page.getByRole('radio', { name: /^Automatic Follows the system: dark/ }).click()
+  await back(page)
+  await page.getByRole('button', { name: /^Algorithm/ }).click()
+  await expect(page.getByText('These values steer how your expenditure is estimated.', { exact: false })).toBeVisible()
+  const window = page.getByLabel('Window in days')
+  await window.fill('99')
+  await window.blur()
+  await expect(page.getByText('Between 7 and 28')).toBeVisible()
+  await window.fill('21')
+  await window.blur()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByLabel('Window in days')).toHaveValue('21')
+  await back(page)
+  await page.getByRole('button', { name: /^Device & Data/ }).click()
+  await page.getByRole('button', { name: 'Reset all data' }).click()
+  const ask = page.getByRole('dialog', { name: 'Delete all local data?' })
+  await expect(ask.getByRole('button', { name: 'Delete everything on this device' })).toBeVisible()
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(ask).toHaveCount(0)
+})
+
 test('kJ: every energy number follows the unit', async ({ page }) => {
   await seed(page)
   await tab(page, 'More')
-  await page.getByLabel('Energy unit').selectOption('kJ')
+  await page.getByRole('button', { name: /^Units/ }).click()
+  await page.getByRole('radio', { name: 'kJ', exact: true }).click()
+  await back(page)
   // Allowed: the fat share ("% of kcal") and the algorithm's internal parameters.
   const leftover = async (where: string) => {
     // biome-ignore lint/performance/useDomNodeTextContent: Playwright's innerText keeps the visible line breaks
@@ -1668,7 +1705,8 @@ test('imperial units: onboarding in ft/in and lb, weights shown in lb, switch ba
   await expect(page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ })).toContainText('175.2 lb')
 
   await tab(page, 'More')
-  await page.getByLabel('Units').selectOption('metric')
+  await page.getByRole('button', { name: /^Units/ }).click()
+  await page.getByRole('radio', { name: 'Metric (kg, cm)' }).click()
   await tab(page, 'Overview')
   await expect(page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ })).toContainText('79.5 kg')
 })

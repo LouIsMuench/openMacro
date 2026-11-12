@@ -2135,6 +2135,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R23 – Mehr und Einstellungen
 
+- Status: erledigt (2026-11-11)
+
 - Ziel: Ich finde jede Einstellung über eine klare Gruppe, und nichts Zerstörendes passiert ohne Rückweg.
 - Abhängig von: R07, R21
 - Dateien: `views/More.tsx`, `views/Settings.tsx`, `components/icons.tsx`, neu `components/ConfirmSheet.tsx`, `store/useUI.ts` (`MorePage` um `'appearance' | 'units'`), `i18n/de.ts`
@@ -2152,6 +2154,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: „Darstellung“ und „Sprache“ stehen in der ersten Gruppe. Theme-Wechsel über eine Kachel wirkt sofort. Im Code kommt `confirm(` nicht mehr vor. Jede Zeile der Seite hat ein anderes Symbol. Algorithmus-Seite hat „Auf Standard zurücksetzen“.
 - Tests: `e2e/smoke.spec.ts`: „German … language switch“, „imperial units … switch back to metric in More“, „kJ: every energy number follows the unit“, „uncaught errors land in the local error log“, „spreadsheet import … merge“ (Bestätigung jetzt über Sheet statt `page.on('dialog')`) anpassen.
 - Prüfen: Standardprüfung (7.0).
+- Umsetzungsnotiz:
+  - Gruppen „App“ (Darstellung, Sprache, Einheiten, Zahleneingabe, Wasser), „Deine Daten“, „Verbindungen“, „Für Fortgeschrittene“. Sprache bleibt ein Auswahlfeld in der Zeile (4.4: einzige erlaubte `select`-Stelle), Zahleneingabe ist ein `Segmented` unter der Zeile, Wasser ein Schalter mit Zielfeld darunter.
+  - Neue Symbole `IconSync`, `IconPhone`, `IconArchive`, `IconBell`, dazu `IconPalette` (Darstellung), `IconGlobe` (Sprache), `IconKeypad` (Zahleneingabe), damit jede Zeile ein eigenes hat.
+  - Darstellung: „Automatisch“ und „Marke · automatisch“ als `OptionTile`, darunter vier Vorschau-Kacheln mit `data-theme` an der Kachel. `index.css`: Selektoren von light, navy, sand um `[data-theme="x"]` erweitert, neuer Block `[data-theme="dark"]` mit den Farb-Tokens des `@theme`-Blocks. Kontrast-Test grün.
+  - `ConfirmSheet` (aus R17) ersetzt alle drei `confirm()`: „Alles ersetzen“ (Import, dann `undoable` wie bisher), „Dev-Seed laden“ (vorher `checkpoint()`, Meldung mit „Rückgängig“ – `loadDevSeed` ist asynchron, daher nicht über `undoable`), „Alle Daten löschen“ (vorher `saveBackupLocally()`, Fehler dabei brechen nicht ab).
+  - Algorithmus: Klartext-Namen, `Notice` oben, „Auf Standard zurücksetzen“ immer sichtbar (gesperrt, wenn nichts geändert ist) mit Rückgängig. Felder prüfen den erlaubten Bereich (aus der vorhandenen Tabelle) und zeigen „Zwischen … und …“ bzw. 1,5 s „Gespeichert“ (`components/useFieldNote.tsx`, auch fürs Wasserziel).
+  - Nachtrag zu R21: Die Seitenlänge der Übersicht hängt vom Wochentag ab (jeder vergangene Tag ist eine Zeile). Der Test misst deshalb an einem festen Mittwoch (wie die Messung im Plan); an einem Sonntag ist die Seite mit Test-Seed etwa 100 px länger.
+  - 20 nicht mehr benutzte Schlüssel entfernt (alte Theme-/Einheiten-Auswahlen, Algorithmus-Kürzel, `confirm`-Texte, `Settings`).
+  - Visual-Baselines neu erzeugen.
 
 ### R24 – Import und Backup
 
