@@ -1,5 +1,6 @@
 import type { AiImage, AiRequest } from './provider'
-import { LABEL_SCHEMA, PARSE_SCHEMA } from './schemas'
+import type { Candidate } from './candidates'
+import { LABEL_SCHEMA, PARSE_SCHEMA, SUGGEST_SCHEMA } from './schemas'
 
 /**
  * Instructions for the AI requests: fixed English text, deterministic (same input → same text). The model only
@@ -47,4 +48,28 @@ export function buildParsePrompt(text: string, lang: string): AiRequest {
     schema: PARSE_SCHEMA,
     schemaName: 'meal_description',
   }
+}
+
+const SUGGEST_SYSTEM = [
+  'You suggest what to eat for the rest of the day in a nutrition tracking app.',
+  'Choose up to three combinations, each of 1 to 5 foods with grams, from the list of candidates only (use their ids).',
+  'They should fit the question and the remaining targets. Use realistic portions, close to the usual amount.',
+  '"reason" is one neutral sentence without numbers and without judgement (no "should", "too much", "healthy").',
+  'Write title and reason in the language of the question. Answer only with JSON that matches the schema.',
+].join(' ')
+
+/** F3: the question, the four remaining values of today and the candidate list — nothing about weight or history. */
+export function buildSuggestPrompt(
+  question: string,
+  remaining: { kcal: number; protein: number; fat: number; carbs: number },
+  candidates: Candidate[],
+  avoid: string[] = [],
+): AiRequest {
+  const lines = [
+    `Question: ${question.trim()}`,
+    `Remaining today: ${Math.round(remaining.kcal)} kcal, protein ${Math.round(remaining.protein)} g, fat ${Math.round(remaining.fat)} g, carbs ${Math.round(remaining.carbs)} g.`,
+    `Candidates (per 100 g; usual amount): ${JSON.stringify(candidates)}`,
+  ]
+  if (avoid.length) lines.push(`Do not suggest these again: ${avoid.join('; ')}`)
+  return { system: SUGGEST_SYSTEM, text: lines.join(' | '), schema: SUGGEST_SCHEMA, schemaName: 'what_fits' }
 }

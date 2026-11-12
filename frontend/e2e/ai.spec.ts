@@ -365,3 +365,98 @@ test('describe: an error keeps the text', async ({ page }) => {
   await dlg.getByRole('button', { name: 'To the search' }).click()
   await expect(dlg.locator('input[type=search]')).toBeVisible()
 })
+
+const suggestions = {
+  suggestions: [
+    {
+      title: 'Porridge',
+      reason: 'Oats and milk cover much of the carbs that are left.',
+      parts: [
+        { id: 'oats', grams: 60 },
+        { id: 'milk', grams: 200 },
+      ],
+    },
+    { title: 'Pizza', reason: 'Not in your list.', parts: [{ id: 'pizza-123', grams: 300 }] },
+    {
+      title: 'Egg toast',
+      reason: 'Eggs bring protein.',
+      parts: [
+        { id: 'eggs', grams: 120 },
+        { id: 'toast', grams: 75 },
+      ],
+    },
+  ],
+}
+
+async function openWhatFits(page: Page) {
+  await tab(page, 'Overview')
+  await page.getByTestId('today-card').getByRole('radio', { name: 'Left' }).click()
+  await page.getByRole('button', { name: 'What fits?' }).click()
+  return page.getByRole('dialog', { name: 'What fits?' })
+}
+
+test('what fits: suggestion to plate', async ({ page }) => {
+  await seedFoods(page)
+  await page.route('**/chat/completions', (route) => answer(suggestions)(route))
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  const cards = sheet.getByTestId('whatfits-list').locator(':scope > li')
+  await expect(cards).toHaveCount(2) // the one with an id that was not sent is gone
+  // Numbers from the app: 60 g oats (372 kcal/100 g) + 200 ml milk (47 kcal/100 g) = 317 kcal
+  await expect(cards.first().getByTestId('whatfits-sum')).toHaveText('317 kcal · 15 P · 7 F · 45 C')
+  await expect(cards.first()).toContainText('Oats and milk cover much of the carbs that are left.')
+  await cards.first().getByRole('button', { name: 'Add to Plate' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await expect(dlg.getByText('Plate · 2 foods')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeAttached()
+})
+
+test('what fits: request body carries only candidates and remaining targets', async ({ page }) => {
+  await seedFoods(page)
+  const bodies: string[] = []
+  await page.route('**/chat/completions', (route) => {
+    bodies.push(route.request().postData() ?? '')
+    return answer(suggestions)(route)
+  })
+  await enableAi(page)
+  await page.getByRole('button', { name: 'What leaves this device?' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  // From the logger's chip row
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  await page.getByRole('dialog', { name: 'Log food' }).getByRole('button', { name: 'What fits?' }).click()
+  const sheet = page.getByRole('dialog', { name: 'What fits?' })
+  const rest = (await sheet.getByTestId('whatfits-rest').textContent()) ?? ''
+  const kcal = rest.match(/Left today: ([\d,]+) kcal/)![1].replace(/,/g, '')
+  await sheet.getByRole('button', { name: '+30 g protein' }).click()
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  const body = JSON.parse(bodies[0]) as { messages: { content: unknown }[] }
+  const text = JSON.stringify(body.messages)
+  expect(text).toContain('Question: +30 g protein')
+  expect(text).toContain(`Remaining today: ${kcal} kcal`)
+  expect(text).toContain('\\"id\\":\\"oats\\"')
+  for (const word of ['weight', 'Weight', 'goal', 'trend', 'expenditure', 'tdee', 'history']) expect(text).not.toContain(word)
+  // "Other suggestions" names the shown ones
+  await sheet.getByRole('button', { name: 'Other suggestions' }).click()
+  await expect.poll(() => bodies.length).toBe(2)
+  expect(bodies[1]).toContain('Do not suggest these again: Porridge; Egg toast')
+})
+
+test('what fits: fewer than five foods sends nothing', async ({ page }) => {
+  await seed(page) // three foods only
+  let requests = 0
+  await page.route('**/chat/completions', (route) => {
+    requests++
+    return answer(suggestions)(route)
+  })
+  await enableAi(page)
+  await page.getByRole('button', { name: 'What leaves this device?' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  const sheet = await openWhatFits(page)
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await expect(sheet.getByRole('alert')).toHaveText('Log a few more foods first – suggestions come from your own catalog.')
+  expect(requests).toBe(0)
+})

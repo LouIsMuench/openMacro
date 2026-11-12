@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useAiAvailable } from '../platform/ai'
 import { useAppear } from '../components/charts'
 import { RollingNumber } from '../components/RollingNumber'
 import { Segmented } from '../components/Segmented'
@@ -146,6 +147,7 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
   const targets = useDayTargets(date)
   // Shared with the food log header (store/viewPrefs).
   const [view, setView] = useDayView()
+  const aiOn = useAiAvailable()
   const kcal = macroProgress(totals.calories, targets?.kcal ?? 0)
   const macros = [
     { key: 'protein', label: t('Protein'), target: targets?.proteinG, color: 'var(--color-protein)', dot: 'bg-protein', kcalPerG: 4 },
@@ -218,6 +220,11 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
           />
         ))}
       </div>
+      {left && fixedDate && aiOn && (
+        <button type="button" className="btn-text -ml-3 mt-1" onClick={() => useUI.getState().set({ sheet: 'whatfits' })}>
+          {t('What fits?')}
+        </button>
+      )}
       <div className="mt-4 space-y-3">
         {macros.map((m) => {
           const p = macroProgress(totals[m.key], m.target ?? 0)

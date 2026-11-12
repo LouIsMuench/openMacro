@@ -16,6 +16,7 @@ import { BarcodeScanner } from './BarcodeScanner'
 import { haptic } from './motion'
 import { Notice } from './ui/Notice'
 import { useOnline } from '../store/online'
+import { useDayTargets } from '../store/selectors'
 import { useAiAvailable } from '../platform/ai'
 import { IconCamera } from './icons'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
@@ -91,6 +92,7 @@ export function FoodDrawer() {
   const isOnline = useOnline()
   const aiOn = useAiAvailable()
   const describe = useUI((s) => s.drawerDescribe)
+  const hasTargets = !!useDayTargets(todayISO())
   const replacingLine = describe?.replacing ? describe.lines.find((l) => l.key === describe.replacing) : undefined
   const plateTotals = useMemo(() => plateNutrients(plate), [plate])
   const foodLogs = useStore((s) => s.foodLogs)
@@ -580,6 +582,7 @@ export function FoodDrawer() {
                   ? (text) => setUI({ drawerDescribe: { page: 'describe', text, lines: [], hourHint: null, replacing: null } })
                   : undefined
               }
+              onWhatFits={aiOn && hasTargets && !describe?.replacing ? () => setUI({ sheet: 'whatfits' }) : undefined}
               onPick={(f) => pickFood(f)}
               onUnpick={(f) => setPlate(useUI.getState().plate.filter((i) => i.food?.id !== f.id))}
               onOpen={openFood}

@@ -143,6 +143,7 @@ export function CatalogSearch({
   multi = false,
   initialQuery = '',
   onDescribe,
+  onWhatFits,
 }: {
   onPick(food: FoodItem): void
   /** Takes every plate line of this food off again ("✓" → "+"). */
@@ -170,6 +171,8 @@ export function CatalogSearch({
   initialQuery?: string
   /** AI "Describe" (F1): button in the search field and the row for texts with several foods; only while AI is available. */
   onDescribe?(text: string): void
+  /** AI "What fits?" (F3): last chip of the row; only while AI is available and there are targets. */
+  onWhatFits?(): void
   filter?: CatalogFilter
   /** Without it there is no chip row (e.g. the ingredient picker). */
   onFilter?(filter: CatalogFilter): void
@@ -346,6 +349,7 @@ export function CatalogSearch({
                 {t('Quick entry')}
               </Chip>
             )}
+            {onWhatFits && <Chip onClick={onWhatFits}>{t('What fits?')}</Chip>}
           </div>
         )}
       </div>

@@ -2457,6 +2457,8 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 
 ### R36 – F3: „Was passt noch?“
 
+- Status: ✅ erledigt (2026-11-12)
+
 - Ziel: Ich frage, was zu meinem Rest des Tages passt, und übernehme einen Vorschlag auf den Teller.
 - Abhängig von: R35
 - Dateien: `lib/ai/prompts.ts` (`buildSuggestPrompt`), neu `lib/ai/candidates.ts`, `lib/ai/recompute.ts` + Tests; neu `components/ai/WhatFitsSheet.tsx`; geändert `components/TodayCard.tsx`, `components/drawer/CatalogSearch.tsx`, `store/useUI.ts` (`SheetKind 'whatfits'`), `App.tsx`, `i18n/de.ts`
@@ -2470,6 +2472,15 @@ Bewusste Abweichungen der Aufgaben von Abschnitt 3 (die Aufgabe gilt):
 - Akzeptanzkriterien: Mit abgefangener Antwort (zwei gültige Vorschläge, einer mit fremder ID) zeigt das Sheet genau zwei Karten; die Summen entsprechen der Rechnung der App; „Auf den Teller“ öffnet den Teller mit den Bestandteilen. Bei weniger als fünf Lebensmitteln im Katalog wird keine Anfrage gesendet. Der gesendete Körper enthält weder Gewicht noch Ziele außer den vier Restwerten (im Test am abgefangenen Körper geprüft).
 - Tests: `lib/ai/candidates.test.ts`, `lib/ai/recompute.test.ts`. `e2e/ai.spec.ts`: „what fits: suggestion to plate“, „what fits: request body carries only candidates and remaining targets“.
 - Prüfen: Standardprüfung (7.0) plus `npx playwright test ai`.
+- Umsetzungsnotiz:
+  - **Abweichung Einstieg Tageskarte:** Die Tageskarte der Übersicht ist `DailyNutrition` in `views/DashboardPages.tsx` (nicht `components/TodayCard.tsx`, dort liegt „Als Nächstes“). Der Textknopf „Was passt noch?“ steht dort im Zustand „Übrig“, nur in der Übersicht (nicht im Tagebuch-Kopf). Im Logger als letzter Chip der Reihe.
+  - Restwerte immer für **heute** (nicht den im Tagebuch gewählten Tag), wie im Plan beschrieben. Über dem Ziel: „{n} kcal über Ziel“, neutral.
+  - `buildCandidates` bekommt zusätzlich `today` (für „in den letzten 28 Tagen eingetragen“). „Passung zum Rest“ als eigene Punktzahl entfällt: die Auswahl unter den Kandidaten trifft das Modell anhand der Restwerte; die Punktzahl folgt genau der Regel aus Schritt 1.
+  - Karten zeigen nur Zahlen aus `scoreSuggestion`; Vorschläge, deren Lebensmittel inzwischen fehlen, werden nicht gezeigt. „Andere Vorschläge“ hängt die bisherigen Titel als „Do not suggest these again“ an; „Keine passende Kombination“ bietet „Noch einmal“ (ebenfalls mit den gezeigten Titeln).
+  - „Auf den Teller“ legt die Teile in Gramm auf den Teller und öffnet den Logger (falls zu) mit dem aufgeklappten Teller; die Stunde bleibt die aktuelle bzw. die des offenen Loggers.
+  - Zusätzlicher Fall „what fits: fewer than five foods sends nothing“.
+  - Start-Bundle 158,4 kB; das Sheet ist ein eigener Chunk.
+  - Visual-Baselines neu erzeugen.
 
 ### R37 – Server-Weg für Self-Hosting
 

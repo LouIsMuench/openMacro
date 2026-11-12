@@ -49,6 +49,7 @@ const NutritionManager = lazy(() => loadData().then((m) => ({ default: m.Nutriti
 const WeighInSheet = lazy(() => loadData().then((m) => ({ default: m.WeighInSheet })))
 const NutritionDaySheet = lazy(() => loadData().then((m) => ({ default: m.NutritionDaySheet })))
 const ConsentSheet = lazy(() => import('./components/ai/ConsentSheet').then((m) => ({ default: m.ConsentSheet })))
+const WhatFitsSheet = lazy(() => import('./components/ai/WhatFitsSheet').then((m) => ({ default: m.WhatFitsSheet })))
 const LabelPhotoSheet = lazy(() => import('./components/ai/LabelPhotoSheet').then((m) => ({ default: m.LabelPhotoSheet })))
 // The overview is not the first screen (the app opens on the journal); it loads on idle like the other pages.
 const loadDashboard = () => import('./views/Dashboard')
@@ -243,6 +244,9 @@ export function App() {
       </OnDemand>
       <OnDemand kind="dietbreak">
         <DietBreakSheet />
+      </OnDemand>
+      <OnDemand kind="whatfits">
+        <WhatFitsSheet />
       </OnDemand>
       <OnDemand kind="opengym">
         <OpenGymImportSheet />

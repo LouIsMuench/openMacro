@@ -21,7 +21,7 @@ export type Detail =
   | 'logging'
   | null
 export type DrawerTab = 'scan' | 'quick' | 'search' | 'recipes' | 'newRecipe' | 'newFood'
-export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'dietbreak' | 'opengym' | null
+export type SheetKind = 'quickActions' | 'weight' | 'day' | 'hour' | 'goal' | 'program' | 'checkin' | 'dietbreak' | 'opengym' | 'whatfits' | null
 export type MorePage =
   | 'foods'
   | 'import'
