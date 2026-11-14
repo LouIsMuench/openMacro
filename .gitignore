@@ -54,3 +54,6 @@ dist-android/
 openGym-main/
 openGym/
 openGym*.zip
+
+# Security audit report: open findings stay out of the public repo until fixed
+docs/audit/SECURITY_REPORT.md
