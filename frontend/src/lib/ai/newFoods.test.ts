@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { FoodItem } from '../types'
 import { collectNewFoods, MAX_NEW_LOOKUPS, newFoodKey, pickAlternative, resolveNewFood } from './newFoods'
 
-const food = (id: string, name: string, kcal = 100): FoodItem => ({ id, name, logCount: 1, lastLogged: '2026-11-01', per100g: { calories: kcal, protein: 5, carbs: 10, fat: 2 } })
+const food = (id: string, name: string, kcal = 100): FoodItem => ({
+  id,
+  name,
+  logCount: 1,
+  lastLogged: '2026-11-01',
+  per100g: { calories: kcal, protein: 5, carbs: 10, fat: 2 },
+})
 const est = { kcal: 89, protein: 1.1, fat: 0.3, carbs: 20.2 }
 const id = () => 'est1'
 

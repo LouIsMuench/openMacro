@@ -32,7 +32,14 @@ describe('scoreSuggestion', () => {
     expect(r.sum.calories).toBe(0)
   })
   it('new foods are scored with the food they were resolved to', () => {
-    const banana: FoodItem = { id: 'b', name: 'Banane', logCount: 0, lastLogged: '2026-11-01', estimated: true, per100g: { calories: 89, protein: 1.1, carbs: 20.2, fat: 0.3 } }
+    const banana: FoodItem = {
+      id: 'b',
+      name: 'Banane',
+      logCount: 0,
+      lastLogged: '2026-11-01',
+      estimated: true,
+      per100g: { calories: 89, protein: 1.1, carbs: 20.2, fat: 0.3 },
+    }
     const r = scoreSuggestion(
       [
         { id: 'oats', grams: 60 },

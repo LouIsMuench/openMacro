@@ -8,7 +8,18 @@ import { Switch } from '../../components/ui/Switch'
 import { useFieldNote } from '../../components/useFieldNote'
 import { t, type TKey } from '../../i18n'
 import { AI_PROVIDERS, DEFAULT_AI_MODEL, providerOf, type AiProviderId } from '../../lib/ai/defaults'
-import { AI_FEATURES, filterModels, inputOf, migrateAiModels, missingInput, removeModel, type AiFeature, type AiInput, type ListedModel } from '../../lib/ai/models'
+import {
+  AI_FEATURES,
+  autoAssignFeatures,
+  filterModels,
+  inputOf,
+  migrateAiModels,
+  missingInput,
+  removeModel,
+  type AiFeature,
+  type AiInput,
+  type ListedModel,
+} from '../../lib/ai/models'
 import { aiErrorText } from '../../lib/ai/errors'
 import { PING_SCHEMA } from '../../lib/ai/schemas'
 import type { AiSettings as AiSettingsValue } from '../../lib/appState'
@@ -71,7 +82,11 @@ export function AiSettings() {
               <span className="flex-1 text-body">{t('Speech input')}</span>
               <Switch checked={!!ai?.speech} label={t('Speech input')} onChange={(on) => update({ speech: on || undefined })} />
             </div>
-            <p className="mt-1 text-label text-muted">{t('Shows a microphone in “Describe”. With a model assigned to Speech, your recording is sent to it as audio. Without one, your browser or phone turns it into text and may use its maker’s online service.')}</p>
+            <p className="mt-1 text-label text-muted">
+              {t(
+                'Shows a microphone in “Describe”. With a model assigned to Speech, your recording is sent to it as audio. Without one, your browser or phone turns it into text and may use its maker’s online service.',
+              )}
+            </p>
           </section>
           <button type="button" className="btn-text" onClick={() => useUI.getState().set({ aiConsent: {} })}>
             {t('What leaves this device?')}
@@ -375,8 +390,8 @@ function AddModel({ onDone }: { onDone(): void }) {
     const id = newId()
     mutateAi((cur) => {
       const first = !(cur.models ?? []).length
-      // The first model goes to every feature that has none yet.
-      const assign = first ? { ...Object.fromEntries(AI_FEATURES.map((f) => [f, id])), ...cur.assign } : cur.assign
+      // The first model goes to every feature that has none yet ("Speech" only if it takes audio).
+      const assign = first ? { ...Object.fromEntries(autoAssignFeatures(input).map((f) => [f, id])), ...cur.assign } : cur.assign
       return { ...cur, models: [...(cur.models ?? []), { id, modelId, name, ...(input ? { input } : {}) }], assign }
     })
     useUI.getState().showToast(t('Model saved'))

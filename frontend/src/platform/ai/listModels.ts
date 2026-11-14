@@ -16,7 +16,10 @@ export async function fetchModelList(signal: AbortSignal): Promise<ModelListResu
   const base = viaServer ? `${(s.serverUrl ?? '/api').replace(/\/+$/, '')}/ai/v1` : aiBaseUrl(s.ai?.baseUrl)
   const token = viaServer ? s.syncToken : await getAiKey()
   try {
-    const res = await fetch(`${base}/models`, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    const res = await fetch(`${base}/models`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
     if (!res.ok) return { ok: false }
     const models = parseModelsResponse(await res.json())
     return models.length ? { ok: true, models } : { ok: false }

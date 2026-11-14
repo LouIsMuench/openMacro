@@ -91,10 +91,11 @@ export function WhatFitsSheet() {
   const rest = targets
     ? { kcal: targets.kcal - eaten.calories, protein: targets.proteinG - eaten.protein, fat: targets.fatG - eaten.fat, carbs: targets.carbsG - eaten.carbs }
     : null
-  const chips = useMemo(() => (rest && targets ? quickChips(rest, targets) : []), [rest?.kcal, rest?.protein, rest?.fat, rest?.carbs, targets])
-  const chip = custom === null ? (chips.find((c) => c.kind === pick) ?? chips[0] ?? null) : null
+  const chips = rest && targets ? quickChips(rest, targets) : []
+  // Own words win while the field has text; an empty field falls back to the chosen chip.
+  const chip = custom?.trim() ? null : (chips.find((c) => c.kind === pick) ?? chips[0] ?? null)
   const mode: 'suggest' | 'plan' = chip?.kind === 'day' ? 'plan' : 'suggest'
-  const question = custom ?? (chip ? chipQuestion(chip) : 'What fits the rest of the day?')
+  const question = chip ? chipQuestion(chip) : custom?.trim() || 'What fits the rest of the day?'
   const resolved = useMemo(() => new Map(Object.entries(news).map(([k, v]) => [k, v.food])), [news])
 
   const ask = async (avoid: string[]) => {
@@ -111,7 +112,10 @@ export function WhatFitsSheet() {
       let cards: Card[]
       if (mode === 'plan') {
         const plan = planDay(rest, new Date().getHours())
-        const r = await runAi('plan', buildPlanPrompt(question, plan.meals, candidates, avoid), ctrl.signal, { candidateIds, slotIds: plan.meals.map((m) => m.slot) })
+        const r = await runAi('plan', buildPlanPrompt(question, plan.meals, candidates, avoid), ctrl.signal, {
+          candidateIds,
+          slotIds: plan.meals.map((m) => m.slot),
+        })
         if (ctrl.signal.aborted) return
         if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
         cards = r.value.meals.map((m) => ({ key: m.slot, title: m.title, reason: m.reason, parts: m.parts, meal: plan.meals.find((x) => x.slot === m.slot) }))
@@ -225,7 +229,13 @@ export function WhatFitsSheet() {
         )}
         <label className="block">
           <span className="mb-1 block text-label text-muted">{t('Or ask in your own words')}</span>
-          <input className="field" value={custom ?? (chip ? chipLabel(chip) : '')} onChange={(e) => setCustom(e.target.value)} disabled={busy} />
+          <input
+            className="field"
+            value={custom ?? ''}
+            placeholder={chip ? chipLabel(chip) : undefined}
+            onChange={(e) => setCustom(e.target.value)}
+            disabled={busy}
+          />
         </label>
 
         {state.s === 'few' && (
@@ -280,7 +290,11 @@ export function WhatFitsSheet() {
                                 {res.alternatives.length > 0 && (
                                   <>
                                     {' · '}
-                                    <button type="button" className="btn-text !min-h-0 !p-0 underline" onClick={() => setMatches(matches === p.newKey ? null : (p.newKey ?? null))}>
+                                    <button
+                                      type="button"
+                                      className="btn-text !min-h-0 !p-0 underline"
+                                      onClick={() => setMatches(matches === p.newKey ? null : (p.newKey ?? null))}
+                                    >
                                       {t('Other matches')}
                                     </button>
                                   </>

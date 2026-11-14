@@ -237,11 +237,7 @@ function HealthStatusRow() {
       <span className="min-w-0 flex-1">
         <span className="block text-body">{t('Health Connect')}</span>
         <span className="block truncate text-label text-muted">
-          {ok
-            ? when
-              ? t('Connected · {time}', { time: when })
-              : t('Connected')
-            : t('Health Connect: check permissions')}
+          {ok ? (when ? t('Connected · {time}', { time: when }) : t('Connected')) : t('Health Connect: check permissions')}
         </span>
       </span>
       <IconChevron width={20} height={20} className="text-muted" />

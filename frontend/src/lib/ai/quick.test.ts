@@ -11,7 +11,10 @@ describe('quickChips', () => {
   })
   it('hides finished macros and the day chip below 400 kcal', () => {
     const chips = quickChips({ kcal: 240, protein: 4, fat: -5, carbs: 30 }, targets)
-    expect(chips).toEqual([{ kind: 'carbs', g: 30 }, { kind: 'snack', kcal: 240 }])
+    expect(chips).toEqual([
+      { kind: 'carbs', g: 30 },
+      { kind: 'snack', kcal: 240 },
+    ])
   })
   it('a macro with a tiny share of its target is not open', () => {
     expect(quickChips({ kcal: 450, protein: 12, fat: 7, carbs: 22 }, targets).map((c) => c.kind)).toEqual(['day', 'snack'])

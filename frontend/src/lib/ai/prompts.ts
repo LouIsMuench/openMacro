@@ -114,8 +114,19 @@ const PLAN_SYSTEM = [
 
 /** F3 "Rest of the day": the meals still ahead with their targets (computed by the app) and the candidate list. */
 export function buildPlanPrompt(question: string, meals: PlanSlot[], candidates: Candidate[], avoid: string[] = []): AiRequest {
-  const slots = meals.map((m) => ({ slot: m.slot, time: `${String(m.hour).padStart(2, '0')}:00`, kcal: m.kcal, protein: m.protein, fat: m.fat, carbs: m.carbs }))
-  const lines = [`Question: ${question.trim()}`, `Meals to plan: ${JSON.stringify(slots)}`, `Candidates (per 100 g; usual amount): ${JSON.stringify(candidates)}`]
+  const slots = meals.map((m) => ({
+    slot: m.slot,
+    time: `${String(m.hour).padStart(2, '0')}:00`,
+    kcal: m.kcal,
+    protein: m.protein,
+    fat: m.fat,
+    carbs: m.carbs,
+  }))
+  const lines = [
+    `Question: ${question.trim()}`,
+    `Meals to plan: ${JSON.stringify(slots)}`,
+    `Candidates (per 100 g; usual amount): ${JSON.stringify(candidates)}`,
+  ]
   if (avoid.length) lines.push(`Do not suggest these again: ${avoid.join('; ')}`)
   return { system: PLAN_SYSTEM, text: lines.join(' | '), schema: PLAN_SCHEMA, schemaName: 'day_plan' }
 }

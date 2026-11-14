@@ -72,9 +72,13 @@ export function filterModels(list: readonly ListedModel[], query: string, need: 
 export const inputOf = (m: Pick<ListedModel, 'image' | 'audio'>): AiInput[] | undefined =>
   m.image === undefined && m.audio === undefined ? undefined : [...(m.image ? (['image'] as const) : []), ...(m.audio ? (['audio'] as const) : [])]
 
+/** Features a new model is assigned to by itself: "Speech" only when the model reports audio input (else the browser/Android recognition keeps working). */
+export const autoAssignFeatures = (input?: AiInput[]): AiFeature[] => AI_FEATURES.filter((f) => f !== 'speech' || !!input?.includes('audio'))
+
 /**
- * Old settings (one `model`) → one entry assigned to every feature. Without a model nothing is created (the
- * provider default applies). Settings that already have `models` are returned unchanged.
+ * Old settings (one `model`) → one entry assigned to every feature except "Speech" (before, speech used the
+ * recognition of the device). Without a model nothing is created (the provider default applies). Settings that
+ * already have `models` are returned unchanged.
  */
 export function migrateAiModels<T extends AiModelSettings>(ai: T, makeId: () => string = () => 'm1'): T {
   if (ai.models) return ai
@@ -82,7 +86,7 @@ export function migrateAiModels<T extends AiModelSettings>(ai: T, makeId: () => 
   const modelId = model?.trim()
   if (!modelId) return { ...rest, models: [] } as unknown as T
   const id = makeId()
-  const assign = Object.fromEntries(AI_FEATURES.map((f) => [f, id])) as Record<AiFeature, string>
+  const assign = Object.fromEntries(autoAssignFeatures().map((f) => [f, id])) as Partial<Record<AiFeature, string>>
   return { ...rest, models: [{ id, modelId, name: modelId }], assign } as unknown as T
 }
 

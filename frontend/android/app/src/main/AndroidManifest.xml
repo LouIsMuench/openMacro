@@ -50,6 +50,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Optional AI speech input ("Describe", off by default): asked for on first use only, by the speech plugin and by the WebView (MediaRecorder for the Speech model). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Capacitor's WebChromeClient asks for this one together with RECORD_AUDIO on getUserMedia; without it the WebView denies the microphone. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Health Connect: openMacro READS steps, weight and body fat (plus history beyond 30 days) and can WRITE daily nutrition totals.
          The health plugin declares many more permissions; they are removed here on purpose. -->
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />

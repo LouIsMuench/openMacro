@@ -24,7 +24,12 @@ export function AiError({
     <Notice>
       <p role="alert">{t(text as TKey)}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {(actions ?? [{ label: t('Try again'), onClick: onRetry }, { label: manualLabel, onClick: onManual }]).map((a) => (
+        {(
+          actions ?? [
+            { label: t('Try again'), onClick: onRetry },
+            { label: manualLabel, onClick: onManual },
+          ]
+        ).map((a) => (
           <button key={a.label} type="button" className="btn on-bg" onClick={a.onClick}>
             {a.label}
           </button>

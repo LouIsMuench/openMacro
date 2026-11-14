@@ -50,7 +50,7 @@ let nextId = 0
 
 /** Number field that uses the in-app numpad on touch devices (drop-in for `<input inputMode="decimal">`). */
 export const NumInput = forwardRef<HTMLInputElement, NumInputProps>(function NumInput(
-  { value, onChange, label, unit, ops = true, integer = false, onFocus, onBlur, ...rest },
+  { value, onChange, label, unit, ops = true, integer = false, onFocus, onBlur, onClick, className = '', ...rest },
   ref,
 ) {
   const el = useRef<HTMLInputElement>(null)
@@ -58,6 +58,7 @@ export const NumInput = forwardRef<HTMLInputElement, NumInputProps>(function Num
   const id = useRef(`num-${++nextId}`).current
   const pad = useAppNumpad()
   const active = useNumpad((s) => s.target?.id === id)
+  const fresh = useNumpad((s) => s.target?.id === id && s.fresh)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
@@ -73,23 +74,40 @@ export const NumInput = forwardRef<HTMLInputElement, NumInputProps>(function Num
     [id],
   )
 
+  const openPad = () => {
+    if (!el.current) return
+    if (active) return useNumpad.setState({ fresh: true })
+    useNumpad.setState({
+      target: { id, input: el.current, label: label ?? rest['aria-label'] ?? '', unit, ops, set: (v) => onChangeRef.current(v) },
+      value,
+      fresh: true,
+    })
+    // Above the pad (about 300 px high) when possible.
+    requestAnimationFrame(() => el.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+  }
+
   return (
     <input
       {...rest}
       ref={el}
       value={value}
       inputMode={pad ? 'none' : integer ? 'numeric' : 'decimal'}
+      // With the pad: no native selection, so no system menu (cut/copy/translate); "whole value selected" is our
+      // own highlight, and the first key replaces the value (lib/numpad). Not readOnly: hardware keys keep working.
+      data-fresh={fresh || undefined}
+      className={pad ? `${className} [-webkit-touch-callout:none] data-[fresh]:rounded-control data-[fresh]:bg-select data-[fresh]:text-on-select` : className}
+      onClick={(e) => {
+        // Tapping the field (again) selects the whole value again (our highlight, not a native selection, which would
+        // open the system menu), and reopens the pad if it was closed.
+        if (pad) {
+          openPad()
+          e.currentTarget.setSelectionRange(value.length, value.length)
+        }
+        onClick?.(e)
+      }}
       onChange={(e) => onChange(e.target.value)}
       onFocus={(e) => {
-        if (pad && el.current) {
-          useNumpad.setState({
-            target: { id, input: el.current, label: label ?? rest['aria-label'] ?? '', unit, ops, set: (v) => onChangeRef.current(v) },
-            value,
-            fresh: true,
-          })
-          // Above the pad (about 300 px high) when possible.
-          requestAnimationFrame(() => el.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
-        }
+        if (pad) openPad()
         onFocus?.(e)
       }}
       onBlur={(e) => {

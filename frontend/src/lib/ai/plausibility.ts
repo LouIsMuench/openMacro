@@ -41,5 +41,8 @@ export function checkLabel(v: Pick<LabelResult, LabelNumberField>): LabelHint[] 
 export function plausibleEstimate(e: { kcal: number; protein: number; fat: number; carbs: number }): boolean {
   if (![e.kcal, e.protein, e.fat, e.carbs].every((v) => Number.isFinite(v) && v >= 0)) return false
   if (e.kcal === 0 && 4 * e.protein + 4 * e.carbs + 9 * e.fat > 20) return false
-  return checkLabel({ kcal: e.kcal, kj: null, protein: e.protein, carbs: e.carbs, sugar: null, fat: e.fat, saturatedFat: null, fiber: null, salt: null }).length === 0
+  return (
+    checkLabel({ kcal: e.kcal, kj: null, protein: e.protein, carbs: e.carbs, sugar: null, fat: e.fat, saturatedFat: null, fiber: null, salt: null }).length ===
+    0
+  )
 }

@@ -1338,6 +1338,16 @@ test('food log swipe between days, × / ÷ amounts, fat share minimum', async ({
   await page.goBack()
   await expect(pad).toHaveCount(0)
   await expect(amount).toHaveValue('75')
+  // Tapping the field: the whole value counts as selected (own highlight, no native selection and so no system
+  // menu); the first key replaces it
+  await amount.click()
+  await expect(pad).toBeVisible()
+  await expect(amount).toHaveAttribute('data-fresh', 'true')
+  expect(await amount.evaluate((el: HTMLInputElement) => el.selectionStart === el.selectionEnd)).toBe(true)
+  await pad.getByRole('button', { name: '5', exact: true }).click()
+  await expect(amount).toHaveValue('5')
+  await expect(amount).not.toHaveAttribute('data-fresh')
+  await page.goBack()
   await closeSheet(page)
 
   // Fat share cannot go below the 0.7 g/kg minimum

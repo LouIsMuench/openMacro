@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AI_PROVIDERS, DEFAULT_AI_MODEL } from './defaults'
-import { entryForFeature, filterModels, migrateAiModels, missingInput, modelForFeature, parseModelsResponse, removeModel } from './models'
+import { autoAssignFeatures, entryForFeature, filterModels, migrateAiModels, missingInput, modelForFeature, parseModelsResponse, removeModel } from './models'
 
 const listed = parseModelsResponse({
   data: [
@@ -36,14 +36,19 @@ describe('filterModels', () => {
 })
 
 describe('migration and choice per feature', () => {
-  it('turns the old model into one entry assigned to every feature', () => {
+  it('turns the old model into one entry assigned to every feature but Speech (that stays with the device)', () => {
     const m = migrateAiModels({ baseUrl: 'x', model: ' foo/bar ' }, () => 'id1')
     expect(m).toEqual({
       baseUrl: 'x',
       models: [{ id: 'id1', modelId: 'foo/bar', name: 'foo/bar' }],
-      assign: { label: 'id1', describe: 'id1', speech: 'id1', suggest: 'id1' },
+      assign: { label: 'id1', describe: 'id1', suggest: 'id1' },
     })
     expect(migrateAiModels(m)).toBe(m)
+  })
+  it('a new model takes Speech only when it reports audio input', () => {
+    expect(autoAssignFeatures()).toEqual(['label', 'describe', 'suggest'])
+    expect(autoAssignFeatures(['image'])).toEqual(['label', 'describe', 'suggest'])
+    expect(autoAssignFeatures(['audio'])).toEqual(['label', 'describe', 'speech', 'suggest'])
   })
   it('without an old model nothing is created and the provider default applies', () => {
     expect(migrateAiModels({})).toEqual({ models: [] })

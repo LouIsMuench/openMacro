@@ -27,7 +27,14 @@ type Kinds = {
 export type AiKind = keyof Kinds
 
 /** Which assigned model answers which kind of request (the connection test uses the text model). */
-export const FEATURE_OF: Record<AiKind, AiFeature> = { ping: 'describe', parse: 'describe', speech: 'speech', label: 'label', suggest: 'suggest', plan: 'suggest' }
+export const FEATURE_OF: Record<AiKind, AiFeature> = {
+  ping: 'describe',
+  parse: 'describe',
+  speech: 'speech',
+  label: 'label',
+  suggest: 'suggest',
+  plan: 'suggest',
+}
 export type AiOutcome<T> = { ok: true; value: T } | { ok: false; error: AiError }
 
 export async function runAi<K extends AiKind>(

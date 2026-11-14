@@ -88,8 +88,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
   const speechOn = useStore((s) => !!s.settings.ai?.speech)
   // A model assigned to "Speech" listens to a recording; without one (or after "Use browser speech recognition") the browser does.
   const modelAssigned = useStore((s) => !!entryForFeature(s.settings.ai, 'speech'))
-  const [browserOnly, setBrowserOnly] = useState(false)
-  const byModel = modelAssigned && !browserOnly && recorderAvailable()
+  const byModel = modelAssigned && recorderAvailable()
   const [canSpeak, setCanSpeak] = useState(false)
   const [listening, setListening] = useState(false)
   const recording = useRef<Recording | null>(null)
@@ -138,8 +137,10 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
     })
   }
 
-  const useBrowser = () => {
-    setBrowserOnly(true)
+  /** Unassigns the Speech model (kept until a model is chosen again under More → AI assistant). */
+  const toBrowserSpeech = () => {
+    const ai = useStore.getState().settings.ai
+    if (ai) useStore.getState().updateSettings({ ai: { ...ai, assign: { ...ai.assign, speech: undefined } } })
     setError(null)
     void speechAvailable().then((ok) => {
       setCanSpeak(ok)
@@ -278,7 +279,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
               error === 'no-audio'
                 ? [
                     { label: t('Change model'), onClick: changeModel },
-                    { label: t('Use browser speech recognition'), onClick: useBrowser },
+                    { label: t('Use browser speech recognition'), onClick: toBrowserSpeech },
                   ]
                 : undefined
             }

@@ -42,11 +42,11 @@ Datei: `views/Strategy.tsx`
 
 ### 6. Kein System-Copy/Paste-Menü
 Dateien: `components/AmountField.tsx`, `components/Numpad.tsx`
-- [ ] Beim Antippen kein Samsung/Android-Auswahlmenü (Cut/Copy/Translate).
-- [ ] Antippen = ganzer Wert gilt als „ausgewählt“: die erste Ziffer ersetzt den alten Wert, danach wird normal weitergetippt.
-- [ ] Umsetzung z. B. Feld als Button/`readOnly` + `inputMode="none"`, `user-select: none`, `-webkit-touch-callout: none`, Auswahl-Zustand selbst darstellen (Hervorhebung statt nativer Selektion).
-- [ ] Gilt für alle `NumInput`-Felder, nicht nur die Portionsmenge.
-- [ ] e2e: Antippen + „5“ → Wert 5 (nicht 15).
+- [x] Beim Antippen kein Samsung/Android-Auswahlmenü (Cut/Copy/Translate).
+- [x] Antippen = ganzer Wert gilt als „ausgewählt“: die erste Ziffer ersetzt den alten Wert, danach wird normal weitergetippt.
+- [x] Umsetzung z. B. Feld als Button/`readOnly` + `inputMode="none"`, `user-select: none`, `-webkit-touch-callout: none`, Auswahl-Zustand selbst darstellen (Hervorhebung statt nativer Selektion).
+- [x] Gilt für alle `NumInput`-Felder, nicht nur die Portionsmenge.
+- [x] e2e: Antippen + „5“ → Wert 5 (nicht 15).
 
 ## KI
 

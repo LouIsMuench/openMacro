@@ -156,7 +156,12 @@ export const PLAN_SCHEMA: JsonSchema = {
   properties: {
     meals: {
       type: 'array',
-      items: { type: 'object', properties: { slot: { type: 'string' }, ...COMBINATION }, required: ['slot', 'title', 'reason', 'parts'], additionalProperties: false },
+      items: {
+        type: 'object',
+        properties: { slot: { type: 'string' }, ...COMBINATION },
+        required: ['slot', 'title', 'reason', 'parts'],
+        additionalProperties: false,
+      },
     },
   },
   required: ['meals'],

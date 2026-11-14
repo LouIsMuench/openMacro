@@ -153,12 +153,14 @@ test('models: search, badges, filter, own names, one model per feature, warning,
   await page.getByRole('searchbox', { name: 'Search models' }).fill('haiku')
   await expect(results.getByRole('listitem')).toHaveCount(1)
   await results.getByRole('button').click()
-  // The first saved model is assigned to every feature; it can be renamed
-  await expect(page.getByTestId('ai-assign-speech')).toHaveValue(/.+/)
+  // The first saved model is assigned to every feature but Speech (it reports no audio); it can be renamed
+  await expect(page.getByTestId('ai-assign-label')).toHaveValue(/.+/)
+  await expect(page.getByTestId('ai-assign-speech')).toHaveValue('')
   await page.getByLabel('Name of anthropic/claude-haiku-5.5').fill('My fast one')
   await page.getByLabel('Name of anthropic/claude-haiku-5.5').press('Enter')
   await expect(page.getByTestId('ai-assign-label').locator('option', { hasText: 'My fast one' })).toHaveCount(1)
-  // A second model for speech: the provider reports image only for the first → warning
+  // Assigned to speech by hand: the provider reports image only → warning; a second model for speech
+  await page.getByTestId('ai-assign-speech').selectOption({ label: 'My fast one' })
   await expect(page.getByText('This model does not report audio input.')).toBeVisible()
   await page.getByRole('button', { name: 'Add model' }).click()
   await page.getByRole('button', { name: /Voice One/ }).click()
@@ -701,6 +703,11 @@ test.describe('speech by model', () => {
     await dlg.getByRole('button', { name: 'Use browser speech recognition' }).click()
     await expect(dlg.getByRole('alert')).toHaveCount(0)
     expect(calls).toBe(1)
+    // It stays that way: the Speech model is unassigned
+    await closeSheet(page)
+    await tab(page, 'More')
+    await page.getByRole('button', { name: /^AI assistant/ }).click()
+    await expect(page.getByTestId('ai-assign-speech')).toHaveValue('')
   })
 
   test('the provider reports no audio for the model: nothing is sent; Change model lands on the Speech field', async ({ page }) => {
@@ -748,7 +755,15 @@ test('what fits: chips come from today’s rest, with numbers', async ({ page })
   await expect(chips.first()).toHaveAttribute('aria-pressed', 'true')
   await chips.nth(1).click()
   await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true')
-  await expect(sheet.getByLabel('Or ask in your own words')).toHaveValue(texts[1])
+  // The field stays empty (the chip shows as placeholder); typing replaces the chip, it is not appended to it
+  const field = sheet.getByLabel('Or ask in your own words')
+  await expect(field).toHaveValue('')
+  await expect(field).toHaveAttribute('placeholder', texts[1])
+  await field.pressSequentially('Something with oats')
+  await expect(field).toHaveValue('Something with oats')
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'false')
+  await field.clear()
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('what fits: rest of the day is a plan of the meals still ahead, each to the plate with its time', async ({ page }) => {
@@ -830,7 +845,11 @@ test('new foods: own catalog → Open Food Facts (selectable) → estimate; save
         {
           title: 'Oats and fruit',
           reason: 'Fruit adds carbs.',
-          parts: [part('oats', 60), newPart('Banane', 120, { kcal: 89, protein: 1.1, fat: 0.3, carbs: 20.2 }), newPart('Eier', 60, { kcal: 155, protein: 13, fat: 11, carbs: 1 })],
+          parts: [
+            part('oats', 60),
+            newPart('Banane', 120, { kcal: 89, protein: 1.1, fat: 0.3, carbs: 20.2 }),
+            newPart('Eier', 60, { kcal: 155, protein: 13, fat: 11, carbs: 1 }),
+          ],
         },
         { title: 'Fruit bowl', reason: '', parts: [part('oats', 40), newPart('Seltsamfrucht', 100, { kcal: 60, protein: 1, fat: 0.5, carbs: 12 })] },
       ],
@@ -896,7 +915,11 @@ test('new foods: offline or nothing found → the estimate; an implausible estim
         {
           title: 'Mixed',
           reason: '',
-          parts: [part('oats', 50), newPart('Wunderbeere', 80, { kcal: 40, protein: 1, fat: 0.2, carbs: 8 }), newPart('Fantasiepulver', 30, { kcal: 900, protein: 80, fat: 5, carbs: 5 })],
+          parts: [
+            part('oats', 50),
+            newPart('Wunderbeere', 80, { kcal: 40, protein: 1, fat: 0.2, carbs: 8 }),
+            newPart('Fantasiepulver', 30, { kcal: 900, protein: 80, fat: 5, carbs: 5 }),
+          ],
         },
       ],
     })(route),
