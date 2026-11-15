@@ -6,14 +6,14 @@ fehlschlägt.
 
 | Paket | Ziel | Befunde | Status |
 |------:|------|---------|--------|
-| 1 | Importierter und gepullter Zustand wird strukturell geprüft | 2 | offen |
-| 2 | Server härten | 15–19 | offen |
-| 3 | Import und Export härten | 9, 10, 25 | offen |
-| 4 | Deployment und CI | 1, 6, 13, 14, 20, 22, 23, 24 | offen |
-| 5 | KI-Einstellungen, Key und Einwilligung | 3, 4, 12, 27–33 | offen |
-| 6 | Open-Food-Facts-Antworten prüfen | 11, 26 | offen |
-| 7 | Content-Security-Policy | 7, 8, 21 | offen |
-| 8 | Android-Backup | 5 | offen |
+| 1 | Importierter und gepullter Zustand wird strukturell geprüft | 2 | behoben in 67daa35, 1995d8c, 8945258, dcb1223 |
+| 2 | Server härten | 15–19 | behoben in ae5b65e |
+| 3 | Import und Export härten | 9, 10, 25 | behoben in ec7a0df, 67eb9e2 |
+| 4 | Deployment und CI | 1, 6, 13, 14, 20, 22, 23, 24 | behoben in 09973f6, 31761e1 |
+| 5 | KI-Einstellungen, Key und Einwilligung | 3, 4, 12, 27–33 | behoben in 5698b1a, 66a039c |
+| 6 | Open-Food-Facts-Antworten prüfen | 11, 26 | behoben in 95e0a8a, 8e629cc |
+| 7 | Content-Security-Policy | 7, 8, 21 | behoben in 2104b5b |
+| 8 | Android-Backup | 5 | behoben in a80642b |
 
 ## Paket 1 – Zustand prüfen
 - Ziel: Ein Backup oder Server-Stand mit falscher Struktur wird abgelehnt statt gespeichert; die App startet auch
@@ -36,7 +36,7 @@ fehlschlägt.
 - Prüfung: Unit-Tests; Benchmarks aus CLAUDE.md (Trend, Expenditure) unverändert; volle Prüfung.
 
 ## Paket 4 – Deployment und CI
-- Ziel: Dev-Stack standardmäßig nur lokal erreichbar; Bind-Adresse des Web-Ports einstellbar und dokumentiert;
+- Ziel: Dev-Stack standardmäßig nur lokal erreichbar; Klartext-Risiko des Web-Ports dokumentiert (lokale Bindung über `WEB_PORT`);
   aktuelles nginx-Image; `/api/` hat Vorrang vor Regex-Locations; Pages-Build bekommt `CSP_CONNECT_EXTRA`;
   Dependabot deckt Docker und Gradle ab; Release-Checkout ohne gespeichertes Token; Fremd-Action auf SHA;
   Gradle-Wrapper wird validiert.
