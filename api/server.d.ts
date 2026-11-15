@@ -2,6 +2,9 @@ import type { Server } from 'node:http'
 
 export function atomicWrite(file: string, data: string | Uint8Array): Promise<void>
 
+/** MAX_BODY_MB → bytes; missing, empty, non-numeric or ≤ 0 gives the 50 MB default. */
+export function maxBodyBytesFrom(raw: string | undefined): number
+
 export function createServer(options?: {
   dataDir?: string
   syncToken?: string
