@@ -3,7 +3,20 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { atomicWrite, createServer } from './server.js'
+import { atomicWrite, createServer, maxBodyBytesFrom } from './server.js'
+
+describe('MAX_BODY_MB parsing', () => {
+  const MB = 1024 * 1024
+  it('falls back to 50 MB for missing, empty, non-numeric or non-positive values', () => {
+    for (const raw of [undefined, '', '  ', 'abc', '50MB', 'NaN', 'Infinity', '0', '-5']) {
+      assert.equal(maxBodyBytesFrom(raw), 50 * MB, `MAX_BODY_MB=${JSON.stringify(raw)}`)
+    }
+  })
+  it('uses a valid number', () => {
+    assert.equal(maxBodyBytesFrom('2'), 2 * MB)
+    assert.equal(maxBodyBytesFrom('0.5'), 0.5 * MB)
+  })
+})
 
 async function start(opts) {
   const dataDir = await mkdtemp(join(tmpdir(), 'openmacro-api-'))
@@ -247,6 +260,21 @@ describe('AI route (optional, key stays on the server)', () => {
     assert.equal(seen.at(-1).url, '/v1/models')
     assert.equal(seen.at(-1).authorization, 'Bearer sk-server')
     assert.equal((await s.req('/api/ai/v1/models', post({}, auth))).status, 405)
+    await s.close()
+  })
+
+  it('ALLOW_NO_TOKEN does not open the AI routes (503 sync_token_missing, provider never reached)', async () => {
+    s = await start({ syncToken: '', allowNoToken: true, aiApiKey: 'sk-server', aiBaseUrl: providerUrl })
+    const before = seen.length
+    const chat = await ask(s, {})
+    assert.equal(chat.status, 503)
+    assert.deepEqual(await chat.json(), { error: 'sync_token_missing' })
+    const models = await s.req('/api/ai/v1/models')
+    assert.equal(models.status, 503)
+    assert.deepEqual(await models.json(), { error: 'sync_token_missing' })
+    assert.equal(seen.length, before)
+    // /api/state stays open as configured
+    assert.equal((await s.req('/api/state')).status, 404)
     await s.close()
   })
 

@@ -9,7 +9,7 @@
 //
 // Env: PORT (8787), HOST (0.0.0.0), DATA_DIR (../data),
 //      SYNC_TOKEN (Bearer token — required: without it /api/state answers 503 unless ALLOW_NO_TOKEN=1),
-//      ALLOW_NO_TOKEN ("1" = serve /api/state without a token, e.g. for localhost-only testing),
+//      ALLOW_NO_TOKEN ("1" = serve /api/state without a token, e.g. for localhost-only testing; the AI routes still need SYNC_TOKEN),
 //      CORS_ORIGIN (empty = same origin only; "*" or comma-separated origins to allow other sites),
 //      MAX_BODY_MB (50),
 //      AI_API_KEY (empty = AI route off), AI_BASE_URL (https://openrouter.ai/api/v1), AI_MODEL (empty = model from the app).
@@ -26,7 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 export async function atomicWrite(file, data) {
   await mkdir(dirname(file), { recursive: true })
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-  const fh = await open(tmp, 'w')
+  const fh = await open(tmp, 'w', 0o600)
   try {
     await fh.writeFile(data)
     await fh.sync()
@@ -39,6 +39,21 @@ export async function atomicWrite(file, data) {
     await rm(tmp, { force: true })
     throw err
   }
+  // Make the rename itself durable. Opening a directory fails on Windows — the rename is still done there.
+  try {
+    const dir = await open(dirname(file), 'r')
+    try {
+      await dir.sync()
+    } finally {
+      await dir.close()
+    }
+  } catch {}
+}
+
+/** MAX_BODY_MB → bytes; missing, empty, non-numeric or ≤ 0 falls back to 50 MB (never "no limit", never "everything 413"). */
+export function maxBodyBytesFrom(raw) {
+  const mb = Number(raw)
+  return (Number.isFinite(mb) && mb > 0 ? mb : 50) * 1024 * 1024
 }
 
 const CORRUPT = Symbol('corrupt')
@@ -78,7 +93,7 @@ export function createServer({
   syncToken = process.env.SYNC_TOKEN ?? '',
   allowNoToken = process.env.ALLOW_NO_TOKEN === '1',
   corsOrigin = process.env.CORS_ORIGIN ?? '',
-  maxBodyBytes = Number(process.env.MAX_BODY_MB ?? 50) * 1024 * 1024,
+  maxBodyBytes = maxBodyBytesFrom(process.env.MAX_BODY_MB),
   aiApiKey = process.env.AI_API_KEY ?? '',
   aiBaseUrl = process.env.AI_BASE_URL || 'https://openrouter.ai/api/v1',
   aiModel = process.env.AI_MODEL ?? '',
@@ -139,6 +154,9 @@ export function createServer({
     if (path === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true })
 
     if (path !== '/api/state' && path !== AI_PATH && path !== AI_MODELS_PATH) throw new HttpError(404, 'not_found')
+
+    // ALLOW_NO_TOKEN opens only /api/state — the AI routes spend the server's key and always need a token.
+    if ((path === AI_PATH || path === AI_MODELS_PATH) && !syncToken) throw new HttpError(503, 'sync_token_missing')
 
     if (syncToken) {
       const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')
@@ -272,6 +290,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.warn('WARNING: SYNC_TOKEN is not set — /api/state answers 503 until you set one (ALLOW_NO_TOKEN=1 only for local testing).')
     } else if (!token) {
       console.warn('WARNING: ALLOW_NO_TOKEN=1 — anyone who can reach this server can read and overwrite all data.')
+    } else if (process.env.SYNC_TOKEN.length < 16) {
+      console.warn('WARNING: SYNC_TOKEN is shorter than 16 characters — use a long random token (e.g. openssl rand -hex 32).')
     }
   })
   const shutdown = () => server.close(() => process.exit(0))
