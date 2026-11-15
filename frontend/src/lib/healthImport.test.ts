@@ -3,6 +3,9 @@ import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
 import { setWeighIn } from './dataManager'
 import { assertImportSize, localDate, MAX_IMPORT_BYTES, mergeHealthData, parseHealthCsv } from './healthImport'
 
+/** A fixed clock for mergeHealthData: its date check accepts days up to the day after this. */
+const NOW = Date.parse('2026-11-15T12:00:00')
+
 const base = () =>
   initFromOnboarding(
     createEmptyData(),
@@ -37,7 +40,7 @@ describe('health data import', () => {
           { time: '2026-11-04T07:00:00', percent: 18 },
         ],
       },
-      5,
+      NOW + 5,
     )
     expect(data.days['2026-11-02']).toMatchObject({
       steps: 8424,
@@ -48,38 +51,38 @@ describe('health data import', () => {
     expect(data.days['2026-11-03']).toMatchObject({ scaleWeight: 79.7, steps: null }) // < 1,000 steps = dropout
     expect(data.days['2026-11-04']).toBeUndefined() // body fat without a weigh-in is not imported
     expect(changes).toEqual({ weights: 2, steps: 1, bodyFat: 1, skippedManual: 0 })
-    expect(data.updatedAt).toBe(5)
+    expect(data.updatedAt).toBe(NOW + 5)
   })
 
   it('never overwrites your own values, but refreshes imported ones', () => {
     const d = upsertDay(base(), '2026-11-02', { scaleWeight: 79.5 }, 2) // entered by hand
-    const first = mergeHealthData(d, { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }], steps: [{ date: '2026-11-02', count: 5000 }] }, 3)
+    const first = mergeHealthData(d, { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }], steps: [{ date: '2026-11-02', count: 5000 }] }, NOW + 3)
     expect(first.data.days['2026-11-02'].scaleWeight).toBe(79.5)
     expect(first.changes).toMatchObject({ weights: 0, steps: 1, skippedManual: 1 })
     expect(first.data.days['2026-11-01'].scaleWeight).toBe(80) // onboarding weight is yours too
 
-    const later = mergeHealthData(first.data, { steps: [{ date: '2026-11-02', count: 9000 }] }, 4)
+    const later = mergeHealthData(first.data, { steps: [{ date: '2026-11-02', count: 9000 }] }, NOW + 4)
     expect(later.data.days['2026-11-02'].steps).toBe(9000) // imported value refreshed
   })
 
   it('a manual edit makes an imported value yours', () => {
-    const imported = mergeHealthData(base(), { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }, 3).data
+    const imported = mergeHealthData(base(), { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }, NOW + 3).data
     const edited = setWeighIn(imported, '2026-11-02', 79.6, null, 4)
     expect(edited.days['2026-11-02'].sources).toBeUndefined()
-    const again = mergeHealthData(edited, { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }, 5)
+    const again = mergeHealthData(edited, { weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }, NOW + 5)
     expect(again.data.days['2026-11-02'].scaleWeight).toBe(79.6)
   })
 
   it('is idempotent and leaves data untouched when nothing changes', () => {
     const input = { steps: [{ date: '2026-11-02', count: 7000 }], weights: [{ time: '2026-11-02T07:00:00', kg: 79.9 }] }
-    const once = mergeHealthData(base(), input, 3).data
-    const twice = mergeHealthData(once, input, 9)
+    const once = mergeHealthData(base(), input, NOW + 3).data
+    const twice = mergeHealthData(once, input, NOW + 9)
     expect(twice.data).toBe(once)
     expect(twice.changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
   })
 
   it('extends the start date for older history', () => {
-    const { data } = mergeHealthData(base(), { weights: [{ time: '2026-10-20T07:00:00', kg: 81 }] }, 3)
+    const { data } = mergeHealthData(base(), { weights: [{ time: '2026-10-20T07:00:00', kg: 81 }] }, NOW + 3)
     expect(data.startDate).toBe('2026-10-20')
   })
 
@@ -107,7 +110,7 @@ describe('health CSV import', () => {
     const input = parseHealthCsv(csv)
     expect(input.steps).toEqual([{ date: '2026-11-02', count: 7000 }])
     expect(input.weights).toEqual([{ time: '2026-11-02T12:00:00', kg: 79, untimed: true }])
-    const { data } = mergeHealthData(base(), input, 3)
+    const { data } = mergeHealthData(base(), input, NOW + 3)
     expect(data.startDate).toBe('2026-11-01')
   })
 
@@ -117,13 +120,26 @@ describe('health CSV import', () => {
       {
         steps: [{ date: '0100-01-01', count: 9000 }],
         weights: [{ time: '0100-01-01T07:00:00', kg: 80 }],
-        bodyFat: [{ time: '9999-12-31T07:00:00', percent: 18 }],
       },
-      3,
+      NOW + 3,
     )
     expect(data.startDate).toBe('2026-11-01')
     expect(Object.keys(data.days)).toEqual(['2026-11-01'])
     expect(changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
+  })
+
+  it('body fat on a far-off day is skipped by the date check, even with a weight that day', () => {
+    const d = base()
+    const far = { ...d, days: { ...d.days, '9999-12-31': { ...d.days['2026-11-01'], date: '9999-12-31', scaleWeight: 80 } } }
+    const { data, changes } = mergeHealthData(far, { bodyFat: [{ time: '9999-12-31T07:00:00', percent: 18 }] }, NOW + 3)
+    expect(data.days['9999-12-31'].fatPercent ?? null).toBeNull()
+    expect(changes.bodyFat).toBe(0)
+  })
+
+  it('the date check uses the given clock, not the wall clock', () => {
+    const then = Date.parse('2025-01-01T12:00:00')
+    const { changes } = mergeHealthData(base(), { steps: [{ date: '2026-11-02', count: 9000 }] }, then)
+    expect(changes.steps).toBe(0) // after "today" for that clock
   })
 
   it('rejects a file over 50 MB before reading it', () => {

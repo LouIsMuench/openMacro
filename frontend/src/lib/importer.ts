@@ -195,10 +195,12 @@ export interface BuildOptions {
   sources?: string[]
   /** Disable the isolated-early-weigh-in cutoff. */
   keepEarlyData?: boolean
+  /** The grid never runs past this day (default: today). */
+  today?: ISODate
 }
 
 /** Pure: turns parsed export contents into a cleaned, contiguous dataset. */
-export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarlyData = false }: BuildOptions): ImportedDataset {
+export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarlyData = false, today = todayISO() }: BuildOptions): ImportedDataset {
   const wbd = workbook ?? parseEmptyWorkbook()
   const activity: ISODate[] = [
     ...wbd.weights.keys(),
@@ -211,8 +213,8 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
   const sorted = [...activity].sort()
   const start = cutoff ?? sorted[0]
   const last = [...sorted, ...wbd.mfTrend.keys(), ...wbd.mfExpenditure.keys()].reduce((a, b) => (b > a ? b : a))
-  // Never past today (a row dated tomorrow may pass the date check in another time zone).
-  const today = todayISO()
+  // Ends today at the latest (a row dated tomorrow may pass the date check in another time zone); only when
+  // tracking itself starts after today does the grid hold just that start day. Rows after `end` are dropped.
   const end = last > today ? (start > today ? start : today) : last
 
   let stepsNulled = 0,
@@ -245,7 +247,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
   const catalog = new Map<string, FoodItem>()
   foodLogCsv.forEach((r, idx) => {
     const date = toISODate(r.Date)
-    if (!date || date < start) return
+    if (!date || date < start || date > end) return
     const foodName = (r['Food Name'] ?? '').trim()
     const grams = toNum(r['Serving Weight (g)'])
     const qty = toNum(r['Serving Qty'])

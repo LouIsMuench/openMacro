@@ -2,8 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
-import { addDays, todayISO } from './dates'
-import { buildDataset, importExportFiles, parseExportCsv, parseExportWorkbook, to24h, toISODate } from './importer'
+import { buildDataset, importExportFiles, parseExportCsv, parseExportWorkbook, readExportWorkbook, to24h, toISODate } from './importer'
 import { hasSeed, loadSeed } from './testing/seed'
 
 describe('importer helpers', () => {
@@ -119,21 +118,41 @@ describe('import limits', () => {
     expect(ds.foodLogs).toEqual([])
   })
 
-  it('ends the grid today even when a row is dated tomorrow', () => {
-    const today = todayISO()
-    const tomorrow = addDays(today, 1)
-    const yesterday = addDays(today, -1)
+  it('ends the grid today; a food row dated tomorrow is dropped together with its day', () => {
+    const today = '2026-11-10'
     const ds = buildDataset({
+      today,
       workbook: {
-        weights: new Map([[yesterday, { scaleWeight: 80, fatPercent: null }]]),
+        weights: new Map([['2026-11-09', { scaleWeight: 80, fatPercent: null }]]),
         macros: new Map(),
         steps: new Map(),
-        mfTrend: new Map([[tomorrow, 80]]),
+        mfTrend: new Map([['2026-11-11', 80]]),
         mfExpenditure: new Map(),
       },
+      foodLogCsv: [
+        { Date: '2026-11-10', 'Food Name': 'Oats', 'Calories (kcal)': '190' },
+        { Date: '2026-11-11', 'Food Name': 'Eggs', 'Calories (kcal)': '150' },
+      ],
     })
     expect(ds.meta.endDate).toBe(today)
-    expect(ds.days.map((d) => d.date)).toEqual([yesterday, today])
+    expect(ds.days.map((d) => d.date)).toEqual(['2026-11-09', today])
+    expect(ds.foodLogs.map((l) => `${l.date} ${l.foodName}`)).toEqual(['2026-11-10 Oats'])
+    expect(ds.foods.map((f) => f.name)).toEqual(['Oats'])
+  })
+
+  it('reads only the sheets the importer uses', () => {
+    const bytes = XLSX.write(
+      (() => {
+        const wb = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Date', 'Steps']]), 'Steps')
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['huge']]), 'Other Sheet')
+        return wb
+      })(),
+      { type: 'array', bookType: 'xlsx' },
+    )
+    const wb = readExportWorkbook(bytes)
+    expect(wb.Sheets.Steps).toBeDefined()
+    expect(wb.Sheets['Other Sheet']).toBeUndefined()
   })
 
   it('rejects a file over 50 MB before reading it', async () => {

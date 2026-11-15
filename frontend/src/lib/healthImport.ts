@@ -61,7 +61,7 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
   const days = { ...data.days }
   const changes: HealthChanges = { weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 }
   let startDate = data.startDate
-  const today = todayISO()
+  const today = todayISO(new Date(now))
 
   const put = (date: ISODate, field: HealthField, value: number) => {
     if (!isPlausibleDate(date, today)) return false
