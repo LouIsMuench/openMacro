@@ -393,12 +393,15 @@ export function fromPortable(local: AppData, incoming: AppData, now = Date.now()
   )
 }
 
-/** Latest accepted `updatedAt` from outside (backup, server): now + 1 day, so a wrong clock cannot freeze pushes. */
+/** Tolerance for an `updatedAt` from outside (backup, server) ahead of this clock (clock skew between devices). */
 export const MAX_FUTURE_MS = 24 * 60 * 60 * 1000
 
+/**
+ * An `updatedAt` more than MAX_FUTURE_MS ahead (wrong clock, bad value) becomes `now`, so it cannot freeze
+ * later pushes; the next local change is newer again. Values within the tolerance stay as they are.
+ */
 export function clampUpdatedAt<T extends { updatedAt: number }>(data: T, now = Date.now()): T {
-  const max = now + MAX_FUTURE_MS
-  return data.updatedAt > max ? { ...data, updatedAt: max } : data
+  return data.updatedAt > now + MAX_FUTURE_MS ? { ...data, updatedAt: now } : data
 }
 
 /** Every key of the persisted data (AppData). */

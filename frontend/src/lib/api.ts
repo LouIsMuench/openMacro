@@ -73,8 +73,9 @@ export async function fetchRemoteState(c: SyncConfig, fetchImpl: typeof fetch = 
 
 /**
  * Server states whose `updatedAt` lay too far in the future and was clamped. The server keeps answering 409
- * to every normal push while it holds such a value, so the syncer overwrites it once (force) after
- * adopting or merging it.
+ * to every normal push while it holds such a value, so the syncer heals it: it pushes the adopted or merged
+ * state, and only when the 409 copy is still such a state it overwrites it (force) — another device may
+ * already have healed it, then the normal merge applies.
  */
 const clampedRemotes = new WeakSet<AppData>()
 
@@ -198,8 +199,10 @@ export function createSyncer({
     lastMerge = null
   }
 
-  /** The server holds a far-future `updatedAt` (see clampedRemotes): the next push overwrites it with force. */
+  /** The server holds a far-future `updatedAt` (see clampedRemotes): push even when not newer than it. */
   let healServer = false
+  /** The last 409 answer was still such a state: overwrite it (force); everything in it was just merged. */
+  let forceNext = false
 
   async function adopt(remote: AppData) {
     if (clampedRemotes.has(remote)) healServer = true
@@ -226,15 +229,16 @@ export function createSyncer({
       for (let attempt = 0; attempt < 3; attempt++) {
         const data = getData()
         if (!data.initialized || (!healServer && data.updatedAt <= serverUpdatedAt)) break
-        // Healing push: the server copy was just adopted or merged, so overwriting it loses nothing.
-        const r = await pushRemoteState(cfg, data, { force: healServer }, fetchImpl)
+        const r = await pushRemoteState(cfg, data, { force: forceNext }, fetchImpl)
         if (r.status !== 'conflict') {
           healServer = false
+          forceNext = false
           serverUpdatedAt = data.updatedAt
           await saveBase(data)
           break
         }
         await merge(r.remote)
+        forceNext = clampedRemotes.has(r.remote)
       }
       synced()
     } catch (e) {

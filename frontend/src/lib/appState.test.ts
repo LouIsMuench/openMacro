@@ -163,11 +163,12 @@ describe('portable payloads (backup / sync)', () => {
     expect(Object.keys(merged).sort()).toEqual(Object.keys(createEmptyData()).sort())
   })
 
-  it('clamps a future updatedAt to now + 1 day', () => {
+  it('clamps an updatedAt more than a day ahead to now; keeps values within the tolerance', () => {
     const now = 1_000_000
-    expect(fromPortable(createEmptyData(), { ...createEmptyData(), updatedAt: 1e300 }, now).updatedAt).toBe(now + MAX_FUTURE_MS)
+    expect(fromPortable(createEmptyData(), { ...createEmptyData(), updatedAt: 1e300 }, now).updatedAt).toBe(now)
+    expect(clampUpdatedAt({ updatedAt: now + MAX_FUTURE_MS + 1 }, now).updatedAt).toBe(now)
+    expect(clampUpdatedAt({ updatedAt: now + MAX_FUTURE_MS }, now).updatedAt).toBe(now + MAX_FUTURE_MS)
     expect(fromPortable(createEmptyData(), { ...createEmptyData(), updatedAt: 42 }, now).updatedAt).toBe(42)
-    expect(clampUpdatedAt({ updatedAt: now + 5 }, now).updatedAt).toBe(now + 5)
   })
 })
 

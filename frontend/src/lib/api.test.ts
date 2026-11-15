@@ -309,26 +309,30 @@ describe('a future remote updatedAt', () => {
     return { dev, s }
   }
 
-  it('is clamped to now + 1 day and healed on the server once, then syncing works normally', async () => {
+  it('is clamped to now and healed on the server once, then a change a minute later pushes normally', async () => {
     const srv = server(data(1e300))
     const base = { v: null as AppData | null }
     const { dev, s } = device(srv.f, base, createEmptyData())
     await s.pullOnBoot()
-    expect(dev.local.updatedAt).toBe(T0 + DAY)
-    expect(srv.posts).toEqual([{ force: true, status: 200 }])
-    expect(srv.stored().updatedAt).toBe(T0 + DAY)
+    // The adopted copy (updatedAt = now) is not newer than the server's, yet it is pushed: 409 → merge → force.
+    expect(srv.posts).toEqual([
+      { force: false, status: 409 },
+      { force: true, status: 200 },
+    ])
+    expect(dev.local.updatedAt).toBe(T0 + 1) // merge result: clamped (now) + 1
+    expect(srv.stored().updatedAt).toBe(T0 + 1)
 
-    vi.setSystemTime(T0 + 2 * DAY)
+    vi.setSystemTime(T0 + 60_000)
     dev.local = { ...dev.local, updatedAt: Date.now() }
     await s.flush()
     expect(srv.posts.at(-1)).toEqual({ force: false, status: 200 })
-    expect(srv.stored().updatedAt).toBe(T0 + 2 * DAY)
+    expect(srv.stored().updatedAt).toBe(T0 + 60_000)
 
     // Next boot: nothing to merge or push.
     const next = device(srv.f, base, dev.local)
     await next.s.pullOnBoot()
     expect(next.dev.applied).toBe(0)
-    expect(srv.posts).toHaveLength(2)
+    expect(srv.posts).toHaveLength(3)
   })
 
   it('a local change that meets a far-future server copy merges it and heals the server', async () => {
@@ -339,7 +343,35 @@ describe('a future remote updatedAt', () => {
       { force: false, status: 409 },
       { force: true, status: 200 },
     ])
-    expect(dev.local.updatedAt).toBe(T0 + DAY + 1) // merge result: clamped + 1
-    expect(srv.stored().updatedAt).toBe(T0 + DAY + 1)
+    expect(dev.local.updatedAt).toBe(T0 + 1)
+    expect(srv.stored().updatedAt).toBe(T0 + 1)
+  })
+
+  it('two devices healing at about the same time converge (the second merges normally, no force)', async () => {
+    const srv = server(data(1e300))
+    const stale = JSON.stringify(srv.stored())
+    // B read the far-future copy before A healed the server.
+    let bFirstGet = true
+    const fB = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method !== 'POST' && bFirstGet) {
+        bFirstGet = false
+        return new Response(stale, { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      return srv.f(url, init)
+    })
+    const a = device(srv.f, { v: null }, createEmptyData())
+    const b = device(fB, { v: null }, createEmptyData())
+    vi.setSystemTime(T0 + 500)
+    await a.s.pullOnBoot()
+    vi.setSystemTime(T0) // B's clock is a little behind A's
+    await b.s.pullOnBoot()
+    expect(srv.posts).toEqual([
+      { force: false, status: 409 }, // A
+      { force: true, status: 200 }, // A heals
+      { force: false, status: 409 }, // B meets A's healed copy
+      { force: false, status: 200 }, // B pushes the normal merge
+    ])
+    expect(srv.stored().updatedAt).toBe(b.dev.local.updatedAt)
+    expect(srv.stored().updatedAt).toBeLessThan(T0 + DAY)
   })
 })
