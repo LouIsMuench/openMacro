@@ -99,6 +99,8 @@ jobs:
         env:
           # Project sites live under /<repo>/, user sites (<user>.github.io) at the root.
           VITE_BASE: ${{ endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
+          # Same extra connect-src addresses as the test build (repository variable, optional).
+          CSP_CONNECT_EXTRA: ${{ vars.CSP_CONNECT_EXTRA }}
 
       - name: Guard against private data in the artifact
         run: |
