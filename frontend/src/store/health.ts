@@ -1,6 +1,6 @@
 import { mergeHealthWorkouts, type HealthWorkout, type WorkoutChanges } from '../lib/healthWorkouts'
 import { addDays, todayISO } from '../lib/dates'
-import { mergeHealthData, parseHealthCsv, type HealthChanges, type HealthInput } from '../lib/healthImport'
+import { assertImportSize, mergeHealthData, parseHealthCsv, type HealthChanges, type HealthInput } from '../lib/healthImport'
 import { isNative } from '../platform'
 import { useStore, selectData } from './useStore'
 import { useUI } from './useUI'
@@ -135,6 +135,7 @@ export function applyHealthInput(input: HealthInput, { remember = false } = {}):
 }
 
 export async function importHealthCsv(file: File): Promise<HealthChanges> {
+  assertImportSize(file)
   return applyHealthInput(parseHealthCsv(await file.text()))
 }
 

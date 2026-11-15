@@ -7,9 +7,10 @@ import type { FoodLogEntry } from './types'
  */
 const BOM = '﻿'
 
-function cell(v: string | number | null | undefined): string {
+export function cell(v: string | number | null | undefined): string {
   if (v == null) return ''
-  const s = typeof v === 'number' ? String(Math.round(v * 100) / 100) : v
+  // Text starting like a formula is prefixed with ' so spreadsheets show it instead of running it.
+  const s = typeof v === 'number' ? String(Math.round(v * 100) / 100) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
-import { buildDataset, importExportFiles, parseExportCsv, parseExportWorkbook, to24h, toISODate } from './importer'
+import { buildDataset, importExportFiles, parseExportCsv, parseExportWorkbook, readExportWorkbook, to24h, toISODate } from './importer'
 import { hasSeed, loadSeed } from './testing/seed'
 
 describe('importer helpers', () => {
@@ -89,6 +89,78 @@ describe('newer spreadsheet exports (Quick Export + Food Log sheets)', () => {
     expect(day('2026-10-01')).toMatchObject({ scaleWeight: 86, calories: 2000 })
     expect(day('2026-11-02')).toMatchObject({ scaleWeight: 85.4, calories: 1800 })
     expect(ds.foodLogs.map((l) => `${l.date} ${l.foodName}`)).toEqual(['2026-10-01 Oats', '2026-11-02 Eier'])
+  })
+})
+
+describe('import limits', () => {
+  it('skips impossible and far-off dates instead of building a huge grid', async () => {
+    expect(toISODate('2024-13-45')).toBeNull()
+    expect(toISODate('9999-12-31')).toBeNull()
+    expect(toISODate('0100-01-01')).toBeNull()
+    expect(toISODate('31.12.9999')).toBeNull()
+    expect(toISODate(2958465)).toBeNull() // Excel serial of 9999-12-31
+    expect(toISODate(1e20)).toBeNull() // no RangeError
+    const file = workbookFile('export-20261106.xlsx', {
+      'Quick Export': [QUICK_HEAD, ['2026-11-02', 2500, 85.2, 85.4, 1800, 180, 60, 140, 9000], ['2024-13-45', 2500, 85, 85, 1800, 180, 60, 140, 9000]],
+      'Weight Trend': [
+        ['Date', 'Trend Weight (kg)'],
+        ['9999-12-31', 80],
+      ],
+      Expenditure: [
+        ['Date', 'Expenditure'],
+        [2958465, 2400],
+      ],
+      'Food Log': [FOOD_HEAD, ['0100-01-01', '08:12', 'Eier', 'g', '200', '1', '274', '19', '3', '24']],
+    })
+    const ds = await importExportFiles([file])
+    expect(ds.days.map((d) => d.date)).toEqual(['2026-11-02'])
+    expect(ds.meta).toMatchObject({ startDate: '2026-11-02', endDate: '2026-11-02' })
+    expect(ds.foodLogs).toEqual([])
+  })
+
+  it('ends the grid today; a food row dated tomorrow is dropped together with its day', () => {
+    const today = '2026-11-10'
+    const ds = buildDataset({
+      today,
+      workbook: {
+        weights: new Map([['2026-11-09', { scaleWeight: 80, fatPercent: null }]]),
+        macros: new Map(),
+        steps: new Map(),
+        mfTrend: new Map([['2026-11-11', 80]]),
+        mfExpenditure: new Map(),
+      },
+      foodLogCsv: [
+        { Date: '2026-11-10', 'Food Name': 'Oats', 'Calories (kcal)': '190' },
+        { Date: '2026-11-11', 'Food Name': 'Eggs', 'Calories (kcal)': '150' },
+      ],
+    })
+    expect(ds.meta.endDate).toBe(today)
+    expect(ds.days.map((d) => d.date)).toEqual(['2026-11-09', today])
+    expect(ds.foodLogs.map((l) => `${l.date} ${l.foodName}`)).toEqual(['2026-11-10 Oats'])
+    expect(ds.foods.map((f) => f.name)).toEqual(['Oats'])
+  })
+
+  it('reads only the sheets the importer uses', () => {
+    const bytes = XLSX.write(
+      (() => {
+        const wb = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Date', 'Steps']]), 'Steps')
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['huge']]), 'Other Sheet')
+        return wb
+      })(),
+      { type: 'array', bookType: 'xlsx' },
+    )
+    const wb = readExportWorkbook(bytes)
+    expect(wb.Sheets.Steps).toBeDefined()
+    expect(wb.Sheets['Other Sheet']).toBeUndefined()
+  })
+
+  it('rejects a file over 50 MB before reading it', async () => {
+    const big = new File(['x'], 'export-big.xlsx')
+    Object.defineProperty(big, 'size', { value: 50 * 1024 * 1024 + 1 })
+    const read = vi.spyOn(big, 'arrayBuffer')
+    await expect(importExportFiles([big])).rejects.toThrow(/50 MB/)
+    expect(read).not.toHaveBeenCalled()
   })
 })
 

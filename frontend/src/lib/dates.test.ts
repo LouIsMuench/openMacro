@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dateRange, daysBetween, todayISO } from './dates'
+import { addDays, dateRange, daysBetween, isPlausibleDate, todayISO } from './dates'
 
 describe('date helpers (UTC-based, DST-safe)', () => {
   it('adds days across month, year and DST boundaries', () => {
@@ -24,5 +24,24 @@ describe('date helpers (UTC-based, DST-safe)', () => {
   it('uses the local calendar day for "today"', () => {
     expect(todayISO(new Date(2026, 10, 5, 23, 59))).toBe('2026-11-05')
     expect(todayISO(new Date(2026, 0, 1, 0, 0))).toBe('2026-01-01')
+    const y100 = new Date(2026, 0, 1)
+    y100.setFullYear(100)
+    expect(todayISO(y100)).toBe('0100-01-01') // four-digit year
+  })
+
+  it('plausible import dates: real calendar days from 2000-01-01 to tomorrow', () => {
+    const today = '2026-11-15'
+    expect(isPlausibleDate('2024-04-10', today)).toBe(true)
+    expect(isPlausibleDate('2000-01-01', today)).toBe(true)
+    expect(isPlausibleDate('2026-11-16', today)).toBe(true) // tomorrow (time zones)
+    expect(isPlausibleDate('2024-02-29', today)).toBe(true)
+    expect(isPlausibleDate('2026-11-17', today)).toBe(false)
+    expect(isPlausibleDate('9999-12-31', today)).toBe(false)
+    expect(isPlausibleDate('1999-12-31', today)).toBe(false)
+    expect(isPlausibleDate('0100-01-01', today)).toBe(false)
+    expect(isPlausibleDate('100-01-01', today)).toBe(false)
+    expect(isPlausibleDate('2024-13-45', today)).toBe(false)
+    expect(isPlausibleDate('2023-02-29', today)).toBe(false)
+    expect(isPlausibleDate('2024-04-10T00:00', today)).toBe(false)
   })
 })

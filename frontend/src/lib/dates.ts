@@ -29,5 +29,19 @@ export function dateRange(start: ISODate, end: ISODate): ISODate[] {
 
 export function todayISO(now: Date = new Date()): ISODate {
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  return `${String(now.getFullYear()).padStart(4, '0')}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** Earliest date an import may carry. */
+export const MIN_IMPORT_DATE: ISODate = '2000-01-01'
+
+/**
+ * Imports: a real calendar date `YYYY-MM-DD` (no 2024-13-45) between 2000-01-01 and tomorrow. Anything else
+ * is a broken row — one far-off date would otherwise build a grid of millions of days.
+ */
+export function isPlausibleDate(date: string, today: ISODate = todayISO()): date is ISODate {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!m) return false
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return fromUtcMs(ms) === date && date >= MIN_IMPORT_DATE && date <= addDays(today, 1)
 }
