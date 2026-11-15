@@ -10,6 +10,7 @@ import { previewMerge, type MergePreview } from '../lib/importMerge'
 import type { ImportedDataset } from '../lib/types'
 import { isNative, NATIVE_BACKUP_DIR } from '../platform'
 import { listLocalBackups, readLocalBackup, saveFileLocally } from '../platform/localFiles'
+import { clearAiKey } from '../platform/secrets'
 import { todayISO } from '../lib/dates'
 import { exportBackupFile, saveBackupLocally } from '../store/backup'
 import { remindersOf, setReminders } from '../store/reminders'
@@ -321,7 +322,9 @@ function AutoBackupSettings() {
         <>
           <p className="text-label text-muted">
             {isNative()
-              ? t('openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled.')
+              ? t(
+                  'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled. On older Android versions, other apps can read this folder.',
+                )
               : t('Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.')}
           </p>
           <button
@@ -994,6 +997,9 @@ export function DeviceSettings() {
           } catch {
             /* no file access here: reset anyway, as asked */
           }
+          // "Everything on this device" includes what lives outside the app state: the AI key and the error log.
+          await clearAiKey()
+          await clearErrorLog()
           reset()
         }}
       />

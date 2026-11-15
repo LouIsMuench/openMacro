@@ -514,8 +514,8 @@ export const de = {
   'The last automatic backup failed. Choose the folder again.': 'Das letzte automatische Backup ist fehlgeschlagen. Wähle den Ordner erneut.',
   'Allow access': 'Zugriff erlauben',
   'Turn off': 'Ausschalten',
-  'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled.':
-    'openMacro speichert jede Woche ein Backup in Documents/openMacro auf diesem Handy – es bleibt auch, wenn die App deinstalliert wird.',
+  'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled. On older Android versions, other apps can read this folder.':
+    'openMacro speichert jede Woche ein Backup in Documents/openMacro auf diesem Handy – es bleibt auch, wenn die App deinstalliert wird. Auf älteren Android-Versionen können andere Apps diesen Ordner lesen.',
   'Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.':
     'Wähle einen Ordner (z. B. einen, den Google Drive oder OneDrive synchronisiert), und openMacro speichert dort jede Woche ein Backup.',
   'Turn on': 'Einschalten',
@@ -1362,7 +1362,15 @@ export const de = {
   'Photos are sent once and not stored in the app.': 'Fotos werden einmal gesendet und in der App nicht gespeichert.',
   'If you use the model for speech, your voice recording is sent to it as audio and not stored in the app.':
     'Nutzt du ein Modell für Sprache, geht deine Sprachaufnahme als Audio an dieses Modell und wird in der App nicht gespeichert.',
+  'Food names that are not in your own catalog are looked up on Open Food Facts.':
+    'Lebensmittelnamen, die nicht in deinem eigenen Katalog sind, werden bei Open Food Facts gesucht.',
+  'Without a model for speech, your browser or phone turns speech into text and may use its maker’s online service.':
+    'Ohne Modell für Sprache wandelt dein Browser oder Handy die Sprache in Text um und nutzt dafür eventuell den Onlinedienst des Herstellers.',
   'The provider bills your key for each request.': 'Der Anbieter rechnet jede Anfrage über deinen Schlüssel ab.',
+  'The API key was removed because the provider changed. Enter the key for the new provider.':
+    'Der API-Schlüssel wurde entfernt, weil sich der Anbieter geändert hat. Gib den Schlüssel für den neuen Anbieter ein.',
+  'This address uses plain http://, so your API key and what you send travel unencrypted. Use https:// unless the server runs on this device.':
+    'Diese Adresse nutzt einfaches http://, API-Schlüssel und gesendete Inhalte werden also unverschlüsselt übertragen. Nutze https://, außer der Server läuft auf diesem Gerät.',
   'Agree and continue': 'Einverstanden, weiter',
   'Not now': 'Jetzt nicht',
   'Photograph the nutrition table': 'Nährwerttabelle fotografieren',

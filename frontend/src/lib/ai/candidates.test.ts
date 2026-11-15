@@ -29,8 +29,9 @@ describe('buildCandidates', () => {
     ] as SavedMeal[]
     const logs = [log('recent', '2026-11-01'), log('old', '2026-10-01')]
     const c = buildCandidates(foods, meals, logs, '2026-11-12')
-    expect(c.map((x) => x.id)).toEqual(['often', 'fav', 'meal', 'recent', 'old'])
-    expect(buildCandidates(foods, meals, logs, '2026-11-12', 2)).toHaveLength(2)
+    // The five chosen by score, returned (and sent) in name order.
+    expect(c.map((x) => x.id)).toEqual(['fav', 'meal', 'often', 'old', 'recent'])
+    expect(buildCandidates(foods, meals, logs, '2026-11-12', 2).map((x) => x.id)).toEqual(['fav', 'often'])
   })
 
   it('sends name, per 100 g rounded to one decimal and the usual amount only', () => {

@@ -107,6 +107,16 @@ test('key test: ok and 401; the key never shows in clear text after saving', asy
   await expect(page.getByTestId('ai-key-mask')).toHaveCount(0)
 })
 
+const KEY_REMOVED = 'The API key was removed because the provider changed. Enter the key for the new provider.'
+
+/** After a provider change: waits for the hint that the old key is gone, then types and saves a new one. */
+async function enterKey(page: Page, key = KEY) {
+  await expect(page.getByText(KEY_REMOVED)).toBeVisible()
+  await page.getByLabel('API key').pressSequentially(key)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByTestId('ai-key-mask')).toHaveText(`Saved key: sk-…${key.slice(-4)}`)
+}
+
 test('provider switch: OpenAI and own address change the request URL', async ({ page }) => {
   await seed(page)
   const urls: string[] = []
@@ -116,6 +126,7 @@ test('provider switch: OpenAI and own address change the request URL', async ({ 
   })
   await enableAi(page)
   await page.getByRole('radio', { name: 'OpenAI' }).click()
+  await enterKey(page)
   await page.getByRole('button', { name: 'Add model' }).click()
   await page.getByLabel('Model ID').fill('gpt-test')
   await page.getByLabel('Model ID').press('Enter')
@@ -127,12 +138,75 @@ test('provider switch: OpenAI and own address change the request URL', async ({ 
   await expect(page.getByText('This web version can only reach OpenRouter and OpenAI.', { exact: false })).toBeVisible()
   await page.getByLabel('API address').fill(own)
   await page.getByLabel('API address').press('Enter')
+  await enterKey(page)
   await page.getByRole('button', { name: 'Add model' }).click()
   await page.getByLabel('Model ID').fill('llava')
   await page.getByLabel('Model ID').press('Enter')
   await page.getByRole('button', { name: 'Test', exact: true }).click()
   await expect(page.getByText('Key works')).toBeVisible()
   expect(urls).toEqual(['https://api.openai.com/v1/chat/completions', `${own}/chat/completions`])
+})
+
+test('provider switch removes the key and asks for consent again; the key never reaches the new host', async ({ page }) => {
+  await seed(page)
+  const auth: string[] = []
+  await page.route('**/chat/completions', (route) => {
+    auth.push(route.request().headers().authorization ?? '')
+    return answer({ ok: true })(route)
+  })
+  await enableAi(page)
+  await page.getByRole('button', { name: 'What leaves this device?' }).click()
+  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  // Another provider: the stored key is gone, with a hint why
+  await page.getByRole('radio', { name: 'OpenAI' }).click()
+  await expect(page.getByText(KEY_REMOVED)).toBeVisible()
+  await expect(page.getByTestId('ai-key-mask')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('Add your API key under More → AI assistant.')
+  expect(auth).toEqual([])
+  // A key for the new provider; the next AI action asks again what leaves the device
+  await enterKey(page, 'sk-openai-test-9876')
+  await expect(page.getByText(KEY_REMOVED)).toHaveCount(0)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').pressSequentially('Porridge')
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  const sheet = page.getByRole('dialog', { name: 'What leaves this device' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toContainText('looked up on Open Food Facts')
+  await expect(sheet).toContainText('may use its maker’s online service')
+})
+
+test('own address with plain http:// shows a hint', async ({ page }) => {
+  await seed(page)
+  await enableAi(page, { key: false })
+  await page.getByRole('radio', { name: 'Own address' }).click()
+  const hint = page.getByText('This address uses plain http://, so your API key', { exact: false })
+  await page.getByLabel('API address').pressSequentially('https://ai.example/v1')
+  await expect(hint).toHaveCount(0)
+  await page.getByLabel('API address').clear()
+  await page.getByLabel('API address').pressSequentially('http://ai.example/v1')
+  await expect(hint).toBeVisible()
+})
+
+test('"Delete everything on this device" also removes the AI key', async ({ page }) => {
+  await seed(page)
+  await enableAi(page)
+  await back(page)
+  await page.getByRole('button', { name: /^Device & Data/ }).click()
+  await page.getByRole('button', { name: 'Reset all data' }).click()
+  await page.getByRole('dialog', { name: 'Delete all local data?' }).getByRole('button', { name: 'Delete everything on this device' }).click()
+  await expect(page.getByRole('dialog', { name: 'Delete all local data?' })).toHaveCount(0)
+  // Data again (the reset left an empty app): the AI page shows no stored key
+  await seed(page)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  const on = page.getByRole('switch', { name: 'AI assistant' })
+  if ((await on.getAttribute('aria-checked')) !== 'true') await on.click()
+  await expect(page.getByLabel('API key')).toBeVisible()
+  await expect(page.getByTestId('ai-key-mask')).toHaveCount(0)
 })
 
 test('models: search, badges, filter, own names, one model per feature, warning, removal', async ({ page }) => {

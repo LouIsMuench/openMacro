@@ -48,6 +48,8 @@ export function ConsentSheet() {
         </p>
         <p>{t('Photos are sent once and not stored in the app.')}</p>
         <p>{t('If you use the model for speech, your voice recording is sent to it as audio and not stored in the app.')}</p>
+        <p>{t('Without a model for speech, your browser or phone turns speech into text and may use its maker’s online service.')}</p>
+        <p>{t('Food names that are not in your own catalog are looked up on Open Food Facts.')}</p>
         <p>{t('The provider bills your key for each request.')}</p>
       </div>
     </Sheet>

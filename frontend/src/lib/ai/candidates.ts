@@ -16,7 +16,8 @@ const r1 = (v: number | null | undefined) => Math.round((v ?? 0) * 10) / 10
 /**
  * The foods the model may choose from (6.2, R36): own catalog without quick entries, with nutrition. Score =
  * logCount (capped at 50) + 20 for a favourite + 20 when logged in the last 28 days + 10 when part of a saved
- * meal; the best `limit`. Saved meals are not sent themselves.
+ * meal; the best `limit`, sorted by name (the score order would tell the provider how often each food is eaten).
+ * Saved meals are not sent themselves.
  */
 export function buildCandidates(foods: FoodItem[], meals: SavedMeal[], logs: FoodLogEntry[], today: ISODate, limit = MAX_CANDIDATES_SENT): Candidate[] {
   const since = addDays(today, -27)
@@ -30,6 +31,7 @@ export function buildCandidates(foods: FoodItem[], meals: SavedMeal[], logs: Foo
     }))
     .sort((a, b) => b.score - a.score || a.f.name.localeCompare(b.f.name))
     .slice(0, limit)
+    .sort((a, b) => a.f.name.localeCompare(b.f.name))
     .map(({ f }) => {
       const { amount, portion } = defaultAmount(f)
       return {
