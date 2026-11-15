@@ -282,10 +282,13 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             return { ...current, ...fillMissingTotals(data as AppData) }
           } catch (e) {
             console.error('Stored state could not be loaded', e)
-            // Keep the original aside (like the server's .corrupt-* file) before the empty state overwrites it.
-            const aside = `${STORAGE_KEY}.corrupt-${Date.now()}`
+            // Keep the original aside (like the server's .corrupt-* file) before the empty state overwrites it;
+            // one copy only (the first), so repeated boots of a still-corrupt state do not pile up copies.
+            const aside = `${STORAGE_KEY}.corrupt`
             Promise.resolve()
-              .then(() => storage.setItem(aside, JSON.stringify(persisted)))
+              .then(async () => {
+                if ((await storage.getItem(aside)) == null) await storage.setItem(aside, JSON.stringify(persisted))
+              })
               .catch((err) => console.error('Keeping the corrupt state aside failed', err))
             return current
           }

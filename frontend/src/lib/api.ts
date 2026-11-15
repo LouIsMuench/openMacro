@@ -201,8 +201,6 @@ export function createSyncer({
 
   /** The server holds a far-future `updatedAt` (see clampedRemotes): push even when not newer than it. */
   let healServer = false
-  /** The last 409 answer was still such a state: overwrite it (force); everything in it was just merged. */
-  let forceNext = false
 
   async function adopt(remote: AppData) {
     if (clampedRemotes.has(remote)) healServer = true
@@ -225,6 +223,9 @@ export function createSyncer({
     if (!isServerMode(cfg)) return report({ state: 'local' })
     report({ state: 'syncing', lastSyncedAt })
     try {
+      // The last 409 answer of this run was still a far-future state: overwrite it (force). Local to one run,
+      // so a force push always directly follows the merge of that 409 copy (never after a failed push).
+      let forceNext = false
       // Another device may push in between: merge and retry a few times.
       for (let attempt = 0; attempt < 3; attempt++) {
         const data = getData()
@@ -232,7 +233,6 @@ export function createSyncer({
         const r = await pushRemoteState(cfg, data, { force: forceNext }, fetchImpl)
         if (r.status !== 'conflict') {
           healServer = false
-          forceNext = false
           serverUpdatedAt = data.updatedAt
           await saveBase(data)
           break

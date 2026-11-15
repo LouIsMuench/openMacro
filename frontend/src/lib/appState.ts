@@ -400,6 +400,7 @@ export const MAX_FUTURE_MS = 24 * 60 * 60 * 1000
  * An `updatedAt` more than MAX_FUTURE_MS ahead (wrong clock, bad value) becomes `now`, so it cannot freeze
  * later pushes; the next local change is newer again. Values within the tolerance stay as they are.
  */
+// Uses this device's clock: a device more than a day behind treats healthy server states as future ones.
 export function clampUpdatedAt<T extends { updatedAt: number }>(data: T, now = Date.now()): T {
   return data.updatedAt > now + MAX_FUTURE_MS ? { ...data, updatedAt: now } : data
 }

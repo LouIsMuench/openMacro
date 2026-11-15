@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkServer, createSyncer, fetchRemoteState, isInsecureSyncUrl, pushRemoteState, stateEndpoint, type SyncConfig, type SyncStatus } from './api'
-import { createEmptyData, initFromOnboarding, type AppData } from './appState'
+import { createEmptyData, initFromOnboarding, upsertDay, type AppData } from './appState'
 
 const LOCAL: SyncConfig = { syncMode: 'local', serverUrl: '/api', syncToken: '' }
 const SERVER: SyncConfig = { syncMode: 'server', serverUrl: 'http://pi:8787/api/', syncToken: 'tok' }
@@ -288,7 +288,15 @@ describe('a future remote updatedAt', () => {
       posts.push({ force, status: 200 })
       return json(200, { ok: true })
     })
-    return { f, posts, stored: () => stored }
+    return {
+      f,
+      posts,
+      stored: () => stored,
+      /** Another device stores a state. */
+      put: (d: AppData) => {
+        stored = JSON.parse(JSON.stringify(d)) as AppData
+      },
+    }
   }
 
   function device(f: typeof fetch, base: { v: AppData | null }, local: AppData) {
@@ -345,6 +353,31 @@ describe('a future remote updatedAt', () => {
     ])
     expect(dev.local.updatedAt).toBe(T0 + 1)
     expect(srv.stored().updatedAt).toBe(T0 + 1)
+  })
+
+  it('a failed force push is not repeated blindly: the next flush merges what the server holds now', async () => {
+    const srv = server(data(1e300))
+    const newer = upsertDay(data(T0 + 5000), '2026-11-10', { scaleWeight: 70 }, T0 + 5000)
+    let failForce = true
+    const f = vi.fn<typeof fetch>(async (url, init) => {
+      if (failForce && String(url).endsWith('?force=1')) {
+        failForce = false
+        srv.put(newer) // meanwhile another device stores a healthy, newer state
+        throw new TypeError('Failed to fetch')
+      }
+      return srv.f(url, init)
+    })
+    const { dev, s } = device(f, { v: null }, data(T0 - 1000))
+    await s.flush()
+    expect(srv.posts).toEqual([{ force: false, status: 409 }])
+
+    await s.flush()
+    expect(srv.posts.slice(1)).toEqual([
+      { force: false, status: 409 },
+      { force: false, status: 200 },
+    ])
+    expect(srv.stored().days['2026-11-10']?.scaleWeight).toBe(70)
+    expect(dev.local.days['2026-11-10']?.scaleWeight).toBe(70)
   })
 
   it('two devices healing at about the same time converge (the second merges normally, no force)', async () => {

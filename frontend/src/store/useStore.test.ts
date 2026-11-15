@@ -283,12 +283,16 @@ describe('malformed backups and stored states', () => {
     const s = await freshStore()
     expect(s.getState()).toMatchObject({ initialized: false, foodLogs: [] })
     expect(typeof s.getState().restoreBackup).toBe('function')
-    // The original is kept aside under a side key.
-    await vi.waitFor(async () => {
-      const aside = (await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt-`))
-      expect(aside).toHaveLength(1)
-      expect(JSON.parse((await get<string>(aside[0]))!)).toEqual(payload({ foodLogs: {} }))
-    })
+    // The original is kept aside under one side key.
+    const aside = `${STORAGE_KEY}.corrupt`
+    await vi.waitFor(async () => expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} })))
+
+    // Another boot with a (different) still-corrupt state keeps the first copy and adds none.
+    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foods: null }) }))
+    await freshStore()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} }))
+    expect((await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt`))).toEqual([aside])
     errors.mockRestore()
   })
 
