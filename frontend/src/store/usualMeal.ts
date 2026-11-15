@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { t } from '../i18n'
-import { entryFromFood, GRAMS, hourToTime, portionsFor } from '../lib/foodLog'
+import { entryFromFood, formatEntryAmount, GRAMS, hourToTime, portionsFor } from '../lib/foodLog'
 import { usualMealAt, type Suggestion, type UsualMeal } from '../lib/suggestions'
 import type { FoodItem, ISODate, Portion } from '../lib/types'
 import { undoableLog } from './undo'
@@ -68,10 +68,56 @@ export function openUsualMeal(meal: UsualMeal, date: ISODate) {
   ui.set({ plate: [...useUI.getState().plate, ...items.map((i) => ({ key: newId(), food: i.food, amount: String(i.qty), portion: i.portion }))] })
 }
 
-/** Logs one suggested food with its usual amount. */
-export function logSuggestion(s: Suggestion, date: ISODate, hour: number) {
-  const time = hourToTime(hour)
-  undoableLog(t('Logged at {time}', { time }), hour, () => useStore.getState().addFoodLogs([entryFromFood(s.food, s.qty, date, time, newId(), s.portion)]))
+/** One line of the "usual at this time" card: what it shows and the write that logs it (wrap in `undoableLog`). */
+export interface UsualItem {
+  key: string
+  name: string
+  amount: string
+  kcal: number | null
+  add(): void
+}
+
+/** The usual meal and its alternatives as one flat list of single items, each with its own write. */
+export function usualCardItems(meal: UsualMeal, date: ISODate): UsualItem[] {
+  const time = hourToTime(meal.hour)
+  const fromSuggestion = (s: Suggestion): UsualItem => {
+    const entry = entryFromFood(s.food, s.qty, date, time, 'preview', s.portion)
+    return {
+      key: `f-${s.food.id}`,
+      name: s.food.name,
+      amount: formatEntryAmount(entry) ?? '',
+      kcal: entry.calories,
+      add: () => useStore.getState().addFoodLogs([entryFromFood(s.food, s.qty, date, time, newId(), s.portion)]),
+    }
+  }
+  const main: UsualItem[] =
+    meal.source === 'foods'
+      ? meal.foods.map(fromSuggestion)
+      : useStore
+          .getState()
+          .foodLogs.filter((e) => meal.copyIds.includes(e.id))
+          .map((e) => ({
+            key: `e-${e.id}`,
+            name: e.foodName,
+            amount: (e.servingQty != null ? formatEntryAmount(e) : '') ?? '',
+            kcal: e.calories,
+            add: () => useStore.getState().copyFoodLogs([e.id], date),
+          }))
+  return [...main, ...meal.alternatives.map(fromSuggestion)]
+}
+
+/** Logs the given items together (one undo). */
+export function logUsualItems(items: UsualItem[], hour: number, onUndo?: () => void) {
+  if (!items.length) return
+  undoableLog(
+    t('Logged at {time}', { time: hourToTime(hour) }),
+    hour,
+    () => {
+      for (const i of items) i.add()
+    },
+    undefined,
+    onUndo,
+  )
 }
 
 /** "Oats, Milk +1" */

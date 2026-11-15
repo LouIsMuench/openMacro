@@ -93,6 +93,7 @@ export function AmountField({
   name,
   ops = false,
   enterBy,
+  autoOpen = false,
   className = '',
 }: {
   food: Pick<FoodItem, 'portions' | 'defaultServing'>
@@ -107,6 +108,8 @@ export function AmountField({
   /** × / ÷ keys beside the number when the system keyboard is used. */
   ops?: boolean
   enterBy?: EnterByValue
+  /** Focus the field when it appears, so the numpad is open at once (food page). */
+  autoOpen?: boolean
   className?: string
 }) {
   const options = portionsFor(food)
@@ -122,6 +125,10 @@ export function AmountField({
     set(String(Math.max(0, Math.round((now + dir * step * times) * 10) / 10)))
   }
   const big = steppers
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the field appears
+  useEffect(() => {
+    if (autoOpen) input.current?.focus({ preventScroll: true })
+  }, [])
 
   return (
     <div className={`flex min-w-0 items-center gap-2 ${className}`}>

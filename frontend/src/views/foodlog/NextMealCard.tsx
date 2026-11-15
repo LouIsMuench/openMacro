@@ -1,36 +1,42 @@
 import { useState } from 'react'
-import { logSuggestion, logUsualMeal, mealTitle, openUsualMeal, useUsualMeal } from '../../store/usualMeal'
+import { logUsualItems, usualCardItems, useUsualMeal, type UsualItem } from '../../store/usualMeal'
 import { IconClose, IconPlus } from '../../components/icons'
 import { IconButton } from '../../components/ui/IconButton'
-import { formatEntryAmount, hourToTime, nutrientsForGrams } from '../../lib/foodLog'
-import { eu, fmt0, fmtE } from '../../lib/format'
+import { hourToTime } from '../../lib/foodLog'
+import { eu, fmtE } from '../../lib/format'
 import type { ISODate } from '../../lib/types'
-import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { t } from '../../i18n'
 
-const amountOf = (qty: number, label: string, grams: number) => formatEntryAmount({ servingSize: label, servingQty: qty, servingWeightG: grams })
+interface Snapshot {
+  key: string
+  hour: number
+  items: UsualItem[]
+  done: string[]
+}
 
 /**
- * "Now · usual at this time" ([U-01]–[U-03]): every food of the usual meal with its amount, one button that logs it
- * at the named time (with undo), tap on the list to adjust it in the logger first; alternatives as rows with "+".
+ * "Now · usual at this time": the usual foods as one list, each with "+". "Log all" logs what is still open in one
+ * go. The card is frozen when it appears and stays until everything is logged or it is hidden — logging one item
+ * does not make it disappear (the live suggestion would, because the hour then has entries).
  */
 export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
   const meal = useUsualMeal(date, [hour])
   const dismissed = useUI((s) => s.nextMealDismissed === `${date}-${hour}`)
-  const logs = useStore((s) => s.foodLogs)
-  const [all, setAll] = useState(false)
-  if (!meal || dismissed) return null
-  const time = hourToTime(meal.hour)
-  const parts =
-    meal.source === 'foods'
-      ? meal.foods.map((f) => ({ key: f.food.id, name: f.food.name, amount: amountOf(f.qty, f.portion.label, f.portion.grams) }))
-      : logs.filter((e) => meal.copyIds.includes(e.id)).map((e) => ({ key: e.id, name: e.foodName, amount: e.servingQty != null ? formatEntryAmount(e) : '' }))
-  const shown = all || parts.length <= 3 ? parts : parts.slice(0, 3)
+  const key = `${date}-${hour}`
+  const [snap, setSnap] = useState<Snapshot | null>(null)
+  if (meal && snap?.key !== key) setSnap({ key, hour: meal.hour, items: usualCardItems(meal, date), done: [] })
+  const card = snap?.key === key ? snap : null
+  if (!card || dismissed) return null
+  const open = card.items.filter((i) => !card.done.includes(i.key))
+  if (!open.length) return null
+  const time = hourToTime(card.hour)
+  const mark = (keys: string[]) => setSnap((c) => (c ? { ...c, done: [...c.done, ...keys] } : c))
+  const unmark = (keys: string[]) => setSnap((c) => (c ? { ...c, done: c.done.filter((k) => !keys.includes(k)) } : c))
   const hide = () => {
     const { set, showToast } = useUI.getState()
     const before = useUI.getState().nextMealDismissed
-    set({ nextMealDismissed: `${date}-${hour}` })
+    set({ nextMealDismissed: key })
     showToast(t('Hidden for {time}', { time }), { label: t('Undo'), run: () => useUI.getState().set({ nextMealDismissed: before }) })
   }
   return (
@@ -41,57 +47,36 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
           <IconClose width={20} height={20} />
         </IconButton>
       </div>
-      {/* The list opens the logger with these foods, to change something before logging. */}
+      <ul className="mt-1 divide-y divide-line">
+        {open.map((i) => (
+          <li key={i.key} className="flex min-h-14 items-center gap-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-body">{i.name}</span>
+              <span className="block truncate text-label text-muted tabular-nums">
+                {[i.amount, i.kcal != null ? `${fmtE(i.kcal)} ${eu()}` : ''].filter(Boolean).join(' · ')}
+              </span>
+            </span>
+            <IconButton
+              label={t('Log {name} at {time}', { name: i.name, time })}
+              onClick={() => {
+                logUsualItems([i], card.hour, () => unmark([i.key]))
+                mark([i.key])
+              }}
+            >
+              <IconPlus width={20} height={20} />
+            </IconButton>
+          </li>
+        ))}
+      </ul>
       <button
-        type="button"
-        className="mt-1 block w-full rounded-control text-left active:bg-surface-2"
-        aria-label={t('Adjust {name} before logging', { name: mealTitle(meal) })}
-        onClick={() => openUsualMeal(meal, date)}
+        className="btn btn-primary mt-3 w-full"
+        onClick={() => {
+          logUsualItems(open, card.hour, () => unmark(open.map((i) => i.key)))
+          mark(open.map((i) => i.key))
+        }}
       >
-        <ul className="space-y-0.5">
-          {shown.map((p) => (
-            <li key={p.key} className="truncate text-body">
-              {p.name}
-              {p.amount && <span className="text-muted"> · {p.amount}</span>}
-            </li>
-          ))}
-        </ul>
-        <span className="mt-1 block text-label text-muted tabular-nums">
-          {fmtE(meal.totals.calories)} {eu()} · {fmt0(meal.totals.protein)} {t('P')} · {fmt0(meal.totals.fat)} {t('F')} · {fmt0(meal.totals.carbs)} {t('C')}
-        </span>
+        {t('Log all · {time}', { time })}
       </button>
-      {parts.length > 3 && !all && (
-        <button type="button" className="btn-text -ml-3" onClick={() => setAll(true)}>
-          {t('+{n} more', { n: parts.length - 3 })}
-        </button>
-      )}
-      <button className="btn btn-primary mt-3 w-full" onClick={() => logUsualMeal(meal, date)}>
-        {t('Log · {time}', { time })}
-      </button>
-      {meal.alternatives.length > 0 && (
-        <>
-          <h3 className="mt-4 text-micro font-semibold uppercase tracking-wide text-muted">{t('Or')}</h3>
-          <ul className="divide-y divide-line">
-            {meal.alternatives.map((s) => {
-              const n = s.food.per100g ? nutrientsForGrams(s.food.per100g, s.qty * s.portion.grams) : null
-              return (
-                <li key={s.food.id} className="flex min-h-14 items-center gap-2">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body">{s.food.name}</span>
-                    <span className="block truncate text-label text-muted tabular-nums">
-                      {amountOf(s.qty, s.portion.label, s.portion.grams)}
-                      {n ? ` · ${fmtE(n.calories)} ${eu()}` : ''}
-                    </span>
-                  </span>
-                  <IconButton label={t('Log {name} at {time}', { name: s.food.name, time })} onClick={() => logSuggestion(s, date, meal.hour)}>
-                    <IconPlus width={20} height={20} />
-                  </IconButton>
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
     </section>
   )
 }

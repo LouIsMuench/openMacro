@@ -10,7 +10,7 @@ import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconArchive, IconBack, IconInfo, IconPlus, IconUpload } from '../components/icons'
 import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
-import { NumInput } from '../components/Numpad'
+import { NumInput, NumpadHost, useNumpad } from '../components/Numpad'
 import { Notice } from '../components/ui/Notice'
 import { IconButton } from '../components/ui/IconButton'
 import { ListRow } from '../components/ui/ListRow'
@@ -65,6 +65,8 @@ export function Onboarding() {
   const restoreBackup = useStore((s) => s.restoreBackup)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
   const language = useStore((s) => s.settings.language)
+  // The app numpad is mounted by App only after the start; here it has to be mounted too, or number fields do nothing.
+  const padOpen = useNumpad((s) => s.target != null)
 
   const [step, setStep] = useState(0)
   const [importing, setImporting] = useState(false)
@@ -268,202 +270,205 @@ export function Onboarding() {
   const kgPerWeek = parsed.weightKg != null ? (rate / 100) * parsed.weightKg : null
 
   return (
-    <main className="pt-safe mx-auto flex min-h-dvh max-w-xl flex-col px-4">
-      <header className="flex items-center gap-2 py-3">
-        <IconButton label={t('Back')} onClick={() => setStep(step - 1)} on="bg">
-          <IconBack width={24} height={24} />
-        </IconButton>
-        {/* Progress: five segments ([ON-01]). */}
-        <div className="flex flex-1 gap-1" role="img" aria-label={t('Step {n} of 5', { n: step + 1 })}>
-          {Array.from({ length: STEPS }, (_, i) => (
-            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-text' : 'bg-track'}`} />
-          ))}
-        </div>
-      </header>
-      <h1 className="pb-4 text-title font-semibold">{t(titles[step - 1])}</h1>
+    <>
+      <main className={`pt-safe mx-auto flex min-h-dvh max-w-xl flex-col px-4 ${padOpen ? 'pb-80' : ''}`}>
+        <header className="flex items-center gap-2 py-3">
+          <IconButton label={t('Back')} onClick={() => setStep(step - 1)} on="bg">
+            <IconBack width={24} height={24} />
+          </IconButton>
+          {/* Progress: five segments ([ON-01]). */}
+          <div className="flex flex-1 gap-1" role="img" aria-label={t('Step {n} of 5', { n: step + 1 })}>
+            {Array.from({ length: STEPS }, (_, i) => (
+              <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-text' : 'bg-track'}`} />
+            ))}
+          </div>
+        </header>
+        <h1 className="pb-4 text-title font-semibold">{t(titles[step - 1])}</h1>
 
-      <div className="flex-1 space-y-4 pb-6">
-        {step === 1 && (
-          <>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Sex')}>
-              <OptionTile selected={sex === 'male'} onClick={() => setSex('male')} title={t('Male')} />
-              <OptionTile selected={sex === 'female'} onClick={() => setSex('female')} title={t('Female')} />
-            </div>
-            <Segmented
-              label={t('Units')}
-              stretch
-              value={units}
-              onChange={switchUnits}
-              options={[
-                ['metric', t('Metric (kg, cm)')],
-                ['imperial', t('Imperial (lb, ft)')],
-              ]}
-            />
-            <Field label={t('Age')} error={age.trim() && !ageOk ? t('Age between 14 and 100') : null}>
-              <NumInput
-                className="field !h-12"
-                integer
-                label={t('Age')}
-                value={age}
-                onChange={setAge}
-                placeholder={t('e.g. {n}', { n: 30 })}
-                unit={t('years')}
+        <div className="flex-1 space-y-4 pb-6">
+          {step === 1 && (
+            <>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Sex')}>
+                <OptionTile selected={sex === 'male'} onClick={() => setSex('male')} title={t('Male')} />
+                <OptionTile selected={sex === 'female'} onClick={() => setSex('female')} title={t('Female')} />
+              </div>
+              <Segmented
+                label={t('Units')}
+                stretch
+                value={units}
+                onChange={switchUnits}
+                options={[
+                  ['metric', t('Metric (kg, cm)')],
+                  ['imperial', t('Imperial (lb, ft)')],
+                ]}
               />
-            </Field>
-            {imperial ? (
-              <fieldset>
-                <legend className="mb-1 block text-label text-muted">{t('Height (ft, in)')}</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  <NumInput className="field !h-12" integer aria-label={t('Height: feet')} value={feet} onChange={setFeet} placeholder="5′" />
-                  <NumInput className="field !h-12" aria-label={t('Height: inches')} value={inches} onChange={setInches} placeholder="11″" />
-                </div>
-                {feet.trim() && !heightOk && (
-                  <span role="alert" className="mt-1 flex items-start gap-1.5 text-label">
-                    <IconInfo width={16} height={16} className="mt-px shrink-0" />
-                    {t('Height between {range}', { range: heightRange })}
-                  </span>
-                )}
-              </fieldset>
-            ) : (
-              <Field label={t('Height (cm)')} error={height.trim() && !heightOk ? t('Height between {range}', { range: heightRange }) : null}>
+              <Field label={t('Age')} error={age.trim() && !ageOk ? t('Age between 14 and 100') : null}>
                 <NumInput
                   className="field !h-12"
-                  label={t('Height (cm)')}
-                  value={height}
-                  onChange={setHeight}
-                  placeholder={t('e.g. {n}', { n: 180 })}
-                  unit="cm"
+                  integer
+                  label={t('Age')}
+                  value={age}
+                  onChange={setAge}
+                  placeholder={t('e.g. {n}', { n: 30 })}
+                  unit={t('years')}
                 />
               </Field>
-            )}
-            <Field
-              label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}
-              error={weight.trim() && !weightOk ? t('Weight between {range}', { range: weightRange }) : null}
-            >
-              <NumInput
-                className="field !h-12"
-                label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}
-                value={weight}
-                onChange={setWeight}
-                placeholder={t('e.g. {n}', { n: imperial ? 176 : 80 })}
-                unit={imperial ? 'lb' : 'kg'}
-              />
-            </Field>
-          </>
-        )}
-
-        {step === 2 && (
-          <div className="grid gap-2" role="radiogroup" aria-label={t('Activity')}>
-            {(Object.keys(ACTIVITY_FACTORS) as ActivityLevel[]).map((a) => {
-              const { title, hint } = splitLabel(t(ACTIVITY_LABELS[a]))
-              return <OptionTile key={a} selected={activity === a} onClick={() => setActivity(a)} title={title} hint={hint} />
-            })}
-          </div>
-        )}
-
-        {step === 3 && (
-          <>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Goal')}>
-              {GOAL_TYPES.map(({ type, label }) => (
-                <OptionTile
-                  key={type}
-                  selected={goalType === type}
-                  onClick={() => {
-                    setGoalType(type)
-                    setRate(GOALS[type].default)
-                  }}
-                  title={t(label)}
-                />
-              ))}
-            </div>
-            {goalType !== 'maintain' && (
-              <>
-                <label className="block">
-                  <span className="mb-1 flex items-baseline justify-between text-body">
-                    <span>{t('Rate')}</span>
-                    <span className="font-semibold tabular-nums">
-                      {`${rate > 0 ? '+' : ''}${rate.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`}
-                      {kgPerWeek != null && (
-                        <span className="font-normal text-muted">
-                          {' '}
-                          · {kgPerWeek > 0 ? '+' : ''}
-                          {kg1(imperial ? kgToLb(kgPerWeek) : kgPerWeek)} {imperial ? 'lb' : 'kg'} {t('per week')}
-                        </span>
-                      )}
+              {imperial ? (
+                <fieldset>
+                  <legend className="mb-1 block text-label text-muted">{t('Height (ft, in)')}</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    <NumInput className="field !h-12" integer aria-label={t('Height: feet')} value={feet} onChange={setFeet} placeholder="5′" />
+                    <NumInput className="field !h-12" aria-label={t('Height: inches')} value={inches} onChange={setInches} placeholder="11″" />
+                  </div>
+                  {feet.trim() && !heightOk && (
+                    <span role="alert" className="mt-1 flex items-start gap-1.5 text-label">
+                      <IconInfo width={16} height={16} className="mt-px shrink-0" />
+                      {t('Height between {range}', { range: heightRange })}
                     </span>
-                  </span>
-                  <input
-                    type="range"
-                    className="w-full accent-[var(--color-accent)]"
-                    aria-label={t('Rate')}
-                    min={g.min}
-                    max={g.max}
-                    step={g.step}
-                    value={rate}
-                    onChange={(e) => setRate(Math.round(Number(e.target.value) * 100) / 100)}
-                  />
-                </label>
-                <Field label={t('Goal weight (optional)')}>
+                  )}
+                </fieldset>
+              ) : (
+                <Field label={t('Height (cm)')} error={height.trim() && !heightOk ? t('Height between {range}', { range: heightRange }) : null}>
                   <NumInput
                     className="field !h-12"
-                    label={t('Goal weight (optional)')}
-                    value={goalWeight}
-                    onChange={setGoalWeight}
-                    placeholder={t('e.g. {n}', { n: imperial ? 165 : 75 })}
-                    unit={imperial ? 'lb' : 'kg'}
+                    label={t('Height (cm)')}
+                    value={height}
+                    onChange={setHeight}
+                    placeholder={t('e.g. {n}', { n: 180 })}
+                    unit="cm"
                   />
                 </Field>
-              </>
-            )}
-          </>
-        )}
+              )}
+              <Field
+                label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}
+                error={weight.trim() && !weightOk ? t('Weight between {range}', { range: weightRange }) : null}
+              >
+                <NumInput
+                  className="field !h-12"
+                  label={t('Weight ({wu})', { wu: imperial ? 'lb' : 'kg' })}
+                  value={weight}
+                  onChange={setWeight}
+                  placeholder={t('e.g. {n}', { n: imperial ? 176 : 80 })}
+                  unit={imperial ? 'lb' : 'kg'}
+                />
+              </Field>
+            </>
+          )}
 
-        {step === 4 && targets && tdee != null && (
-          <>
-            <section className="rounded-card bg-surface p-4" data-testid="onboarding-start">
-              <div className="text-label text-muted">{t('Estimated expenditure')}</div>
-              <div className="text-hero tabular-nums">
-                {fmtE(tdee)} <span className="text-body font-normal text-muted">{eu()}</span>
-              </div>
-              <div className="mt-4 text-label text-muted">{t('Daily targets')}</div>
-              <dl className="mt-1 grid grid-cols-4 gap-2 tabular-nums">
-                {(
-                  [
-                    [fmtE(targets.kcal), eu()],
-                    [String(targets.proteinG), t('Protein')],
-                    [String(targets.fatG), t('Fat')],
-                    [String(targets.carbsG), t('Carbs')],
-                  ] as const
-                ).map(([v, l]) => (
-                  <div key={l}>
-                    <dd className="text-value">{v}</dd>
-                    <dt className="text-label text-muted">{l}</dt>
-                  </div>
+          {step === 2 && (
+            <div className="grid gap-2" role="radiogroup" aria-label={t('Activity')}>
+              {(Object.keys(ACTIVITY_FACTORS) as ActivityLevel[]).map((a) => {
+                const { title, hint } = splitLabel(t(ACTIVITY_LABELS[a]))
+                return <OptionTile key={a} selected={activity === a} onClick={() => setActivity(a)} title={title} hint={hint} />
+              })}
+            </div>
+          )}
+
+          {step === 3 && (
+            <>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Goal')}>
+                {GOAL_TYPES.map(({ type, label }) => (
+                  <OptionTile
+                    key={type}
+                    selected={goalType === type}
+                    onClick={() => {
+                      setGoalType(type)
+                      setRate(GOALS[type].default)
+                    }}
+                    title={t(label)}
+                  />
                 ))}
-              </dl>
-            </section>
-            <p className="text-body text-muted">{t('The first weeks are an estimate. It gets more accurate with every day you log.')}</p>
-          </>
-        )}
-      </div>
+              </div>
+              {goalType !== 'maintain' && (
+                <>
+                  <label className="block">
+                    <span className="mb-1 flex items-baseline justify-between text-body">
+                      <span>{t('Rate')}</span>
+                      <span className="font-semibold tabular-nums">
+                        {`${rate > 0 ? '+' : ''}${rate.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`}
+                        {kgPerWeek != null && (
+                          <span className="font-normal text-muted">
+                            {' '}
+                            · {kgPerWeek > 0 ? '+' : ''}
+                            {kg1(imperial ? kgToLb(kgPerWeek) : kgPerWeek)} {imperial ? 'lb' : 'kg'} {t('per week')}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      className="w-full accent-[var(--color-accent)]"
+                      aria-label={t('Rate')}
+                      min={g.min}
+                      max={g.max}
+                      step={g.step}
+                      value={rate}
+                      onChange={(e) => setRate(Math.round(Number(e.target.value) * 100) / 100)}
+                    />
+                  </label>
+                  <Field label={t('Goal weight (optional)')}>
+                    <NumInput
+                      className="field !h-12"
+                      label={t('Goal weight (optional)')}
+                      value={goalWeight}
+                      onChange={setGoalWeight}
+                      placeholder={t('e.g. {n}', { n: imperial ? 165 : 75 })}
+                      unit={imperial ? 'lb' : 'kg'}
+                    />
+                  </Field>
+                </>
+              )}
+            </>
+          )}
 
-      {/* Fixed footer: the one main button, with the reason when it is locked. */}
-      <div className="pb-safe sticky bottom-0 -mx-4 border-t border-line bg-bg px-4 py-3">
-        {step < 4 ? (
-          <button className="btn btn-primary w-full" disabled={!!reason} onClick={() => setStep(step + 1)}>
-            {t('Next')}
-          </button>
-        ) : (
-          <button className="btn btn-primary w-full" disabled={!valid || !!busy} onClick={start}>
-            {t("Let's go")}
-          </button>
-        )}
-        {reason && (
-          <p className="mt-2 text-center text-label text-muted" data-testid="onboarding-hint">
-            {reason}
-          </p>
-        )}
-      </div>
-    </main>
+          {step === 4 && targets && tdee != null && (
+            <>
+              <section className="rounded-card bg-surface p-4" data-testid="onboarding-start">
+                <div className="text-label text-muted">{t('Estimated expenditure')}</div>
+                <div className="text-hero tabular-nums">
+                  {fmtE(tdee)} <span className="text-body font-normal text-muted">{eu()}</span>
+                </div>
+                <div className="mt-4 text-label text-muted">{t('Daily targets')}</div>
+                <dl className="mt-1 grid grid-cols-4 gap-2 tabular-nums">
+                  {(
+                    [
+                      [fmtE(targets.kcal), eu()],
+                      [String(targets.proteinG), t('Protein')],
+                      [String(targets.fatG), t('Fat')],
+                      [String(targets.carbsG), t('Carbs')],
+                    ] as const
+                  ).map(([v, l]) => (
+                    <div key={l}>
+                      <dd className="text-value">{v}</dd>
+                      <dt className="text-label text-muted">{l}</dt>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+              <p className="text-body text-muted">{t('The first weeks are an estimate. It gets more accurate with every day you log.')}</p>
+            </>
+          )}
+        </div>
+
+        {/* Fixed footer: the one main button, with the reason when it is locked. */}
+        <div className="pb-safe sticky bottom-0 -mx-4 border-t border-line bg-bg px-4 py-3">
+          {step < 4 ? (
+            <button className="btn btn-primary w-full" disabled={!!reason} onClick={() => setStep(step + 1)}>
+              {t('Next')}
+            </button>
+          ) : (
+            <button className="btn btn-primary w-full" disabled={!valid || !!busy} onClick={start}>
+              {t("Let's go")}
+            </button>
+          )}
+          {reason && (
+            <p className="mt-2 text-center text-label text-muted" data-testid="onboarding-hint">
+              {reason}
+            </p>
+          )}
+        </div>
+      </main>
+      <NumpadHost />
+    </>
   )
 }

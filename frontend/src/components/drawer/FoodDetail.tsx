@@ -257,6 +257,7 @@ export function FoodDetail({
           label={food.name}
           name={t('Amount')}
           ops
+          autoOpen
           onChange={(a, p) => {
             setAmount(a)
             setPortion(p)

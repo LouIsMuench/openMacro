@@ -182,6 +182,7 @@ test('existing history: dashboard, details, data managers, nutrients, strategy',
   await page.getByLabel('Log food at 18:00').click()
   await page.getByRole('dialog').locator('input[type=search]').fill('milch')
   await page.getByRole('dialog').locator('ul li button').first().click()
+  await page.getByRole('dialog').getByLabel('Amount', { exact: true }).blur() // the numpad opens with the page; close it
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Log · \d\d:00$/ })
@@ -242,6 +243,7 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
   await expect(dlg.getByLabel('Amount')).toHaveValue('75') // 2 servings of 37.5 g → 75 g
   await dlg.getByLabel('Amount').fill('100')
   await expect(dlg.getByText('260', { exact: true })).toBeVisible() // kcal for 100 g
+  await dlg.getByLabel('Amount').blur()
   await dlg.getByRole('button', { name: 'Add to Plate' }).click()
   await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
 
@@ -251,6 +253,7 @@ test('food detail page: units, impact, add to plate and log', async ({ page }) =
     .click()
   // With something on the plate the food page only adds to it; the plate footer below logs everything
   await expect(dlg.getByRole('button', { name: /^Log · / })).toHaveCount(0)
+  await dlg.getByLabel('Amount').blur()
   await dlg.getByRole('button', { name: 'Add to plate (2)' }).click()
   await dlg.getByRole('button', { name: 'Log 2 · 18:00' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -1167,6 +1170,7 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   await manual.getByLabel('Protein').fill('160')
   await manual.getByLabel('Fat').fill('60')
   await expect(page.getByTestId('manual-carbs')).toContainText('Carbs: 205 g')
+  await manual.getByLabel('Fat').blur() // closes the numpad
   // Nothing is applied before "Save"
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await tab(page, 'Journal')
@@ -1534,14 +1538,14 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   // Food log: the usual breakfast in one tap (undo in the toast)
   const card = page.getByTestId('next-meal')
   // Every food with its amount; the button names the time ([U-01])
-  await expect(card).toContainText('Haferflocken · 80 g')
-  await expect(card).toContainText('Milch 1,5 % · 250 ml')
+  await expect(card).toContainText('Haferflocken80 g')
+  await expect(card).toContainText('Milch 1,5 %250 ml')
   // Hiding can be undone ([U-03])
   await card.getByRole('button', { name: 'Hide for now' }).click()
   await expect(page.getByTestId('next-meal')).toHaveCount(0)
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: 'Log · 08:00' }).click()
+  await card.getByRole('button', { name: 'Log all · 08:00' }).click()
   await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(1)
   await expect(page.getByTestId('next-meal')).toHaveCount(0) // the hour is used now
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -1596,6 +1600,7 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   // Empty field: nothing to save; steps below 1,000 are explained, not silently dropped
   await w.fill('')
   await expect(sheet.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await w.blur() // closes the numpad, which would cover the rest of the sheet
   await sheet.getByRole('button', { name: 'More values' }).click()
   await sheet.getByLabel('Steps').fill('500')
   await expect(sheet.getByText('Below 1,000 steps counts as not recorded.')).toBeVisible()

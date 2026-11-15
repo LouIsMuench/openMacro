@@ -1084,6 +1084,7 @@ export const de = {
   Apply: 'Übernehmen',
   'Log {n} · {time}': '{n} eintragen · {time}',
   'Log · {time}': 'Eintragen · {time}',
+  'Log all · {time}': 'Alles eintragen · {time}',
   'Plate cleared': 'Teller geleert',
   'Plate · {n}': 'Teller · {n}',
   'Remove {name}': '{name} entfernen',

@@ -17,7 +17,7 @@ export function undoable(message: string, action: () => void) {
  * scrolls to `hour` and highlights the new entries ([E-11]). New entries are found by comparing ids before and after;
  * moved entries keep their ids, so pass them as `ids`.
  */
-export function undoableLog(message: string, hour: number, action: () => void, ids?: string[]) {
+export function undoableLog(message: string, hour: number, action: () => void, ids?: string[], onUndo?: () => void) {
   const before = new Set(useStore.getState().foodLogs.map((e) => e.id))
   const undo = useStore.getState().checkpoint()
   action()
@@ -34,6 +34,7 @@ export function undoableLog(message: string, hour: number, action: () => void, i
     run: () => {
       useUI.getState().set({ justLogged: null })
       undo()
+      onUndo?.()
     },
   })
 }
