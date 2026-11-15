@@ -70,10 +70,8 @@ export function createOpenAiCompatibleProvider(o: ProviderOptions): AiProvider {
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
-  if (openRouter) {
-    if (typeof location !== 'undefined' && /^https?:/.test(location.origin)) headers['HTTP-Referer'] = location.origin
-    headers['X-Title'] = 'openMacro'
-  }
+  // No HTTP-Referer: the app's own address (e.g. a self-hosted domain) is not the provider's business.
+  if (openRouter) headers['X-Title'] = 'openMacro'
 
   function body(req: AiRequest, jsonObject: boolean): Body {
     const parts: Body[] = (req.images ?? []).map((i) => ({ type: 'image_url', image_url: { url: `data:${i.mediaType};base64,${i.base64}` } }))

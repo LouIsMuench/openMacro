@@ -7,7 +7,8 @@ import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
 import { useFieldNote } from '../../components/useFieldNote'
 import { t, type TKey } from '../../i18n'
-import { AI_PROVIDERS, DEFAULT_AI_MODEL, providerOf, type AiProviderId } from '../../lib/ai/defaults'
+import { AI_PROVIDERS, DEFAULT_AI_MODEL, aiBaseUrl, providerOf, type AiProviderId } from '../../lib/ai/defaults'
+import { isInsecureSyncUrl } from '../../lib/api'
 import {
   AI_FEATURES,
   autoAssignFeatures,
@@ -38,16 +39,31 @@ export function AiSettings() {
   const ai = useStore((s) => s.settings.ai)
   const syncMode = useStore((s) => s.settings.syncMode)
   const enabled = !!ai?.enabled
-  const update = (patch: Partial<AiSettingsValue>) => {
-    const cur = useStore.getState().settings.ai
-    useStore.getState().updateSettings({ ai: { enabled: false, ...cur, ...patch } })
+  // Bumped when a provider change removed the key: KeySection mounts afresh and shows why the key is gone.
+  const [keyCleared, setKeyCleared] = useState(0)
+  const update = async (patch: Partial<AiSettingsValue>) => {
+    const originChanged = 'baseUrl' in patch && originOf(useStore.getState().settings.ai?.baseUrl) !== originOf(patch.baseUrl)
+    // The key belongs to one provider: removed before the new address is in place, so it never goes there.
+    // Always cleared (a failed read also says "no key"); the hint only when a key was there.
+    if (originChanged) {
+      const had = !!(await getAiKey())
+      await clearAiKey()
+      if (had) setKeyCleared((n) => n + 1)
+    }
+    const { settings } = useStore.getState()
+    const cur = settings.ai
+    const next: AiSettingsValue = { enabled: false, ...cur, ...patch }
+    const routeChanged = aiRoute({ ai: cur, syncMode: settings.syncMode }) !== aiRoute({ ai: next, syncMode: settings.syncMode })
+    // A new recipient: "What leaves this device" is shown again before the next request.
+    if (originChanged || routeChanged) next.consentAt = undefined
+    useStore.getState().updateSettings({ ai: next })
   }
   return (
     <div className="space-y-3 pt-2">
       <section className="rounded-card bg-surface p-4">
         <div className="flex min-h-11 items-center gap-4">
           <span className="flex-1 text-body font-semibold">{t('AI assistant')}</span>
-          <Switch checked={enabled} label={t('AI assistant')} onChange={(on) => update({ enabled: on })} />
+          <Switch checked={enabled} label={t('AI assistant')} onChange={(on) => void update({ enabled: on })} />
         </div>
         <p className="mt-1 text-label text-muted">
           {t('Optional. Turns typed or spoken text and label photos into editable suggestions. Needs your own API key.')}
@@ -55,7 +71,7 @@ export function AiSettings() {
       </section>
       {enabled && (
         <>
-          <KeySection />
+          <KeySection key={keyCleared} cleared={keyCleared > 0} />
           <ProviderSection update={update} />
           <ModelsSection />
           <AssignSection />
@@ -66,7 +82,7 @@ export function AiSettings() {
                 label={t('Route')}
                 stretch
                 value={aiRoute({ ai, syncMode })}
-                onChange={(v) => update({ route: v === 'server' ? 'server' : undefined })}
+                onChange={(v) => void update({ route: v === 'server' ? 'server' : undefined })}
                 options={[
                   ['direct', t('Direct')],
                   ['server', t('Via my server')],
@@ -80,7 +96,7 @@ export function AiSettings() {
           <section className="rounded-card bg-surface p-4">
             <div className="flex min-h-11 items-center gap-4">
               <span className="flex-1 text-body">{t('Speech input')}</span>
-              <Switch checked={!!ai?.speech} label={t('Speech input')} onChange={(on) => update({ speech: on || undefined })} />
+              <Switch checked={!!ai?.speech} label={t('Speech input')} onChange={(on) => void update({ speech: on || undefined })} />
             </div>
             <p className="mt-1 text-label text-muted">
               {t(
@@ -97,13 +113,25 @@ export function AiSettings() {
   )
 }
 
-/** API key: saved only masked (never shown again in clear text), test, delete. */
-function KeySection() {
+/** Origin of the provider address (default OpenRouter); the raw address when it does not parse. */
+function originOf(baseUrl: string | undefined): string {
+  const url = aiBaseUrl(baseUrl)
+  try {
+    return new URL(url).origin
+  } catch {
+    return url
+  }
+}
+
+/** API key: saved only masked (never shown again in clear text), test, delete. `cleared`: a provider change removed it. */
+function KeySection({ cleared }: { cleared: boolean }) {
   const [stored, setStored] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [sessionOnly, setSessionOnly] = useState(false)
   const [test, setTest] = useState<TestState>({ state: 'idle' })
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // "Removed because the provider changed": until the user saves or deletes a key here.
+  const [removedHint, setRemovedHint] = useState(cleared)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => {
     void getAiKey().then((k) => {
@@ -116,6 +144,7 @@ function KeySection() {
   const save = async () => {
     if (!draft.trim()) return
     await setAiKey(draft, { sessionOnly })
+    setRemovedHint(false)
     setStored(maskKey(draft))
     setDraft('')
     setTest({ state: 'idle' })
@@ -153,6 +182,7 @@ function KeySection() {
           onKeyDown={(e) => e.key === 'Enter' && void save()}
         />
       </label>
+      {removedHint && !stored && <Notice>{t('The API key was removed because the provider changed. Enter the key for the new provider.')}</Notice>}
       {stored && (
         <p className="text-label text-muted" data-testid="ai-key-mask">
           {t('Saved key: {mask}', { mask: stored })}
@@ -200,6 +230,7 @@ function KeySection() {
         onConfirm={() => {
           setConfirmDelete(false)
           void clearAiKey().then(() => {
+            setRemovedHint(false)
             setStored(null)
             setTest({ state: 'idle' })
             useUI.getState().showToast(t('API key deleted'))
@@ -211,7 +242,7 @@ function KeySection() {
 }
 
 /** Provider (OpenRouter | OpenAI | own address) and model. */
-function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): void }) {
+function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): Promise<void> }) {
   const ai = useStore((s) => s.settings.ai)
   const [picked, setPicked] = useState<AiProviderId>(providerOf(ai?.baseUrl))
   const [url, setUrl] = useState(picked === 'custom' ? (ai?.baseUrl ?? '') : '')
@@ -221,16 +252,16 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
     setPicked(p)
     // Another provider: the saved models of the old one do not fit.
     const none = { model: undefined, models: [], assign: undefined }
-    if (p === 'openrouter') update({ baseUrl: undefined, ...none })
-    else if (p === 'openai') update({ baseUrl: AI_PROVIDERS.openai, ...none })
-    else update({ baseUrl: url.trim() || undefined, ...none })
+    if (p === 'openrouter') void update({ baseUrl: undefined, ...none })
+    else if (p === 'openai') void update({ baseUrl: AI_PROVIDERS.openai, ...none })
+    else void update({ baseUrl: url.trim() || undefined, ...none })
   }
   const saveUrl = () => {
     const v = url.trim()
     if (!v) return
     if (!/^https?:\/\/[^\s]+$/i.test(v)) return urlNote.invalid(t('Enter an address starting with http:// or https://'))
     if (v !== ai?.baseUrl) {
-      update({ baseUrl: v })
+      void update({ baseUrl: v })
       urlNote.saved()
     }
   }
@@ -271,6 +302,11 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
               </span>
             )}
           </label>
+        )}
+        {picked === 'custom' && isInsecureSyncUrl(url) && (
+          <Notice>
+            {t('This address uses plain http://, so your API key and what you send travel unencrypted. Use https:// unless the server runs on this device.')}
+          </Notice>
         )}
         <p className="text-label text-muted">{t('Any service with an OpenAI-compatible API works.')}</p>
       </div>
@@ -344,10 +380,14 @@ function ModelsSection() {
                   type="button"
                   className="btn-text ml-auto"
                   onClick={() => {
-                    // `ai` is device-local, so the store's checkpoint does not cover it: undo restores it directly.
-                    const before = useStore.getState().settings.ai
-                    mutateAi((cur) => removeModel(cur, m.id))
-                    useUI.getState().showToast(t('Model removed'), { label: t('Undo'), run: () => useStore.getState().updateSettings({ ai: before }) })
+                    // `ai` is device-local, so the store's checkpoint does not cover it: undo restores it directly —
+                    // only the models and their assignment, never an older address, route or consent.
+                    let before: Pick<AiSettingsValue, 'models' | 'assign'> = {}
+                    mutateAi((cur) => {
+                      before = { models: cur.models, assign: cur.assign }
+                      return removeModel(cur, m.id)
+                    })
+                    useUI.getState().showToast(t('Model removed'), { label: t('Undo'), run: () => mutateAi((cur) => ({ ...cur, ...before })) })
                   }}
                 >
                   {t('Remove')}

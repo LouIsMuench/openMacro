@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PING_SCHEMA } from '../../lib/ai/schemas'
 import { createOpenAiCompatibleProvider, parseContent, statusToError } from './openaiCompatible'
 
@@ -59,6 +59,19 @@ describe('OpenAI-compatible adapter', () => {
       { type: 'input_audio', input_audio: { data: 'UklGRg==', format: 'wav' } },
       { type: 'text', text: 'ping' },
     ])
+  })
+
+  it('never sends the app address (HTTP-Referer) to the provider', async () => {
+    vi.stubGlobal('location', { origin: 'https://my-openmacro.example' })
+    try {
+      const f = fakeFetch(ok('{"ok":true}'))
+      await createOpenAiCompatibleProvider({ apiKey: 'sk-1', model: 'm', fetchImpl: f.impl }).complete(req, { signal: signal() })
+      const headers = f.calls[0].init.headers as Record<string, string>
+      expect(headers['X-Title']).toBe('openMacro')
+      expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('http-referer')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('OpenAI and own addresses: no OpenRouter headers or provider field; the server route uses the sync token', async () => {
