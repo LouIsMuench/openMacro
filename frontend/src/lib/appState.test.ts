@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildDayGrid,
+  clampUpdatedAt,
   createEmptyData,
+  hasAppDataShape,
+  MAX_FUTURE_MS,
+  type AppData,
   DEVICE_LOCAL_SETTINGS,
   deriveSeries,
   fromPortable,
@@ -149,5 +153,54 @@ describe('portable payloads (backup / sync)', () => {
     expect(merged.settings).toMatchObject({ syncMode: 'server', syncToken: 'mine', goalRatePctPerWeek: -0.5 })
     expect(merged.updatedAt).toBe(99)
     expect(() => fromPortable(local, { foo: 1 } as never)).toThrow()
+  })
+
+  it('copies only known data keys (an unknown key cannot overwrite a store action)', () => {
+    const incoming = { ...createEmptyData(), updatedAt: 5, restoreBackup: 1, __proto__x: 2 } as unknown as AppData
+    const merged = fromPortable(createEmptyData(), incoming) as unknown as Record<string, unknown>
+    expect(merged).not.toHaveProperty('restoreBackup')
+    expect(merged).not.toHaveProperty('__proto__x')
+    expect(Object.keys(merged).sort()).toEqual(Object.keys(createEmptyData()).sort())
+  })
+
+  it('clamps an updatedAt more than a day ahead to now; keeps values within the tolerance', () => {
+    const now = 1_000_000
+    expect(fromPortable(createEmptyData(), { ...createEmptyData(), updatedAt: 1e300 }, now).updatedAt).toBe(now)
+    expect(clampUpdatedAt({ updatedAt: now + MAX_FUTURE_MS + 1 }, now).updatedAt).toBe(now)
+    expect(clampUpdatedAt({ updatedAt: now + MAX_FUTURE_MS }, now).updatedAt).toBe(now + MAX_FUTURE_MS)
+    expect(fromPortable(createEmptyData(), { ...createEmptyData(), updatedAt: 42 }, now).updatedAt).toBe(42)
+  })
+})
+
+describe('hasAppDataShape', () => {
+  const ok = () => ({ ...createEmptyData(), updatedAt: 1 }) as Record<string, unknown>
+
+  it('accepts empty and real data (optional keys may be absent)', () => {
+    expect(hasAppDataShape(ok())).toBe(true)
+    expect(hasAppDataShape(initFromOnboarding(createEmptyData(), onboarding, 1))).toBe(true)
+    expect(hasAppDataShape({ updatedAt: 1, days: {} })).toBe(true)
+    expect(hasAppDataShape({ ...ok(), deleted: { foodLogs: { a: 1 } } })).toBe(true)
+  })
+
+  it('rejects malformed shapes', () => {
+    const bad: Record<string, unknown>[] = [
+      { foodLogs: {} },
+      { foods: null },
+      { meals: 'x' },
+      { goals: [1] },
+      { checkIns: [null] },
+      { settings: 'x' },
+      { settings: null },
+      { deleted: [] },
+      { deleted: { foods: 1 } },
+      { profile: 'x' },
+      { targets: [] },
+      { days: [] },
+      { days: { '2026-11-01': 5 } },
+      { updatedAt: Number.NaN },
+      { updatedAt: Number.POSITIVE_INFINITY },
+      { updatedAt: '1' },
+    ]
+    for (const patch of bad) expect(hasAppDataShape({ ...ok(), ...patch }), JSON.stringify(patch)).toBe(false)
   })
 })

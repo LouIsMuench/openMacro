@@ -5,6 +5,7 @@ import {
   createEmptyData,
   DEVICE_LOCAL_SETTINGS,
   fromPortable,
+  hasAppDataShape,
   initFromDataset,
   initFromOnboarding,
   SCHEMA_VERSION,
@@ -257,7 +258,8 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
 
-          applyRemote: (payload) => set((s) => ({ ...fromPortable(selectData(s), payload), deleted: payload.deleted })),
+          // `updatedAt` as the syncer decided (already clamped in lib/api parseRemote; a merge result is clamped + 1).
+          applyRemote: (payload) => set((s) => ({ ...fromPortable(selectData(s), payload), updatedAt: payload.updatedAt, deleted: payload.deleted })),
 
           reset: () => {
             set((s) => ({ ...createEmptyData(), deleted: undefined, settings: { ...createEmptyData().settings, ...pickSync(s.settings) } }))
@@ -271,8 +273,26 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         version: SCHEMA_VERSION,
         migrate: (persisted) => migrateAppData(persisted),
         // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
-        merge: (persisted, current) =>
-          persisted ? { ...current, ...fillMissingTotals({ ...selectData(current), ...(persisted as object) } as AppData) } : current,
+        // A corrupt stored state must not stop hydration (the app would stay on "Loading" forever): start empty.
+        merge: (persisted, current) => {
+          if (!persisted) return current
+          try {
+            const data = { ...selectData(current), ...(persisted as object) }
+            if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
+            return { ...current, ...fillMissingTotals(data as AppData) }
+          } catch (e) {
+            console.error('Stored state could not be loaded', e)
+            // Keep the original aside (like the server's .corrupt-* file) before the empty state overwrites it;
+            // one copy only (the first), so repeated boots of a still-corrupt state do not pile up copies.
+            const aside = `${STORAGE_KEY}.corrupt`
+            Promise.resolve()
+              .then(async () => {
+                if ((await storage.getItem(aside)) == null) await storage.setItem(aside, JSON.stringify(persisted))
+              })
+              .catch((err) => console.error('Keeping the corrupt state aside failed', err))
+            return current
+          }
+        },
         storage: persistStorage,
         partialize: selectData,
       },

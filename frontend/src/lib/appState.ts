@@ -378,21 +378,58 @@ export function toPortable(data: AppData): AppData {
  * Accepts a backup/remote payload (already migrated to the current schema, see migrations.ts) while
  * keeping this device's sync configuration.
  */
-export function fromPortable(local: AppData, incoming: AppData): AppData {
+export function fromPortable(local: AppData, incoming: AppData, now = Date.now()): AppData {
   if (!isAppData(incoming)) throw new Error('Not an openMacro state payload')
   const deviceSettings = Object.fromEntries(DEVICE_LOCAL_SETTINGS.map((k) => [k, local.settings[k]]))
-  return {
-    ...createEmptyData(),
-    ...incoming,
-    settings: { ...DEFAULT_SETTINGS, ...incoming.settings, ...deviceSettings },
-  }
+  // Only known data keys: an unknown top-level key must never land in (or overwrite actions of) the store.
+  const known = Object.fromEntries(DATA_KEYS.filter((k) => incoming[k] !== undefined).map((k) => [k, incoming[k]])) as Partial<AppData>
+  return clampUpdatedAt(
+    {
+      ...createEmptyData(),
+      ...known,
+      settings: { ...DEFAULT_SETTINGS, ...incoming.settings, ...deviceSettings },
+    },
+    now,
+  )
 }
 
-/** Minimal structural check shared by every schema version. */
+/** Tolerance for an `updatedAt` from outside (backup, server) ahead of this clock (clock skew between devices). */
+export const MAX_FUTURE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * An `updatedAt` more than MAX_FUTURE_MS ahead (wrong clock, bad value) becomes `now`, so it cannot freeze
+ * later pushes; the next local change is newer again. Values within the tolerance stay as they are.
+ */
+// Uses this device's clock: a device more than a day behind treats healthy server states as future ones.
+export function clampUpdatedAt<T extends { updatedAt: number }>(data: T, now = Date.now()): T {
+  return data.updatedAt > now + MAX_FUTURE_MS ? { ...data, updatedAt: now } : data
+}
+
+/** Every key of the persisted data (AppData). */
+const DATA_KEYS = [...(Object.keys(createEmptyData()) as (keyof AppData)[]), 'deleted'] as const
+const ARRAY_KEYS = ['foodLogs', 'foods', 'meals', 'goals', 'checkIns'] as const satisfies readonly (keyof AppData)[]
+const NULLABLE_OBJECT_KEYS = ['profile', 'targets'] as const satisfies readonly (keyof AppData)[]
+
+const isPlainObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
+
+/**
+ * Structural check shared by every schema version (after migration): `updatedAt` finite, `days` a record of
+ * objects, list keys (when present) arrays of objects, `settings` / `deleted` objects, `profile` / `targets`
+ * an object or null. Field values inside the records are not checked.
+ */
 export function hasAppDataShape(x: unknown): boolean {
-  if (!x || typeof x !== 'object') return false
-  const o = x as Partial<AppData>
-  return typeof o.updatedAt === 'number' && !!o.days && typeof o.days === 'object'
+  if (!isPlainObject(x)) return false
+  const o = x as Partial<Record<keyof AppData, unknown>>
+  if (typeof o.updatedAt !== 'number' || !Number.isFinite(o.updatedAt)) return false
+  if (!isPlainObject(o.days) || !Object.values(o.days).every(isPlainObject)) return false
+  for (const k of ARRAY_KEYS) {
+    const v = o[k]
+    if (v !== undefined && !(Array.isArray(v) && v.every(isPlainObject))) return false
+  }
+  for (const k of NULLABLE_OBJECT_KEYS) if (o[k] !== undefined && o[k] !== null && !isPlainObject(o[k])) return false
+  if (o.settings !== undefined && !isPlainObject(o.settings)) return false
+  if (o.deleted !== undefined && !(isPlainObject(o.deleted) && Object.values(o.deleted).every(isPlainObject))) return false
+  return true
 }
 
 /** Payload in the *current* schema version (use migrateAppData for older ones). */

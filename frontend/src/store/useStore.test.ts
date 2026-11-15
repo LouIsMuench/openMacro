@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
-import { clear, get } from 'idb-keyval'
+import { clear, get, keys, set } from 'idb-keyval'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SCHEMA_VERSION } from '../lib/appState'
+import { createEmptyData, SCHEMA_VERSION } from '../lib/appState'
 import { entryFromFood } from '../lib/foodLog'
+import { SchemaError } from '../lib/migrations'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
 import { requestPersistentStorage, STORAGE_KEY } from './storage'
 import { createAppStore, whenHydrated } from './useStore'
@@ -255,5 +256,50 @@ describe('deletion marks in the store', () => {
     s.getState().deleteFoodLogs(['x1'])
     s.getState().reset()
     expect(s.getState().deleted).toBeUndefined() // a reset is not a deletion to sync
+  })
+})
+
+describe('malformed backups and stored states', () => {
+  const payload = (extra: Record<string, unknown>) => ({ schemaVersion: SCHEMA_VERSION, updatedAt: 1, days: {}, deleted: {}, initialized: true, ...extra })
+
+  it('restoreBackup rejects a malformed shape and keeps the current data', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    expect(() => s.getState().restoreBackup(payload({ foodLogs: {} }))).toThrow(SchemaError)
+    expect(() => s.getState().mergeBackup(payload({ foods: null }))).toThrow(SchemaError)
+    expect(s.getState()).toMatchObject({ initialized: true, source: 'onboarding' })
+  })
+
+  it('an unknown key in a backup cannot overwrite a store action', async () => {
+    const s = await freshStore()
+    s.getState().restoreBackup(payload({ restoreBackup: 1, checkIn: 'x' }))
+    expect(typeof s.getState().restoreBackup).toBe('function')
+    expect(typeof s.getState().checkIn).toBe('function')
+  })
+
+  it('a corrupt stored state still finishes hydration (empty start)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foodLogs: {} }) }))
+    const s = await freshStore()
+    expect(s.getState()).toMatchObject({ initialized: false, foodLogs: [] })
+    expect(typeof s.getState().restoreBackup).toBe('function')
+    // The original is kept aside under one side key.
+    const aside = `${STORAGE_KEY}.corrupt`
+    await vi.waitFor(async () => expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} })))
+
+    // Another boot with a (different) still-corrupt state keeps the first copy and adds none.
+    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foods: null }) }))
+    await freshStore()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} }))
+    expect((await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt`))).toEqual([aside])
+    errors.mockRestore()
+  })
+
+  it('applyRemote keeps the updatedAt the syncer decided (no second clamp)', async () => {
+    const s = await freshStore()
+    const far = Date.now() + 2 * 24 * 60 * 60 * 1000
+    s.getState().applyRemote({ ...createEmptyData(), initialized: true, updatedAt: far })
+    expect(s.getState().updatedAt).toBe(far)
   })
 })
