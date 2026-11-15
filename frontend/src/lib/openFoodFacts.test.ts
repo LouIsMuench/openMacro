@@ -56,11 +56,31 @@ describe('Open Food Facts plausibility', () => {
     expect(parseOffProduct(product({ energy_100g: 1e9 }), '7', '2026-11-04')).toBeNull() // via kJ
     expect(parseOffProduct(product({ 'energy-kcal_100g': 900 }), '7', '2026-11-04')!.per100g!.calories).toBe(900) // pure fat
     expect(parseOffProduct(product({ 'energy-kcal_100g': 0 }), '7', '2026-11-04')!.per100g!.calories).toBe(0) // water
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 905 }), '7', '2026-11-04')!.per100g!.calories).toBe(905)
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 906 }), '7', '2026-11-04')).toBeNull()
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 1500, energy_100g: 1e9 }), '7', '2026-11-04')).toBeNull() // kJ also impossible
+  })
+
+  it('falls back to kJ when the kcal field is out of range (kJ typed into the kcal field)', () => {
+    expect(parseOffProduct(product({ energy_100g: 3700 }), '7', '2026-11-04')!.per100g!.calories).toBe(884) // oil, kJ only
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 1500, energy_100g: 1500 }), '7', '2026-11-04')!.per100g!.calories).toBe(359)
+  })
+
+  it('caps grams in (100, 101] at 100 (rounding noise)', () => {
+    const f = parseOffProduct(product({ 'energy-kcal_100g': 400, carbohydrates_100g: 100.2, fat_100g: 101.5 }), '7', '2026-11-04')!
+    expect(f.per100g!.carbs).toBe(100)
+    expect(f.per100g!.fat).toBe(0) // above 101 → missing
+  })
+
+  it('keeps the scanned barcode when OFF answers with a non-numeric code', async () => {
+    const body = { status: 1, product: { code: 'int-42', product_name: 'P', nutriments: { 'energy-kcal_100g': 100 } } }
+    const r = await fetchOffProduct('4000000000017', '2026-11-04', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body))))
+    expect(r.status === 'found' && r.food.barcode).toBe('4000000000017')
   })
 
   it('treats macros outside [0, 100] g as missing', () => {
     const f = parseOffProduct(
-      product({ 'energy-kcal_100g': 200, proteins_100g: 1e9, carbohydrates_100g: -3, fat_100g: 100, fiber_100g: 101, alcohol_100g: -1 }),
+      product({ 'energy-kcal_100g': 200, proteins_100g: 1e9, carbohydrates_100g: -3, fat_100g: 100, fiber_100g: 102, alcohol_100g: -1 }),
       '7',
       '2026-11-04',
     )!

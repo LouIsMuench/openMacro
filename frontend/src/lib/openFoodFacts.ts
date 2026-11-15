@@ -57,11 +57,13 @@ const r1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10)
 const MAX_KCAL_100G = 905
 const MAX_GRAMS_100G = 100
 const MAX_SERVING_G = 5000
-/** A gram value per 100 g, or `null` (treated as missing) when outside [0, 100]. */
+/** A gram value per 100 g: (100, 101] is rounding noise and capped at 100; below 0 or above 101 is `null` (treated as missing). */
 const grams100 = (v: unknown): number | null => {
   const g = num(v)
-  return g != null && g >= 0 && g <= MAX_GRAMS_100G ? g : null
+  if (g == null || g < 0 || g > MAX_GRAMS_100G + 1) return null
+  return Math.min(g, MAX_GRAMS_100G)
 }
+const kcalInRange = (v: number | null): v is number => v != null && v >= 0 && v <= MAX_KCAL_100G
 
 /** Maps an OFF v2 product response to a catalog item. `null` if unknown, without energy data or with impossible energy. */
 export function parseOffProduct(json: unknown, barcode: string, today: ISODate): FoodItem | null {
@@ -69,8 +71,12 @@ export function parseOffProduct(json: unknown, barcode: string, today: ISODate):
   const p = res?.product
   if (!p || res.status === 0) return null
   const n = p.nutriments ?? {}
-  const kcal = num(n['energy-kcal_100g']) ?? (num(n.energy_100g) != null ? num(n.energy_100g)! / 4.184 : null)
-  if (kcal == null || kcal < 0 || kcal > MAX_KCAL_100G) return null
+  // A kcal field out of range is often the kJ number typed into the wrong field → fall back to energy_100g (kJ).
+  const kcalField = num(n['energy-kcal_100g'])
+  const kj = num(n.energy_100g)
+  const fromKj = kj != null ? kj / 4.184 : null
+  const kcal = kcalInRange(kcalField) ? kcalField : kcalInRange(fromKj) ? fromKj : null
+  if (kcal == null) return null
   const name = (p.product_name_de || p.product_name || p.product_name_en || p.generic_name || '').trim() || `Produkt ${barcode}`
   const brand = p.brands?.split(',')[0]?.trim() || undefined
   const rawServing = num(p.serving_quantity)
@@ -81,7 +87,8 @@ export function parseOffProduct(json: unknown, barcode: string, today: ISODate):
     name,
     brand,
     // Only digits are a barcode; anything else would make `findByBarcode` match unrelated foods.
-    barcode: /^\d+$/.test(code) ? code : undefined,
+    // OFF's own code not digits-only → keep the scanned code so a rescan hits the local catalog.
+    barcode: /^\d+$/.test(code) ? code : /^\d+$/.test(barcode) ? barcode : undefined,
     source: 'openfoodfacts',
     logCount: 0,
     lastLogged: today,
