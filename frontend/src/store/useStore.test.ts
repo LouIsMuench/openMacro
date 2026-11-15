@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
-import { clear, get, set } from 'idb-keyval'
+import { clear, get, keys, set } from 'idb-keyval'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SCHEMA_VERSION } from '../lib/appState'
+import { createEmptyData, SCHEMA_VERSION } from '../lib/appState'
 import { entryFromFood } from '../lib/foodLog'
 import { SchemaError } from '../lib/migrations'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
@@ -283,6 +283,19 @@ describe('malformed backups and stored states', () => {
     const s = await freshStore()
     expect(s.getState()).toMatchObject({ initialized: false, foodLogs: [] })
     expect(typeof s.getState().restoreBackup).toBe('function')
+    // The original is kept aside under a side key.
+    await vi.waitFor(async () => {
+      const aside = (await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt-`))
+      expect(aside).toHaveLength(1)
+      expect(JSON.parse((await get<string>(aside[0]))!)).toEqual(payload({ foodLogs: {} }))
+    })
     errors.mockRestore()
+  })
+
+  it('applyRemote keeps the updatedAt the syncer decided (no second clamp)', async () => {
+    const s = await freshStore()
+    const far = Date.now() + 2 * 24 * 60 * 60 * 1000
+    s.getState().applyRemote({ ...createEmptyData(), initialized: true, updatedAt: far })
+    expect(s.getState().updatedAt).toBe(far)
   })
 })

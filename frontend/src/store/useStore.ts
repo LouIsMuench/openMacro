@@ -258,7 +258,8 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
 
-          applyRemote: (payload) => set((s) => ({ ...fromPortable(selectData(s), payload), deleted: payload.deleted })),
+          // `updatedAt` as the syncer decided (already clamped in lib/api parseRemote; a merge result is clamped + 1).
+          applyRemote: (payload) => set((s) => ({ ...fromPortable(selectData(s), payload), updatedAt: payload.updatedAt, deleted: payload.deleted })),
 
           reset: () => {
             set((s) => ({ ...createEmptyData(), deleted: undefined, settings: { ...createEmptyData().settings, ...pickSync(s.settings) } }))
@@ -281,6 +282,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             return { ...current, ...fillMissingTotals(data as AppData) }
           } catch (e) {
             console.error('Stored state could not be loaded', e)
+            // Keep the original aside (like the server's .corrupt-* file) before the empty state overwrites it.
+            const aside = `${STORAGE_KEY}.corrupt-${Date.now()}`
+            Promise.resolve()
+              .then(() => storage.setItem(aside, JSON.stringify(persisted)))
+              .catch((err) => console.error('Keeping the corrupt state aside failed', err))
             return current
           }
         },

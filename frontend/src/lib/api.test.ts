@@ -272,16 +272,74 @@ describe('a future remote updatedAt', () => {
   beforeEach(() => vi.useFakeTimers({ now: T0 }))
   afterEach(() => vi.useRealTimers())
 
-  it('is clamped to now + 1 day, so a later local change is still pushed', async () => {
-    const f = vi.fn<typeof fetch>(async (_url, init) => (init?.method === 'POST' ? json(200, { ok: true }) : json(200, data(1e300))))
-    let local: AppData = createEmptyData()
-    const s = createSyncer({ getConfig: () => SERVER, getData: () => local, applyRemote: (d) => (local = d), fetchImpl: f })
+  /** api/server.js rule: 409 + stored copy when the stored updatedAt is newer, `?force=1` overwrites. */
+  function server(initial: AppData) {
+    let stored = JSON.parse(JSON.stringify(initial)) as AppData
+    const posts: { force: boolean; status: number }[] = []
+    const f = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method !== 'POST') return json(200, stored)
+      const force = String(url).endsWith('?force=1')
+      const body = JSON.parse(String(init.body)) as AppData
+      if (!force && stored.updatedAt > body.updatedAt) {
+        posts.push({ force, status: 409 })
+        return json(409, { error: 'conflict', state: stored })
+      }
+      stored = body
+      posts.push({ force, status: 200 })
+      return json(200, { ok: true })
+    })
+    return { f, posts, stored: () => stored }
+  }
+
+  function device(f: typeof fetch, base: { v: AppData | null }, local: AppData) {
+    const dev = { local, applied: 0 }
+    const s = createSyncer({
+      getConfig: () => SERVER,
+      getData: () => dev.local,
+      applyRemote: (d) => {
+        dev.applied++
+        dev.local = d
+      },
+      getBase: () => base.v,
+      setBase: (d) => {
+        base.v = d
+      },
+      fetchImpl: f,
+    })
+    return { dev, s }
+  }
+
+  it('is clamped to now + 1 day and healed on the server once, then syncing works normally', async () => {
+    const srv = server(data(1e300))
+    const base = { v: null as AppData | null }
+    const { dev, s } = device(srv.f, base, createEmptyData())
     await s.pullOnBoot()
-    expect(local.updatedAt).toBe(T0 + DAY)
+    expect(dev.local.updatedAt).toBe(T0 + DAY)
+    expect(srv.posts).toEqual([{ force: true, status: 200 }])
+    expect(srv.stored().updatedAt).toBe(T0 + DAY)
 
     vi.setSystemTime(T0 + 2 * DAY)
-    local = { ...local, updatedAt: Date.now() }
+    dev.local = { ...dev.local, updatedAt: Date.now() }
     await s.flush()
-    expect(f.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1)
+    expect(srv.posts.at(-1)).toEqual({ force: false, status: 200 })
+    expect(srv.stored().updatedAt).toBe(T0 + 2 * DAY)
+
+    // Next boot: nothing to merge or push.
+    const next = device(srv.f, base, dev.local)
+    await next.s.pullOnBoot()
+    expect(next.dev.applied).toBe(0)
+    expect(srv.posts).toHaveLength(2)
+  })
+
+  it('a local change that meets a far-future server copy merges it and heals the server', async () => {
+    const srv = server(data(1e300))
+    const { dev, s } = device(srv.f, { v: null }, data(T0 - 1000))
+    await s.flush()
+    expect(srv.posts).toEqual([
+      { force: false, status: 409 },
+      { force: true, status: 200 },
+    ])
+    expect(dev.local.updatedAt).toBe(T0 + DAY + 1) // merge result: clamped + 1
+    expect(srv.stored().updatedAt).toBe(T0 + DAY + 1)
   })
 })

@@ -72,13 +72,23 @@ export async function fetchRemoteState(c: SyncConfig, fetchImpl: typeof fetch = 
 }
 
 /**
+ * Server states whose `updatedAt` lay too far in the future and was clamped. The server keeps answering 409
+ * to every normal push while it holds such a value, so the syncer overwrites it once (force) after
+ * adopting or merging it.
+ */
+const clampedRemotes = new WeakSet<AppData>()
+
+/**
  * Server payloads are migrated like backups. Data from a newer app version stops the sync with a clear
  * message instead of being overwritten by this (older) client.
  */
 function parseRemote(body: unknown): AppData {
   try {
     // A future `updatedAt` (wrong clock, bad value) would become serverUpdatedAt and stop every later push.
-    return clampUpdatedAt(migrateAppData(body))
+    const raw = migrateAppData(body)
+    const data = clampUpdatedAt(raw)
+    if (data !== raw) clampedRemotes.add(data)
+    return data
   } catch (e) {
     if (e instanceof SchemaError && e.kind === 'too-new') throw new SyncError(e.message)
     throw new SyncError('Server returned an invalid state payload')
@@ -188,7 +198,11 @@ export function createSyncer({
     lastMerge = null
   }
 
+  /** The server holds a far-future `updatedAt` (see clampedRemotes): the next push overwrites it with force. */
+  let healServer = false
+
   async function adopt(remote: AppData) {
+    if (clampedRemotes.has(remote)) healServer = true
     serverUpdatedAt = remote.updatedAt
     applyRemote(remote)
     await saveBase(remote)
@@ -196,6 +210,7 @@ export function createSyncer({
 
   /** Both sides changed since the last sync: merge per record, apply locally; the next push uploads it. */
   async function merge(remote: AppData) {
+    if (clampedRemotes.has(remote)) healServer = true
     const { data, conflicts } = mergeStates(await loadBase(), getData(), remote)
     serverUpdatedAt = remote.updatedAt
     lastMerge = { conflicts: (lastMerge?.conflicts ?? 0) + conflicts }
@@ -210,9 +225,11 @@ export function createSyncer({
       // Another device may push in between: merge and retry a few times.
       for (let attempt = 0; attempt < 3; attempt++) {
         const data = getData()
-        if (!data.initialized || data.updatedAt <= serverUpdatedAt) break
-        const r = await pushRemoteState(cfg, data, {}, fetchImpl)
+        if (!data.initialized || (!healServer && data.updatedAt <= serverUpdatedAt)) break
+        // Healing push: the server copy was just adopted or merged, so overwriting it loses nothing.
+        const r = await pushRemoteState(cfg, data, { force: healServer }, fetchImpl)
         if (r.status !== 'conflict') {
+          healServer = false
           serverUpdatedAt = data.updatedAt
           await saveBase(data)
           break
@@ -251,7 +268,7 @@ export function createSyncer({
         }
         if (!local.initialized) {
           await adopt(remote)
-          return synced()
+          return healServer ? flush() : synced()
         }
         const remoteChanged = !base || remote.updatedAt !== base.updatedAt
         const localChanged = !base || local.updatedAt !== base.updatedAt
@@ -261,7 +278,8 @@ export function createSyncer({
           else synced()
         } else if (!localChanged) {
           await adopt(remote)
-          synced()
+          if (healServer) await flush()
+          else synced()
         } else {
           await merge(remote)
           await flush()
