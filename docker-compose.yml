@@ -36,5 +36,7 @@ services:
       # server, Open Food Facts, OpenRouter and OpenAI). Needed for an own AI address, e.g. a local Ollama:
       #   CSP_CONNECT_EXTRA=http://localhost:11434
       CSP_CONNECT_EXTRA: ${CSP_CONNECT_EXTRA:-}
+    # Plain HTTP on all interfaces (LAN access). Without TLS the sync token and your data cross the network in
+    # clear text. Safer: WEB_BIND=127.0.0.1 in .env plus a TLS front end, e.g. `tailscale serve` (see README).
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"

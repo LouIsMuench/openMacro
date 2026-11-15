@@ -4,6 +4,11 @@
 #   docker compose -f docker-compose.dev.yml run --rm frontend npm test
 #   docker compose -f docker-compose.dev.yml run --rm api npm test
 #
+# All ports listen on 127.0.0.1 only (this PC). For testing on a phone in a trusted network:
+#   DEV_BIND=0.0.0.0 docker compose -f docker-compose.dev.yml up
+# That makes :5173 and :5443 reachable for everyone on that network, including your synced state
+# (via the /api proxy, no token) and frontend/public/local_seed.json. The sync API :8787 stays local.
+#
 # node_modules live in named volumes so Linux binaries never mix with a host (Windows) install.
 
 x-node: &node
@@ -29,9 +34,10 @@ services:
       CHOKIDAR_USEPOLLING: "1"
       VITE_POLL: "1"
       VITE_API_PROXY: http://api:8787
-    # Plain HTTP, no certificate warning: http://localhost:5173 (PC) or http://<PC-IP>:5173 (phone).
+    # Plain HTTP, no certificate warning: http://localhost:5173 (PC); http://<PC-IP>:5173 (phone) only
+    # with DEV_BIND=0.0.0.0 (see top of file).
     ports:
-      - "5173:5173"
+      - "${DEV_BIND:-127.0.0.1}:5173:5173"
     command: >
       sh -c 'h=$$(sha1sum package-lock.json | cut -c1-40);
              [ "$$(cat node_modules/.lockhash 2>/dev/null)" = "$$h" ] ||
@@ -40,8 +46,9 @@ services:
     depends_on:
       - api
 
-  # Second dev server with self-signed HTTPS → https://<PC-IP>:5443 on the phone.
-  # Only needed for the camera / barcode scanner (requires a secure context); accept the warning once.
+  # Second dev server with self-signed HTTPS → https://<PC-IP>:5443 on the phone (needs DEV_BIND=0.0.0.0,
+  # see top of file). Only needed for the camera / barcode scanner (requires a secure context); accept the
+  # warning once.
   frontend-https:
     <<: *node
     working_dir: /app/frontend
@@ -54,7 +61,7 @@ services:
       VITE_API_PROXY: http://api:8787
       VITE_HTTPS: "1"
     ports:
-      - "5443:5173"
+      - "${DEV_BIND:-127.0.0.1}:5443:5173"
     # Reuses the dependencies installed by `frontend`.
     command: sh -c 'until [ -f node_modules/.lockhash ]; do sleep 2; done; exec npx vite --host 0.0.0.0'
     depends_on:
@@ -73,8 +80,9 @@ services:
       ALLOW_NO_TOKEN: "1"
       # SYNC_TOKEN: change-me     # Bearer token (then ALLOW_NO_TOKEN is ignored)
       # CORS_ORIGIN: "*"
+    # This PC only: the API runs without a token. The Vite servers reach it as http://api:8787.
     ports:
-      - "8787:8787"
+      - "127.0.0.1:8787:8787"
     command: node --watch server.js
 
 volumes:
