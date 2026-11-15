@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { VitePWA } from 'vite-plugin-pwa'
+import { buildCsp } from './csp'
 
 /** Vite copies public/ verbatim — make sure the private dev seed never ends up in a deployable build. */
 function stripLocalSeed(): Plugin {
@@ -25,31 +26,18 @@ function stripLocalSeed(): Plugin {
 const native = !!process.env.OPENMACRO_NATIVE
 
 /**
- * Content-Security-Policy for the static web build: the app may only reach itself, Open Food Facts and the two
- * AI providers with a fixed address (OpenRouter, OpenAI). Self-hosting sets the same policy as a header in
- * web/nginx.conf.template, plus CSP_CONNECT_EXTRA for a sync server or AI address elsewhere.
- * A static build that syncs with a server on another origin (e.g. GitHub Pages + a Pi) adds it at build time:
- * CSP_CONNECT_EXTRA="https://pi.tailnet.ts.net" npm run build.
- * Not in the Android build: there the sync server and an own AI address are always another origin, so
- * connect-src cannot be fixed at build time. Not in the dev server either (Vite needs inline scripts and its
- * WebSocket).
+ * Content-Security-Policy as a meta tag in every build (csp.ts). A static build that syncs with a server on
+ * another origin (e.g. GitHub Pages + a Pi) adds it at build time:
+ * CSP_CONNECT_EXTRA="https://pi.tailnet.ts.net" npm run build. The Android build gets connect-src *.
+ * Not in the dev server (Vite needs inline scripts and its WebSocket).
  */
-export const CSP = [
-  "default-src 'self'",
-  `connect-src 'self' https://world.openfoodfacts.org https://openrouter.ai https://api.openai.com${process.env.CSP_CONNECT_EXTRA?.trim() ? ` ${process.env.CSP_CONNECT_EXTRA.trim()}` : ''}`,
-  "img-src 'self' data: blob: https://images.openfoodfacts.org",
-  "style-src 'self' 'unsafe-inline'",
-  "script-src 'self'",
-  "font-src 'self'",
-  "media-src 'self' blob:",
-  "worker-src 'self'",
-].join('; ')
+export const CSP = buildCsp(native, process.env.CSP_CONNECT_EXTRA)
 
 function contentSecurityPolicy(): Plugin {
   return {
     name: 'openmacro:csp',
     apply: 'build',
-    transformIndexHtml: () => (native ? [] : [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }]),
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],
   }
 }
 
