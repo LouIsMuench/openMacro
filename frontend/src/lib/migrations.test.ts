@@ -45,6 +45,30 @@ describe('schema migrations', () => {
     }
     expect(() => migrateAppData({ ...current(), schemaVersion: 1 }, { migrations: {}, target: 2 })).toThrow(/No migration from data version 1 to 2/)
   })
+
+  it('rejects malformed data as invalid (also after migrating an older version)', () => {
+    const patches = [{ foodLogs: {} }, { foods: null }, { settings: 'x' }, { updatedAt: Number.NaN }, { updatedAt: Number.POSITIVE_INFINITY }]
+    for (const schemaVersion of [1, SCHEMA_VERSION]) {
+      for (const patch of patches) {
+        const e = (() => {
+          try {
+            migrateAppData({ ...current(), schemaVersion, ...patch })
+          } catch (err) {
+            return err
+          }
+        })()
+        expect(e, JSON.stringify({ schemaVersion, patch })).toBeInstanceOf(SchemaError)
+        expect((e as SchemaError).kind).toBe('invalid')
+      }
+    }
+  })
+
+  it('still loads a v1 backup without meals or check-ins', () => {
+    const { meals: _m, checkIns: _c, ...v1 } = { ...current(), schemaVersion: 1 }
+    const out = migrateAppData(JSON.parse(JSON.stringify(v1)))
+    expect(out.meals).toEqual([])
+    expect(out.checkIns).toEqual([])
+  })
 })
 
 describe('v3 → v4: neutral source names', () => {

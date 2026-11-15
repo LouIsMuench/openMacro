@@ -265,3 +265,23 @@ describe('syncer in server mode', () => {
     expect(f).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('a future remote updatedAt', () => {
+  const T0 = Date.UTC(2026, 10, 15, 12)
+  const DAY = 24 * 60 * 60 * 1000
+  beforeEach(() => vi.useFakeTimers({ now: T0 }))
+  afterEach(() => vi.useRealTimers())
+
+  it('is clamped to now + 1 day, so a later local change is still pushed', async () => {
+    const f = vi.fn<typeof fetch>(async (_url, init) => (init?.method === 'POST' ? json(200, { ok: true }) : json(200, data(1e300))))
+    let local: AppData = createEmptyData()
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => local, applyRemote: (d) => (local = d), fetchImpl: f })
+    await s.pullOnBoot()
+    expect(local.updatedAt).toBe(T0 + DAY)
+
+    vi.setSystemTime(T0 + 2 * DAY)
+    local = { ...local, updatedAt: Date.now() }
+    await s.flush()
+    expect(f.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1)
+  })
+})

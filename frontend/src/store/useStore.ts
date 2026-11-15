@@ -5,6 +5,7 @@ import {
   createEmptyData,
   DEVICE_LOCAL_SETTINGS,
   fromPortable,
+  hasAppDataShape,
   initFromDataset,
   initFromOnboarding,
   SCHEMA_VERSION,
@@ -271,8 +272,18 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         version: SCHEMA_VERSION,
         migrate: (persisted) => migrateAppData(persisted),
         // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
-        merge: (persisted, current) =>
-          persisted ? { ...current, ...fillMissingTotals({ ...selectData(current), ...(persisted as object) } as AppData) } : current,
+        // A corrupt stored state must not stop hydration (the app would stay on "Loading" forever): start empty.
+        merge: (persisted, current) => {
+          if (!persisted) return current
+          try {
+            const data = { ...selectData(current), ...(persisted as object) }
+            if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
+            return { ...current, ...fillMissingTotals(data as AppData) }
+          } catch (e) {
+            console.error('Stored state could not be loaded', e)
+            return current
+          }
+        },
         storage: persistStorage,
         partialize: selectData,
       },

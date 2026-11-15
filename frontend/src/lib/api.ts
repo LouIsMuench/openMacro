@@ -1,4 +1,4 @@
-import { toPortable, type AppData, type Settings } from './appState'
+import { clampUpdatedAt, toPortable, type AppData, type Settings } from './appState'
 import { migrateAppData, SchemaError } from './migrations'
 import { mergeStates } from './syncMerge'
 import { t } from '../i18n'
@@ -77,7 +77,8 @@ export async function fetchRemoteState(c: SyncConfig, fetchImpl: typeof fetch = 
  */
 function parseRemote(body: unknown): AppData {
   try {
-    return migrateAppData(body)
+    // A future `updatedAt` (wrong clock, bad value) would become serverUpdatedAt and stop every later push.
+    return clampUpdatedAt(migrateAppData(body))
   } catch (e) {
     if (e instanceof SchemaError && e.kind === 'too-new') throw new SyncError(e.message)
     throw new SyncError('Server returned an invalid state payload')
