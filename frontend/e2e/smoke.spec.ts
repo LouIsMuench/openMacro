@@ -1915,6 +1915,7 @@ test('no CSP violations on start', async ({ page }) => {
     'content',
     /connect-src 'self' https:\/\/world\.openfoodfacts\.org https:\/\/openrouter\.ai https:\/\/api\.openai\.com/,
   )
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', /object-src 'none'; base-uri 'self'; form-action 'self'/)
   await tab(page, 'Overview')
   await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
   await tab(page, 'Journal')

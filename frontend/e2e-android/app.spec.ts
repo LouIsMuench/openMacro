@@ -39,13 +39,26 @@ const test = base.extend<Fixtures, { deviceW: AndroidDevice }>({
       if (m.type() === 'error' && !IGNORED.test(m.text())) errors.push(`console: ${m.text()}`)
     })
     await page.waitForLoadState('domcontentloaded')
+    // Content-Security-Policy (meta tag of the native build, vite.config.ts): every violation fails the test.
+    // The init script covers reloads (seed); the evaluate covers the page that is already open.
+    await page.addInitScript(watchCsp)
+    await page.evaluate(watchCsp)
     await use(page)
+    const csp = await page.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? [])
     // The app's own error log (unhandled rejections from native plugins land here, e.g. "X.then() is not implemented").
     const logged = await readErrorLog(page).catch(() => [] as string[])
-    const all = [...errors, ...logged.filter((m) => !IGNORED.test(m))]
+    const all = [...errors, ...csp.map((v) => `csp: ${v}`), ...logged.filter((m) => !IGNORED.test(m))]
     expect(all, all.join('\n')).toEqual([])
   },
 })
+
+/** Collects CSP violations of the current document in window.__csp (once per document). */
+function watchCsp() {
+  const w = window as unknown as { __csp?: string[] }
+  if (w.__csp) return
+  w.__csp = []
+  document.addEventListener('securitypolicyviolation', (e) => w.__csp?.push(`${e.violatedDirective} ${e.blockedURI}`))
+}
 
 async function readErrorLog(page: Page): Promise<string[]> {
   return page.evaluate(
