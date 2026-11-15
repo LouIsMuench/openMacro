@@ -67,7 +67,7 @@ docker compose up -d --build
 
 The token is **required**: without `SYNC_TOKEN`, `docker compose up` stops with a hint, and a server started some other way answers `/api/state` with `503 sync_token_missing` (the app shows “The server has no sync token set”). Only for testing on `localhost` can you run the API without a token via `ALLOW_NO_TOKEN=1`.
 
-- `web` → `http://<pi>:8080` serves the PWA and proxies `/api` to the `api` container. This is plain HTTP on all network interfaces: without TLS, the sync token and your data travel in clear text over the network. Safer: `WEB_BIND=127.0.0.1` in `.env` plus a TLS front end such as `tailscale serve` (see [HTTPS via Tailscale](#https-via-tailscale-needed-for-install--camera)).
+- `web` → `http://<pi>:8080` serves the PWA and proxies `/api` to the `api` container. This is plain HTTP on all network interfaces: without TLS, the sync token and your data travel in clear text over the network. Safer: `WEB_PORT=127.0.0.1:8080` in `.env` plus a TLS front end such as `tailscale serve` (see [HTTPS via Tailscale](#https-via-tailscale-needed-for-install--camera)).
 - State is written atomically to `./data/state.json` (write-temp-then-rename). Back up that file. If it is ever damaged, the next upload moves it aside as `state.json.corrupt-<time>`.
 - nginx sends security headers (`web/security-headers.inc.template`): a Content-Security-Policy that only allows this server, Open Food Facts and the two AI providers with a fixed address (OpenRouter, OpenAI), `nosniff`, `no-referrer`, camera and microphone for this site only (the microphone only for the optional AI speech input). Further addresses (a sync server on another origin, an own AI service such as a local Ollama) go into `CSP_CONNECT_EXTRA` in `.env`, space-separated.
 - The static web build carries the same policy as a meta tag (`frontend/vite.config.ts`). A static PWA that syncs with a server on another origin (e.g. GitHub Pages + your Pi) needs that server at build time: `CSP_CONNECT_EXTRA="https://pi.tailnet.ts.net" npm run build` (for the Pages workflow: repository variable `CSP_CONNECT_EXTRA`). The Android app has no `connect-src` limit.
@@ -115,9 +115,8 @@ Using the GitHub Pages PWA with your Pi instead? Enter the full `https://…/api
 |---|---|---|
 | `SYNC_TOKEN` | *(required)* | Bearer token required for `/api/state` |
 | `CORS_ORIGIN` | *(empty = same origin only)* | Other origins allowed to call the API (comma-separated; `*` = any website) |
-| `ALLOW_NO_TOKEN` | *(unset)* | `1` serves `/api/state` without a token — local testing only |
-| `WEB_PORT` | `8080` | Published port of the web container |
-| `WEB_BIND` | `0.0.0.0` | Address the web port listens on. The default is plain HTTP for the whole network (token and data in clear text); `127.0.0.1` with a TLS front end (e.g. `tailscale serve`) is safer |
+| `ALLOW_NO_TOKEN` | *(unset)* | `1` serves `/api/state` without a token — local testing only. The AI route always needs `SYNC_TOKEN` |
+| `WEB_PORT` | `8080` | Published port of the web container: plain HTTP for the whole network (token and data in clear text). `127.0.0.1:8080` limits it to this machine; use that with a TLS front end (e.g. `tailscale serve`) |
 
 ---
 
