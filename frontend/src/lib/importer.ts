@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import { detectTrackingStart, isPartialDay, sanitizeSteps } from './cleaning'
-import { dateRange, todayISO } from './dates'
+import { dateRange, isPlausibleDate, todayISO } from './dates'
+import { assertImportSize } from './healthImport'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Nutrients } from './types'
 import { t } from '../i18n'
 import { isWorkbookFoodCsv, mergeIntoWorkbook, parseTrackerRows, type TrackerData } from './trackerImport'
@@ -38,13 +39,22 @@ export function toNum(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
-/** Accepts Excel serial numbers, `YYYY-MM-DD`, `M/D/YYYY`, `D.M.YYYY` and Date objects. */
+/**
+ * Accepts Excel serial numbers, `YYYY-MM-DD`, `M/D/YYYY`, `D.M.YYYY` and Date objects. Impossible or far-off
+ * dates (outside 2000-01-01 … tomorrow, lib/dates `isPlausibleDate`) give `null`, so their rows are skipped.
+ */
 export function toISODate(v: unknown): ISODate | null {
+  const d = parseDate(v)
+  return d && isPlausibleDate(d) ? d : null
+}
+
+function parseDate(v: unknown): string | null {
   if (v == null || v === '') return null
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : todayISO(v)
   if (typeof v === 'number') {
     // Excel 1900 date system: serial 25569 = 1970-01-01.
-    return new Date(Math.round((v - 25569) * 86_400_000)).toISOString().slice(0, 10)
+    const d = new Date(Math.round((v - 25569) * 86_400_000))
+    return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10)
   }
   const s = String(v).trim()
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s)
@@ -71,8 +81,20 @@ function sheetRows(wb: XLSX.WorkBook, name: string): Record<string, unknown>[] {
   return ws ? XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { raw: true, defval: null }) : []
 }
 
-export function parseExportWorkbook(data: ArrayBuffer | Uint8Array): WorkbookData {
-  const wb = XLSX.read(data, { type: 'array', cellDates: false })
+/** Every sheet the importer reads; the others are never parsed. */
+const EXPORT_SHEETS = ['Scale Weight', 'Calories & Macros', 'Steps', 'Weight Trend', 'Expenditure', 'Quick Export', 'Food Log']
+
+type WorkbookInput = ArrayBuffer | Uint8Array | XLSX.WorkBook
+
+/** Parses a workbook export once, only the sheets in EXPORT_SHEETS. */
+export function readExportWorkbook(data: ArrayBuffer | Uint8Array): XLSX.WorkBook {
+  return XLSX.read(data, { type: 'array', cellDates: false, sheets: EXPORT_SHEETS })
+}
+
+const asWorkbook = (x: WorkbookInput): XLSX.WorkBook => ('SheetNames' in x ? x : readExportWorkbook(x))
+
+export function parseExportWorkbook(data: WorkbookInput): WorkbookData {
+  const wb = asWorkbook(data)
   const out: WorkbookData = {
     weights: new Map(),
     macros: new Map(),
@@ -127,8 +149,8 @@ export function parseExportWorkbook(data: ArrayBuffer | Uint8Array): WorkbookDat
 }
 
 /** The "Food Log" sheet of newer workbook exports, as rows like the food-log CSV (every cell a string). */
-export function workbookFoodLog(data: ArrayBuffer | Uint8Array): CsvRow[] {
-  const wb = XLSX.read(data, { type: 'array', cellDates: false })
+export function workbookFoodLog(data: WorkbookInput): CsvRow[] {
+  const wb = asWorkbook(data)
   const ws = wb.Sheets['Food Log']
   return ws ? XLSX.utils.sheet_to_json<CsvRow>(ws, { raw: false, defval: '' }) : []
 }
@@ -188,7 +210,10 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
   const cutoff = keepEarlyData ? null : detectTrackingStart(activity)
   const sorted = [...activity].sort()
   const start = cutoff ?? sorted[0]
-  const end = [...sorted, ...wbd.mfTrend.keys(), ...wbd.mfExpenditure.keys()].reduce((a, b) => (b > a ? b : a))
+  const last = [...sorted, ...wbd.mfTrend.keys(), ...wbd.mfExpenditure.keys()].reduce((a, b) => (b > a ? b : a))
+  // Never past today (a row dated tomorrow may pass the date check in another time zone).
+  const today = todayISO()
+  const end = last > today ? (start > today ? start : today) : last
 
   let stepsNulled = 0,
     partialDays = 0
@@ -314,10 +339,12 @@ export async function importExportFiles(files: Iterable<File>): Promise<Imported
   for (const file of [...files].sort((x, y) => x.name.localeCompare(y.name))) {
     const name = file.name.toLowerCase()
     if (!/\.(xlsx|xls|csv)$/.test(name)) continue
+    assertImportSize(file)
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (isZip(bytes) || !name.endsWith('.csv')) {
-      workbooks.push(parseExportWorkbook(bytes))
-      foodFiles.push(workbookFoodLog(bytes))
+      const wb = readExportWorkbook(bytes)
+      workbooks.push(parseExportWorkbook(wb))
+      foodFiles.push(workbookFoodLog(wb))
     } else {
       const rows = parseExportCsv(new TextDecoder().decode(bytes))
       if (!rows.length || isWorkbookFoodCsv(Object.keys(rows[0]))) foodFiles.push(rows)

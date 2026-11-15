@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { daysCsv, foodLogCsv } from './csvExport'
+import { cell, daysCsv, foodLogCsv } from './csvExport'
 import type { FoodLogEntry } from './types'
 
 describe('CSV export', () => {
@@ -40,5 +40,34 @@ describe('CSV export', () => {
       .split('\r\n')
     expect(lines[1]).toBe('2026-11-01,12:00,"Toast ""XL""",80,g,80,298,11,5,47,,')
     expect(lines[2]).toBe('2026-11-02,08:00,"Milch 1,5 %",80,g,80,298,11,5,47,,')
+  })
+
+  it('text that starts like a formula is prefixed, numbers stay numbers', () => {
+    expect(cell('=1+1')).toBe("'=1+1")
+    expect(cell('+49 123')).toBe("'+49 123")
+    expect(cell('-2+3')).toBe("'-2+3")
+    expect(cell('@SUM(A1)')).toBe("'@SUM(A1)")
+    expect(cell('\t=1')).toBe("'\t=1")
+    expect(cell('\r=1')).toBe(`"'\r=1"`) // prefix, then the usual quoting
+    expect(cell('=HYPERLINK("x","y")')).toBe(`"'=HYPERLINK(""x"",""y"")"`)
+    expect(cell(-5)).toBe('-5')
+    expect(cell('Toast')).toBe('Toast')
+    const line = foodLogCsv([
+      {
+        id: 'a',
+        date: '2026-11-01',
+        time: '08:00',
+        foodName: '=cmd|"/c calc"!A1',
+        servingSize: 'g',
+        servingQty: 1,
+        servingWeightG: 1,
+        calories: -5,
+        micros: {},
+      } as FoodLogEntry,
+    ])
+      .replace('﻿', '')
+      .trim()
+      .split('\r\n')[1]
+    expect(line.startsWith(`2026-11-01,08:00,"'=cmd|""/c calc""!A1",1,g,1,-5,`)).toBe(true)
   })
 })

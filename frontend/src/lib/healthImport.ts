@@ -1,8 +1,16 @@
 import { readingsOf, replaceSourceReadings, timeOf, type WeighIn } from './weighIns'
 import { emptyDay, type AppData } from './appState'
 import { MIN_VALID_STEPS } from './cleaning'
-import { todayISO } from './dates'
+import { isPlausibleDate, todayISO } from './dates'
 import type { DayLog, HealthField, ISODate } from './types'
+
+/** Largest file any import reads (health CSV, spreadsheet exports). */
+export const MAX_IMPORT_BYTES = 50 * 1024 * 1024
+
+/** Rejects a file over MAX_IMPORT_BYTES before it is read. */
+export function assertImportSize(file: { name: string; size: number }) {
+  if (file.size > MAX_IMPORT_BYTES) throw new Error(`${file.name}: file is larger than 50 MB.`)
+}
 
 /**
  * Merges data from a health store (Health Connect in the Android app, or a CSV export) into the days.
@@ -53,8 +61,10 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
   const days = { ...data.days }
   const changes: HealthChanges = { weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 }
   let startDate = data.startDate
+  const today = todayISO()
 
   const put = (date: ISODate, field: HealthField, value: number) => {
+    if (!isPlausibleDate(date, today)) return false
     const day: DayLog = days[date] ?? emptyDay(date)
     const current = day[field]
     // Any import marker (Health Connect, OpenGym) means "imported": newer imports may refresh it.
@@ -81,6 +91,7 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
   for (const w of [...(input.weights ?? [])].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
     if (!(w.kg > 20 && w.kg < 400) || Number.isNaN(Date.parse(w.time))) continue
     const date = localDate(w.time)
+    if (!isPlausibleDate(date, today)) continue
     const list = perDay.get(date) ?? []
     const at = w.untimed ? null : timeOf(w.time)
     if (list.some((r) => r.at === at && r.kg === round(w.kg, 2))) continue // the same sample twice
@@ -140,6 +151,7 @@ export function parseHealthCsv(text: string): HealthInput {
     const time = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00` : raw
     if (Number.isNaN(Date.parse(time))) continue
     const date = localDate(time)
+    if (!isPlausibleDate(date)) continue
     const steps = iSteps >= 0 ? num(c[iSteps]) : null
     const kg = iWeight >= 0 ? num(c[iWeight]) : null
     const fat = iFat >= 0 ? num(c[iFat]) : null

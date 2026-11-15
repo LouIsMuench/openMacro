@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
 import { setWeighIn } from './dataManager'
-import { localDate, mergeHealthData, parseHealthCsv } from './healthImport'
+import { assertImportSize, localDate, MAX_IMPORT_BYTES, mergeHealthData, parseHealthCsv } from './healthImport'
 
 const base = () =>
   initFromOnboarding(
@@ -100,5 +100,34 @@ describe('health CSV import', () => {
       bodyFat: [{ time: '2026-11-02T12:00:00', percent: 18.2 }],
     })
     expect(() => parseHealthCsv('steps,weight\n1,2')).toThrow(/date column/)
+  })
+
+  it('skips impossible and far-off dates; a year-100 row does not move the start date', () => {
+    const csv = ['date,steps,weight', '0100-01-01,9000,80', '9999-12-31,9000,80', '2024-13-45,9000,80', '2026-11-02,7000,79'].join('\n')
+    const input = parseHealthCsv(csv)
+    expect(input.steps).toEqual([{ date: '2026-11-02', count: 7000 }])
+    expect(input.weights).toEqual([{ time: '2026-11-02T12:00:00', kg: 79, untimed: true }])
+    const { data } = mergeHealthData(base(), input, 3)
+    expect(data.startDate).toBe('2026-11-01')
+  })
+
+  it('merge guards dates from any source (Health Connect too)', () => {
+    const { data, changes } = mergeHealthData(
+      base(),
+      {
+        steps: [{ date: '0100-01-01', count: 9000 }],
+        weights: [{ time: '0100-01-01T07:00:00', kg: 80 }],
+        bodyFat: [{ time: '9999-12-31T07:00:00', percent: 18 }],
+      },
+      3,
+    )
+    expect(data.startDate).toBe('2026-11-01')
+    expect(Object.keys(data.days)).toEqual(['2026-11-01'])
+    expect(changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
+  })
+
+  it('rejects a file over 50 MB before reading it', () => {
+    expect(() => assertImportSize({ name: 'big.csv', size: MAX_IMPORT_BYTES + 1 })).toThrow(/50 MB/)
+    expect(() => assertImportSize({ name: 'ok.csv', size: MAX_IMPORT_BYTES })).not.toThrow()
   })
 })
