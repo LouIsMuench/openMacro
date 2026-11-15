@@ -39,6 +39,69 @@ describe('barcodes', () => {
     expect(findByBarcode(foods, '036000291452')?.id).toBe('a')
     expect(findByBarcode(foods, '3017620422003')).toBeUndefined()
   })
+
+  it('a code without digits matches nothing, not every digit-free barcode', () => {
+    const foods = [{ id: 'a', name: 'x', logCount: 0, lastLogged: '', barcode: 'xyz' }] as FoodItem[]
+    expect(findByBarcode(foods, 'abc')).toBeUndefined()
+    expect(findByBarcode(foods, '')).toBeUndefined()
+  })
+})
+
+describe('Open Food Facts plausibility', () => {
+  const product = (nutriments: object, extra: object = {}) => ({ product: { code: '7', product_name: 'P', nutriments, ...extra } })
+
+  it('rejects products with impossible energy (negative or above ~900 kcal/100 g)', () => {
+    expect(parseOffProduct(product({ 'energy-kcal_100g': -5 }), '7', '2026-11-04')).toBeNull()
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 1e9 }), '7', '2026-11-04')).toBeNull()
+    expect(parseOffProduct(product({ energy_100g: 1e9 }), '7', '2026-11-04')).toBeNull() // via kJ
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 900 }), '7', '2026-11-04')!.per100g!.calories).toBe(900) // pure fat
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 0 }), '7', '2026-11-04')!.per100g!.calories).toBe(0) // water
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 905 }), '7', '2026-11-04')!.per100g!.calories).toBe(905)
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 906 }), '7', '2026-11-04')).toBeNull()
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 1500, energy_100g: 1e9 }), '7', '2026-11-04')).toBeNull() // kJ also impossible
+  })
+
+  it('falls back to kJ when the kcal field is out of range (kJ typed into the kcal field)', () => {
+    expect(parseOffProduct(product({ energy_100g: 3700 }), '7', '2026-11-04')!.per100g!.calories).toBe(884) // oil, kJ only
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 1500, energy_100g: 1500 }), '7', '2026-11-04')!.per100g!.calories).toBe(359)
+  })
+
+  it('caps grams in (100, 101] at 100 (rounding noise)', () => {
+    const f = parseOffProduct(product({ 'energy-kcal_100g': 400, carbohydrates_100g: 100.2, fat_100g: 101.5 }), '7', '2026-11-04')!
+    expect(f.per100g!.carbs).toBe(100)
+    expect(f.per100g!.fat).toBe(0) // above 101 → missing
+  })
+
+  it('keeps the scanned barcode when OFF answers with a non-numeric code', async () => {
+    const body = { status: 1, product: { code: 'int-42', product_name: 'P', nutriments: { 'energy-kcal_100g': 100 } } }
+    const r = await fetchOffProduct('4000000000017', '2026-11-04', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body))))
+    expect(r.status === 'found' && r.food.barcode).toBe('4000000000017')
+  })
+
+  it('treats macros outside [0, 100] g as missing', () => {
+    const f = parseOffProduct(
+      product({ 'energy-kcal_100g': 200, proteins_100g: 1e9, carbohydrates_100g: -3, fat_100g: 100, fiber_100g: 102, alcohol_100g: -1 }),
+      '7',
+      '2026-11-04',
+    )!
+    expect(f.per100g).toEqual({ calories: 200, protein: 0, carbs: 0, fat: 100, fiber: null, alcohol: null })
+  })
+
+  it('ignores implausible serving sizes and keeps sane ones', () => {
+    const big = parseOffProduct(product({ 'energy-kcal_100g': 50 }, { serving_quantity: 1e7 }), '7', '2026-11-04')!
+    expect(big.defaultServing).toBeUndefined()
+    expect(big.portions).toBeUndefined()
+    expect(parseOffProduct(product({ 'energy-kcal_100g': 50 }, { serving_quantity: 5000 }), '7', '2026-11-04')!.defaultServing?.grams).toBe(5000)
+  })
+
+  it('search keeps a product with a non-numeric code but without a barcode', async () => {
+    const body = { products: [{ code: 'abc-1', product_name: 'Hausmarke', nutriments: { 'energy-kcal_100g': 120 } }] }
+    const r = await searchOffProducts('hausmarke non-numeric', '2026-11-04', {}, vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body))))
+    expect(r.status === 'ok' && r.foods.length).toBe(1)
+    const food = r.status === 'ok' ? r.foods[0] : undefined
+    expect(food?.id).toBe('off-abc-1')
+    expect(food?.barcode).toBeUndefined()
+  })
 })
 
 describe('Open Food Facts', () => {

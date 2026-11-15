@@ -24,6 +24,8 @@ export function barcodeVariants(raw: string): string[] {
 
 export function findByBarcode(foods: FoodItem[], raw: string): FoodItem | undefined {
   const variants = new Set(barcodeVariants(raw))
+  // A code without digits normalises to '' and would match every digit-free catalog barcode.
+  if (variants.has('')) return undefined
   return foods.find((f) => f.barcode && barcodeVariants(f.barcode).some((v) => variants.has(v)))
 }
 
@@ -51,34 +53,54 @@ const num = (v: unknown): number | null => {
 }
 const r1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10)
 
-/** Maps an OFF v2 product response to a catalog item. `null` if unknown or without energy data. */
+/** Physical limits per 100 g (slack for rounding on labels); values outside are data errors, not food. */
+const MAX_KCAL_100G = 905
+const MAX_GRAMS_100G = 100
+const MAX_SERVING_G = 5000
+/** A gram value per 100 g: (100, 101] is rounding noise and capped at 100; below 0 or above 101 is `null` (treated as missing). */
+const grams100 = (v: unknown): number | null => {
+  const g = num(v)
+  if (g == null || g < 0 || g > MAX_GRAMS_100G + 1) return null
+  return Math.min(g, MAX_GRAMS_100G)
+}
+const kcalInRange = (v: number | null): v is number => v != null && v >= 0 && v <= MAX_KCAL_100G
+
+/** Maps an OFF v2 product response to a catalog item. `null` if unknown, without energy data or with impossible energy. */
 export function parseOffProduct(json: unknown, barcode: string, today: ISODate): FoodItem | null {
   const res = json as OffResponse
   const p = res?.product
   if (!p || res.status === 0) return null
   const n = p.nutriments ?? {}
-  const kcal = num(n['energy-kcal_100g']) ?? (num(n.energy_100g) != null ? num(n.energy_100g)! / 4.184 : null)
+  // A kcal field out of range is often the kJ number typed into the wrong field → fall back to energy_100g (kJ).
+  const kcalField = num(n['energy-kcal_100g'])
+  const kj = num(n.energy_100g)
+  const fromKj = kj != null ? kj / 4.184 : null
+  const kcal = kcalInRange(kcalField) ? kcalField : kcalInRange(fromKj) ? fromKj : null
   if (kcal == null) return null
   const name = (p.product_name_de || p.product_name || p.product_name_en || p.generic_name || '').trim() || `Produkt ${barcode}`
   const brand = p.brands?.split(',')[0]?.trim() || undefined
-  const servingG = num(p.serving_quantity)
+  const rawServing = num(p.serving_quantity)
+  const servingG = rawServing != null && rawServing > 0 && rawServing <= MAX_SERVING_G ? rawServing : null
+  const code = p.code || barcode
   return {
-    id: `off-${p.code || barcode}`,
+    id: `off-${code}`,
     name,
     brand,
-    barcode: p.code || barcode,
+    // Only digits are a barcode; anything else would make `findByBarcode` match unrelated foods.
+    // OFF's own code not digits-only → keep the scanned code so a rescan hits the local catalog.
+    barcode: /^\d+$/.test(code) ? code : /^\d+$/.test(barcode) ? barcode : undefined,
     source: 'openfoodfacts',
     logCount: 0,
     lastLogged: today,
     per100g: {
       calories: Math.round(kcal),
-      protein: r1(num(n.proteins_100g)) ?? 0,
-      carbs: r1(num(n.carbohydrates_100g)) ?? 0,
-      fat: r1(num(n.fat_100g)) ?? 0,
-      fiber: r1(num(n.fiber_100g)),
-      alcohol: r1(num(n.alcohol_100g)),
+      protein: r1(grams100(n.proteins_100g)) ?? 0,
+      carbs: r1(grams100(n.carbohydrates_100g)) ?? 0,
+      fat: r1(grams100(n.fat_100g)) ?? 0,
+      fiber: r1(grams100(n.fiber_100g)),
+      alcohol: r1(grams100(n.alcohol_100g)),
     },
-    ...(servingG && servingG > 0 ? { defaultServing: { label: 'serving', qty: 1, grams: servingG } } : {}),
+    ...(servingG ? { defaultServing: { label: 'serving', qty: 1, grams: servingG } } : {}),
     ...offPortions(servingG, p.product_quantity_unit),
     ...offMicros(n),
   }
