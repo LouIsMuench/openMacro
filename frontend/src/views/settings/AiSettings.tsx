@@ -44,9 +44,11 @@ export function AiSettings() {
   const update = async (patch: Partial<AiSettingsValue>) => {
     const originChanged = 'baseUrl' in patch && originOf(useStore.getState().settings.ai?.baseUrl) !== originOf(patch.baseUrl)
     // The key belongs to one provider: removed before the new address is in place, so it never goes there.
-    if (originChanged && (await getAiKey())) {
+    // Always cleared (a failed read also says "no key"); the hint only when a key was there.
+    if (originChanged) {
+      const had = !!(await getAiKey())
       await clearAiKey()
-      setKeyCleared((n) => n + 1)
+      if (had) setKeyCleared((n) => n + 1)
     }
     const { settings } = useStore.getState()
     const cur = settings.ai
@@ -128,6 +130,8 @@ function KeySection({ cleared }: { cleared: boolean }) {
   const [sessionOnly, setSessionOnly] = useState(false)
   const [test, setTest] = useState<TestState>({ state: 'idle' })
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // "Removed because the provider changed": until the user saves or deletes a key here.
+  const [removedHint, setRemovedHint] = useState(cleared)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => {
     void getAiKey().then((k) => {
@@ -140,6 +144,7 @@ function KeySection({ cleared }: { cleared: boolean }) {
   const save = async () => {
     if (!draft.trim()) return
     await setAiKey(draft, { sessionOnly })
+    setRemovedHint(false)
     setStored(maskKey(draft))
     setDraft('')
     setTest({ state: 'idle' })
@@ -177,7 +182,7 @@ function KeySection({ cleared }: { cleared: boolean }) {
           onKeyDown={(e) => e.key === 'Enter' && void save()}
         />
       </label>
-      {cleared && !stored && <Notice>{t('The API key was removed because the provider changed. Enter the key for the new provider.')}</Notice>}
+      {removedHint && !stored && <Notice>{t('The API key was removed because the provider changed. Enter the key for the new provider.')}</Notice>}
       {stored && (
         <p className="text-label text-muted" data-testid="ai-key-mask">
           {t('Saved key: {mask}', { mask: stored })}
@@ -225,6 +230,7 @@ function KeySection({ cleared }: { cleared: boolean }) {
         onConfirm={() => {
           setConfirmDelete(false)
           void clearAiKey().then(() => {
+            setRemovedHint(false)
             setStored(null)
             setTest({ state: 'idle' })
             useUI.getState().showToast(t('API key deleted'))
@@ -374,10 +380,14 @@ function ModelsSection() {
                   type="button"
                   className="btn-text ml-auto"
                   onClick={() => {
-                    // `ai` is device-local, so the store's checkpoint does not cover it: undo restores it directly.
-                    const before = useStore.getState().settings.ai
-                    mutateAi((cur) => removeModel(cur, m.id))
-                    useUI.getState().showToast(t('Model removed'), { label: t('Undo'), run: () => useStore.getState().updateSettings({ ai: before }) })
+                    // `ai` is device-local, so the store's checkpoint does not cover it: undo restores it directly —
+                    // only the models and their assignment, never an older address, route or consent.
+                    let before: Pick<AiSettingsValue, 'models' | 'assign'> = {}
+                    mutateAi((cur) => {
+                      before = { models: cur.models, assign: cur.assign }
+                      return removeModel(cur, m.id)
+                    })
+                    useUI.getState().showToast(t('Model removed'), { label: t('Undo'), run: () => mutateAi((cur) => ({ ...cur, ...before })) })
                   }}
                 >
                   {t('Remove')}

@@ -11,6 +11,8 @@ import type { ImportedDataset } from '../lib/types'
 import { isNative, NATIVE_BACKUP_DIR } from '../platform'
 import { listLocalBackups, readLocalBackup, saveFileLocally } from '../platform/localFiles'
 import { clearAiKey } from '../platform/secrets'
+import { aiRoute } from '../platform/ai'
+import type { Settings as AppSettings } from '../lib/appState'
 import { todayISO } from '../lib/dates'
 import { exportBackupFile, saveBackupLocally } from '../store/backup'
 import { remindersOf, setReminders } from '../store/reminders'
@@ -845,9 +847,18 @@ export function Algorithm() {
   )
 }
 
+/** Where AI requests go: direct, or the sync server at its address ("Via my server" counts only while syncing). */
+const aiRecipient = (s: Pick<AppSettings, 'ai' | 'syncMode' | 'serverUrl'>) => (aiRoute(s) === 'server' ? `server:${s.serverUrl}` : 'direct')
+
 export function SyncSettings() {
   const settings = useStore((s) => s.settings)
-  const updateSettings = useStore((s) => s.updateSettings)
+  // Sync mode or server address can move AI requests to another recipient: then the consent is asked again.
+  const updateSettings = (patch: Partial<AppSettings>) => {
+    const cur = useStore.getState().settings
+    const next = { ...cur, ...patch }
+    const ai = cur.ai?.consentAt && aiRecipient(cur) !== aiRecipient(next) ? { ai: { ...cur.ai, consentAt: undefined } } : {}
+    useStore.getState().updateSettings({ ...patch, ...ai })
+  }
   const sync = useUI((s) => s.sync)
   const [url, setUrl] = useState(settings.serverUrl)
   const [token, setToken] = useState(settings.syncToken)
@@ -998,8 +1009,8 @@ export function DeviceSettings() {
             /* no file access here: reset anyway, as asked */
           }
           // "Everything on this device" includes what lives outside the app state: the AI key and the error log.
-          await clearAiKey()
-          await clearErrorLog()
+          // allSettled: a failing store must not stop the reset itself.
+          await Promise.allSettled([clearAiKey(), clearErrorLog()])
           reset()
         }}
       />
