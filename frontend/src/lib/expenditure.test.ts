@@ -23,9 +23,50 @@ describe('computeExpenditure', () => {
     const r = computeExpenditure({ trendWeight: flat(50, 80), calories, steps: flat(50, null), initialTdee: 2500 })
     expect(r.updated.slice(0, P.warmupDays).some(Boolean)).toBe(false)
     expect(r.updated[P.warmupDays]).toBe(true)
-    // Window [t-13, t] has < 6 logged days from t = 20 + 9 onward.
-    expect(r.updated.slice(29).some(Boolean)).toBe(false)
-    expect(new Set(r.baseTdee.slice(29)).size).toBe(1)
+    // Logged days 0–19. From t = 24 the last 7 days hold < 3 logged days (weekly rule); from t = 29 the
+    // 14-day window [t-13, t] also holds < 5 (minLoggedDays).
+    expect(r.updated[23]).toBe(true)
+    expect(r.updated.slice(24).some(Boolean)).toBe(false)
+    expect(new Set(r.baseTdee.slice(23)).size).toBe(1)
+  })
+
+  it('needs 5 logged days in the 14-day window even when the weekly rule is met', () => {
+    const n = 25
+    const t = 20
+    // Days 17–20 logged: 4 in the window, 4 in the last 7 days, weigh-ins every day.
+    const four = Array.from({ length: n }, (_, i) => (i >= 17 && i <= t ? 3000 : null))
+    const base = { trendWeight: flat(n, 80), steps: flat(n, null), weighIns: flat(n, true), initialTdee: 2500 }
+    expect(computeExpenditure({ ...base, calories: four }).updated[t]).toBe(false)
+    // One more logged day early in the window (day 10): 5 → update.
+    const five = four.map((c, i) => (i === 10 ? 3000 : c))
+    expect(computeExpenditure({ ...base, calories: five }).updated[t]).toBe(true)
+  })
+
+  it('subtracts the window’s step term on update days (steps above baseline, dropouts ignored)', () => {
+    const n = 30
+    // 5000 steps above baseline, every fifth day a dropout (< 1000) that must not pull the average down.
+    const steps = Array.from({ length: n }, (_, i) => (i % 5 === 0 ? 400 : P.baselineSteps + 5000))
+    const adj = P.stepGamma * 5000 // 160 kcal
+    const r = computeExpenditure({ trendWeight: flat(n, 80), calories: flat(n, 2500), steps, weighIns: flat(n, true), initialTdee: 2500 - adj })
+    expect(r.updated.slice(P.warmupDays).every(Boolean)).toBe(true)
+    expect(r.raw[n - 1]).toBeCloseTo(2500 - adj, 6)
+    // At equilibrium base stays put; today's steps add the adjustment back (dropout days use the baseline).
+    expect(new Set(r.baseTdee)).toEqual(new Set([2340]))
+    expect(r.stepInformedTdee[n - 1]).toBe(2500)
+    expect(r.stepInformedTdee[25]).toBe(2340)
+  })
+
+  it('moves by betaInit up to 35 logged days and by betaSteady afterwards (unclamped)', () => {
+    const n = 61
+    // Gap of 100 kcal: betaInit·100 ≈ 5.8 < maxDailyStep, so no update is clamped.
+    const r = computeExpenditure({ trendWeight: flat(n, 80), calories: flat(n, 2600), steps: flat(n, null), weighIns: flat(n, true), initialTdee: 2500 })
+    // cumLogged = t + 1: updates t = 7…34 use betaInit (28 steps), t = 35…60 betaSteady (26 steps).
+    const gap34 = 100 * (1 - P.betaInit) ** 28
+    expect(r.baseTdee[P.warmupDays]).toBe(Math.round(2500 + P.betaInit * 100))
+    expect(r.baseTdee[34]).toBe(Math.round(2600 - gap34))
+    expect(r.baseTdee[60]).toBe(Math.round(2600 - gap34 * (1 - P.betaSteady) ** 26))
+    // Staying on betaInit would have closed the gap much further.
+    expect(r.baseTdee[60]).not.toBe(Math.round(2600 - gap34 * (1 - P.betaInit) ** 26))
   })
 
   it('holds without a weigh-in or with < 3 logged days in the last 7 days (weekly holding rule)', () => {
