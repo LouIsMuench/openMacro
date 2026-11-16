@@ -64,6 +64,9 @@ describe('computeExpenditure', () => {
     const gap34 = 100 * (1 - P.betaInit) ** 28
     expect(r.baseTdee[P.warmupDays]).toBe(Math.round(2500 + P.betaInit * 100))
     expect(r.baseTdee[34]).toBe(Math.round(2600 - gap34))
+    // Day 35 (36th logged day) is the first betaSteady step.
+    expect(r.baseTdee[35]).toBe(Math.round(2600 - gap34 * (1 - P.betaSteady)))
+    expect(r.baseTdee[35]).not.toBe(Math.round(2600 - gap34 * (1 - P.betaInit)))
     expect(r.baseTdee[60]).toBe(Math.round(2600 - gap34 * (1 - P.betaSteady) ** 26))
     // Staying on betaInit would have closed the gap much further.
     expect(r.baseTdee[60]).not.toBe(Math.round(2600 - gap34 * (1 - P.betaInit) ** 26))
@@ -86,7 +89,8 @@ describe('computeExpenditure', () => {
     const r = computeExpenditure({ trendWeight: flat(40, 80), calories: flat(40, 5000), steps: flat(40, null), initialTdee: 2000 })
     // betaInit·(5000-2000) ≈ 174 kcal ≫ 10.2 → clamped every update day.
     expect(r.baseTdee[P.warmupDays] - r.baseTdee[P.warmupDays - 1]).toBe(10)
-    expect(r.baseTdee[39]).toBe(Math.round(2000 + 33 * P.maxDailyStep))
+    // 2000 + 33 · 10.2 = 2336.6 (literal, so a changed maxDailyStep shows up here).
+    expect(r.baseTdee[39]).toBe(2337)
   })
 
   it('subtracts the tissue-change term ρ·ΔTW', () => {

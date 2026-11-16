@@ -67,7 +67,7 @@ function syntheticHistory(): ImportedDataset {
       // One partial day the user marked complete (counts), one full day marked incomplete (does not).
       ...(i === 60 ? { calories: 700, isPartial: true, markedComplete: true } : {}),
       ...(i === 61 ? { calories: 2200, isPartial: false, markedIncomplete: true } : {}),
-      ...(i === 0 ? { mfExpenditure: 2750, mfTrendWeight: 92.2 } : {}),
+      ...(i === 0 ? { mfExpenditure: 2350, mfTrendWeight: 92.2 } : {}),
     })
   }
   return {
@@ -103,6 +103,9 @@ describe('engine golden (initFromDataset → deriveSeries)', () => {
     expect(held).toBeGreaterThan(40) // warm-up, week without weigh-in, pause
     expect(defaults.updated.slice(PAUSE[0] + 7, PAUSE[1]).some(Boolean)).toBe(false)
     expect(defaults.updated.slice(NO_WEIGH_WEEK[0] + 7, NO_WEIGH_WEEK[1]).some(Boolean)).toBe(false)
+    // Unclamped updates (< 10 kcal) in the betaInit phase, so betaInit is pinned and not hidden by the limiter.
+    const steps = defaults.baseTdee.slice(1, 35).map((b, i) => Math.abs(b - defaults.baseTdee[i]))
+    expect(steps.some((s) => s > 0 && s < 10)).toBe(true)
     expect(tuned.baseTdee).not.toEqual(defaults.baseTdee)
   })
 
