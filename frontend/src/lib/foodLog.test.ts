@@ -29,6 +29,12 @@ import {
   sumNutrients,
   updateLogGrams,
   upsertFood,
+  isGramEditable,
+  logsByDate,
+  nutrientsForGrams,
+  recipeWeight,
+  scaleMicros,
+  updateLog,
 } from './foodLog'
 import type { FoodItem } from './types'
 
@@ -342,5 +348,69 @@ describe('quick amounts', () => {
     expect(quickAmounts('g')).toEqual([50, 100, 150, 200, 250])
     expect(quickAmounts('ml')).toEqual([50, 100, 150, 200, 250])
     expect(quickAmounts('slice')).toEqual([0.5, 1, 1.5, 2, 3])
+  })
+})
+
+describe('direct nutrient helpers', () => {
+  it('nutrientsForGrams scales per-100 g values to one decimal, keeps null and leaves missing keys out', () => {
+    expect(nutrientsForGrams(oats.per100g!, 60)).toEqual({ calories: 223.2, protein: 8.1, carbs: 35.2, fat: 4.2 })
+    const n = nutrientsForGrams({ calories: 100, protein: null, carbs: 0, fat: 0, fiber: 3 }, 50)
+    expect(n).toEqual({ calories: 50, protein: null, carbs: 0, fat: 0, fiber: 1.5 })
+    expect(Object.keys(n)).toEqual(['calories', 'protein', 'carbs', 'fat', 'fiber'])
+    expect(nutrientsForGrams({ calories: 100, protein: 10, carbs: 10, fat: 10 }, 33.33).calories).toBe(33.3)
+  })
+
+  it('recipeWeight: stored weight, else the ingredients, else the default serving, else 0', () => {
+    const ingredients = [
+      { foodId: 'a', name: 'A', grams: 200 },
+      { foodId: 'b', name: 'B', grams: 150 },
+    ]
+    const serving = { label: 'Portion', qty: 1, grams: 300 }
+    expect(recipeWeight({ recipeWeightG: 500, ingredients, defaultServing: serving })).toBe(500)
+    expect(recipeWeight({ ingredients, defaultServing: serving })).toBe(350)
+    expect(recipeWeight({ ingredients: [], defaultServing: serving })).toBe(300)
+    expect(recipeWeight({})).toBe(0)
+    // Current behaviour: a stored weight of 0 is taken as is (no fallback to the ingredients).
+    expect(recipeWeight({ recipeWeightG: 0, ingredients })).toBe(0)
+  })
+
+  it('scaleMicros scales by a factor and keeps three decimals', () => {
+    expect(scaleMicros({ 'Sodium (mg)': 400, 'Vitamin B12 (µg)': 0.45 }, 0.6)).toEqual({ 'Sodium (mg)': 240, 'Vitamin B12 (µg)': 0.27 })
+    expect(scaleMicros({ 'Iodine (µg)': 1.23456 }, 1)).toEqual({ 'Iodine (µg)': 1.235 })
+    expect(scaleMicros(undefined, 2)).toEqual({})
+  })
+
+  it('isGramEditable: entries with a weight, but not Quick Add (any case)', () => {
+    const e = entryFromFood(skyr, 150, '2026-11-04', '12:00', 'g1')
+    expect(isGramEditable(e)).toBe(true)
+    expect(isGramEditable({ ...e, foodName: 'QUICK ADD' })).toBe(false)
+    expect(isGramEditable(quickAddEntry({ calories: 300 }, '2026-11-04', '12:00', 'g2'))).toBe(false)
+  })
+
+  it('logsByDate groups by date and keeps the order', () => {
+    const a = quickAddEntry({ calories: 100 }, '2026-11-04', '08:00', 'a')
+    const b = quickAddEntry({ calories: 200 }, '2026-11-05', '08:00', 'b')
+    const c = quickAddEntry({ calories: 300 }, '2026-11-04', '07:00', 'c')
+    const m = logsByDate([a, b, c])
+    expect([...m.keys()]).toEqual(['2026-11-04', '2026-11-05'])
+    expect(m.get('2026-11-04')?.map((e) => e.id)).toEqual(['a', 'c'])
+    expect(m.get('2026-11-05')?.map((e) => e.id)).toEqual(['b'])
+    expect(logsByDate([]).size).toBe(0)
+  })
+
+  it('updateLog replaces one entry and recomputes the old and the new day', () => {
+    const d = addLogs(base(), [entryFromFood(oats, 100, '2026-11-04', '08:00', 'u1'), entryFromFood(skyr, 200, '2026-11-04', '12:00', 'u2')], 1)
+    expect(d.days['2026-11-04'].calories).toBe(498)
+
+    const moved = updateLog(d, 'u2', (e) => ({ ...e, date: '2026-11-05' }), 5)
+    expect(moved.updatedAt).toBe(5)
+    expect(moved.foodLogs.map((e) => [e.id, e.date])).toEqual([
+      ['u1', '2026-11-04'],
+      ['u2', '2026-11-05'],
+    ])
+    expect(moved.days['2026-11-04']).toMatchObject({ calories: 372, protein: 13.5, carbs: 58.7, fat: 7 })
+    expect(moved.days['2026-11-05']).toMatchObject({ calories: 126, protein: 22, carbs: 8, fat: 0.4, isPartial: true })
+
+    expect(updateLog(d, 'nope', (e) => e, 9)).toBe(d)
   })
 })

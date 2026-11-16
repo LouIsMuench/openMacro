@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { quickAddEntry } from './foodLog'
-import { NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient } from './nutrients'
+import { entryNutrient, NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient } from './nutrients'
 import { hasSeed, loadSeed } from './testing/seed'
 import type { FoodLogEntry } from './types'
 
@@ -15,6 +15,26 @@ describe('nutrient sums', () => {
     expect(sumNutrient(entries, 'fiber')).toEqual({ amount: 12, coverage: 0.9 })
     expect(sumNutrient(entries, 'Sodium (mg)')).toEqual({ amount: 1050.5, coverage: 0.7 })
     expect(sumNutrient([], 'fiber')).toEqual({ amount: 0, coverage: 0 })
+  })
+})
+
+describe('entryNutrient', () => {
+  it('fiber and alcohol come from the entry fields', () => {
+    expect(entryNutrient(e(500, { fiber: 6, alcohol: 14 }), 'fiber')).toBe(6)
+    expect(entryNutrient(e(500, { fiber: 6, alcohol: 14 }), 'alcohol')).toBe(14)
+    expect(entryNutrient(e(500), 'fiber')).toBeNull()
+    expect(entryNutrient(e(500, { fiber: null }), 'fiber')).toBeNull()
+    // A "fiber" key in the micros is not read.
+    expect(entryNutrient(e(500, { micros: { fiber: 5 } }), 'fiber')).toBeNull()
+  })
+
+  it('everything else comes from the micros; 0 counts, a missing key is null', () => {
+    const x = e(500, { micros: { 'Sodium (mg)': 900, 'Iron (mg)': 0 } })
+    expect(entryNutrient(x, 'Sodium (mg)')).toBe(900)
+    expect(entryNutrient(x, 'Iron (mg)')).toBe(0)
+    expect(entryNutrient(x, 'Calcium (mg)')).toBeNull()
+    // Core macros are not resolved here (callers read them from the entry).
+    expect(entryNutrient(x, 'calories')).toBeNull()
   })
 })
 
