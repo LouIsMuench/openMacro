@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay, type AppData } from './appState'
 import { addLogs, deleteLogs, entryFromFood, updateLogGrams, upsertFood } from './foodLog'
-import { upsertMeal } from './meals'
-import { mergeStates } from './syncMerge'
+import { removeMeal, upsertMeal } from './meals'
+import { mergeStates, recordDeletions } from './syncMerge'
 import type { FoodItem } from './types'
 
 const oats: FoodItem = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-01', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
@@ -83,6 +83,42 @@ describe('three-way sync merge', () => {
     const { data, conflicts } = mergeStates(b, phone, b, 100)
     expect({ ...data, updatedAt: 0 }).toEqual({ ...phone, updatedAt: 0 })
     expect(conflicts).toBe(0)
+  })
+})
+
+describe('two-device scenario (whole merged state)', () => {
+  /** Logs, foods, meals, settings and deletion marks changed on both devices since the last sync. */
+  function scenario() {
+    const b = upsertMeal(base(), { id: 'mb', name: 'Breakfast', items: [], logCount: 0, lastLogged: null }, 13)
+    // Phone: new entry, deletes e1, changes e2, saves a meal, synced + device-local settings.
+    let phone = addLogs(b, [entryFromFood(oats, 30, '2026-11-04', '07:00', 'p1')], 20)
+    phone = recordDeletions(phone, deleteLogs(phone, ['e1'], 21), 21)
+    phone = updateLogGrams(phone, 'e2', 60, 22)
+    phone = upsertMeal(phone, { id: 'mp', name: 'Snack', items: [], logCount: 0, lastLogged: null }, 23)
+    phone = upsertDay(phone, '2026-11-04', { scaleWeight: 79.4, steps: 9000 }, 24)
+    phone = { ...phone, settings: { ...phone.settings, proteinGPerKg: 2.0, syncMode: 'server', serverUrl: 'http://pi/api' } }
+    // Laptop (newer): new food and entry, also changes e2, deletes the base meal, another synced setting.
+    let laptop = upsertFood(b, skyr, 30)
+    laptop = addLogs(laptop, [entryFromFood(skyr, 200, '2026-11-02', '12:00', 'l1')], 31)
+    laptop = updateLogGrams(laptop, 'e2', 80, 32)
+    laptop = recordDeletions(laptop, removeMeal(laptop, 'mb', 33), 33)
+    laptop = { ...laptop, settings: { ...laptop.settings, fatCalorieShare: 0.3, serverUrl: 'http://other/api' }, updatedAt: 34 }
+    return { b, phone, laptop }
+  }
+  const withoutUpdatedAt = ({ updatedAt: _u, ...rest }: AppData) => rest
+
+  it('with a base (regular sync)', () => {
+    const { b, phone, laptop } = scenario()
+    const { data, conflicts } = mergeStates(b, phone, laptop, 100)
+    expect(conflicts).toBe(1) // e2 changed on both sides
+    expect(withoutUpdatedAt(data)).toMatchSnapshot()
+  })
+
+  it('without a base (first sync): deletion marks still hold', () => {
+    const { phone, laptop } = scenario()
+    const { data, conflicts } = mergeStates(null, phone, laptop, 100)
+    expect(conflicts).toBe(0)
+    expect(withoutUpdatedAt(data)).toMatchSnapshot()
   })
 })
 
