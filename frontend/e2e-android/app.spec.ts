@@ -107,6 +107,8 @@ function englishState() {
 }
 
 const tab = (page: Page, name: string) => page.locator('nav button', { hasText: name }).click()
+/** The "+" beside the tab capsule (components/TabBar.tsx): "Log food", or "Log food, plate: n" with a filled plate. */
+const plusButton = (page: Page) => page.locator('nav').getByRole('button', { name: /^Log food/ })
 /** The hardware / gesture back button of Android. */
 const pressBack = (device: AndroidDevice) => device.shell('input keyevent KEYCODE_BACK')
 
@@ -127,18 +129,19 @@ test('every tab and settings page, with native plugins (Health Connect, reminder
     await expect(app.locator('header h1')).toHaveText(page)
     await app.getByRole('button', { name: 'Back', exact: true }).click()
   }
-  // Theme change → native system bars
-  await app.getByLabel('Appearance').selectOption('light')
-  await app.getByLabel('Appearance').selectOption('navy')
+  // Theme change → native system bars (Appearance page: preview tiles, a tap applies at once)
+  await app.getByRole('button', { name: /^Appearance/ }).click()
+  await app.getByRole('radio', { name: 'Light', exact: true }).click()
+  await app.getByRole('radio', { name: 'Navy', exact: true }).click()
+  await app.getByRole('button', { name: 'Back', exact: true }).click()
 
   // Logging updates the home-screen widget (native WidgetBridge)
-  await app.locator('nav button[aria-label="Log"]').click()
-  await app.getByRole('dialog').getByRole('button', { name: 'Quick Add' }).click()
-  await app.getByRole('tab', { name: 'Quick Add' }).click()
+  await plusButton(app).click()
+  await app.getByRole('dialog').getByRole('button', { name: 'Quick entry' }).click()
   await app.getByRole('dialog').getByText('Protein (g)').locator('..').locator('input').fill('30')
   await app
     .getByRole('dialog')
-    .getByRole('button', { name: /^Log \d+ kcal/ })
+    .getByRole('button', { name: /^Log · \d\d:00$/ })
     .click()
   await expect(app.getByText('Quick Add').first()).toBeVisible()
   await app.waitForTimeout(2500) // the widget update runs 2 s after a change
@@ -152,7 +155,7 @@ test('the Android back button closes sheets and pages before leaving', async ({ 
   await pressBack(device)
   await expect(app.getByTestId('detail-layer')).toHaveCount(0)
 
-  await app.locator('nav button[aria-label="Log"]').click()
+  await plusButton(app).click()
   await expect(app.getByRole('dialog')).toBeVisible()
   await pressBack(device)
   await expect(app.getByRole('dialog')).toHaveCount(0)
