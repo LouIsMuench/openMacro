@@ -1523,6 +1523,7 @@ test('up next: tapping the usual meal opens the logger to adjust it; amounts can
   const field = dlg.getByLabel('Fat', { exact: true })
   await field.fill('7')
   await expect(dlg.getByTestId('amount-from-target')).toContainText('g')
+  // biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText (rendered text), not the DOM property
   const grams = Number((await dlg.getByTestId('amount-from-target').innerText()).replace(/[^0-9.]/g, ''))
   expect(grams).toBeGreaterThan(0)
   await dlg.getByRole('radio', { name: 'Amount', exact: true }).click()
@@ -1632,6 +1633,7 @@ test('goal card names the goal once; body metrics header follows the selected me
   await tab(page, 'Overview')
   const card = page.getByRole('button', { name: /^Goal Progress/ })
   await expect(card).toContainText('→ 84 kg')
+  // biome-ignore lint/performance/useDomNodeTextContent: Playwright's Locator.innerText (rendered text), not the DOM property
   expect(((await card.innerText()).match(/goal/gi) ?? []).length).toBe(1) // only the title
   await expect(card).not.toContainText(/Since 1 days|Since 0 days/)
 

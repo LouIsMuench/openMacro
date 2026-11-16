@@ -171,6 +171,8 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
 
   return (
     // A tap anywhere on the card switches Consumed ⇄ Left; the date opens the journal, the switch stays for keyboards.
+    // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcut only; the Segmented switch is the keyboard path
+    // biome-ignore lint/a11y/useKeyWithClickEvents: pointer shortcut only; the Segmented switch is the keyboard path
     <div
       className="rounded-card bg-surface p-4"
       data-testid="today-card"
