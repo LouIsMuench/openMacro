@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Sheet } from './Sheet'
 import { Notice } from './ui/Notice'
+import { t } from '../i18n'
 
 /**
  * Asks once, in the app's own style (never the browser's own dialog): a short text and two named buttons.
@@ -52,5 +53,26 @@ export function ConfirmSheet({
         </div>
       </div>
     </Sheet>
+  )
+}
+
+/**
+ * "Discard changes?" before leaving an edited form: "Keep editing" is the main button. `onClose` runs on both
+ * answers; "Discard" then also runs `onDiscard`. `draft` asks "Discard draft?" instead (new, unsaved item).
+ */
+export function DiscardSheet({ open, onClose, onDiscard, draft = false }: { open: boolean; onClose(): void; onDiscard(): void; draft?: boolean }) {
+  return (
+    <ConfirmSheet
+      open={open}
+      title={draft ? t('Discard draft?') : t('Discard changes?')}
+      confirmLabel={t('Discard')}
+      cancelLabel={t('Keep editing')}
+      safe="cancel"
+      onCancel={onClose}
+      onConfirm={() => {
+        onClose()
+        onDiscard()
+      }}
+    />
   )
 }
