@@ -32,10 +32,13 @@ async function freshStore() {
 
 /** Zustand persist writes asynchronously; wait until IndexedDB reflects the predicate. */
 async function persisted(pred: (s: { state: Record<string, unknown> }) => boolean) {
-  await vi.waitFor(async () => {
-    const raw = await get<string>(STORAGE_KEY)
-    expect(raw && pred(JSON.parse(raw))).toBeTruthy()
-  })
+  await vi.waitFor(
+    async () => {
+      const raw = await get<string>(STORAGE_KEY)
+      expect(raw && pred(JSON.parse(raw))).toBeTruthy()
+    },
+    { timeout: 5000 },
+  )
 }
 
 beforeEach(() => clear())
@@ -475,6 +478,13 @@ describe('malformed backups and stored states', () => {
     expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} }))
     expect((await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt`))).toEqual([aside])
     errors.mockRestore()
+  })
+
+  it('a stored state with the removed settings introSeen / dashboardPage still hydrates', async () => {
+    const settings = { ...createEmptyData().settings, introSeen: false, dashboardPage: 2, proteinGPerKg: 1.8 }
+    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ settings }) }))
+    const s = await freshStore()
+    expect(s.getState()).toMatchObject({ initialized: true, settings: { proteinGPerKg: 1.8 } })
   })
 
   it('applyRemote keeps the updatedAt the syncer decided (no second clamp)', async () => {

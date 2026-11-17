@@ -29,7 +29,6 @@ const DEVICE_LOCAL = [
   'theme',
   'healthWriteNutrition',
   'healthWrittenMemo',
-  'dashboardPage',
   'showAllHours',
   'keyboard',
   'dismissedActions',
@@ -46,7 +45,6 @@ const fullSettings = (deviceTag: string): Required<Settings> => ({
   fatCalorieShare: 0.3,
   algorithm: { rho: 6000 },
   referenceSex: 'female',
-  introSeen: true,
   energyUnit: 'kJ',
   weightDaily: 'avg',
   unitSystem: 'imperial',
@@ -76,7 +74,6 @@ function deviceLocal(p: boolean, deviceTag: string): Pick<Required<Settings>, (t
     theme: p ? 'navy' : 'sand',
     healthWriteNutrition: p,
     healthWrittenMemo: { '2026-11-01': deviceTag },
-    dashboardPage: p ? 1 : 2,
     showAllHours: p,
     keyboard: p ? 'system' : 'app',
     dismissedActions: { date: '2026-11-16', ids: [deviceTag] } as unknown as Required<Settings>['dismissedActions'],
@@ -139,7 +136,6 @@ describe('toPortable key sets', () => {
         'energyUnit',
         'fatCalorieShare',
         'goalRatePctPerWeek',
-        'introSeen',
         'manualTargets',
         'program',
         'proteinGPerKg',
@@ -151,6 +147,16 @@ describe('toPortable key sets', () => {
         'weightDaily',
       ].sort(),
     )
+  })
+
+  it('old leftover settings (introSeen, dashboardPage) still load and now travel as unknown keys', () => {
+    // Both fields were removed from Settings; a state or backup that still has them must load unchanged.
+    const old = { ...fullState('phone'), settings: { ...fullSettings('phone'), introSeen: true, dashboardPage: 1 } }
+    const migrated = migrateAppData(JSON.parse(JSON.stringify(old)))
+    expect(migrated.settings).toMatchObject({ introSeen: true, dashboardPage: 1 })
+    // dashboardPage is no longer device-local: it goes out with backup / sync (nobody reads it).
+    expect(toPortable(migrated).settings).toMatchObject({ introSeen: true, dashboardPage: 1 })
+    expect(fromPortable(createEmptyData(), migrated).settings).toMatchObject({ introSeen: true, dashboardPage: 1 })
   })
 
   it('does not change its input', () => {

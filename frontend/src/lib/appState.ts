@@ -47,10 +47,6 @@ export interface Settings {
   /** Device-local: name of the folder for automatic backups (desktop browsers) and the last run. */
   autoBackupFolder?: string
   autoBackupLastAt?: number
-  /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
-  introSeen?: boolean
-  /** Device-local: last page of the dashboard's top carousel (0–2). */
-  dashboardPage?: number
   /** Device-local: show every hour in the food log (no folding of empty runs). */
   showAllHours?: boolean
   /** Energy unit for display and input (data stays in kcal). */
@@ -186,7 +182,6 @@ export const DEVICE_LOCAL_SETTINGS = [
   'theme',
   'healthWriteNutrition',
   'healthWrittenMemo',
-  'dashboardPage',
   'showAllHours',
   'keyboard',
   'dismissedActions',
