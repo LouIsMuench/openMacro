@@ -1,7 +1,7 @@
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { getLang, t } from '../i18n'
-import { fmt1, parseNum } from '../lib/format'
 import { applyNumpadKey, type NumpadKey } from '../lib/numpad'
+import { ExpressionResult } from './drawer/OperatorKeys'
 import { haptic } from './motion'
 import { useNumpad } from './Numpad'
 import { useBackLayer } from './useBackLayer'
@@ -43,8 +43,8 @@ export function NumpadPad() {
   useBackLayer(target != null, () => target?.input.blur())
   if (!target) return null
   const sep = getLang() === 'de' ? ',' : '.'
+  // Narrower than isExpression (no "x"): the pad itself never types one.
   const isCalc = /[×÷*/:]/.test(value) && /\d/.test(value)
-  const result = isCalc ? parseNum(value) : null
   return (
     <div
       className="pb-safe sheet-material fixed inset-x-0 bottom-0 z-[55] mx-auto max-w-xl rounded-t-card border-t border-line px-3 pt-2 shadow-2xl"
@@ -58,7 +58,7 @@ export function NumpadPad() {
         <span className="min-w-0 flex-1 truncate text-label text-muted">{target.label}</span>
         <span className="text-value font-semibold tabular-nums">{value || '0'}</span>
         {target.unit && <span className="text-label text-muted">{target.unit}</span>}
-        {isCalc && <span className="text-label tabular-nums text-muted">= {result == null ? '?' : fmt1(result)}</span>}
+        {isCalc && <ExpressionResult value={value} />}
       </div>
       <div className="grid grid-cols-4 gap-1.5 pb-2">
         <Key k="7">7</Key>

@@ -1,9 +1,7 @@
 import type { RefObject } from 'react'
 import { t } from '../../i18n'
 import { fmt1, parseNum } from '../../lib/format'
-
-/** True when the text is a calculation ("150 ÷ 2"), not a plain number. */
-export const isExpression = (s: string) => /[*×x/÷:]/i.test(s) && /\d/.test(s)
+import { isExpression } from '../../lib/numpad'
 
 /**
  * × and ÷ next to an amount field: the phone's number pad has no * or /, so these insert the operator and keep
@@ -51,11 +49,4 @@ export function ExpressionResult({ value }: { value: string }) {
       = {n == null ? '?' : fmt1(n)}
     </span>
   )
-}
-
-/** On leaving the field, a valid calculation becomes its result. */
-export function resolveExpression(value: string): string {
-  if (!isExpression(value)) return value
-  const n = parseNum(value)
-  return n == null ? value : String(n)
 }

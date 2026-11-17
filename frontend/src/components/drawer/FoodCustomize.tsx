@@ -2,8 +2,8 @@ import { locale, t, tn } from '../../i18n'
 import { useEffect, useState } from 'react'
 import { useBackLayer } from '../useBackLayer'
 import { addUserPortion, correctNutrition, removeUserPortion, resetNutrition, scaledYield, scaleIngredients } from '../../lib/foodEdits'
-import { kcalFromMacros } from '../../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, roundE } from '../../lib/format'
+import { caloriesFromInput, kcalFromMacros } from '../../lib/foodLog'
+import { eu, fmt0, fmt1, fmtE, parseNum, roundE } from '../../lib/format'
 import type { FoodItem } from '../../lib/types'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
@@ -129,7 +129,7 @@ export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): voi
           onClick={() => {
             save(
               correctNutrition(food, {
-                calories: parseNum(v.calories) != null ? Math.round(fromEnergy(parseNum(v.calories)!)) : macroKcal,
+                calories: caloriesFromInput(parseNum(v.calories), num('protein'), num('carbs'), num('fat')),
                 protein: num('protein'),
                 carbs: num('carbs'),
                 fat: num('fat'),

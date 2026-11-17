@@ -6,13 +6,13 @@ import { useUI } from '../../store/useUI'
 import { fmtAmount, GROUP_COLOR } from '../../views/Nutrients'
 import { t } from '../../i18n'
 import { eu, toEnergy } from '../../lib/format'
+import { ProgressBar, targetShares } from '../ui/ProgressBar'
 
 type Row = { key: string; label: string; unit: string; amount: number | null; target: ResolvedTarget | null; color: string; core?: boolean }
 
 function NutrientLine({ row }: { row: Row }) {
   const none = row.amount == null
   const pct = row.target && row.amount != null ? Math.round((row.amount / row.target.value) * 100) : null
-  const scale = Math.max(row.amount ?? 0, row.target?.value ?? 0, 1e-9) * 1.1
   return (
     <div className="py-2">
       <div className="flex items-baseline gap-2 text-body">
@@ -30,10 +30,14 @@ function NutrientLine({ row }: { row: Row }) {
         <span className="w-16 text-right text-label tabular-nums text-muted">{pct != null ? `${pct} %` : t('no target')}</span>
       </div>
       {row.target && (
-        <div className="relative mt-1 h-1.5 rounded-full bg-surface-3">
-          <div className="h-full rounded-full" style={{ width: `${Math.min(1, (row.amount ?? 0) / scale) * 100}%`, background: row.color }} />
-          <span className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-text" style={{ left: `${(row.target.value / scale) * 100}%` }} />
-        </div>
+        <ProgressBar
+          {...targetShares(row.amount ?? 0, row.target.value, 1.1)}
+          color={row.color}
+          fill="width"
+          track="surface-3"
+          markerStyle="pin"
+          className="mt-1 h-1.5"
+        />
       )}
     </div>
   )
