@@ -28,7 +28,7 @@ describe('custom programs', () => {
     expect(days.reduce((a, d) => a + d.kcal, 0)).toBe(base.kcal * 7)
   })
 
-  it('keeps the current weekly sum when carb rounding does not divide evenly (+4 kcal for three days +250)', () => {
+  it('weekly sum drifts +4 kcal from carb rounding for three days +250 (pinned, E3)', () => {
     const off = highDayOffsets([0, 2, 4], 250)
     expect(off).toEqual([250, -188, 250, -188, 250, -187, -187])
     const days = distributeWeekly(base, off)

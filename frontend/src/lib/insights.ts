@@ -182,13 +182,13 @@ export interface HoldingStatus {
 }
 
 /**
- * Mirrors the expenditure engine's update condition for the latest day (for UI explanations). `canUpdate`, when
- * given (e.g. the engine's own `updated` flag for that day), replaces the mirrored decision.
+ * Mirrors the expenditure engine's update condition for the latest day (for UI explanations). With the engine's
+ * `updated` series, its last flag decides instead (no days = not holding). Wave 2: `holdingStatus(s.grid, p, s.updated)`.
  */
 export function holdingStatus(
   grid: DayLog[],
   p: Pick<ExpenditureParams, 'holdWindowDays' | 'minNutritionDaysPerWindow' | 'minWeighInsPerWindow' | 'windowK' | 'minLoggedDays' | 'warmupDays'>,
-  canUpdate?: boolean,
+  updated?: readonly boolean[],
 ): HoldingStatus {
   const week = grid.slice(-p.holdWindowDays)
   const nutritionDays = week.filter(hasValidCalories).length
@@ -204,7 +204,7 @@ export function holdingStatus(
     longWindow: p.windowK,
     needLong: p.minLoggedDays,
     canUpdate:
-      canUpdate ??
+      (updated ? updated.length === 0 || updated[updated.length - 1] : undefined) ??
       (grid.length > p.warmupDays && nutritionDays >= p.minNutritionDaysPerWindow && weighIns >= p.minWeighInsPerWindow && loggedLong >= p.minLoggedDays),
   }
 }

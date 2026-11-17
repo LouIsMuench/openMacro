@@ -119,9 +119,12 @@ describe('holdingStatus', () => {
     const s = holdingStatus(grid, P)
     expect(s).toMatchObject({ nutritionDays: 4, weighIns: 1, loggedLong: 7, canUpdate: true }) // days 13,15,17,19
     expect(holdingStatus(grid.slice(0, 15), P)).toMatchObject({ weighIns: 0, canUpdate: false })
-    // An explicit decision (e.g. the engine's own flag) wins; the counts stay the same.
-    expect(holdingStatus(grid, P, false)).toEqual({ ...s, canUpdate: false })
-    expect(holdingStatus(grid.slice(0, 15), P, true).canUpdate).toBe(true)
+    // The engine's own `updated` series wins (last flag); the counts stay the same.
+    expect(holdingStatus(grid, P, [true, false])).toEqual({ ...s, canUpdate: false })
+    expect(holdingStatus(grid.slice(0, 15), P, [false, true]).canUpdate).toBe(true)
     expect(holdingStatus(grid, P, undefined)).toEqual(s)
+    // No days in the series: not holding, as the expenditure screen shows it today.
+    expect(holdingStatus([], P, []).canUpdate).toBe(true)
+    expect(holdingStatus([], P).canUpdate).toBe(false)
   })
 })
