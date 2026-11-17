@@ -49,9 +49,67 @@ Regeln für alle Wellen:
 
 ## Vor R2 zu klären
 
-`npx biome check src e2e` startet auf diesem Rechner nicht (`spawnSync … biome.exe UNKNOWN`, in Bash und in
-PowerShell; zwei Scouts hatten denselben Fehler). Die volle Prüfung aus R2 verlangt Biome nach jedem Merge. Ohne
-laufendes Biome kann R2 hier nicht sauber abgeschlossen werden.
+Erledigt. Biome 2.6.5 startet inzwischen. Der Ausgangsstand hatte 2 Fehler und 2 Warnungen; sie sind mit
+begründeten Unterdrückungen behoben (`ea370f9`).
+
+## Stand
+
+Branch `refactor/main`, nicht gepusht.
+
+| Paket | Status | Merge |
+|---|---|---|
+| 01 Engine-Golden-Test | erledigt | `6b380ae` |
+| 02 Import-, Sync-, Backup-Snapshots | erledigt | `04de9ca` |
+| 03 Regel-Wächter | erledigt | `879e7d7` |
+| 04 E2E-Netz | erledigt | `3e952da` |
+| 05 Store-Tests | erledigt | `8ff46ea` |
+| 06 Server-Tests | erledigt | `0690639` |
+| 07 Android-E2E | erledigt, nicht ausgeführt (braucht Emulator) | `1d79d23` |
+| 08 Nährwert-Tests | erledigt | `bc71c0d` |
+| 10 Kalender, Engine-Ränder | erledigt (E2, E3) | `ba968e4` |
+| 11 Lebensmittel, Import | erledigt | `3078046` |
+| 12 Zustand und Sync | erledigt (E4); `introSeen`/`dashboardPage` → Paket 18 | `e85ea62` |
+| 13 KI lib und Plattform | erledigt | `6ebba0c` |
+| 14 Server | erledigt | `26a6b5d` |
+| 15 Ränder und Konfiguration | erledigt | `5c36804` |
+| 16 Gemeinsame Bausteine | erledigt | `ea7efac` |
+| 17 Seed-Skript | erledigt (E5) | `01a0f26` |
+| 18 Nachpaket Welle 1 | siehe unten | – |
+
+### Auflagen für Welle 2 (aus der Gegenprüfung)
+
+- **Paket 20, QuickAdd:** `caloriesFromInput(kcalOverride != null ? (parseNum(kcalOverride) ?? 0) : null, p, c, f,
+  { round: false })`. Ein geleertes Kalorienfeld (`''`) ergibt heute 0 kcal, nicht die Makro-Kalorien.
+- **Paket 20, `plateEntry`:** braucht eine explizite `id`; jeder Aufrufer übergibt `newId()`.
+- **Paket 20, Stunde:** `hourOf('')` liefert 12, die Kopien in den Komponenten 0. Nur ersetzen, wo die Zeit nie
+  leer ist.
+- **Paket 21, RecipeBuilder:** `targetShares(v, target || null, 1.1)`. Bei Ziel 0 zeigt die Karte heute keine Marke.
+- **Paket 21, FoodDetail:** Der Umstieg auf `Segmented` ändert das Bild (Daumen gleitet, andere Breiten). Das ist
+  sichtbar, gehört also nach Welle 3 oder braucht ein neues Referenzbild mit Begründung.
+- **Paket 24, Halte-Status:** `holdingStatus(s.grid, p, s.updated)`. Den ganzen `updated`-Verlauf übergeben, nicht
+  `s.updated.at(-1)`.
+- **Paket 26, WhatFits:** `cacheOnlineFood(food, { refresh: food.source === 'openfoodfacts' })`; die Prüfung „schon
+  im Katalog?" bleibt beim Aufrufer.
+
+### Neue Befunde für Welle 4
+
+- **Löschmarken nach Restore** (bestätigt): `restoreBackup` behält die alten `deleted`-Marken des Geräts, wenn das
+  Backup keine hat. Ein späterer Sync könnte wiederhergestellte Einträge löschen. Festgehalten in
+  `portable.golden.test.ts`.
+- **KI-Proxy:** Hängt der Anbieter nach den Headern, antwortet der Server mit 500 statt 504 (`upstream.text()`
+  außerhalb des `try`).
+- **Barcode offline:** Der Scan schickt auch ohne Netz eine Anfrage an Open Food Facts.
+- **`recipeWeight`:** Ein gespeichertes Rezeptgewicht 0 ergibt Faktor 0, alle Zutaten 0 g.
+- **Gewichtsgrenzen:** openGym nimmt 20 und 400 kg an, Health- und Tracker-Import lehnen genau diese Werte ab.
+- **`editCurrentGoal`:** Ohne offenes Ziel ändert es trotzdem die Rate, und ein mitgegebenes Zielgewicht geht
+  verloren.
+
+### Offen ohne Paket
+
+- Die Linux-Referenzbilder der Screenshot-Tests (`*-linux.png`) waren schon vor dem Refactor veraltet. Mit der
+  festen Zeitzone Europe/Berlin müssen sie im CI-Container neu erzeugt werden.
+- `CLAUDE.md` nennt noch die Store-Aktion `importTrackerFiles` (gelöscht, E4); die Wortlaute zu E1–E3 und E6 stehen
+  noch aus. Das gehört zu R3.
 
 ---
 
