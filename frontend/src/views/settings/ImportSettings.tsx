@@ -8,6 +8,7 @@ import { useUI } from '../../store/useUI'
 import { t, type TKey } from '../../i18n'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Notice } from '../../components/ui/Notice'
+import { errorText } from '../../lib/format'
 import { Section } from './shared'
 
 /** Entry point for the OpenGym import sheet (components/drawer/OpenGymImportSheet). */
@@ -51,7 +52,7 @@ export function TrackerImport({ onDone }: { onDone?(): void } = {}) {
       const hasData = data.initialized && (data.foodLogs.length > 0 || Object.keys(data.days).length > 0)
       setPending({ ds, preview: hasData ? previewMerge(data, ds) : null })
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorText(e))
     } finally {
       setReading(null)
     }
@@ -225,7 +226,7 @@ export function TrackerImport({ onDone }: { onDone?(): void } = {}) {
               t('Dev seed loaded: {days} days, {logs} food logs, {foods} foods.', { days: meta.dayCount, logs: meta.foodLogCount, foods: meta.foodCount }),
             )
           } catch (e) {
-            setError(e instanceof Error ? e.message : String(e))
+            setError(errorText(e))
           } finally {
             setReading(null)
           }

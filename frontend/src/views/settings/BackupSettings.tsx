@@ -12,6 +12,7 @@ import { useUI } from '../../store/useUI'
 import { locale, t } from '../../i18n'
 import { daysCsv, foodLogCsv } from '../../lib/csvExport'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
+import { errorText } from '../../lib/format'
 import { Section } from './shared'
 
 /** Weekly backups into a folder of your choice — desktop Chrome/Edge only (File System Access API). */
@@ -105,7 +106,7 @@ function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onE
                 try {
                   onPick(JSON.parse(await readLocalBackup(f.name)))
                 } catch (err) {
-                  onError(err instanceof Error ? err.message : String(err))
+                  onError(errorText(err))
                 }
               }}
             >
@@ -146,7 +147,7 @@ export function Backup() {
       )
       setPending(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorText(err))
     }
   }
   const [error, setError] = useState<string | null>(null)
@@ -174,7 +175,7 @@ export function Backup() {
                   setPending(JSON.parse(await file.text()))
                   setError(null)
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : String(err))
+                  setError(errorText(err))
                 }
               }}
             />

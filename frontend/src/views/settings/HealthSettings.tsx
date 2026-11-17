@@ -17,7 +17,24 @@ import { useUI } from '../../store/useUI'
 import { locale, t, type TKey } from '../../i18n'
 import { disableNutritionWrite, enableNutritionWrite } from '../../store/healthWrite'
 import { Switch } from '../../components/ui/Switch'
+import { errorText } from '../../lib/format'
 import { Section } from './shared'
+
+/** Runs one Health Connect action at a time: `busy` while it runs, its message (or the error) to `report`. */
+function useBusy(report: (msg: string) => void) {
+  const [busy, setBusy] = useState(false)
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true)
+    try {
+      report(await fn())
+    } catch (e) {
+      report(t('Error: {msg}', { msg: errorText(e) }))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, run }
+}
 
 /** Which weigh-in counts for a day when there are several (smart scale, Health Connect, openGym). */
 export function DailyWeightSetting() {
@@ -61,7 +78,7 @@ function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
               setAllowed(ok)
               onMessage(ok ? t('Workouts are imported from now on.') : t('Health Connect did not allow reading workouts.'))
             })
-            .catch((e) => onMessage(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) })))
+            .catch((e) => onMessage(t('Error: {msg}', { msg: errorText(e) })))
         }
       >
         {t('Import workouts too')}
@@ -79,22 +96,11 @@ export function HealthSettings() {
   const lastAt = useStore((s) => s.settings.healthLastSyncAt)
   const { showToast } = useUI.getState()
   const [availability, setAvailability] = useState<{ available: boolean; reason?: string } | null>(null)
-  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  const { busy, run } = useBusy(setMsg)
   useEffect(() => {
     void healthAvailability().then(setAvailability)
   }, [])
-
-  const run = async (fn: () => Promise<string>) => {
-    setBusy(true)
-    try {
-      setMsg(await fn())
-    } catch (e) {
-      setMsg(t('Error: {msg}', { msg: e instanceof Error ? e.message : String(e) }))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <>
@@ -199,7 +205,7 @@ export function HealthSettings() {
 /** Optional: write daily nutrition totals to Health Connect (4.5). */
 function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void }) {
   const on = useStore((s) => !!s.settings.healthWriteNutrition)
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useBusy(onMessage)
   return (
     <div className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-body">
       <span className="min-w-0 flex-1">
@@ -215,18 +221,11 @@ function NutritionWriteToggle({ onMessage }: { onMessage(m: string | null): void
         className="mt-0.5"
         onChange={async (checked) => {
           if (!checked) return disableNutritionWrite()
-          setBusy(true)
-          try {
-            onMessage(
-              (await enableNutritionWrite())
-                ? t('Nutrition is written to Health Connect.')
-                : t('No write access granted. You can allow it in Health Connect at any time.'),
-            )
-          } catch (err) {
-            onMessage(t('Error: {msg}', { msg: err instanceof Error ? err.message : String(err) }))
-          } finally {
-            setBusy(false)
-          }
+          await run(async () =>
+            (await enableNutritionWrite())
+              ? t('Nutrition is written to Health Connect.')
+              : t('No write access granted. You can allow it in Health Connect at any time.'),
+          )
         }}
       />
     </div>
