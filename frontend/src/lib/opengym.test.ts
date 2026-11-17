@@ -121,6 +121,24 @@ describe('parseOpenGymExport: bad input never throws', () => {
     expect(v.skipped.invalidValue).toBe(5)
   })
 
+  it('accepts weights from 20 to 400 kg including both bounds (other imports exclude them)', () => {
+    const v = ok(
+      parseOpenGymExport({
+        weights: [
+          { date: '2026-11-01', weight: 19.99 },
+          { date: '2026-11-02', weight: 20 },
+          { date: '2026-11-03', weight: 400 },
+          { date: '2026-11-04', weight: 400.01 },
+        ],
+      }),
+    )
+    expect(v.weights).toEqual([
+      { date: '2026-11-02', kg: 20 },
+      { date: '2026-11-03', kg: 400 },
+    ])
+    expect(v.skipped.invalidValue).toBe(2)
+  })
+
   it('keeps one weigh-in per day: the earliest when times are known, else the first in the file', () => {
     const v = ok(
       parseOpenGymExport(

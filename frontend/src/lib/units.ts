@@ -10,6 +10,9 @@ export const KG_PER_LB = 0.45359237
 export const LB_PER_KG = 1 / KG_PER_LB
 export const CM_PER_IN = 2.54
 export const IN_PER_FT = 12
+/** Body weights outside this range (kg) are treated as typos or wrong units when importing. */
+export const MIN_KG = 20
+export const MAX_KG = 400
 
 export const kgToLb = (kg: number) => kg * LB_PER_KG
 export const lbToKg = (lb: number) => lb * KG_PER_LB

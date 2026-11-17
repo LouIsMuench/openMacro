@@ -137,9 +137,3 @@ export function mergeFoods(data: AppData, keepId: string, dropId: string, now = 
     updatedAt: now,
   }
 }
-
-/** Deletes several catalog items at once (logged entries keep their values). */
-export function removeFoods(data: AppData, ids: string[], now = Date.now()): AppData {
-  const drop = new Set(ids)
-  return { ...data, foods: data.foods.filter((f) => !drop.has(f.id)), meals: data.meals, updatedAt: now }
-}

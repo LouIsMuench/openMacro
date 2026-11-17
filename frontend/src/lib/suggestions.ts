@@ -1,4 +1,4 @@
-import { addDays } from './dates'
+import { addDays, daysBetween } from './dates'
 import { entryFromFood, GRAMS, hourOf, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
 import type { FoodItem, FoodLogEntry, ISODate, Portion } from './types'
 
@@ -42,7 +42,7 @@ export function suggestFoods(
     const a = acc.get(food.id) ?? { food, dates: new Set<ISODate>(), score: 0, last: e }
     if (!a.dates.has(e.date)) {
       a.dates.add(e.date)
-      const age = (Date.parse(date) - Date.parse(e.date)) / 86_400_000 // 1 … days
+      const age = daysBetween(e.date, date) // 1 … days
       a.score += 1 - (age - 1) / (days * 2) // yesterday 1.0, a month ago ~0.5
     }
     if (e.date > a.last.date || (e.date === a.last.date && (e.time ?? '') > (a.last.time ?? ''))) a.last = e

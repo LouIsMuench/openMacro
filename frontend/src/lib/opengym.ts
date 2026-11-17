@@ -1,4 +1,5 @@
 import type { ISODate } from './types'
+import { KG_PER_LB, MAX_KG, MIN_KG } from './units'
 
 /**
  * openGym backup → weigh-ins and workout sessions. Pure and offline: the file is read in the browser,
@@ -31,42 +32,6 @@ import type { ISODate } from './types'
 
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E }
 
-/** One day of openGym's `bodyweight` list. */
-export interface OpenGymWeightLog {
-  d: string
-  /** The day's value, in the profile unit. */
-  w: number
-  t?: number
-  src?: string
-  ins?: { id: string; at: string | null; w: number; t: number; src?: string }[]
-}
-
-export interface OpenGymSet {
-  w?: number
-  r?: number
-  done?: boolean
-  phase?: string
-  warmup?: boolean
-}
-
-/** One logged workout of openGym's `workouts` list. */
-export interface OpenGymWorkoutSession {
-  id: string
-  d: string
-  start?: number
-  end?: number
-  name?: string
-  /** Volume without warm-up sets, in the profile unit. */
-  vol?: number
-  entries: { id: string; sets: OpenGymSet[] }[]
-}
-
-export interface OpenGymExportPayload {
-  unit?: 'kg' | 'lb'
-  bodyweight?: OpenGymWeightLog[]
-  workouts?: OpenGymWorkoutSession[]
-}
-
 export interface OpenGymWeight {
   date: ISODate
   kg: number
@@ -98,9 +63,6 @@ export interface ParseOptions {
   timeZone?: string
 }
 
-const LB_TO_KG = 0.45359237
-const MIN_KG = 20
-const MAX_KG = 400
 const WEIGHT_KEYS = ['bodyweight', 'weights', 'weightLogs', 'weighIns', 'bodyWeights']
 const WORKOUT_KEYS = ['workouts', 'sessions', 'workoutSessions', 'workoutLogs']
 
@@ -125,7 +87,7 @@ function unitFactor(unit: unknown): number | null {
   if (typeof unit !== 'string') return null
   const u = unit.trim().toLowerCase()
   if (u === 'kg' || u === 'kgs' || u === 'kilogram' || u === 'kilograms') return 1
-  if (u === 'lb' || u === 'lbs' || u === 'pound' || u === 'pounds') return LB_TO_KG
+  if (u === 'lb' || u === 'lbs' || u === 'pound' || u === 'pounds') return KG_PER_LB
   return null
 }
 

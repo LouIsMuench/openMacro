@@ -11,6 +11,8 @@ export type MacroTotals = { calories: number; protein: number; carbs: number; fa
 
 const round1 = (v: number) => Math.round(v * 10) / 10
 const NUTRIENT_KEYS = ['calories', 'protein', 'carbs', 'fat', 'alcohol', 'fiber'] as const
+/** Nutrients of a food without values (a fresh object each time). */
+const noNutrients = (): Nutrients => ({ calories: null, protein: null, carbs: null, fat: null })
 
 /** Atwater estimate used by Quick Add: 4 kcal/g protein & carbs, 9 kcal/g fat. */
 export function kcalFromMacros(protein: number, carbs: number, fat: number): number {
@@ -51,7 +53,7 @@ export function entryGrams(e: Pick<FoodLogEntry, 'servingQty' | 'servingWeightG'
 /** Quick adds (imported "Quick Add" rows carry a dummy 1 × 100 g serving) are edited by kcal, not grams. */
 export const isGramEditable = (e: FoodLogEntry) => entryGrams(e) != null && e.foodName.toLowerCase() !== 'quick add'
 
-export const hourOf = (time: string | null): number => (time ? Number(time.slice(0, 2)) : 12)
+export const hourOf = (time: string | null | undefined): number => (time ? Number(time.slice(0, 2)) : 12)
 export const hourToTime = (h: number) => `${String(h).padStart(2, '0')}:00`
 
 export function groupByHour(entries: FoodLogEntry[]): Map<number, FoodLogEntry[]> {
@@ -135,8 +137,7 @@ export function scaleMicros(micros: Record<string, number> | undefined, factor: 
 
 /** Logs `amount` units of `portion` (default: grams) of a food. */
 export function entryFromFood(food: FoodItem, amount: number, date: ISODate, time: string, id: string, portion: Portion = GRAMS): FoodLogEntry {
-  const grams = amount * portion.grams
-  const n = food.per100g ? nutrientsForGrams(food.per100g, grams) : { calories: null, protein: null, carbs: null, fat: null }
+  const { core: n, micros } = foodAtGrams(food, amount * portion.grams)
   return {
     id,
     foodId: food.id,
@@ -152,7 +153,7 @@ export function entryFromFood(food: FoodItem, amount: number, date: ISODate, tim
     fat: n.fat ?? null,
     alcohol: n.alcohol ?? null,
     fiber: n.fiber ?? null,
-    micros: scaleMicros(food.micros100g, grams / 100),
+    micros,
   }
 }
 
@@ -186,12 +187,11 @@ export function scaleEntry(e: FoodLogEntry, grams: number): FoodLogEntry {
   const current = entryGrams(e)
   if (current == null || grams <= 0) return e
   const f = grams / current
-  const scaled: FoodLogEntry = { ...e, servingQty: Math.round((grams / e.servingWeightG!) * 1000) / 1000, micros: {} }
+  const scaled: FoodLogEntry = { ...e, servingQty: Math.round((grams / e.servingWeightG!) * 1000) / 1000, micros: scaleMicros(e.micros, f) }
   for (const k of NUTRIENT_KEYS) {
     const v = e[k]
     if (v != null) scaled[k] = k === 'calories' ? Math.round(v * f) : round1(v * f)
   }
-  for (const [k, v] of Object.entries(e.micros)) scaled.micros[k] = Math.round(v * f * 1000) / 1000
   return scaled
 }
 
@@ -329,15 +329,7 @@ export function buildRecipe(
   ingredients: RecipeIngredient[],
   { cookedWeightG, servings = 1, today }: { cookedWeightG?: number; servings?: number; today: ISODate },
 ): FoodItem {
-  const totals = sumNutrients(
-    ingredients.map(({ food, grams }) => ({
-      calories: null,
-      protein: null,
-      carbs: null,
-      fat: null,
-      ...(food.per100g ? nutrientsForGrams(food.per100g, grams) : {}),
-    })),
-  )
+  const totals = sumNutrients(ingredients.map(({ food, grams }) => ({ ...noNutrients(), ...(food.per100g ? nutrientsForGrams(food.per100g, grams) : {}) })))
   const rawWeight = ingredients.reduce((a, i) => a + i.grams, 0)
   const weight = cookedWeightG && cookedWeightG > 0 ? cookedWeightG : rawWeight
   const f = weight > 0 ? 100 / weight : 0
@@ -432,7 +424,7 @@ export function removeFood(data: AppData, id: string, now = Date.now()): AppData
 
 /** Everything a food contributes at a given amount: core nutrients plus scaled micronutrients. */
 export function foodAtGrams(food: Pick<FoodItem, 'per100g' | 'micros100g'>, grams: number): { core: Nutrients; micros: Record<string, number> } {
-  const core = food.per100g ? nutrientsForGrams(food.per100g, grams) : { calories: null, protein: null, carbs: null, fat: null }
+  const core = food.per100g ? nutrientsForGrams(food.per100g, grams) : noNutrients()
   return { core, micros: scaleMicros(food.micros100g, grams / 100) }
 }
 
