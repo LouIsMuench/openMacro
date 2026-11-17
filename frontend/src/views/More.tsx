@@ -36,18 +36,13 @@ import { FoodManager } from './FoodManager'
 import { AiSettings } from './settings/AiSettings'
 import { DraftNumInput } from '../components/Numpad'
 import { useFieldNote } from '../components/useFieldNote'
-import {
-  Algorithm,
-  Backup,
-  DeviceSettings,
-  ErrorLogSettings,
-  HealthSettings,
-  TrackerImport,
-  OpenGymImport,
-  ReminderSettingsPage,
-  SyncSettings,
-  DailyWeightSetting,
-} from './Settings'
+import { TrackerImport, OpenGymImport } from './settings/ImportSettings'
+import { Backup } from './settings/BackupSettings'
+import { DailyWeightSetting, HealthSettings } from './settings/HealthSettings'
+import { ReminderSettingsPage } from './settings/ReminderSettings'
+import { Algorithm } from './settings/AlgorithmSettings'
+import { SyncSettings } from './settings/SyncSettings'
+import { DeviceSettings, ErrorLogSettings } from './settings/DeviceSettings'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
