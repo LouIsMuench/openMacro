@@ -12,10 +12,16 @@ Cleaning (mirrors frontend/src/lib/cleaning.ts):
   * Steps < 1000 (incl. 0) -> null (sensor dropout).
   * 0 < calories < 800 -> isPartial = true.
 
+Dates, numbers and the grid end follow frontend/src/lib/importer.ts buildDataset (Excel serials, dates only
+between 2000-01-01 and tomorrow, grid ends today at the latest, NaN/Infinity are no numbers).
+
+Usage: python3 scripts/prepare_seed.py [--raw-dir DIR] [--out FILE]
+
 Dependencies: openpyxl only (pure Python; no pandas).
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import math
@@ -63,36 +69,69 @@ def is_classic(path: Path) -> bool:
     return "Scale Weight" in openpyxl.load_workbook(path, read_only=True).sheetnames
 
 
-def newest(pattern: str) -> Path:
-    files = sorted(f for f in RAW_DIR.glob(pattern) if is_classic(f))
+def newest(raw_dir: Path, pattern: str) -> Path:
+    files = sorted(f for f in raw_dir.glob(pattern) if is_classic(f))
     if not files:
-        sys.exit(f"No {pattern} found in {RAW_DIR}")
+        sys.exit(f"No {pattern} found in {raw_dir}")
     return files[-1]
 
 
-def to_iso(value) -> str | None:
+MIN_IMPORT_DATE = "2000-01-01"
+ISO_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})", re.ASCII)
+US_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})", re.ASCII)
+DE_RE = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", re.ASCII)
+EPOCH = datetime(1970, 1, 1)
+
+
+def parse_date(value) -> str | None:
+    """Mirrors importer.ts parseDate: datetimes, Excel serials, YYYY-MM-DD, M/D/YYYY, D.M.YYYY."""
     if value is None or value == "":
         return None
     if isinstance(value, datetime):
         return value.date().isoformat()
     if isinstance(value, date):
         return value.isoformat()
-    s = str(value).strip()
-    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d.%m.%Y"):
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        # Excel 1900 date system: serial 25569 = 1970-01-01 (half-up ms like JS Math.round).
         try:
-            return datetime.strptime(s, fmt).date().isoformat()
-        except ValueError:
-            pass
+            ms = math.floor((value - 25569) * 86_400_000 + 0.5)
+            return (EPOCH + timedelta(milliseconds=ms)).date().isoformat()
+        except (ValueError, OverflowError):
+            return None
+    s = str(value).strip()
+    if m := ISO_RE.match(s):
+        return f"{m[1]}-{m[2]}-{m[3]}"
+    if m := US_RE.fullmatch(s):
+        return f"{m[3]}-{int(m[1]):02d}-{int(m[2]):02d}"
+    if m := DE_RE.fullmatch(s):
+        return f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}"
     return None
+
+
+def is_plausible_date(iso: str, today: str) -> bool:
+    """Mirrors lib/dates.ts isPlausibleDate: a real calendar date between 2000-01-01 and tomorrow."""
+    try:
+        d = date.fromisoformat(iso)
+    except ValueError:
+        return False
+    tomorrow = (date.fromisoformat(today) + timedelta(days=1)).isoformat()
+    return d.isoformat() == iso and MIN_IMPORT_DATE <= iso <= tomorrow
+
+
+def to_iso(value, today: str) -> str | None:
+    """Mirrors importer.ts toISODate: implausible dates give None, so their rows are skipped."""
+    d = parse_date(value)
+    return d if d and is_plausible_date(d, today) else None
 
 
 def to_num(value) -> float | None:
     if value is None or value == "":
         return None
     try:
-        return float(value)
+        n = float(value)
     except (TypeError, ValueError):
         return None
+    return n if math.isfinite(n) else None
 
 
 TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$")
@@ -135,21 +174,28 @@ def r2(x: float | None) -> float | None:
 
 
 def main() -> None:
-    xlsx_path = newest("*.xlsx")
-    csv_path = newest("*.csv")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--raw-dir", type=Path, default=RAW_DIR, help=f"input folder (default: {RAW_DIR})")
+    parser.add_argument("--out", type=Path, default=OUT_PATH, help=f"output file (default: {OUT_PATH})")
+    args = parser.parse_args()
+    raw_dir, out_path = args.raw_dir, args.out
+
+    today = date.today().isoformat()  # local date, like lib/dates.ts todayISO
+    xlsx_path = newest(raw_dir, "*.xlsx")
+    csv_path = newest(raw_dir, "*.csv")
     print(f"xlsx: {xlsx_path.name}\ncsv:  {csv_path.name}")
 
     wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
 
     weights: dict[str, dict] = {}
     for r in read_sheet(wb, "Scale Weight"):
-        d, w = to_iso(r.get("Date")), to_num(r.get("Weight (kg)"))
+        d, w = to_iso(r.get("Date"), today), to_num(r.get("Weight (kg)"))
         if d and w:
             weights[d] = {"scaleWeight": w, "fatPercent": to_num(r.get("Fat Percent"))}
 
     macros: dict[str, dict] = {}
     for r in read_sheet(wb, "Calories & Macros"):
-        d = to_iso(r.get("Date"))
+        d = to_iso(r.get("Date"), today)
         if d:
             macros[d] = {
                 "calories": to_num(r.get("Calories (kcal)")),
@@ -160,22 +206,33 @@ def main() -> None:
 
     steps: dict[str, float | None] = {}
     for r in read_sheet(wb, "Steps"):
-        d = to_iso(r.get("Date"))
+        d = to_iso(r.get("Date"), today)
         if d:
             steps[d] = to_num(r.get("Steps"))
 
-    mf_trend = {to_iso(r.get("Date")): to_num(r.get("Trend Weight (kg)")) for r in read_sheet(wb, "Weight Trend")}
-    mf_exp = {to_iso(r.get("Date")): to_num(r.get("Expenditure")) for r in read_sheet(wb, "Expenditure")}
+    mf_trend: dict[str, float | None] = {}
+    for r in read_sheet(wb, "Weight Trend"):
+        if d := to_iso(r.get("Date"), today):
+            mf_trend[d] = to_num(r.get("Trend Weight (kg)"))
+    mf_exp: dict[str, float | None] = {}
+    for r in read_sheet(wb, "Expenditure"):
+        if d := to_iso(r.get("Date"), today):
+            mf_exp[d] = to_num(r.get("Expenditure"))
 
     # --- food log CSV ---
     with csv_path.open(encoding="utf-8-sig", newline="") as fh:
         csv_rows = list(csv.DictReader(fh))
 
     # --- cutoff from all user-entered activity (weigh-ins + calorie logs + food logs) ---
-    activity = list(weights) + [d for d, m in macros.items() if m["calories"]] + [to_iso(r["Date"]) for r in csv_rows]
-    cutoff = detect_cutoff([d for d in activity if d])
-    start = cutoff or min(d for d in activity if d)
-    end = max(d for d in list(mf_trend) + list(mf_exp) + activity if d)
+    activity = list(weights) + [d for d, m in macros.items() if m["calories"]] + [to_iso(r.get("Date"), today) for r in csv_rows]
+    activity = [d for d in activity if d]
+    if not activity:
+        sys.exit("No food or weight data found in the input files.")
+    cutoff = detect_cutoff(activity)
+    start = cutoff or min(activity)
+    last = max(activity + list(mf_trend) + list(mf_exp))
+    # Ends today at the latest (mirrors importer.ts buildDataset); rows after `end` are dropped.
+    end = last if last <= today else (start if start > today else today)
     print(f"cutoff: {cutoff}  grid: {start} .. {end}")
 
     # --- contiguous daily grid ---
@@ -213,8 +270,8 @@ def main() -> None:
     food_logs = []
     catalog: dict[str, dict] = {}
     for idx, r in enumerate(csv_rows):
-        d = to_iso(r.get("Date"))
-        if not d or d < start:
+        d = to_iso(r.get("Date"), today)
+        if not d or d < start or d > end:
             continue
         name = (r.get("Food Name") or "").strip()
         grams = to_num(r.get("Serving Weight (g)"))
@@ -230,7 +287,7 @@ def main() -> None:
             "date": d,
             "time": time24,
             "foodName": name,
-            "servingSize": r.get("Serving Size"),
+            "servingSize": r.get("Serving Size") or None,
             "servingQty": qty,
             "servingWeightG": grams,
             **core,
@@ -256,7 +313,7 @@ def main() -> None:
                 f = 100.0 / total_g
                 entry["per100g"] = {k: r2(v * f) if v is not None else None for k, v in core.items()}
                 entry["micros100g"] = {k: r2(v * f) for k, v in micros.items()}
-                entry["defaultServing"] = {"label": r.get("Serving Size"), "qty": qty, "grams": math.floor(total_g * 10 + 0.5) / 10}  # half-up like JS Math.round
+                entry["defaultServing"] = {"label": r.get("Serving Size") or None, "qty": qty, "grams": math.floor(total_g * 10 + 0.5) / 10}  # half-up like JS Math.round
             entry["isQuickAdd"] = name.lower() == "quick add"
 
     foods = sorted(catalog.values(), key=lambda e: (-e["logCount"], e["name"].lower()))
@@ -280,10 +337,10 @@ def main() -> None:
         "foodLogs": food_logs,
         "foods": foods,
     }
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(json.dumps(seed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(seed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(json.dumps(seed["meta"], indent=2))
-    print(f"wrote {OUT_PATH.relative_to(ROOT)} ({OUT_PATH.stat().st_size / 1024:.0f} KiB)")
+    print(f"wrote {out_path} ({out_path.stat().st_size / 1024:.0f} KiB)")
 
 
 if __name__ == "__main__":
