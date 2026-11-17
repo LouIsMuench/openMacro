@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useAiRequest } from '../../components/ai/useAiRequest'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Segmented } from '../../components/Segmented'
 import { Chip } from '../../components/ui/Chip'
@@ -132,13 +133,12 @@ function KeySection({ cleared }: { cleared: boolean }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   // "Removed because the provider changed": until the user saves or deletes a key here.
   const [removedHint, setRemovedHint] = useState(cleared)
-  const abort = useRef<AbortController | null>(null)
+  const request = useAiRequest()
   useEffect(() => {
     void getAiKey().then((k) => {
       setStored(k ? maskKey(k) : null)
       setSessionOnly(isSessionKey())
     })
-    return () => abort.current?.abort()
   }, [])
 
   const save = async () => {
@@ -150,9 +150,7 @@ function KeySection({ cleared }: { cleared: boolean }) {
     setTest({ state: 'idle' })
   }
   const runTest = async () => {
-    abort.current?.abort()
-    const ctrl = new AbortController()
-    abort.current = ctrl
+    const ctrl = request.start()
     setTest({ state: 'running' })
     const r = await runAi(
       'ping',
