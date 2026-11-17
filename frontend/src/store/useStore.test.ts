@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEmptyData, SCHEMA_VERSION } from '../lib/appState'
 import { entryFromFood } from '../lib/foodLog'
 import { SchemaError } from '../lib/migrations'
+import type { ImportedDataset } from '../lib/types'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
 import { requestPersistentStorage, STORAGE_KEY } from './storage'
 import { createAppStore, whenHydrated } from './useStore'
@@ -207,7 +208,9 @@ describe('requestPersistentStorage', () => {
     expect(await requestPersistentStorage({ storage: { persist: () => Promise.reject(new Error('x')) } } as never)).toBe(false)
     expect(await requestPersistentStorage(undefined)).toBe(false)
   })
+})
 
+describe('full replace and backup merge', () => {
   it('undo also reverts a full replace (start date, profile, settings stay consistent)', async () => {
     const s = await freshStore()
     s.getState().completeOnboarding(onboarding)
@@ -237,6 +240,100 @@ describe('requestPersistentStorage', () => {
         .sort(),
     ).toEqual(['from-backup', 'here'])
     expect(s.getState().days['2026-11-03'].calories).toBe(190)
+  })
+})
+
+describe('store actions: import, portions, meals, goal', () => {
+  const oats = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+  const day = (date: string, calories: number | null) => ({
+    date,
+    scaleWeight: 80,
+    steps: null,
+    calories,
+    protein: null,
+    carbs: null,
+    fat: null,
+    isPartial: false,
+  })
+
+  it('importDataset replaces the data and fills missing day totals from the entries', async () => {
+    const ds: ImportedDataset = {
+      version: 1,
+      meta: { sources: ['x.csv'], cutoffDate: null, startDate: '2025-01-01', endDate: '2025-01-02', dayCount: 2, foodLogCount: 2, foodCount: 1 },
+      days: [{ ...day('2025-01-01', null), mfExpenditure: 2600, mfTrendWeight: 80.5 }, day('2025-01-02', 2000)],
+      foodLogs: [entryFromFood(oats, 100, '2025-01-01', '08:00', 'a'), entryFromFood(oats, 50, '2025-01-02', '08:00', 'b')],
+      foods: [oats],
+    }
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const { profile, settings, goals } = s.getState()
+    s.getState().importDataset(ds, 'file-import')
+    expect(s.getState()).toMatchObject({ initialized: true, source: 'file-import', startDate: '2025-01-01', initialTdee: 2600, initialTrendWeight: 80.5 })
+    expect(s.getState()).toMatchObject({ profile, settings, goals }) // onboarding profile, settings and goal survive
+    expect(Object.keys(s.getState().days).sort()).toEqual(['2025-01-01', '2025-01-02']) // onboarding day is gone
+    expect(s.getState().days['2025-01-01'].calories).toBe(380) // missing total computed from the entry
+    expect(s.getState().days['2025-01-02'].calories).toBe(2000) // an imported total stays
+    await persisted((p) => (p.state.foodLogs as unknown[]).length === 2)
+  })
+
+  it('setFoodLogPortion rescales the entry and the day totals follow', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().addFoodLogs([entryFromFood(oats, 100, '2026-11-04', '08:00', 'l1')])
+    s.getState().setFoodLogPortion('l1', 2, { label: 'Scoop', grams: 40 })
+    expect(s.getState().foodLogs[0]).toMatchObject({ servingSize: 'Scoop', servingQty: 2, servingWeightG: 40, calories: 304 })
+    expect(s.getState().days['2026-11-04'].calories).toBe(304)
+
+    s.getState().setFoodLogPortion('l1', 0, { label: 'Scoop', grams: 40 }) // zero grams: entry stays as it is
+    expect(s.getState().foodLogs[0].calories).toBe(304)
+    await persisted((p) => (p.state.foodLogs as { calories: number }[])[0]?.calories === 304)
+  })
+
+  it('saveMeal adds or replaces by id; deleteMeal records the deletion mark', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const meal = { id: 'm1', name: 'Breakfast', items: [{ foodId: 'oats', name: 'Oats', qty: 80, unit: 'g', unitGrams: 1 }], logCount: 0, lastLogged: null }
+    s.getState().saveMeal(meal)
+    s.getState().saveMeal({ ...meal, name: 'Porridge' })
+    expect(s.getState().meals).toEqual([{ ...meal, name: 'Porridge' }])
+    expect(s.getState().deleted).toBeUndefined()
+
+    const before = s.getState().updatedAt
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(before + 1000)
+      s.getState().deleteMeal('m1')
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(s.getState().meals).toEqual([])
+    expect(s.getState().deleted?.meals).toEqual({ m1: before + 1000 })
+    expect(s.getState().updatedAt).toBe(before + 1000)
+    await persisted((p) => !!(p.state.deleted as { meals?: object } | undefined)?.meals)
+  })
+
+  it('editGoal edits the open goal in place and keeps the rate setting in step', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().editGoal({ rate: -0.25, goalWeight: 75 })
+    expect(s.getState().goals).toEqual([{ start: '2026-11-04', end: null, startWeight: 80, rate: -0.25, goalWeight: 75 }])
+    expect(s.getState().settings.goalRatePctPerWeek).toBe(-0.25)
+
+    s.getState().editGoal({ goalWeight: null }) // without a rate the setting stays
+    expect(s.getState().goals[0]).toMatchObject({ rate: -0.25, goalWeight: null })
+    expect(s.getState().settings.goalRatePctPerWeek).toBe(-0.25)
+    await persisted((p) => {
+      const g = (p.state.goals as { rate: number; goalWeight: unknown }[])[0]
+      return g?.rate === -0.25 && g.goalWeight === null
+    })
+  })
+
+  it('editGoal without an open goal changes only the rate setting (current behaviour)', async () => {
+    const s = await freshStore()
+    s.getState().editGoal({ rate: 0.25, goalWeight: 90 })
+    expect(s.getState().goals).toEqual([])
+    expect(s.getState().settings.goalRatePctPerWeek).toBe(0.25)
+    await persisted((p) => (p.state.settings as { goalRatePctPerWeek: number }).goalRatePctPerWeek === 0.25)
   })
 })
 
