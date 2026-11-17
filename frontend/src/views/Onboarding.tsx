@@ -378,6 +378,7 @@ export function Onboarding() {
                 <>
                   <Slider
                     label={t('Rate')}
+                    ariaLabel={t('Rate')}
                     value={rate}
                     min={g.min}
                     max={g.max}

@@ -76,6 +76,7 @@ export function Slider({
   step,
   onChange,
   hint,
+  ariaLabel,
 }: {
   label: string
   value: number
@@ -85,6 +86,8 @@ export function Slider({
   step: number
   onChange(v: number): void
   hint?: string
+  /** Accessible name of the range input (otherwise the label text, including the shown value). */
+  ariaLabel?: string
 }) {
   return (
     <label className="block">
@@ -95,6 +98,7 @@ export function Slider({
       <input
         type="range"
         className="w-full accent-[var(--color-accent)]"
+        aria-label={ariaLabel}
         min={min}
         max={max}
         step={step}
