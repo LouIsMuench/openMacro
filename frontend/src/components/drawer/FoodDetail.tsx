@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
+import { calorieShares, foodAtGrams, hourToTime, portionsFor, quickAmounts, unitText, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
-
-type DayAfter = NonNullable<ReturnType<typeof dayAfter>>
 import { useStore } from '../../store/useStore'
 import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, toEnergy } from '../../lib/format'
 import { amountForTarget, type EnterBy, nutrientAtGrams } from '../../lib/amountByNutrient'
@@ -16,8 +14,10 @@ import { Menu, type MenuItem } from '../ui/Menu'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
-import { resolveExpression } from './OperatorKeys'
+import { resolveExpression } from '../../lib/numpad'
 import { AmountField } from '../AmountField'
+
+type DayAfter = NonNullable<ReturnType<typeof dayAfter>>
 
 /**
  * "Today after logging": one compact strip pinned above the food's own numbers, so it never hides behind the
@@ -64,7 +64,7 @@ export function DayAfterStrip({ after, added, withPlate = false }: { after: DayA
   )
 }
 
-/** Big calories number + P/F/C with their share of the energy, as on the reference detail page. */
+/** Big calories number + P/F/C with their share of the energy. */
 export function MacroHeader({ core }: { core: Nutrients }) {
   const shares = calorieShares(core)
   return (
@@ -95,7 +95,6 @@ export interface FoodAction {
   Icon: ComponentType<SVGProps<SVGSVGElement>>
   /** Receives the currently chosen amount in grams (e.g. for "Explode"). */
   onClick(grams: number): void
-  pressed?: boolean
   /** Where it goes in the menu: plain actions first, then recipe actions, deleting last. */
   group?: 'recipe' | 'delete'
 }
@@ -151,7 +150,6 @@ export function FoodDetail({
   const grams = qty * portion.grams
   const { core, micros } = foodAtGrams(food, grams)
   const valid = grams > 0
-  const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
   // Enter by: the amount itself, or the energy / protein / fat / carbs it should give (the amount follows).
   const [by, setBy] = useState<EnterBy>('amount')
   const [target, setTarget] = useState('')
@@ -193,7 +191,6 @@ export function FoodDetail({
     const p = known.find((u) => u.label === (best.servingSize ?? 'g'))
     return p ? { qty: best.servingQty, portion: p } : null
   }, [foodLogs, food])
-  // The plate is logged with this food, so it belongs to the day afterwards.
   // The plate is logged with this food; an edited entry is already in the day and is replaced.
   const extra = plate?.count
     ? plate.totals

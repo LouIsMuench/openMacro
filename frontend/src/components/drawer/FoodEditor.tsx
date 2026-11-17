@@ -1,28 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
-import { kcalFromMacros } from '../../lib/foodLog'
-import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
+import { caloriesFromInput, kcalFromMacros } from '../../lib/foodLog'
+import { eu, parseNum, roundE } from '../../lib/format'
 import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import type { FoodPrefill } from '../../store/useUI'
 import { IconCamera, IconChevron, IconInfo, IconPlus, IconTrash } from '../icons'
 import { Notice } from '../ui/Notice'
+import { FieldLabel } from '../ui/FieldLabel'
 import { IconButton } from '../ui/IconButton'
 import { Switch } from '../ui/Switch'
 import { t } from '../../i18n'
 import { NumInput } from '../Numpad'
-
-const LABEL = 'mb-1 flex items-baseline justify-between gap-2 text-label text-muted'
-
-/** Label above the field ([R-02]); required fields say so next to the label. */
-function FieldLabel({ text, required, className = '' }: { text: string; required?: boolean; className?: string }) {
-  return (
-    <span className={`${LABEL} ${className}`}>
-      <span className="min-w-0 truncate">{text}</span>
-      {required && <span>{t('required')}</span>}
-    </span>
-  )
-}
 
 /** "Check this value" under a field (4.4: text with an info icon, no colour). */
 function FieldFlag({ id, text }: { id: string; text?: string }) {
@@ -121,8 +110,7 @@ export function CustomFoodEditor({
   useEffect(() => onDirty?.(dirty), [dirty, onDirty])
 
   const macrosKcal = kcalFromMacros(parseNum(p) ?? 0, parseNum(c) ?? 0, parseNum(f) ?? 0)
-  const typed = parseNum(kcal)
-  const calories = typed != null ? Math.round(fromEnergy(typed)) : macrosKcal
+  const calories = caloriesFromInput(parseNum(kcal), parseNum(p) ?? 0, parseNum(c) ?? 0, parseNum(f) ?? 0)
   const portions: Portion[] = units
     .map((u) => ({ label: u.label.trim(), grams: parseNum(u.grams) ?? 0 }))
     .filter((u) => u.label && u.label !== 'g' && u.grams > 0)
