@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { defaultAmount, hourToTime, quickAddEntry } from '../lib/foodLog'
+import { defaultAmount, hourToTime, plateEntry, plateNutrients, quickAddEntry } from '../lib/foodLog'
 import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
 import type { FoodItem, ISODate, Portion, SavedMeal } from '../lib/types'
 import { entryFood } from '../store/editEntry'
-import { ConfirmSheet } from './ConfirmSheet'
+import { DiscardSheet } from './ConfirmSheet'
 import { entryMenu } from './entryMenu'
 import { newId, useStore } from '../store/useStore'
 import { undoableLog } from '../store/undo'
@@ -25,7 +25,7 @@ import { FoodDetail } from './drawer/FoodDetail'
 import { MealDetail } from './drawer/MealDetail'
 import { CustomFoodEditor } from './drawer/FoodEditor'
 import { PlateFooter, PlateLogButton, PlatePage } from './drawer/Plate'
-import { addQuickToPlate, addToPlate, plateEntry, plateNutrients } from './drawer/plateActions'
+import { addQuickToPlate, addToPlate } from './drawer/plateActions'
 import { QuickAdd } from './drawer/QuickAdd'
 import { TimeChip } from './drawer/TimeChip'
 import { useBackLayer } from './useBackLayer'
@@ -38,6 +38,9 @@ const DescribeFlow = lazy(() => import('./ai/DescribeFlow').then((m) => ({ defau
 
 /** Pages of the logger below the food/meal pages: the search (start), and the scan and quick-entry sub-pages. */
 type Mode = 'search' | 'scan' | 'quick'
+/** What the logger shows (see `PAGES` in `FoodDrawer`). */
+type Page = 'edit' | 'plateQuick' | 'plateFood' | 'plate' | 'detail' | 'meal' | 'recipe' | 'food' | 'describe' | 'search'
+type SheetBack = { label: string; onClick(): void }
 type ScanState = { state: 'scanning' } | { state: 'looking'; code: string } | { state: 'not_found'; code: string } | { state: 'error'; code: string }
 
 /** Title of a logger sub-page (its "‹" sits in the sheet header, where the "✕" is on the search page). */
@@ -190,7 +193,7 @@ export function FoodDrawer() {
 
   /** Logs these lines at the selected hour and closes the logger; "Undo" removes the entries again. */
   const logItems = (items: PlateItem[], { clearPlate = false, alsoUndoable }: { clearPlate?: boolean; alsoUndoable?: () => void } = {}) => {
-    const entries = items.map((i) => plateEntry(i, date, time))
+    const entries = items.map((i) => plateEntry(i, date, time, newId()))
     undoableLog(t('{items} at {time}', { items: tn(entries.length, '{n} entry', '{n} entries'), time }), hour, () => {
       alsoUndoable?.()
       addFoodLogs(entries)
@@ -251,43 +254,46 @@ export function FoodDrawer() {
     setScanKey((k) => k + 1)
   }
 
-  const page =
-    editing && editFood
-      ? 'edit'
-      : plateEdit
-        ? plateEdit.quick
-          ? 'plateQuick'
-          : 'plateFood'
-        : plateOpen && plate.length
-          ? 'plate'
-          : detail
-            ? 'detail'
-            : meal
-              ? 'meal'
-              : editor?.kind === 'recipe'
-                ? 'recipe'
-                : editor?.kind === 'food'
-                  ? 'food'
-                  : describe && !describe.replacing
-                    ? 'describe'
-                    : 'search'
-  // One button top left: "✕" on the search page, "‹" (one step back) on every page the logger itself shows on top.
-  const back =
-    page === 'describe' || (page === 'search' && describe?.replacing)
-      ? { label: t('Back'), onClick: describeBack }
-      : page === 'detail'
-        ? { label: t('Back to search'), onClick: backToSearch }
-        : page === 'plate'
-          ? { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }
-          : page === 'plateFood' || page === 'plateQuick'
-            ? { label: t('Back'), onClick: () => setUI({ drawerPlateEdit: null }) }
-            : page === 'search' && mode !== 'search'
-              ? { label: t('Back to search'), onClick: () => setMode('search') }
-              : page === 'recipe' && picking
-                ? { label: t('Back to recipe'), onClick: () => setUI({ drawerPicking: false }) }
-                : page === 'food' || page === 'recipe'
-                  ? { label: t('Back'), onClick: leaveEditor }
-                  : undefined
+  // The page shown: the first that applies, top to bottom.
+  const page: Page =
+    (
+      [
+        ['edit', !!(editing && editFood)],
+        ['plateQuick', !!plateEdit?.quick],
+        ['plateFood', !!plateEdit],
+        ['plate', plateOpen && plate.length > 0],
+        ['detail', !!detail],
+        ['meal', !!meal],
+        ['recipe', editor?.kind === 'recipe'],
+        ['food', editor?.kind === 'food'],
+        ['describe', !!describe && !describe.replacing],
+      ] as const
+    ).find(([, on]) => on)?.[0] ?? 'search'
+  const backFromPlateLine = { label: t('Back'), onClick: () => setUI({ drawerPlateEdit: null }) }
+  const backFromEditor = { label: t('Back'), onClick: leaveEditor }
+  const backFromDescribe = { label: t('Back'), onClick: describeBack }
+  /**
+   * Per page: the one button top left ("✕" when there is none, on the search page; "‹" one step back on every page the
+   * logger shows on top), and the plate footer while something is on the plate ('log': only the log button; 'bar':
+   * the plate with its total and the log button; none in editors and while a plate line is being changed — that page
+   * has its own "Apply").
+   */
+  const PAGES: Record<Page, { back?: SheetBack; footer?: 'log' | 'bar' }> = {
+    edit: {},
+    plateQuick: { back: backFromPlateLine },
+    plateFood: { back: backFromPlateLine },
+    plate: { back: { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }, footer: 'log' },
+    detail: { back: { label: t('Back to search'), onClick: backToSearch }, footer: 'bar' },
+    meal: { footer: 'bar' },
+    recipe: { back: picking ? { label: t('Back to recipe'), onClick: () => setUI({ drawerPicking: false }) } : backFromEditor },
+    food: { back: backFromEditor },
+    describe: { back: backFromDescribe },
+    search: {
+      back: describe?.replacing ? backFromDescribe : mode !== 'search' ? { label: t('Back to search'), onClick: () => setMode('search') } : undefined,
+      footer: 'bar',
+    },
+  }
+  const { back, footer: footerKind } = PAGES[page]
   const editChanges = () => {
     if (!editing || !editWhen) return null
     const d = editDraft.current
@@ -320,16 +326,15 @@ export function FoodDrawer() {
     setUI({ plate: useUI.getState().plate.map((i) => (i.key === plateEditKey ? { ...i, ...patch } : i)), drawerPlateEdit: null })
   }
   const others = plateEdit ? plate.filter((i) => i.key !== plateEdit.key) : plate
-  // The plate footer shows on every logger page while something is on it — not in editors and not while one of its
-  // lines is being changed (that page has its own "Apply").
+  // An open editor hides the bar on every page, also when a food or meal page shows above it.
   const footer =
-    page === 'plate' ? (
+    footerKind === 'log' ? (
       <div className="px-4 py-3">
         <PlateLogButton items={plate} time={time} onLog={logPlate} className="w-full" />
       </div>
-    ) : page === 'plateFood' || page === 'plateQuick' || page === 'recipe' || page === 'edit' || page === 'describe' || editor ? undefined : (
+    ) : footerKind === 'bar' && !editor ? (
       <PlateFooter items={plate} time={time} onOpen={() => setUI({ drawerPlateOpen: true })} onLog={logPlate} />
-    )
+    ) : undefined
 
   return (
     <Sheet
@@ -392,18 +397,7 @@ export function FoodDrawer() {
             }}
             replacing={{ calories: editing.calories ?? 0, protein: editing.protein ?? 0, fat: editing.fat ?? 0, carbs: editing.carbs ?? 0 }}
           />
-          <ConfirmSheet
-            open={confirmDiscard}
-            title={t('Discard changes?')}
-            confirmLabel={t('Discard')}
-            cancelLabel={t('Keep editing')}
-            safe="cancel"
-            onCancel={() => setConfirmDiscard(false)}
-            onConfirm={() => {
-              setConfirmDiscard(false)
-              closeDrawer()
-            }}
-          />
+          <DiscardSheet open={confirmDiscard} onClose={() => setConfirmDiscard(false)} onDiscard={closeDrawer} />
         </>
       )}
 
@@ -470,18 +464,7 @@ export function FoodDrawer() {
         />
       )}
 
-      <ConfirmSheet
-        open={confirmDraft}
-        title={t('Discard draft?')}
-        confirmLabel={t('Discard')}
-        cancelLabel={t('Keep editing')}
-        safe="cancel"
-        onCancel={() => setConfirmDraft(false)}
-        onConfirm={() => {
-          setConfirmDraft(false)
-          closeEditor()
-        }}
-      />
+      <DiscardSheet draft open={confirmDraft} onClose={() => setConfirmDraft(false)} onDiscard={closeEditor} />
 
       {page === 'describe' && hour != null && (
         <Suspense fallback={null}>

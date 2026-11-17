@@ -1,9 +1,9 @@
 import { todayISO } from '../../lib/dates'
-import { duplicateFood, entryGrams, explodeRecipe, foodShareText, GRAMS, recipeToCustom } from '../../lib/foodLog'
+import { duplicateFood, explodeRecipe, foodShareText, GRAMS, prefillFromEntry, recipeToCustom } from '../../lib/foodLog'
 import type { FoodItem, FoodLogEntry } from '../../lib/types'
 import { shareText } from '../../platform'
 import { newId, useStore } from '../../store/useStore'
-import { type FoodPrefill, useUI } from '../../store/useUI'
+import { useUI } from '../../store/useUI'
 import { IconBox, IconCopy, IconExplode, IconPencil, IconShare, IconTrash } from '../icons'
 import type { FoodAction } from './FoodDetail'
 import { addToPlate } from './plateActions'
@@ -96,28 +96,8 @@ export function toggleFavorite(food: FoodItem) {
   useUI.getState().showToast(food.favorite ? t('Removed from favorites') : t('Added to favorites'))
 }
 
-const r1 = (v: number) => Math.round(v * 10) / 10
-
-/**
- * A journal entry without a food as the start of a new food (R27 "Save as a food"): with a weight, the values per
- * 100 g; without one, the entry's values as they are and one unit "serving = 100 g".
- */
-export function prefillFromEntry(e: FoodLogEntry): FoodPrefill {
-  const grams = entryGrams(e)
-  const k = grams && grams > 0 ? 100 / grams : 1
-  const name = e.foodName.trim().toLowerCase() === 'quick add' ? '' : e.foodName
-  const unit = grams && e.servingSize && e.servingSize !== 'g' && e.servingWeightG ? { label: e.servingSize, grams: e.servingWeightG } : null
-  return {
-    name,
-    per100g: {
-      calories: Math.round((e.calories ?? 0) * k),
-      protein: r1((e.protein ?? 0) * k),
-      carbs: r1((e.carbs ?? 0) * k),
-      fat: r1((e.fat ?? 0) * k),
-    },
-    portions: grams && grams > 0 ? (unit ? [unit] : []) : [{ label: 'serving', grams: 100 }],
-  }
-}
+// Lives in lib/foodLog; the name stays importable from here until Paket 32.
+export { prefillFromEntry }
 
 /** Opens the logger's food editor, filled from a journal entry. */
 export function saveEntryAsFood(e: FoodLogEntry) {

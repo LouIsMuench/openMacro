@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatEntryAmount } from '../../lib/foodLog'
+import { formatEntryAmount, itemNutrients, itemValid, plateNutrients } from '../../lib/foodLog'
 import { dayAfter } from '../../lib/progress'
 import { eu, fmt0, fmtE, parseNum } from '../../lib/format'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
@@ -7,11 +7,9 @@ import type { PlateItem } from '../../store/useUI'
 import { useUI } from '../../store/useUI'
 import { IconChevronUp, IconTrash } from '../icons'
 import { IconButton } from '../ui/IconButton'
+import { NameForm } from '../ui/NameForm'
 import { t, tn } from '../../i18n'
 import { DayAfterStrip } from './FoodDetail'
-import { itemNutrients, itemValid, plateNutrients } from './plateActions'
-
-export { plateGrams, plateNutrients } from './plateActions'
 
 const itemName = (i: PlateItem) => i.food?.name ?? (i.quick?.name.trim() || t('Quick Add'))
 
@@ -143,27 +141,15 @@ export function PlatePage({
             </button>
           </div>
         ) : (
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!mealName.trim()) return
-              onSaveMeal(mealName.trim())
+          <NameForm
+            value={mealName}
+            onChange={setMealName}
+            placeholder={t('Meal name, e.g. Breakfast')}
+            onSubmit={(name) => {
+              onSaveMeal(name)
               setMealName(null)
             }}
-          >
-            <input
-              className="field"
-              placeholder={t('Meal name, e.g. Breakfast')}
-              value={mealName}
-              aria-label={t('Meal name')}
-              onChange={(e) => setMealName(e.target.value)}
-              autoFocus
-            />
-            <button type="submit" className="btn" disabled={!mealName.trim()}>
-              {t('Save')}
-            </button>
-          </form>
+          />
         )}
       </div>
     </div>
