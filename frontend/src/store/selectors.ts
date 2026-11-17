@@ -1,12 +1,13 @@
-import { locale, t } from '../i18n'
+import { t } from '../i18n'
 import { useMemo } from 'react'
 import { deriveSeries, type DerivedSeries } from '../lib/appState'
 import type { MacroTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
+import { formatDate } from '../lib/format'
 import { sumNutrients } from '../lib/foodLog'
 import { projectGoalDate, type GoalProjection } from '../lib/coaching'
 import { currentTargets, latestBasis } from '../lib/progress'
-import { targetsForDate } from '../lib/program'
+import { targetsForDate, type ProgramSettings } from '../lib/program'
 import type { ISODate } from '../lib/types'
 import { selectData, useStore, type StoreState } from './useStore'
 
@@ -87,7 +88,7 @@ export function projectionText(p: GoalProjection): string | null {
   switch (p.status) {
     case 'on-track':
       // Date only: every place that shows it already names the goal (card title, "Goal 84 kg" label …).
-      return t('≈ {date}', { date: new Date(`${p.date}T12:00:00`).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) })
+      return t('≈ {date}', { date: formatDate(p.date, 'medium') })
     case 'reached':
       return t('Goal weight reached')
     case 'wrong-direction':
@@ -98,15 +99,19 @@ export function projectionText(p: GoalProjection): string | null {
 }
 
 /** Targets for one date: the coached targets, shifted by the custom program's weekday offsets (5.4). */
+export const selectDayTargets = (targets: MacroTargets | null, program: ProgramSettings | undefined, date: ISODate): MacroTargets | null =>
+  targets ? targetsForDate(targets, program, date) : null
+
+/** Hook form of selectDayTargets. */
 export function useDayTargets(date: ISODate): MacroTargets | null {
   const targets = useTargets()
   const program = useStore((s) => s.settings.program)
-  return useMemo(() => (targets ? targetsForDate(targets, program, date) : null), [targets, program, date])
+  return useMemo(() => selectDayTargets(targets, program, date), [targets, program, date])
 }
 
 /** Function form of useDayTargets for lists of dates (week strips). */
 export function useTargetsFor(): (date: ISODate) => MacroTargets | null {
   const targets = useTargets()
   const program = useStore((s) => s.settings.program)
-  return useMemo(() => (date: ISODate) => (targets ? targetsForDate(targets, program, date) : null), [targets, program])
+  return useMemo(() => (date: ISODate) => selectDayTargets(targets, program, date), [targets, program])
 }

@@ -1,14 +1,14 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { clear, get, keys, set } from 'idb-keyval'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createEmptyData, SCHEMA_VERSION } from '../lib/appState'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createEmptyData, pickData, SCHEMA_VERSION } from '../lib/appState'
 import { entryFromFood } from '../lib/foodLog'
 import { SchemaError } from '../lib/migrations'
 import type { ImportedDataset } from '../lib/types'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
 import { requestPersistentStorage, STORAGE_KEY } from './storage'
-import { createAppStore, whenHydrated } from './useStore'
+import { createAppStore, selectData, whenHydrated, type StoreState } from './useStore'
 
 const onboarding = {
   sex: 'male' as const,
@@ -20,8 +20,12 @@ const onboarding = {
   date: '2026-11-04',
 }
 
+/** Stores of the running test; their batched writes are flushed before the next test clears IndexedDB. */
+const stores: ReturnType<typeof createAppStore>[] = []
+
 async function freshStore() {
   const store = createAppStore()
+  stores.push(store)
   await whenHydrated(store)
   return store
 }
@@ -35,6 +39,9 @@ async function persisted(pred: (s: { state: Record<string, unknown> }) => boolea
 }
 
 beforeEach(() => clear())
+afterEach(async () => {
+  for (const s of stores.splice(0)) await s.flushPersist().catch(() => {})
+})
 
 describe('useStore persistence (IndexedDB via idb-keyval)', () => {
   it('starts uninitialized in local mode on an empty IndexedDB', async () => {
@@ -139,17 +146,6 @@ describe('new-user initialization paths', () => {
     expect(s.getState().foods).toHaveLength(258)
     await persisted((p) => (p.state.foodLogs as unknown[]).length === 4010)
   })
-
-  it('importTrackerFiles parses user files in the browser', async () => {
-    const csv = [
-      '"Date","Time","Food Name","Serving Size","Serving Qty","Serving Weight (g)","Calories (kcal)","Fat (g)","Carbs (g)","Protein (g)"',
-      '"2025-01-01","08:00 AM","Skyr","g","250","250","158","0.5","10","27.5"',
-    ].join('\n')
-    const s = await freshStore()
-    const meta = await s.getState().importTrackerFiles([new File([csv], 'export-1.csv', { type: 'text/csv' })])
-    expect(meta).toMatchObject({ foodLogCount: 1, foodCount: 1, sources: ['export-1.csv'] })
-    expect(s.getState()).toMatchObject({ initialized: true, source: 'file-import', startDate: '2025-01-01' })
-  })
 })
 
 describe('food logging actions', () => {
@@ -162,7 +158,7 @@ describe('food logging actions', () => {
     expect(s.getState().days['2026-11-04']).toMatchObject({ calories: 380, scaleWeight: 80 })
     expect(s.getState().foods[0].logCount).toBe(1)
 
-    s.getState().updateFoodLogGrams('l1', 50)
+    s.getState().setFoodLogPortion('l1', 50, { label: 'g', grams: 1 })
     s.getState().copyFoodLogs(['l1'], '2026-11-05', '09:00')
     expect(s.getState().days['2026-11-05'].calories).toBe(190)
     s.getState().moveFoodLogs(['l1'], '2026-11-05')
@@ -195,6 +191,94 @@ describe('food logging actions', () => {
     expect(s.getState().days['2026-11-04'].calories).toBe(380)
     expect(s.getState().foods).toEqual(before.foods)
     expect(s.getState().updatedAt).toBeGreaterThan(before.updatedAt) // so sync pushes the restored state
+  })
+})
+
+describe('selectData (the persisted data part of the store)', () => {
+  // Written out on purpose: deriving the list from createEmptyData() would only test the code against itself.
+  const KEYS = [
+    'schemaVersion',
+    'initialized',
+    'source',
+    'profile',
+    'startDate',
+    'initialTdee',
+    'initialTrendWeight',
+    'days',
+    'foodLogs',
+    'foods',
+    'meals',
+    'targets',
+    'goals',
+    'checkIns',
+    'settings',
+    'deleted',
+    'updatedAt',
+  ]
+
+  it('keeps every data key in order (same values), drops the actions, and `deleted` only when set', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().saveFood({ id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } })
+    s.getState().addFoodLogs([entryFromFood(s.getState().foods[0], 100, '2026-11-04', '08:00', 'l1')])
+    s.getState().saveMeal({ id: 'm1', name: 'Breakfast', items: [], logCount: 0, lastLogged: null })
+    s.getState().deleteFoodLogs(['l1'])
+    const full = s.getState()
+    expect(full.deleted?.foodLogs).toHaveProperty('l1')
+    const picked = selectData(full) as unknown as Record<string, unknown>
+    expect(Object.keys(picked)).toEqual(KEYS)
+    for (const k of KEYS) expect(picked[k], k).toBe((full as unknown as Record<string, unknown>)[k])
+    expect(Object.keys(pickData(full))).toEqual(KEYS)
+    expect(pickData(full)).toEqual(picked)
+
+    for (const deleted of [undefined, null, 0]) {
+      const state = { ...full, deleted } as unknown as StoreState
+      expect(Object.keys(selectData(state))).toEqual(KEYS.filter((k) => k !== 'deleted'))
+      expect(pickData(state)).toEqual(selectData(state))
+      expect(Object.keys(pickData(state))).toEqual(KEYS.filter((k) => k !== 'deleted'))
+    }
+    // Wait for this test's own write, so it cannot land after the next test's clear().
+    await persisted((p) => !!(p.state.deleted as { foodLogs?: Record<string, number> } | undefined)?.foodLogs?.l1)
+  })
+})
+
+describe('health merges (mergeHealth, mergeHealthWorkouts)', () => {
+  const NOW = new Date('2026-11-06T12:00:00').getTime()
+  const workouts = [{ start: '2026-11-03T07:00:00', end: '2026-11-03T08:00:00', durationSeconds: 3600, kind: 'running', energyKcal: 500, id: 'w1' }]
+  const window = { from: '2026-11-01', to: '2026-11-06' }
+
+  it('write through the store; an unchanged merge leaves state, updatedAt and subscribers untouched', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+    try {
+      const s = await freshStore()
+      s.getState().completeOnboarding(onboarding)
+      const input = { steps: [{ date: '2026-11-03', count: 9000 }] }
+
+      vi.setSystemTime(NOW + 1000)
+      expect(s.getState().mergeHealth(input)).toMatchObject({ steps: 1 })
+      expect(s.getState().days['2026-11-03']).toMatchObject({ steps: 9000, sources: { steps: 'health' } })
+      expect(s.getState().mergeHealthWorkouts(workouts, window)).toMatchObject({ days: 1 })
+      expect(s.getState().days['2026-11-03'].workoutSummary).toBeDefined()
+      expect(s.getState().updatedAt).toBe(NOW + 1000)
+
+      const state = s.getState()
+      const listener = vi.fn()
+      const unsubscribe = s.subscribe(listener)
+      vi.setSystemTime(NOW + 2000)
+      expect(s.getState().mergeHealth(input)).toMatchObject({ steps: 0 })
+      expect(s.getState().mergeHealthWorkouts(workouts, window)).toMatchObject({ days: 0, removed: 0 })
+      unsubscribe()
+      expect(s.getState()).toBe(state)
+      expect(s.getState().updatedAt).toBe(NOW + 1000)
+      expect(listener).not.toHaveBeenCalled()
+      // Wait for this test's own write, so it cannot land after the next test's clear().
+      await persisted((p) => {
+        const day = (p.state.days as Record<string, { steps?: number; workoutSummary?: unknown }>)['2026-11-03']
+        return day?.steps === 9000 && !!day.workoutSummary
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

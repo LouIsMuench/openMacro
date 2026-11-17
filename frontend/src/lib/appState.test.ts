@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applySettings,
   buildDayGrid,
   clampUpdatedAt,
   createEmptyData,
@@ -8,6 +9,7 @@ import {
   type AppData,
   DEVICE_LOCAL_SETTINGS,
   deriveSeries,
+  emptyDay,
   fromPortable,
   initFromDataset,
   initFromOnboarding,
@@ -100,6 +102,34 @@ describe('day grid & derived series', () => {
     expect(s.grid).toHaveLength(7)
     expect(s.trendWeight.at(-1)).toBe(80)
     expect(s.baseTdee.every((v) => v === 2759)).toBe(true) // no logging → frozen
+  })
+})
+
+describe('applySettings', () => {
+  const base = () => initFromOnboarding(createEmptyData(), onboarding, 100)
+
+  it('a device-local patch changes the settings but not updatedAt', () => {
+    const d = applySettings(base(), { syncMode: 'server', serverUrl: 'http://pi/api', syncToken: 't', theme: 'navy' }, 200)
+    expect(d.settings).toMatchObject({ syncMode: 'server', serverUrl: 'http://pi/api', syncToken: 't', theme: 'navy', proteinGPerKg: 2.2 })
+    expect(d.updatedAt).toBe(100)
+  })
+
+  it('a patch with one synced key bumps updatedAt', () => {
+    const d = applySettings(base(), { theme: 'navy', proteinGPerKg: 2 }, 200)
+    expect(d.settings).toMatchObject({ theme: 'navy', proteinGPerKg: 2 })
+    expect(d.updatedAt).toBe(200)
+  })
+
+  it('another daily-weight choice re-picks days with several weigh-ins; the same choice keeps the days', () => {
+    const readings = [
+      { at: '07:00', kg: 80 },
+      { at: '21:00', kg: 82 },
+    ]
+    const d0 = { ...base(), days: { '2026-11-05': { ...emptyDay('2026-11-05'), scaleWeight: 80, weighIns: readings } } }
+    const last = applySettings(d0, { weightDaily: 'last' }, 200)
+    expect(last.days['2026-11-05'].scaleWeight).toBe(82)
+    expect(applySettings(last, { weightDaily: 'last' }, 300).days).toBe(last.days)
+    expect(applySettings(d0, { proteinGPerKg: 2 }, 200).days).toBe(d0.days)
   })
 })
 

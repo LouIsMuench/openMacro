@@ -9,7 +9,8 @@ import { t } from '../i18n'
  * - `syncMode: "local"` (default): this module never touches the network. Every exported function
  *   returns early before calling `fetch`, so a static GitHub Pages / Vercel deployment makes zero /api calls.
  * - `syncMode: "server"`: state is pulled on boot and debounce-pushed to `{serverUrl}/state`
- *   (GET/POST, optional `Authorization: Bearer <syncToken>`). Conflicts resolve last-writer-wins on `updatedAt`.
+ *   (GET/POST, optional `Authorization: Bearer <syncToken>`). When both sides changed since the last sync, they are
+ *   merged per record (lib/syncMerge; the newer side wins only where both changed the same record).
  */
 
 export type SyncConfig = Pick<Settings, 'syncMode' | 'serverUrl' | 'syncToken'>
@@ -120,7 +121,7 @@ export async function pushRemoteState(
 export type HealthResult = { ok: true; hasState: boolean } | { ok: false; error: string }
 
 /**
- * Explicit "Verbindung testen" from Settings (only ever called on user action): checks reachability
+ * Explicit "Test connection" from Settings (only ever called on user action): checks reachability
  * via /health and the token via an authenticated GET /state.
  */
 export async function checkServer(c: Pick<SyncConfig, 'serverUrl' | 'syncToken'>, fetchImpl: typeof fetch = fetch): Promise<HealthResult> {
