@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { locale, t } from '../../i18n'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Sheet } from '../../components/Sheet'
-import { computeCoachedTargets, manualTargets, minFatShare } from '../../lib/coachedProgram'
-import { eu, fmt0, fmtE, formatDate, fromEnergy, parseNum, roundE, signed, perW } from '../../lib/format'
+import { coachedTargetsFor } from '../../lib/checkIn'
+import { manualTargets, minFatShare } from '../../lib/coachedProgram'
+import { eu, fmt0, fmtE, fromEnergy, parseNum, roundE, signed, perW } from '../../lib/format'
 import type { Settings } from '../../lib/appState'
 import { useBasis, useTargets } from '../../store/selectors'
 import { undoable } from '../../store/undo'
@@ -61,9 +62,7 @@ export function ProgramSheet() {
   const close = () => openSheet(null)
 
   // The share below which 0.7 g/kg wins anyway (based on the calories the coach would set now).
-  const coachedKcal = basis
-    ? computeCoachedTargets({ currentBaseTdee: basis.tdee, currentTrendWeight: basis.trendWeight, goalRatePctPerWeek: settings.goalRatePctPerWeek }).kcal
-    : 0
+  const coachedKcal = basis ? coachedTargetsFor(basis, settings, settings.goalRatePctPerWeek).kcal : 0
   const fatMin = basis ? minFatShare(basis.trendWeight, coachedKcal) : 0.15
   const manual: Manual | null = (() => {
     const kcal = parseNum(draft.manual.kcal)
@@ -196,6 +195,7 @@ function WeekDistribution({ program, onChange }: { program: Program; onChange(p:
   const set = (highDays: number[], extraKcal: number) =>
     onChange(highDays.length && highDays.length < 7 && extraKcal > 0 ? { highDays: [...highDays].sort(), extraKcal } : undefined)
   const offsets = highDayOffsets([...high], extra)
+  const names = weekdays('dayName')
   return (
     <section className="space-y-3" aria-label={t('Calorie distribution')}>
       <div className="flex items-baseline justify-between text-body">
@@ -207,7 +207,7 @@ function WeekDistribution({ program, onChange }: { program: Program; onChange(p:
           <button
             key={i}
             aria-pressed={high.has(i)}
-            aria-label={formatDate(`2026-11-0${2 + i}`, 'dayName')}
+            aria-label={names[i]}
             onClick={() => set(high.has(i) ? [...high].filter((x) => x !== i) : [...high, i], extra)}
             className={`h-11 rounded-control text-body font-medium ${high.has(i) ? 'chip-selected' : 'bg-surface-2'}`}
           >

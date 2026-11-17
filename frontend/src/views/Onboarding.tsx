@@ -1,15 +1,15 @@
 import { cmToFtIn, ftInToCm, kgToLb, lbToKg, type UnitSystem } from '../lib/units'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ACTIVITY_FACTORS, computeCoachedTargets, initialExpenditure, type ActivityLevel, type Sex } from '../lib/coachedProgram'
+import { ACTIVITY_FACTORS, initialExpenditure, type ActivityLevel, type Sex } from '../lib/coachedProgram'
 import { DEFAULT_SETTINGS } from '../lib/appState'
-import { GOALS } from '../lib/checkIn'
+import { coachedTargetsFor, GOALS } from '../lib/checkIn'
 import type { GoalType } from '../lib/checkIn'
 import { todayISO } from '../lib/dates'
 import { eu, fmtE, parseNum, kg1 } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconArchive, IconBack, IconInfo, IconPlus, IconUpload } from '../components/icons'
-import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
+import { I18N_READY, LANGS, t, type TKey } from '../i18n'
 import { NumInput, NumpadHost, useNumpad } from '../components/Numpad'
 import { Notice } from '../components/ui/Notice'
 import { IconButton } from '../components/ui/IconButton'
@@ -17,6 +17,8 @@ import { ListRow } from '../components/ui/ListRow'
 import { OptionTile } from '../components/ui/OptionTile'
 import { Segmented } from '../components/Segmented'
 import { TrackerImport } from './Settings'
+import { pct, Slider, TargetsGrid } from './strategy/shared'
+import { kgPerWeek } from '../lib/goalPlan'
 
 const ACTIVITY_LABELS: Record<ActivityLevel, TKey> = {
   sedentary: 'Sedentary (little exercise)',
@@ -93,10 +95,12 @@ export function Onboarding() {
   }, [step, importing])
 
   const typedWeight = parseNum(weight)
+  /** A typed weight in kg (lb → kg with 2 decimals). */
+  const toKg = (v: number | null) => (v == null ? null : imperial ? Math.round(lbToKg(v) * 100) / 100 : v)
   const parsed = {
     ageYears: parseNum(age),
     heightCm: imperial ? ftInToCm(parseNum(feet), parseNum(inches)) : parseNum(height),
-    weightKg: typedWeight == null ? null : imperial ? Math.round(lbToKg(typedWeight) * 100) / 100 : typedWeight,
+    weightKg: toKg(typedWeight),
   }
   const ageOk = parsed.ageYears != null && parsed.ageYears >= 14 && parsed.ageYears <= 100
   const heightOk = parsed.heightCm != null && parsed.heightCm >= 120 && parsed.heightCm <= 230
@@ -106,7 +110,7 @@ export function Onboarding() {
   const heightRange = imperial ? '3′ 11″–7′ 7″' : '120–230 cm'
   const weightRange = imperial ? '66–661 lb' : '30–300 kg'
   const typedGoal = parseNum(goalWeight)
-  const goalKg = typedGoal == null ? null : imperial ? Math.round(lbToKg(typedGoal) * 100) / 100 : typedGoal
+  const goalKg = toKg(typedGoal)
 
   /** Switching units converts what was typed already. */
   function switchUnits(next: UnitSystem) {
@@ -132,16 +136,7 @@ export function Onboarding() {
     [valid, sex, activity, parsed.ageYears, parsed.heightCm, parsed.weightKg],
   )
   // The same targets the plan shows after the start ([ON-03]): no new formula, the defaults of a new profile.
-  const targets =
-    tdee != null && parsed.weightKg != null
-      ? computeCoachedTargets({
-          currentBaseTdee: tdee,
-          currentTrendWeight: parsed.weightKg,
-          goalRatePctPerWeek: rate,
-          proteinGPerKg: DEFAULT_SETTINGS.proteinGPerKg,
-          fatCalorieShare: DEFAULT_SETTINGS.fatCalorieShare,
-        })
-      : null
+  const targets = tdee != null && parsed.weightKg != null ? coachedTargetsFor({ tdee, trendWeight: parsed.weightKg }, DEFAULT_SETTINGS, rate) : null
 
   async function run(label: string, fn: () => Promise<unknown>) {
     setBusy(label)
@@ -267,7 +262,7 @@ export function Onboarding() {
 
   const titles: TKey[] = ['About you', 'Daily life', 'Goal', 'Your start']
   const g = GOALS[goalType]
-  const kgPerWeek = parsed.weightKg != null ? (rate / 100) * parsed.weightKg : null
+  const kgWeek = parsed.weightKg != null ? kgPerWeek(rate, parsed.weightKg) : null
 
   return (
     <>
@@ -381,31 +376,26 @@ export function Onboarding() {
               </div>
               {goalType !== 'maintain' && (
                 <>
-                  <label className="block">
-                    <span className="mb-1 flex items-baseline justify-between text-body">
-                      <span>{t('Rate')}</span>
-                      <span className="font-semibold tabular-nums">
-                        {`${rate > 0 ? '+' : ''}${rate.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`}
-                        {kgPerWeek != null && (
+                  <Slider
+                    label={t('Rate')}
+                    value={rate}
+                    min={g.min}
+                    max={g.max}
+                    step={g.step}
+                    onChange={(v) => setRate(Math.round(v * 100) / 100)}
+                    display={
+                      <>
+                        {pct(rate)}
+                        {kgWeek != null && (
                           <span className="font-normal text-muted">
                             {' '}
-                            · {kgPerWeek > 0 ? '+' : ''}
-                            {kg1(imperial ? kgToLb(kgPerWeek) : kgPerWeek)} {imperial ? 'lb' : 'kg'} {t('per week')}
+                            · {kgWeek > 0 ? '+' : ''}
+                            {kg1(imperial ? kgToLb(kgWeek) : kgWeek)} {imperial ? 'lb' : 'kg'} {t('per week')}
                           </span>
                         )}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      className="w-full accent-[var(--color-accent)]"
-                      aria-label={t('Rate')}
-                      min={g.min}
-                      max={g.max}
-                      step={g.step}
-                      value={rate}
-                      onChange={(e) => setRate(Math.round(Number(e.target.value) * 100) / 100)}
-                    />
-                  </label>
+                      </>
+                    }
+                  />
                   <Field label={t('Goal weight (optional)')}>
                     <NumInput
                       className="field !h-12"
@@ -428,22 +418,8 @@ export function Onboarding() {
                 <div className="text-hero tabular-nums">
                   {fmtE(tdee)} <span className="text-body font-normal text-muted">{eu()}</span>
                 </div>
-                <div className="mt-4 text-label text-muted">{t('Daily targets')}</div>
-                <dl className="mt-1 grid grid-cols-4 gap-2 tabular-nums">
-                  {(
-                    [
-                      [fmtE(targets.kcal), eu()],
-                      [String(targets.proteinG), t('Protein')],
-                      [String(targets.fatG), t('Fat')],
-                      [String(targets.carbsG), t('Carbs')],
-                    ] as const
-                  ).map(([v, l]) => (
-                    <div key={l}>
-                      <dd className="text-value">{v}</dd>
-                      <dt className="text-label text-muted">{l}</dt>
-                    </div>
-                  ))}
-                </dl>
+                <div className="mb-1 mt-4 text-label text-muted">{t('Daily targets')}</div>
+                <TargetsGrid targets={targets} />
               </section>
               <p className="text-body text-muted">{t('The first weeks are an estimate. It gets more accurate with every day you log.')}</p>
             </>

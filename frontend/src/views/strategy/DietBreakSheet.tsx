@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
-import { computeCoachedTargets } from '../../lib/coachedProgram'
+import { coachedTargetsFor } from '../../lib/checkIn'
 import { startDietBreak } from '../../lib/program'
 import { todayISO } from '../../lib/dates'
 import { eu, fmtE, formatDate } from '../../lib/format'
@@ -23,15 +23,7 @@ export function DietBreakSheet() {
   const today = todayISO()
   const close = () => useUI.getState().openSheet(null)
   const until = startDietBreak(settings.goalRatePctPerWeek, Number(weeks), today).until
-  const maintenance = basis
-    ? computeCoachedTargets({
-        currentBaseTdee: basis.tdee,
-        currentTrendWeight: basis.trendWeight,
-        goalRatePctPerWeek: 0,
-        proteinGPerKg: settings.proteinGPerKg,
-        fatCalorieShare: settings.fatCalorieShare,
-      }).kcal
-    : null
+  const maintenance = basis ? coachedTargetsFor(basis, settings, 0).kcal : null
   const start = () => {
     const { startDietBreak: begin, checkIn } = useStore.getState()
     close()
