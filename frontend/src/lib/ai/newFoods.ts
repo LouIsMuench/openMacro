@@ -16,7 +16,7 @@ export interface ResolvedFood {
 }
 
 /** Open Food Facts hits offered besides the best one. */
-export const MAX_OFF_ALTERNATIVES = 3
+const MAX_OFF_ALTERNATIVES = 3
 /** Open Food Facts searches for one answer (rate limit: about ten a minute). */
 export const MAX_NEW_LOOKUPS = 6
 

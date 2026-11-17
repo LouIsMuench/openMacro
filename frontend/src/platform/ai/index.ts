@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { AiConnection } from '../../lib/ai/defaults'
 import { modelForFeature, type AiFeature } from '../../lib/ai/models'
 import type { AiProvider } from '../../lib/ai/provider'
 import type { AiSettings, Settings } from '../../lib/appState'
@@ -37,7 +38,7 @@ const subscribeKey = (l: () => void) => {
 }
 
 /** True while a key is stored on this device (or held for this session). */
-export const useHasAiKey = () =>
+const useHasAiKey = () =>
   useSyncExternalStore(
     subscribeKey,
     () => hasKey,
@@ -57,19 +58,17 @@ export function useAiAvailable(): boolean {
   return aiAvailable(ai, route, online, key)
 }
 
-/** The provider for the current settings. Direct without a key → a provider that answers "no-key". */
-export async function getProvider(feature: AiFeature = 'describe'): Promise<AiProvider> {
-  const settings = useStore.getState().settings
-  const route = aiRoute(settings)
-  const apiKey = route === 'direct' ? await getAiKey() : null
-  if (route === 'direct' && !apiKey) return { complete: async () => ({ ok: false, error: 'no-key' }) }
+/** Route, address and credentials for the current settings (the key is read only for the direct route). */
+export async function aiConnection(): Promise<AiConnection> {
+  const s = useStore.getState().settings
+  const route = aiRoute(s)
+  return { route, baseUrl: s.ai?.baseUrl, apiKey: route === 'direct' ? await getAiKey() : null, serverUrl: s.serverUrl, syncToken: s.syncToken }
+}
+
+/** The provider for the current settings. Without a key (or sync token) it answers "no-key" and sends nothing. */
+export async function getProvider(feature: AiFeature): Promise<AiProvider> {
+  const model = modelForFeature(useStore.getState().settings.ai, feature)
+  const connection = await aiConnection()
   const { createOpenAiCompatibleProvider } = await import('./openaiCompatible')
-  return createOpenAiCompatibleProvider({
-    baseUrl: settings.ai?.baseUrl,
-    apiKey,
-    model: modelForFeature(settings.ai, feature),
-    route,
-    serverUrl: settings.serverUrl,
-    syncToken: settings.syncToken,
-  })
+  return createOpenAiCompatibleProvider({ ...connection, model })
 }

@@ -4,18 +4,28 @@ import { PLAN_MIN_KCAL } from './dayPlan'
  * F3 quick chips (R42): built from today's rest, not fixed. Only open macros, the largest relative gap
  * (rest ÷ target) first, with the concrete number. Pure.
  */
+/** What is left today (may be negative). */
 export interface Rest {
   kcal: number
   protein: number
   fat: number
   carbs: number
 }
+/** The day's targets the rest is measured against. */
 export interface RestTargets {
   kcal: number
   proteinG: number
   fatG: number
   carbsG: number
 }
+
+/** Today's rest: targets minus what was eaten. */
+export const restOf = (targets: RestTargets, eaten: Record<'calories' | 'protein' | 'fat' | 'carbs', number>): Rest => ({
+  kcal: targets.kcal - eaten.calories,
+  protein: targets.proteinG - eaten.protein,
+  fat: targets.fatG - eaten.fat,
+  carbs: targets.carbsG - eaten.carbs,
+})
 
 export type QuickChip =
   | { kind: 'day' }
@@ -25,11 +35,11 @@ export type QuickChip =
   | { kind: 'snack'; kcal: number }
 
 /** A macro counts as open when at least this many grams and at least a tenth of its target are left. */
-export const OPEN_MIN_G = { protein: 10, carbs: 20, fat: 8 } as const
-export const OPEN_MIN_SHARE = 0.1
+const OPEN_MIN_G = { protein: 10, carbs: 20, fat: 8 } as const
+const OPEN_MIN_SHARE = 0.1
 /** "A snack of about …" is never larger than this. */
-export const SNACK_MAX_KCAL = 300
-export const SNACK_MIN_KCAL = 100
+const SNACK_MAX_KCAL = 300
+const SNACK_MIN_KCAL = 100
 
 const round10 = (n: number) => Math.round(n / 10) * 10
 

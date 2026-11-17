@@ -1,4 +1,4 @@
-import { AI_MAX_TOKENS, AI_TIMEOUT_MS, aiBaseUrl, providerOf } from '../../lib/ai/defaults'
+import { AI_MAX_TOKENS, AI_TIMEOUT_MS, type AiConnection, aiEndpoint, providerOf } from '../../lib/ai/defaults'
 import type { AiError, AiProvider, AiRequest, AiResult } from '../../lib/ai/provider'
 
 /**
@@ -7,14 +7,8 @@ import type { AiError, AiProvider, AiRequest, AiResult } from '../../lib/ai/prov
  * 2026-11-12: `response_format: json_schema` (strict), image parts as data URLs, errors as `{ error: { code,
  * message } }` — on OpenRouter also with HTTP 200 and no `choices` when the provider failed after the headers.
  */
-export interface ProviderOptions {
-  baseUrl?: string
-  apiKey?: string | null
+export interface ProviderOptions extends Partial<AiConnection> {
   model: string
-  route?: 'direct' | 'server'
-  /** Server route: the sync server (`/api`), which adds the real key, and the sync token for it. */
-  serverUrl?: string
-  syncToken?: string
   fetchImpl?: typeof fetch
   timeoutMs?: number
 }
@@ -62,11 +56,9 @@ const errorMessage = (body: Body | null) => {
 }
 
 export function createOpenAiCompatibleProvider(o: ProviderOptions): AiProvider {
-  const viaServer = o.route === 'server'
-  const base = viaServer ? `${(o.serverUrl ?? '/api').replace(/\/+$/, '')}/ai/v1` : aiBaseUrl(o.baseUrl)
-  const openRouter = !viaServer && providerOf(o.baseUrl) === 'openrouter'
+  const { base, token } = aiEndpoint(o)
+  const openRouter = o.route !== 'server' && providerOf(o.baseUrl) === 'openrouter'
   const doFetch = o.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
-  const token = viaServer ? o.syncToken : o.apiKey
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`

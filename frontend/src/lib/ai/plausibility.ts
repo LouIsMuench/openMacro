@@ -1,4 +1,4 @@
-import type { LabelNumberField, LabelResult } from './schemas'
+import type { LabelNumberField, LabelResult, Per100Estimate } from './schemas'
 
 /**
  * F2: checks of values read from a label photo (per 100 g / 100 ml). The app shows each hint and marks the
@@ -38,7 +38,7 @@ export function checkLabel(v: Pick<LabelResult, LabelNumberField>): LabelHint[] 
  * (finite, not negative, ≤ 100 g per 100 g, ≤ 900 kcal, energy within 15 % of 4·P + 4·C + 9·F) and a food with
  * no energy has no real macros either.
  */
-export function plausibleEstimate(e: { kcal: number; protein: number; fat: number; carbs: number }): boolean {
+export function plausibleEstimate(e: Per100Estimate): boolean {
   if (![e.kcal, e.protein, e.fat, e.carbs].every((v) => Number.isFinite(v) && v >= 0)) return false
   if (e.kcal === 0 && 4 * e.protein + 4 * e.carbs + 9 * e.fat > 20) return false
   return (

@@ -10,10 +10,9 @@ export const AI_PROVIDERS = {
 
 export type AiProviderId = keyof typeof AI_PROVIDERS | 'custom'
 
-export const DEFAULT_AI_BASE_URL = AI_PROVIDERS.openrouter
-/** "Accurate" (default) and "Cheap" on OpenRouter. OpenAI and own addresses have no default (field required). */
+const DEFAULT_AI_BASE_URL = AI_PROVIDERS.openrouter
+/** The default model on OpenRouter. OpenAI and own addresses have no default (field required). */
 export const DEFAULT_AI_MODEL = 'anthropic/claude-opus-5.5'
-export const CHEAP_AI_MODEL = 'anthropic/claude-haiku-5.5'
 export const AI_TIMEOUT_MS = 45_000
 export const AI_MAX_TOKENS = 4000
 
@@ -30,9 +29,23 @@ export function providerOf(baseUrl: string | undefined): AiProviderId {
 /** The address requests go to (default OpenRouter), without a trailing slash. */
 export const aiBaseUrl = (baseUrl: string | undefined) => trimSlash(baseUrl || DEFAULT_AI_BASE_URL)
 
-/** The model to use: the chosen one, else the OpenRouter default; '' when OpenAI / an own address has none. */
-export function aiModel(settings: { baseUrl?: string; model?: string } | undefined): string {
-  const chosen = settings?.model?.trim()
-  if (chosen) return chosen
-  return providerOf(settings?.baseUrl) === 'openrouter' ? DEFAULT_AI_MODEL : ''
+/** The provider's default model: the OpenRouter default; '' for OpenAI and own addresses. */
+export const defaultAiModel = (baseUrl: string | undefined) => (providerOf(baseUrl) === 'openrouter' ? DEFAULT_AI_MODEL : '')
+
+/** Where a request goes and with which token. */
+export interface AiConnection {
+  route: 'direct' | 'server'
+  baseUrl?: string
+  /** Direct route: the user's key. */
+  apiKey?: string | null
+  /** Server route: the sync server (`/api`), which adds the real key, and the sync token for it. */
+  serverUrl?: string
+  syncToken?: string
+}
+
+/** Base address (`…/chat/completions`, `…/models` hang off it) and bearer token of a connection. */
+export function aiEndpoint(c: Partial<AiConnection>): { base: string; token: string | null | undefined } {
+  return c.route === 'server'
+    ? { base: `${(c.serverUrl ?? '/api').replace(/\/+$/, '')}/ai/v1`, token: c.syncToken }
+    : { base: aiBaseUrl(c.baseUrl), token: c.apiKey }
 }
