@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // In-memory idb-keyval (folder handles hold functions, which real IndexedDB fakes can't clone).
 const kv = new Map<string, unknown>()
@@ -51,6 +51,13 @@ beforeAll(() => {
     .completeOnboarding({ sex: 'male', ageYears: 30, heightCm: 180, weightKg: 80, activity: 'light', goalRatePctPerWeek: 0, date: '2026-11-01' })
 })
 
+// Every test starts without a folder and without a past backup (the store and kv are shared module state).
+beforeEach(() => {
+  kv.delete('openmacro_backup_folder')
+  useStore.getState().updateSettings({ autoBackupFolder: undefined, autoBackupLastAt: undefined, lastBackupAt: undefined })
+  useUI.getState().set({ autoBackupStatus: null })
+})
+
 describe('automatic folder backup', () => {
   it('is off until a folder is chosen', async () => {
     expect(await runAutoBackup()).toBe('off')
@@ -72,6 +79,7 @@ describe('automatic folder backup', () => {
   it('asks for permission again only on a user action', async () => {
     const { dir } = fakeFolder('prompt')
     kv.set('openmacro_backup_folder', dir)
+    useStore.getState().updateSettings({ autoBackupFolder: dir.name })
     expect(await runAutoBackup({ force: true })).toBe('needs-permission')
     expect(useUI.getState().autoBackupStatus).toBe('needs-permission')
     expect(await runAutoBackup({ force: true, interactive: true })).toBe('written')
@@ -79,6 +87,9 @@ describe('automatic folder backup', () => {
   })
 
   it('turning it off forgets the folder', async () => {
+    const { dir } = fakeFolder('granted')
+    kv.set('openmacro_backup_folder', dir)
+    useStore.getState().updateSettings({ autoBackupFolder: dir.name })
     await disableAutoBackup()
     expect(kv.has('openmacro_backup_folder')).toBe(false)
     expect(useStore.getState().settings.autoBackupFolder).toBeUndefined()
