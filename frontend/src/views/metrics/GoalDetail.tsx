@@ -9,8 +9,7 @@ import { goalWaterfall } from '../../lib/metrics'
 import { useSeries } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { Card, Screen, Tile } from '../Details'
-import { Legend, swatch } from './shared'
+import { Card, Legend, Screen, swatch, Tile } from './shared'
 
 export function GoalDetail() {
   const s = useSeries()
@@ -100,5 +99,3 @@ export function GoalDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- habits

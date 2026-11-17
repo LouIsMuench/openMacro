@@ -8,8 +8,7 @@ import { fmt1, formatDate, kg1, signed, fmtW, toW, wu, readingsText } from '../.
 import { rangeSummary } from '../../lib/insights'
 import { useSeries } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
-import { AxisButton, bucketLabel, ChartControls, DataSources, Header, Screen, useBuckets, useChartControls } from '../Details'
-import { Legend, range, SourceBadge } from './shared'
+import { AxisButton, bucketLabel, ChartControls, DataSources, Header, Legend, range, Screen, SourceBadge, useBuckets, useChartControls } from './shared'
 
 function EditButton({ label, onClick }: { label: string; onClick(): void }) {
   return (
@@ -103,5 +102,3 @@ export function ScaleDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- goal progress

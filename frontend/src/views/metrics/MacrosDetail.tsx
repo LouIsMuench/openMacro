@@ -8,8 +8,8 @@ import { fmt0, formatDate, toEnergy } from '../../lib/format'
 import { macroKcal } from '../../lib/metrics'
 import type { DayLog } from '../../lib/types'
 import { useSeries } from '../../store/selectors'
-import { AxisButton, bucketLabel, ChartControls, Screen, useBuckets, useChartControls } from '../Details'
-import { avgOf, Legend, MACROS, range, swatch } from './shared'
+import { avgOf } from '../../lib/insights'
+import { AxisButton, bucketLabel, ChartControls, Legend, MACROS, range, Screen, swatch, useBuckets, useChartControls } from './shared'
 
 const MACRO_STACK = [
   ['protein', 'var(--color-protein)', 'Protein'],
@@ -95,5 +95,3 @@ export function MacrosDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- steps

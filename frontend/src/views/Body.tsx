@@ -4,29 +4,17 @@ import { dateRange } from '../lib/dates'
 import { DetailChart } from '../components/charts'
 import { IconChevron, IconPlus } from '../components/icons'
 import { fmt1, formatDate, kg1, fmtW, wu } from '../lib/format'
+import { bodyComposition } from '../lib/insights'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { Screen } from './Details'
+import { Screen } from './metrics/shared'
 import { t } from '../i18n'
 
 /** Body composition: body-fat measurements (entered with a weigh-in) and derived fat / lean mass. */
 export function BodyPage() {
   const days = useStore((s) => s.days)
   const set = useUI((s) => s.set)
-  const rows = useMemo(
-    () =>
-      Object.values(days)
-        .filter((d) => d.fatPercent != null)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .map((d) => ({
-          date: d.date,
-          pct: d.fatPercent!,
-          weight: d.scaleWeight,
-          fatMass: d.scaleWeight != null ? (d.scaleWeight * d.fatPercent!) / 100 : null,
-          leanMass: d.scaleWeight != null ? d.scaleWeight * (1 - d.fatPercent! / 100) : null,
-        })),
-    [days],
-  )
+  const rows = useMemo(() => bodyComposition(days), [days])
   const last = rows.at(-1)
   const first = rows[0]
   // A real time axis: one point per day between the first and the last measurement, the line drawn through the

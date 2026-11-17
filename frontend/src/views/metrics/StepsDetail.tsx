@@ -5,8 +5,8 @@ import { MonthList } from '../../components/MonthList'
 import { aggregateMean } from '../../lib/analytics'
 import { fmt0, formatDate } from '../../lib/format'
 import { useSeries } from '../../store/selectors'
-import { AxisButton, bucketLabel, ChartControls, Header, Screen, useBuckets, useChartControls } from '../Details'
-import { avgOf, Legend, range, SourceBadge, swatch } from './shared'
+import { avgOf } from '../../lib/insights'
+import { AxisButton, bucketLabel, ChartControls, Header, Legend, range, Screen, SourceBadge, swatch, useBuckets, useChartControls } from './shared'
 
 export function StepsDetail() {
   const s = useSeries()
@@ -53,5 +53,3 @@ export function StepsDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- scale weight
