@@ -1,4 +1,4 @@
-import { deriveSeries, type AppData, type CheckInRecord } from './appState'
+import { deriveSeries, type AppData, type CheckInRecord, type Settings } from './appState'
 import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
 import { latestBasis } from './progress'
 import type { ISODate } from './types'
@@ -22,6 +22,21 @@ export function clampGoalRate(type: GoalType, rate: number): number {
 /** Latest expenditure + trend weight the targets are based on. */
 export function checkInBasis(data: AppData, today: ISODate): { tdee: number; trendWeight: number } | null {
   return latestBasis(deriveSeries(data, today))
+}
+
+/** Coached daily targets for a basis (expenditure + trend weight), the protein/fat preferences and a goal rate. */
+export function coachedTargetsFor(
+  basis: { tdee: number; trendWeight: number },
+  settings: Pick<Settings, 'proteinGPerKg' | 'fatCalorieShare'>,
+  rate: number,
+): MacroTargets {
+  return computeCoachedTargets({
+    currentBaseTdee: basis.tdee,
+    currentTrendWeight: basis.trendWeight,
+    goalRatePctPerWeek: rate,
+    proteinGPerKg: settings.proteinGPerKg,
+    fatCalorieShare: settings.fatCalorieShare,
+  })
 }
 
 /** Diet break: maintenance for `weeks` weeks, then back to the current rate (applied at the check-ins). */
@@ -74,13 +89,7 @@ export function performCheckIn(input: AppData, today: ISODate, now = Date.now())
   const over = endDietBreakIfOver(input.settings.dietBreak, today)
   const data = over ? { ...input, settings: { ...input.settings, goalRatePctPerWeek: over.rate, dietBreak: undefined } } : input
   const goalRate = effectiveGoalRate(data.settings.goalRatePctPerWeek, data.settings.dietBreak, today)
-  const t = computeCoachedTargets({
-    currentBaseTdee: basis.tdee,
-    currentTrendWeight: basis.trendWeight,
-    goalRatePctPerWeek: goalRate,
-    proteinGPerKg: data.settings.proteinGPerKg,
-    fatCalorieShare: data.settings.fatCalorieShare,
-  })
+  const t = coachedTargetsFor(basis, data.settings, goalRate)
   const macros = (x: MacroTargets) => ({ kcal: x.kcal, proteinG: x.proteinG, fatG: x.fatG, carbsG: x.carbsG })
   // Running the check-in twice on one day keeps that day's original "before".
   const sameDay = data.checkIns.at(-1)?.date === today ? data.checkIns.at(-1)! : null

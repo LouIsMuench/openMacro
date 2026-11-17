@@ -2,16 +2,15 @@ import { t } from '../../i18n'
 import { Sheet } from '../../components/Sheet'
 import { Notice } from '../../components/ui/Notice'
 import { describeCheckIn, explainCheckIn } from '../../lib/coaching'
-import { computeCoachedTargets } from '../../lib/coachedProgram'
+import { coachedTargetsFor } from '../../lib/checkIn'
 import { todayISO } from '../../lib/dates'
 import { eu, fmt0, fmtE, roundE, fmtW1, signed } from '../../lib/format'
 import { useBasis } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { undoable } from '../../store/undo'
-import { distributeWeekly, highDayOffsets, UNIFORM } from '../../lib/program'
 import type { MacroTargets } from '../../lib/coachedProgram'
-import { pct, ProgramBars } from './shared'
+import { pct, ProgramBars, programWeek } from './shared'
 
 const average = (days: MacroTargets[], key: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') => days.reduce((a, d) => a + d[key], 0) / days.length
 
@@ -26,15 +25,8 @@ export function CheckInSheet() {
   const basis = useBasis()
   const { checkIn, declineCheckIn } = useStore.getState()
   const { openSheet } = useUI.getState()
-  const next =
-    basis &&
-    computeCoachedTargets({
-      currentBaseTdee: basis.tdee,
-      currentTrendWeight: basis.trendWeight,
-      goalRatePctPerWeek: settings.goalRatePctPerWeek,
-      proteinGPerKg: settings.proteinGPerKg,
-      fatCalorieShare: settings.fatCalorieShare,
-    })
+  // The preview uses the configured rate as it is (also during a diet break).
+  const next = basis && coachedTargetsFor(basis, settings, settings.goalRatePctPerWeek)
   const why =
     next && basis
       ? describeCheckIn(
@@ -44,9 +36,8 @@ export function CheckInSheet() {
           ),
         )
       : null
-  const offsets = settings.program ? highDayOffsets(settings.program.highDays, settings.program.extraKcal) : UNIFORM
-  const week = next ? distributeWeekly(next, offsets) : null
-  const before = targets ? distributeWeekly(targets, offsets) : null
+  const week = next ? programWeek(next, settings.program) : null
+  const before = targets ? programWeek(targets, settings.program) : null
   const close = () => openSheet(null)
 
   const rows = week
@@ -65,8 +56,6 @@ export function CheckInSheet() {
       })
     : []
   const same = rows.length > 0 && rows.every((r) => r.diff === 0)
-  // Energy values are already in the chosen unit (roundE); all are whole numbers here.
-  const num = (_key: string, v: number) => fmt0(v)
 
   return (
     <Sheet
@@ -127,13 +116,14 @@ export function CheckInSheet() {
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((r) => (
+                  // Energy values are already in the chosen unit (roundE); all are whole numbers here.
                   <tr key={r.key}>
                     <th scope="row" className="py-2 text-left font-normal">
                       {r.name}
                     </th>
-                    {before && <td className="py-2 text-right text-muted">{r.prev == null ? '–' : num(r.key, r.prev)}</td>}
+                    {before && <td className="py-2 text-right text-muted">{r.prev == null ? '–' : fmt0(r.prev)}</td>}
                     <td className="py-2 text-right font-semibold">
-                      {num(r.key, r.after)} <span className="font-normal text-muted">{r.unit}</span>
+                      {fmt0(r.after)} <span className="font-normal text-muted">{r.unit}</span>
                     </td>
                     {before && <td className="w-16 py-2 text-right text-label text-muted">{r.diff ? signed(r.diff) : '±0'}</td>}
                   </tr>

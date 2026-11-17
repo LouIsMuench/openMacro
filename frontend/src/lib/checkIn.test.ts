@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
-import { checkInBasis, clampGoalRate, declineCheckIn, editCurrentGoal, endDietBreak, goalTypeOf, performCheckIn, startDietBreakOn, startGoal } from './checkIn'
+import { computeCoachedTargets } from './coachedProgram'
+import {
+  checkInBasis,
+  clampGoalRate,
+  coachedTargetsFor,
+  declineCheckIn,
+  editCurrentGoal,
+  endDietBreak,
+  goalTypeOf,
+  performCheckIn,
+  startDietBreakOn,
+  startGoal,
+} from './checkIn'
 
 const base = () =>
   initFromOnboarding(
@@ -165,5 +177,23 @@ describe('declining a program update', () => {
     expect(c.targets).toEqual({ ...d.targets, setOn: '2026-11-08' })
     expect(c.checkIns).toEqual(d.checkIns)
     expect(declineCheckIn({ ...d, targets: null }, '2026-11-08')).toEqual({ ...d, targets: null })
+  })
+})
+
+describe('coachedTargetsFor', () => {
+  it('builds the coached targets from basis, protein/fat preferences and rate', () => {
+    const basis = { tdee: 2600, trendWeight: 80 }
+    const t = coachedTargetsFor(basis, { proteinGPerKg: 2, fatCalorieShare: 0.3 }, -0.5)
+    expect(t).toEqual(
+      computeCoachedTargets({ currentBaseTdee: 2600, currentTrendWeight: 80, goalRatePctPerWeek: -0.5, proteinGPerKg: 2, fatCalorieShare: 0.3 }),
+    )
+    // -0.5 %/week of 80 kg = 0.4 kg/week = 3000 kcal/week → −429 kcal/day
+    expect(t).toMatchObject({ kcal: 2171, proteinG: 160, fatG: 72, carbsG: 221 })
+  })
+
+  it('uses the given rate, not the one in the settings (diet break: 0)', () => {
+    const t = coachedTargetsFor({ tdee: 2500, trendWeight: 70 }, { proteinGPerKg: 2.2, fatCalorieShare: 0.25 }, 0)
+    expect(t.kcal).toBe(2500)
+    expect(t.deltaKcal).toBe(0)
   })
 })

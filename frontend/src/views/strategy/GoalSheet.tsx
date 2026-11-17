@@ -1,8 +1,7 @@
 import { locale, t, type TKey } from '../../i18n'
-import { useEffect, useState } from 'react'
+import { type ComponentProps, useEffect, useState } from 'react'
 import { Sheet } from '../../components/Sheet'
-import { clampGoalRate, GOALS, goalTypeOf, type GoalType } from '../../lib/checkIn'
-import { computeCoachedTargets } from '../../lib/coachedProgram'
+import { clampGoalRate, coachedTargetsFor, GOALS, goalTypeOf, type GoalType } from '../../lib/checkIn'
 import { todayISO } from '../../lib/dates'
 import { eu, fmtE, formatDate, parseNum, fmtW, fromW, isImperial, toW, wu } from '../../lib/format'
 import { kgPerWeek, type Pace, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH } from '../../lib/goalPlan'
@@ -14,7 +13,7 @@ import { undoable } from '../../store/undo'
 import { Segmented } from '../../components/Segmented'
 import { IconInfo } from '../../components/icons'
 import { pct, Slider, TYPE_LABEL } from './shared'
-import { NumInput } from '../../components/Numpad'
+import { DraftNumInput } from '../../components/Numpad'
 
 const PACE_LABEL: Record<Pace, TKey> = {
   slower: 'Slower',
@@ -23,27 +22,43 @@ const PACE_LABEL: Record<Pace, TKey> = {
   caution: 'Faster (Use Caution)',
 }
 
-/** A number field that shows the formatted value and only commits on Enter / leaving the field. */
-function RateField({ value, unit, onCommit, label }: { value: number; unit: string; onCommit(v: number): void; label: string }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    const n = draft == null ? null : parseNum(draft)
-    if (n != null && Number.isFinite(n)) onCommit(Math.abs(n))
-    setDraft(null)
-  }
+/**
+ * A number field that shows the formatted value and only commits on Enter / leaving the field. After every commit the
+ * field shows the stored value again (a rejected entry does not stay).
+ */
+function CommitField({
+  shown,
+  onCommit,
+  ...rest
+}: Omit<ComponentProps<typeof DraftNumInput>, 'initial' | 'onCommit'> & { shown: string; onCommit(v: string): void }) {
+  const [commits, setCommits] = useState(0)
   return (
+    <DraftNumInput
+      {...rest}
+      key={commits}
+      initial={shown}
+      onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      onCommit={(v) => {
+        onCommit(v)
+        setCommits((n) => n + 1)
+      }}
+    />
+  )
+}
+
+function RateField({ value, unit, onCommit, label }: { value: number; unit: string; onCommit(v: number): void; label: string }) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: the input is CommitField
     <label className="flex min-w-0 items-center gap-1 rounded-control border border-line px-3">
-      <NumInput
+      <CommitField
         className="h-11 w-full min-w-0 bg-transparent text-body tabular-nums outline-none"
         aria-label={label}
-        value={draft ?? value.toLocaleString(locale(), { maximumFractionDigits: 2 })}
-        onFocus={(e) => {
-          setDraft(e.target.value)
-          e.target.select()
+        shown={value.toLocaleString(locale(), { maximumFractionDigits: 2 })}
+        onCommit={(v) => {
+          const n = parseNum(v)
+          if (n != null && Number.isFinite(n)) onCommit(Math.abs(n))
         }}
-        onChange={(v) => setDraft(v)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
       <span className="shrink-0 text-label text-muted">{unit}</span>
     </label>
@@ -64,7 +79,6 @@ export function GoalSheet() {
   const [type, setType] = useState<GoalType>('maintain')
   const [rate, setRate] = useState(0)
   const [goalWeight, setGoalWeight] = useState<number | null>(null)
-  const [weightText, setWeightText] = useState<string | null>(null)
   const trend = basis?.trendWeight ?? null
   const today = todayISO()
 
@@ -75,21 +89,12 @@ export function GoalSheet() {
     setType(goalTypeOf(r))
     setRate(r)
     setGoalWeight(current?.goalWeight ?? null)
-    setWeightText(null)
     setMode(current ? 'edit' : 'new')
   }, [open])
 
   const sign = type === 'cut' ? -1 : 1
   const kgWeek = trend != null ? kgPerWeek(rate, trend) : null
-  const budget =
-    basis &&
-    computeCoachedTargets({
-      currentBaseTdee: basis.tdee,
-      currentTrendWeight: basis.trendWeight,
-      goalRatePctPerWeek: type === 'maintain' ? 0 : rate,
-      proteinGPerKg: settings.proteinGPerKg,
-      fatCalorieShare: settings.fatCalorieShare,
-    }).kcal
+  const budget = basis && coachedTargetsFor(basis, settings, type === 'maintain' ? 0 : rate).kcal
   const end = type !== 'maintain' && trend != null ? projectedEndDate(trend, goalWeight, rate, today) : null
   const rulerValue = goalWeight ?? Math.round((trend ?? 75) + sign * 5)
   // Ruler and field work in the chosen unit; the goal is stored in kg (2 decimals, so 180.4 lb shows 180.4 again).
@@ -172,23 +177,17 @@ export function GoalSheet() {
           <>
             <section>
               <h3 className="text-section font-bold">{t('What is your target weight?')}</h3>
+              {/* biome-ignore lint/a11y/noLabelWithoutControl: the input is CommitField */}
               <label className="mx-auto mt-2 flex w-36 items-baseline justify-center gap-1">
-                <NumInput
+                <CommitField
                   className="h-11 w-20 bg-transparent text-center text-value font-bold tabular-nums outline-none"
                   aria-label={t('Goal weight')}
                   placeholder="–"
-                  value={weightText ?? (goalWeight != null ? fmtW(goalWeight) : '')}
-                  onFocus={(e) => {
-                    setWeightText(e.target.value)
-                    e.target.select()
-                  }}
-                  onChange={(v) => setWeightText(v)}
-                  onBlur={() => {
-                    const n = weightText == null ? null : parseNum(weightText)
+                  shown={goalWeight != null ? fmtW(goalWeight) : ''}
+                  onCommit={(v) => {
+                    const n = parseNum(v)
                     if (n != null && n >= minShown && n <= maxShown) pickShown(Math.round(n * 10) / 10)
-                    setWeightText(null)
                   }}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 />
                 <span className="text-muted">{wu()}</span>
               </label>
