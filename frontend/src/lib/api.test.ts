@@ -23,6 +23,36 @@ function data(updatedAt: number): AppData {
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+/**
+ * In-memory fake of api/server.js: GET answers 404 while empty; a POST older than the stored copy gets 409 with
+ * that copy, unless `?force=1` overwrites it.
+ */
+function fakeServer(initial: AppData | null = null) {
+  let stored = initial && (JSON.parse(JSON.stringify(initial)) as AppData)
+  const posts: { force: boolean; status: number }[] = []
+  const f = vi.fn<typeof fetch>(async (url, init) => {
+    if (init?.method !== 'POST') return stored ? json(200, stored) : json(404, {})
+    const force = String(url).endsWith('?force=1')
+    const body = JSON.parse(String(init.body)) as AppData
+    if (!force && stored && stored.updatedAt > body.updatedAt) {
+      posts.push({ force, status: 409 })
+      return json(409, { error: 'conflict', state: stored })
+    }
+    stored = body
+    posts.push({ force, status: 200 })
+    return json(200, { ok: true })
+  })
+  return {
+    f,
+    posts,
+    stored: () => stored,
+    /** Another device stores a state. */
+    put: (d: AppData) => {
+      stored = JSON.parse(JSON.stringify(d)) as AppData
+    },
+  }
+}
+
 describe('local mode makes zero network calls', () => {
   it('fetch/push return early', async () => {
     const f = vi.fn<typeof fetch>()
@@ -129,25 +159,6 @@ describe('syncer in server mode', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  /** Minimal in-memory fake of api/server.js semantics. */
-  function fakeServer(initial: AppData | null = null) {
-    let stored = initial
-    const f = vi.fn<typeof fetch>(async (_url, init) => {
-      if (!init?.method || init.method === 'GET') return stored ? json(200, stored) : json(404, {})
-      const body = JSON.parse(String(init.body)) as AppData
-      if (stored && stored.updatedAt > body.updatedAt) return json(409, { error: 'conflict', state: stored })
-      stored = body
-      return json(200, { ok: true })
-    })
-    return {
-      f,
-      get stored() {
-        return stored
-      },
-      posts: () => f.mock.calls.filter(([, i]) => i?.method === 'POST').length,
-    }
-  }
-
   it('debounces many changes into one push', async () => {
     const srv = fakeServer()
     let local = data(1)
@@ -157,12 +168,12 @@ describe('syncer in server mode', () => {
       s.schedule()
       await vi.advanceTimersByTimeAsync(200)
     }
-    expect(srv.posts()).toBe(0)
+    expect(srv.posts.length).toBe(0)
     await vi.advanceTimersByTimeAsync(1000)
-    expect(srv.posts()).toBe(1)
-    expect(srv.stored?.updatedAt).toBe(6)
+    expect(srv.posts.length).toBe(1)
+    expect(srv.stored()?.updatedAt).toBe(6)
     await s.flush() // nothing new → no extra request
-    expect(srv.posts()).toBe(1)
+    expect(srv.posts.length).toBe(1)
   })
 
   it('pullOnBoot adopts the server state when nothing changed locally since the last sync', async () => {
@@ -171,18 +182,18 @@ describe('syncer in server mode', () => {
     const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), getBase: () => data(10), applyRemote: apply, fetchImpl: srv.f })
     await s.pullOnBoot()
     expect(apply).toHaveBeenCalledWith(expect.objectContaining({ updatedAt: 50 }))
-    expect(srv.posts()).toBe(0)
+    expect(srv.posts.length).toBe(0)
   })
 
   it('pullOnBoot pushes local changes when the server has nothing new (and when it is empty)', async () => {
     const srv = fakeServer(data(5))
     const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), getBase: () => data(5), applyRemote: vi.fn(), fetchImpl: srv.f })
     await s.pullOnBoot()
-    expect(srv.stored?.updatedAt).toBe(10)
+    expect(srv.stored()?.updatedAt).toBe(10)
 
     const empty = fakeServer()
     await createSyncer({ getConfig: () => SERVER, getData: () => data(3), applyRemote: vi.fn(), fetchImpl: empty.f }).pullOnBoot()
-    expect(empty.stored?.updatedAt).toBe(3)
+    expect(empty.stored()?.updatedAt).toBe(3)
   })
 
   it('both sides changed: merges per record, applies it locally and pushes the merge', async () => {
@@ -200,7 +211,7 @@ describe('syncer in server mode', () => {
     })
     await s.pullOnBoot()
     expect(local.updatedAt).toBeGreaterThan(50)
-    expect(srv.stored?.updatedAt).toBe(local.updatedAt)
+    expect(srv.stored()?.updatedAt).toBe(local.updatedAt)
   })
 
   it('reports a merge and its conflicts once with "synced"', async () => {
@@ -246,8 +257,8 @@ describe('syncer in server mode', () => {
       fetchImpl: srv.f,
     })
     await s.flush()
-    expect(srv.posts()).toBe(2)
-    expect(srv.stored?.updatedAt).toBe(local.updatedAt)
+    expect(srv.posts.length).toBe(2)
+    expect(srv.stored()?.updatedAt).toBe(local.updatedAt)
     expect(local.updatedAt).toBeGreaterThan(100)
   })
 
@@ -272,33 +283,6 @@ describe('a future remote updatedAt', () => {
   beforeEach(() => vi.useFakeTimers({ now: T0 }))
   afterEach(() => vi.useRealTimers())
 
-  /** api/server.js rule: 409 + stored copy when the stored updatedAt is newer, `?force=1` overwrites. */
-  function server(initial: AppData) {
-    let stored = JSON.parse(JSON.stringify(initial)) as AppData
-    const posts: { force: boolean; status: number }[] = []
-    const f = vi.fn<typeof fetch>(async (url, init) => {
-      if (init?.method !== 'POST') return json(200, stored)
-      const force = String(url).endsWith('?force=1')
-      const body = JSON.parse(String(init.body)) as AppData
-      if (!force && stored.updatedAt > body.updatedAt) {
-        posts.push({ force, status: 409 })
-        return json(409, { error: 'conflict', state: stored })
-      }
-      stored = body
-      posts.push({ force, status: 200 })
-      return json(200, { ok: true })
-    })
-    return {
-      f,
-      posts,
-      stored: () => stored,
-      /** Another device stores a state. */
-      put: (d: AppData) => {
-        stored = JSON.parse(JSON.stringify(d)) as AppData
-      },
-    }
-  }
-
   function device(f: typeof fetch, base: { v: AppData | null }, local: AppData) {
     const dev = { local, applied: 0 }
     const s = createSyncer({
@@ -318,7 +302,7 @@ describe('a future remote updatedAt', () => {
   }
 
   it('is clamped to now and healed on the server once, then a change a minute later pushes normally', async () => {
-    const srv = server(data(1e300))
+    const srv = fakeServer(data(1e300))
     const base = { v: null as AppData | null }
     const { dev, s } = device(srv.f, base, createEmptyData())
     await s.pullOnBoot()
@@ -328,13 +312,13 @@ describe('a future remote updatedAt', () => {
       { force: true, status: 200 },
     ])
     expect(dev.local.updatedAt).toBe(T0 + 1) // merge result: clamped (now) + 1
-    expect(srv.stored().updatedAt).toBe(T0 + 1)
+    expect(srv.stored()?.updatedAt).toBe(T0 + 1)
 
     vi.setSystemTime(T0 + 60_000)
     dev.local = { ...dev.local, updatedAt: Date.now() }
     await s.flush()
     expect(srv.posts.at(-1)).toEqual({ force: false, status: 200 })
-    expect(srv.stored().updatedAt).toBe(T0 + 60_000)
+    expect(srv.stored()?.updatedAt).toBe(T0 + 60_000)
 
     // Next boot: nothing to merge or push.
     const next = device(srv.f, base, dev.local)
@@ -344,7 +328,7 @@ describe('a future remote updatedAt', () => {
   })
 
   it('a local change that meets a far-future server copy merges it and heals the server', async () => {
-    const srv = server(data(1e300))
+    const srv = fakeServer(data(1e300))
     const { dev, s } = device(srv.f, { v: null }, data(T0 - 1000))
     await s.flush()
     expect(srv.posts).toEqual([
@@ -352,11 +336,11 @@ describe('a future remote updatedAt', () => {
       { force: true, status: 200 },
     ])
     expect(dev.local.updatedAt).toBe(T0 + 1)
-    expect(srv.stored().updatedAt).toBe(T0 + 1)
+    expect(srv.stored()?.updatedAt).toBe(T0 + 1)
   })
 
   it('a failed force push is not repeated blindly: the next flush merges what the server holds now', async () => {
-    const srv = server(data(1e300))
+    const srv = fakeServer(data(1e300))
     const newer = upsertDay(data(T0 + 5000), '2026-11-10', { scaleWeight: 70 }, T0 + 5000)
     let failForce = true
     const f = vi.fn<typeof fetch>(async (url, init) => {
@@ -376,12 +360,12 @@ describe('a future remote updatedAt', () => {
       { force: false, status: 409 },
       { force: false, status: 200 },
     ])
-    expect(srv.stored().days['2026-11-10']?.scaleWeight).toBe(70)
+    expect(srv.stored()?.days['2026-11-10']?.scaleWeight).toBe(70)
     expect(dev.local.days['2026-11-10']?.scaleWeight).toBe(70)
   })
 
   it('two devices healing at about the same time converge (the second merges normally, no force)', async () => {
-    const srv = server(data(1e300))
+    const srv = fakeServer(data(1e300))
     const stale = JSON.stringify(srv.stored())
     // B read the far-future copy before A healed the server.
     let bFirstGet = true
@@ -404,7 +388,7 @@ describe('a future remote updatedAt', () => {
       { force: false, status: 409 }, // B meets A's healed copy
       { force: false, status: 200 }, // B pushes the normal merge
     ])
-    expect(srv.stored().updatedAt).toBe(b.dev.local.updatedAt)
-    expect(srv.stored().updatedAt).toBeLessThan(T0 + DAY)
+    expect(srv.stored()?.updatedAt).toBe(b.dev.local.updatedAt)
+    expect(srv.stored()?.updatedAt).toBeLessThan(T0 + DAY)
   })
 })

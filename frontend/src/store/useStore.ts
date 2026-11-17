@@ -1,13 +1,13 @@
-import { applyDailyWeight } from '../lib/weighIns'
 import { create } from 'zustand'
 import { persist, type StateStorage } from 'zustand/middleware'
 import {
+  applySettings,
   createEmptyData,
-  DEVICE_LOCAL_SETTINGS,
   fromPortable,
   hasAppDataShape,
   initFromDataset,
   initFromOnboarding,
+  pickData,
   SCHEMA_VERSION,
   toPortable,
   upsertDay,
@@ -18,8 +18,10 @@ import {
 } from '../lib/appState'
 import { declineCheckIn, editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
-import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
+import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, upsertFood } from '../lib/foodLog'
 import { mergeFoods } from '../lib/foodEdits'
+import { mergeHealthData, type HealthChanges, type HealthInput } from '../lib/healthImport'
+import { mergeHealthWorkouts, type HealthWorkout, type WorkoutChanges } from '../lib/healthWorkouts'
 import { mergeDataset } from '../lib/importMerge'
 import type { OpenGymParsedData } from '../lib/opengym'
 import { mergeOpenGymDataset } from '../lib/opengymMerge'
@@ -36,18 +38,15 @@ export const newId = (): string => globalThis.crypto?.randomUUID?.() ?? `${Date.
 export interface StoreActions {
   /** New user path 1: Mifflin-St Jeor onboarding. */
   completeOnboarding(input: OnboardingInput): void
-  /** New user path 2: the user's own export files (.xlsx/.csv), parsed in the browser. */
-  importTrackerFiles(files: Iterable<File>): Promise<ImportedDataset['meta']>
   /** New user path 3: local development seed (only offered when /local_seed.json exists). */
   loadDevSeed(fetchImpl?: typeof fetch): Promise<ImportedDataset['meta']>
   importDataset(ds: ImportedDataset, source: DataSource): void
-  /** Reads export files without applying them (for the merge/replace choice). */
+  /** New user path 2: reads the user's own export files (.xlsx/.csv) in the browser without applying them (then importDataset or mergeDataset). */
   parseTrackerFiles(files: Iterable<File>): Promise<ImportedDataset>
   /** Adds an import to the existing data instead of replacing it (lib/importMerge). */
   mergeDataset(ds: ImportedDataset): void
   logDay(date: ISODate, patch: Partial<Omit<DayLog, 'date'>>): void
   addFoodLogs(entries: FoodLogEntry[]): void
-  updateFoodLogGrams(id: string, grams: number): void
   /** Re-express an entry as `qty` × `portion` (unit change in the entry sheet). */
   setFoodLogPortion(id: string, qty: number, portion: Portion): void
   moveFoodLogs(ids: string[], date: ISODate, time?: string): void
@@ -65,8 +64,8 @@ export interface StoreActions {
   /** Counts a use of a saved meal (sorting, suggestions). */
   markMealLogged(id: string, date: ISODate, hour?: number): void
   /**
-   * Snapshot of the logged data (days, entries, catalog, goals, targets) for "Undo": calling the returned
-   * function restores it. Meant for a few seconds after a destructive action, not as a history.
+   * Snapshot of the synced data (device-local settings excluded) for "Undo": calling the returned function
+   * restores it. Meant for a few seconds after a destructive action, not as a history.
    */
   checkpoint(): () => void
   /** Data manager: set / clear (kg = null) a weigh-in. */
@@ -93,6 +92,10 @@ export interface StoreActions {
   restoreBackup(payload: unknown): void
   /** Adds OpenGym weigh-ins (never over your own) and workout summaries (lib/opengymMerge). */
   mergeOpenGym(data: OpenGymParsedData): void
+  /** Adds health data (Health Connect or a CSV file; lib/healthImport). Writes nothing when nothing changed. */
+  mergeHealth(input: HealthInput): HealthChanges
+  /** Adds health-store workouts for the window (lib/healthWorkouts). Writes nothing when nothing changed. */
+  mergeHealthWorkouts(workouts: HealthWorkout[], window: { from: ISODate; to: ISODate }): WorkoutChanges
   /** Adds a backup to the current data (keeps everything from both; same record → the newer state). */
   mergeBackup(payload: unknown): void
   /** Applies server state verbatim (keeps its `updatedAt`, so it is not echoed back). */
@@ -103,46 +106,7 @@ export interface StoreActions {
 export type StoreState = AppData & StoreActions
 
 /** Extracts the persisted data part of the store (drops action functions). */
-export function selectData(s: StoreState): AppData {
-  const {
-    schemaVersion,
-    initialized,
-    source,
-    profile,
-    startDate,
-    initialTdee,
-    initialTrendWeight,
-    days,
-    foodLogs,
-    foods,
-    meals,
-    targets,
-    goals,
-    checkIns,
-    settings,
-    deleted,
-    updatedAt,
-  } = s
-  return {
-    schemaVersion,
-    initialized,
-    source,
-    profile,
-    startDate,
-    initialTdee,
-    initialTrendWeight,
-    days,
-    foodLogs,
-    foods,
-    meals,
-    targets,
-    goals,
-    checkIns,
-    settings,
-    ...(deleted ? { deleted } : {}),
-    updatedAt,
-  }
-}
+export const selectData: (s: StoreState) => AppData = pickData
 
 export function createAppStore(storage: StateStorage = idbStorage) {
   // Bursts of everyday changes are written in batches; whole-data replacements (onboarding, imports, restores)
@@ -169,14 +133,6 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
 
-          importTrackerFiles: async (files) => {
-            // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
-            const { importExportFiles } = await import('../lib/importer')
-            const ds = await importExportFiles(files)
-            get().importDataset(ds, 'file-import')
-            return ds.meta
-          },
-
           loadDevSeed: async (fetchImpl = fetch) => {
             const res = await fetchImpl(DEV_SEED_URL)
             if (!res.ok) throw new Error(`Dev seed not available (${res.status})`)
@@ -190,6 +146,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
           parseTrackerFiles: async (files) => {
+            // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
             const { importExportFiles } = await import('../lib/importer')
             return importExportFiles(files)
           },
@@ -201,7 +158,6 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
 
           addFoodLogs: (entries) => set((s) => addLogs(selectData(s), entries)),
-          updateFoodLogGrams: (id, grams) => set((s) => updateLogGrams(selectData(s), id, grams)),
           setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
           moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
           copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
@@ -229,21 +185,26 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
           endDietBreak: () => set((s) => endDietBreak(selectData(s))),
 
-          // Device-local keys (sync mode/URL/token) are never synced, so they must not bump `updatedAt`:
-          // otherwise switching a second device to server mode would make it "newer" and overwrite the server.
-          updateSettings: (patch) =>
-            set((s) => {
-              const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
-              // Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
-              const days = patch.weightDaily && patch.weightDaily !== s.settings.weightDaily ? applyDailyWeight(s.days, patch.weightDaily) : s.days
-              return { settings: { ...s.settings, ...patch }, days, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
-            }),
+          updateSettings: (patch) => set((s) => applySettings(selectData(s), patch)),
 
           exportBackup: () => toPortable(selectData(get())),
 
           mergeOpenGym: (og) => {
             set((s) => mergeOpenGymDataset(selectData(s), og).data)
             writeNow()
+          },
+
+          mergeHealth: (input) => {
+            const data = selectData(get())
+            const r = mergeHealthData(data, input)
+            if (r.data !== data) set(r.data)
+            return r.changes
+          },
+          mergeHealthWorkouts: (workouts, window) => {
+            const data = selectData(get())
+            const r = mergeHealthWorkouts(data, workouts, window)
+            if (r.data !== data) set(r.data)
+            return r.changes
           },
 
           restoreBackup: (payload) => {

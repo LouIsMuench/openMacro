@@ -1,4 +1,4 @@
-import { setOwnWeight, type DailyWeight } from './weighIns'
+import { applyDailyWeight, setOwnWeight, type DailyWeight } from './weighIns'
 import { hasValidCalories } from './cleaning'
 import { computeCoachedTargets, initialExpenditure, type ActivityLevel, type MacroTargets, type Sex } from './coachedProgram'
 import { dateRange } from './dates'
@@ -325,6 +325,17 @@ export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayL
   return { ...data, startDate, days: { ...data.days, [date]: day }, updatedAt: now }
 }
 
+/**
+ * Applies a settings patch. Device-local keys (sync mode/URL/token …) are never synced, so they do not bump
+ * `updatedAt`: otherwise switching a second device to server mode would make it "newer" and overwrite the server.
+ * Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
+ */
+export function applySettings(data: AppData, patch: Partial<Settings>, now = Date.now()): AppData {
+  const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
+  const days = patch.weightDaily && patch.weightDaily !== data.settings.weightDaily ? applyDailyWeight(data.days, patch.weightDaily) : data.days
+  return { ...data, settings: { ...data.settings, ...patch }, days, ...(syncedChange ? { updatedAt: now } : {}) }
+}
+
 // ---------------------------------------------------------------- derived values
 
 /** Contiguous daily grid from `startDate` to `end` (inclusive), filling unrecorded days. */
@@ -405,8 +416,19 @@ export function clampUpdatedAt<T extends { updatedAt: number }>(data: T, now = D
   return data.updatedAt > now + MAX_FUTURE_MS ? { ...data, updatedAt: now } : data
 }
 
-/** Every key of the persisted data (AppData). */
-const DATA_KEYS = [...(Object.keys(createEmptyData()) as (keyof AppData)[]), 'deleted'] as const
+/** Every key of the persisted data (AppData), `deleted` before `updatedAt`. */
+const DATA_KEYS: readonly (keyof AppData)[] = [
+  ...(Object.keys(createEmptyData()) as (keyof AppData)[]).filter((k) => k !== 'updatedAt'),
+  'deleted',
+  'updatedAt',
+]
+
+/** The persisted data part of a state (drops everything else, e.g. store actions); `deleted` only when set. */
+export function pickData(s: AppData): AppData {
+  const out: Partial<Record<keyof AppData, unknown>> = {}
+  for (const k of DATA_KEYS) if (k !== 'deleted' || s.deleted) out[k] = s[k]
+  return out as AppData
+}
 const ARRAY_KEYS = ['foodLogs', 'foods', 'meals', 'goals', 'checkIns'] as const satisfies readonly (keyof AppData)[]
 const NULLABLE_OBJECT_KEYS = ['profile', 'targets'] as const satisfies readonly (keyof AppData)[]
 

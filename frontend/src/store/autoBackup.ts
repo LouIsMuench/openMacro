@@ -2,6 +2,7 @@ import { del, get, set } from 'idb-keyval'
 import { autoBackupDue, writeBackupToFolder, type BackupFolder } from '../lib/autoBackup'
 import { todayISO } from '../lib/dates'
 import { isNative, NATIVE_BACKUP_DIR, nativeBackupFolder } from '../platform'
+import { backupJson, markBackedUp } from './backup'
 import { useStore } from './useStore'
 import { useUI } from './useUI'
 
@@ -27,7 +28,7 @@ export type AutoBackupResult = 'written' | 'not-due' | 'off' | 'unsupported' | '
  */
 export async function runAutoBackup({ interactive = false, force = false } = {}): Promise<AutoBackupResult> {
   if (!isAutoBackupSupported()) return 'unsupported'
-  const { settings, updateSettings, exportBackup, initialized } = useStore.getState()
+  const { settings, initialized } = useStore.getState()
   if (!settings.autoBackupFolder || !initialized) return 'off'
   if (!force && !autoBackupDue(settings.autoBackupLastAt, Date.now())) return 'not-due'
   try {
@@ -45,9 +46,9 @@ export async function runAutoBackup({ interactive = false, force = false } = {})
       }
       folder = dir
     }
-    await writeBackupToFolder(folder, JSON.stringify(exportBackup()), todayISO())
+    await writeBackupToFolder(folder, backupJson(), todayISO())
     const now = Date.now()
-    updateSettings({ autoBackupLastAt: now, lastBackupAt: now, backupReminderSnoozedUntil: undefined })
+    markBackedUp(now, { autoBackupLastAt: now })
     useUI.getState().set({ autoBackupStatus: null })
     return 'written'
   } catch {

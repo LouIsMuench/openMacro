@@ -4,7 +4,7 @@ import { t } from '../i18n'
 
 /**
  * Runs a destructive data action right away and offers "Undo" in a toast — instead of asking first.
- * Restores entries, day totals, catalog, goals and targets as they were before the action.
+ * Undo restores the synced data as it was before the action (store `checkpoint`; device-local settings stay).
  */
 export function undoable(message: string, action: () => void) {
   const undo = useStore.getState().checkpoint()

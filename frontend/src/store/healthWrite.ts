@@ -68,5 +68,3 @@ export async function installNutritionWrite() {
   const { App } = await import('@capacitor/app')
   await App.addListener('resume', run)
 }
-
-export const hasNutritionWritePermission = async () => (isNative() ? (await HealthNutrition.hasWritePermission()).granted : false)
