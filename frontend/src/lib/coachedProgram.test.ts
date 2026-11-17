@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeCoachedTargets, initialExpenditure, mifflinStJeor, weeklyTargets } from './coachedProgram'
+import { computeCoachedTargets, initialExpenditure, mifflinStJeor } from './coachedProgram'
 import { computeExpenditure } from './expenditure'
 import { hasValidCalories } from './cleaning'
 import { computeTrendWeight } from './weightTrend'
@@ -33,12 +33,6 @@ describe('computeCoachedTargets', () => {
   it('never returns negative carbs', () => {
     const t = computeCoachedTargets({ currentBaseTdee: 1200, currentTrendWeight: 120, goalRatePctPerWeek: -1 })
     expect(t.carbsG).toBe(0)
-  })
-
-  it('is uniform across all 7 weekdays', () => {
-    const week = weeklyTargets({ currentBaseTdee: 2400, currentTrendWeight: 80, goalRatePctPerWeek: -0.25 })
-    expect(week).toHaveLength(7)
-    expect(new Set(week.map((d) => JSON.stringify(d))).size).toBe(1)
   })
 })
 

@@ -33,19 +33,3 @@ export function hasValidCalories(day: Pick<DayLog, 'calories' | 'isPartial' | 'm
   if (day.markedIncomplete) return false
   return day.calories != null && day.calories > 0 && (!day.isPartial || day.markedComplete === true)
 }
-
-/** Mean of valid step counts, falling back to `fallback` when none exist. */
-export function baselineSteps(steps: (number | null)[], fallback = DEFAULT_BASELINE_STEPS): number {
-  const valid = steps.filter((s): s is number => s != null && s >= MIN_VALID_STEPS)
-  return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : fallback
-}
-
-/** Applies all cleaning rules to an already contiguous day grid (immutable). */
-export function cleanDays(days: DayLog[]): DayLog[] {
-  return days.map((d) => ({
-    ...d,
-    steps: sanitizeSteps(d.steps),
-    calories: d.calories && d.calories > 0 ? d.calories : null,
-    isPartial: isPartialDay(d.calories),
-  }))
-}

@@ -1,8 +1,9 @@
-import { roundE } from '../lib/format'
+import { roundE } from './format'
 import { locale, t } from '../i18n'
-import { hasValidCalories } from './cleaning'
+import { hasValidCalories, sanitizeSteps } from './cleaning'
 import { KCAL_PER_KG } from './coachedProgram'
 import { addDays, daysBetween } from './dates'
+import { kgPerWeek as kgPerWeekOf } from './goalPlan'
 import { weekOf } from './insights'
 import type { DayLog, ISODate } from './types'
 
@@ -91,20 +92,11 @@ export function projectGoalDate(trendWeight: number, ratePctPerWeek: number, goa
   const remaining = goalWeight - trendWeight
   if (Math.abs(remaining) < 0.05) return { status: 'reached' }
   if (ratePctPerWeek === 0) return { status: 'no-rate' }
-  const kgPerWeek = (ratePctPerWeek / 100) * trendWeight
+  const kgPerWeek = kgPerWeekOf(ratePctPerWeek, trendWeight)
   if (Math.sign(kgPerWeek) !== Math.sign(remaining)) return { status: 'wrong-direction' }
   const weeks = remaining / kgPerWeek
   if (weeks > MAX_PROJECTION_WEEKS) return { status: 'no-rate' }
   return { status: 'on-track', date: addDays(today, Math.ceil(weeks * 7)), weeks, kgPerWeek }
-}
-
-/** Straight line from today's trend weight to the goal date (for the dashed line in the weight chart). */
-export function projectionLine(p: GoalProjection, trendWeight: number, today: ISODate, goalWeight: number | null): { date: ISODate; value: number }[] {
-  if (p.status !== 'on-track' || goalWeight == null) return []
-  return [
-    { date: today, value: trendWeight },
-    { date: p.date, value: goalWeight },
-  ]
 }
 
 // ---------------------------------------------------------------- 5.3 weekly report
@@ -159,6 +151,6 @@ export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart
     trendStart,
     trendEnd,
     trendChange: trendStart != null && trendEnd != null ? Math.round((trendEnd - trendStart) * 100) / 100 : null,
-    avgSteps: avg(days.map((d) => d.steps).filter((s): s is number => s != null && s >= 1000)),
+    avgSteps: avg(days.map((d) => sanitizeSteps(d.steps)).filter((s): s is number => s != null)),
   }
 }

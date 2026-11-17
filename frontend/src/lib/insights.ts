@@ -1,6 +1,6 @@
 import { hasValidCalories } from './cleaning'
 import { KCAL_PER_KG } from './coachedProgram'
-import { addDays, daysBetween } from './dates'
+import { addDays, daysBetween, weekdayIndex } from './dates'
 import type { ExpenditureParams } from './expenditure'
 import type { DayLog, ISODate } from './types'
 
@@ -33,9 +33,7 @@ export function rangeSummary(values: (number | null)[]): { average: number; diff
 
 /** Monday-based week (7 ISO dates) containing `date`. */
 export function weekOf(date: ISODate): ISODate[] {
-  const [y, m, d] = date.split('-').map(Number)
-  const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7 // Mon = 0
-  const monday = addDays(date, -dow)
+  const monday = addDays(date, -weekdayIndex(date))
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 }
 

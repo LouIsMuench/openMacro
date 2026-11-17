@@ -63,7 +63,8 @@ describe('day / week / month aggregation', () => {
 
   it('expanded axis adds context around the data', async () => {
     const { axisDomain } = await import('./analytics')
-    expect(axisDomain([[2600, 2620]], 'fit', 100)).toEqual(axisDomain([[2600, 2620]], 'fit', 100))
+    expect(axisDomain([[2600, 2620]], 'fit', 100)).toEqual([2554, 2666]) // span widened to 100, padded 6 %
+    expect(axisDomain([[2600, 2620]], 'expanded', 100)).toEqual([2354, 2866]) // + max(0.75 · 112, 200) on each side
     const fit = axisDomain([[2600, 2620]], 'fit', 100)!
     const wide = axisDomain([[2600, 2620]], 'expanded', 100)!
     expect(wide[0]).toBeLessThan(fit[0])

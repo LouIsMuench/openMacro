@@ -37,12 +37,6 @@ export function computeCoachedTargets({
   return { kcal, proteinG, fatG, carbsG, deltaKcal }
 }
 
-/** Uniform weekly schedule (Mon..Sun) of identical targets. */
-export function weeklyTargets(input: CoachedProgramInput): MacroTargets[] {
-  const t = computeCoachedTargets(input)
-  return Array.from({ length: 7 }, () => ({ ...t }))
-}
-
 export type Sex = 'male' | 'female'
 
 /** Mifflin-St Jeor BMR (kcal/day). */

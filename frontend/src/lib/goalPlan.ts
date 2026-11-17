@@ -32,10 +32,3 @@ export function projectedEndDate(trendWeight: number, goalWeight: number | null,
   if (!Number.isFinite(weeks) || weeks <= 0) return null
   return addDays(today, Math.ceil(weeks * 7))
 }
-
-/** Change of a weekly average for "What changed?": direction and absolute amount. */
-export function change(before: number | null | undefined, after: number): { dir: 'up' | 'down' | 'same'; by: number } {
-  if (before == null) return { dir: 'same', by: 0 }
-  const d = Math.round(after - before)
-  return d > 0 ? { dir: 'up', by: d } : d < 0 ? { dir: 'down', by: -d } : { dir: 'same', by: 0 }
-}

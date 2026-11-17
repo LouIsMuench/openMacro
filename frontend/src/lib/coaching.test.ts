@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, projectionLine, weeklyReport } from './coaching'
+import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, weeklyReport } from './coaching'
 import { computeCoachedTargets } from './coachedProgram'
 import { addDays } from './dates'
 import type { DayLog } from './types'
@@ -35,10 +35,6 @@ describe('goal projection', () => {
   it('projects the date at the planned rate', () => {
     const p = projectGoalDate(80, -0.5, 76, '2026-11-06') // 0.4 kg/week → 10 weeks
     expect(p).toMatchObject({ status: 'on-track', date: '2027-01-15', kgPerWeek: -0.4 })
-    expect(projectionLine(p, 80, '2026-11-06', 76)).toEqual([
-      { date: '2026-11-06', value: 80 },
-      { date: '2027-01-15', value: 76 },
-    ])
   })
 
   it('handles reached, no rate, wrong direction and no goal', () => {
@@ -47,7 +43,6 @@ describe('goal projection', () => {
     expect(projectGoalDate(80, 0.25, 76, '2026-11-06').status).toBe('wrong-direction')
     expect(projectGoalDate(80, -0.5, null, '2026-11-06').status).toBe('no-goal')
     expect(projectGoalDate(80, -0.1, 40, '2026-11-06').status).toBe('no-rate') // > 5 years
-    expect(projectionLine({ status: 'reached' }, 80, '2026-11-06', 76)).toEqual([])
   })
 })
 

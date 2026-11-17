@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from './dates'
+import { addDays, daysBetween, weekdayIndex } from './dates'
 import type { ISODate } from './types'
 import { t } from '../i18n'
 
@@ -41,7 +41,7 @@ const parseTime = (t: string | null): { hour: number; minute: number } | null =>
 }
 
 /** Weekday (plugin numbering, 1 = Sunday) of an ISO date. */
-export const pluginWeekday = (date: ISODate): number => new Date(`${date}T12:00:00Z`).getUTCDay() + 1
+export const pluginWeekday = (date: ISODate): number => ((weekdayIndex(date) + 1) % 7) + 1
 
 /** Date of the next weekly check-in on or after `today` (check-ins every 7 days from `lastCheckIn`). */
 export function nextCheckInDate(lastCheckIn: ISODate | null | undefined, today: ISODate, interval = 7): ISODate {

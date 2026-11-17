@@ -1,4 +1,4 @@
-import { DEFAULT_BASELINE_STEPS, MIN_VALID_STEPS } from './cleaning'
+import { DEFAULT_BASELINE_STEPS, sanitizeSteps } from './cleaning'
 
 export interface ExpenditureParams {
   /** Rolling window length in days. */
@@ -78,10 +78,7 @@ export function computeExpenditure(input: ExpenditureInput, params: Partial<Expe
   const p = { ...DEFAULT_EXPENDITURE_PARAMS, ...params }
   const { trendWeight, calories, steps, initialTdee, weighIns } = input
   const n = trendWeight.length
-  const stepsAt = (i: number) => {
-    const s = steps[i]
-    return s != null && s >= MIN_VALID_STEPS ? s : null
-  }
+  const stepsAt = (i: number) => sanitizeSteps(steps[i])
   const stepAdj = (s: number) => p.stepGamma * (s - p.baselineSteps)
 
   const base: number[] = new Array(n)

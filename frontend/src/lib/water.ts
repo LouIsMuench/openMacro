@@ -7,6 +7,3 @@ export function addWater(current: number | null | undefined, deltaMl: number): n
   const next = Math.max(0, Math.round((current ?? 0) + deltaMl))
   return next > 0 ? next : null
 }
-
-/** Share of the goal, 0..1 for the bar (shown neutrally, may be exceeded). */
-export const waterFraction = (ml: number | null | undefined, goalMl: number) => (goalMl > 0 ? Math.min(1, Math.max(0, (ml ?? 0) / goalMl)) : 0)

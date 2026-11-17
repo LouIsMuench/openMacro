@@ -1,4 +1,5 @@
 import { getLang, locale, setUnitLabel, setWeightLabel, t } from '../i18n'
+import { daysBetween } from './dates'
 import { kgToLb, lbToKg, perKgToPerLb, type UnitSystem } from './units'
 import type { ISODate } from './types'
 
@@ -131,7 +132,7 @@ export function formatDate(d: ISODate, style: DateStyle): string {
 
 /** "Today" / "Yesterday" / "Tomorrow", otherwise "Fri, Sep 18". */
 export function formatDayLabel(d: ISODate, today: ISODate): string {
-  const diff = Math.round((isoToLocalDate(d).getTime() - isoToLocalDate(today).getTime()) / 86_400_000)
+  const diff = daysBetween(today, d)
   if (diff === 0) return t('Today')
   if (diff === -1) return t('Yesterday')
   if (diff === 1) return t('Tomorrow')
