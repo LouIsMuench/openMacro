@@ -7,8 +7,7 @@ import { eu, fmtE, formatDate, fmtW, wu } from '../../lib/format'
 import { currentStreak, monthGrid, yearGrid } from '../../lib/metrics'
 import type { DayLog, ISODate } from '../../lib/types'
 import { useStore } from '../../store/useStore'
-import { Screen } from '../Details'
-import { Legend } from './shared'
+import { Legend, Screen } from './shared'
 
 const HABITS = {
   weighins: { title: 'Weigh-In', color: 'var(--color-muted)', has: (d?: DayLog) => d?.scaleWeight != null },
@@ -16,7 +15,7 @@ const HABITS = {
 } as const satisfies Record<string, { title: TKey; color: string; has(d?: DayLog): boolean }>
 
 /** Weigh-in / food-logging habit: today, streak, a month calendar and a heatmap per year. */
-export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
+function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
   const days = useStore((st) => st.days)
   const today = todayISO()
   const h = HABITS[kind]
@@ -39,8 +38,8 @@ export function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
   const todayDay = days[today]
   const todayValue =
     kind === 'weighins' ? (todayDay?.scaleWeight != null ? fmtW(todayDay.scaleWeight) : '–') : todayDay?.calories != null ? fmtE(todayDay.calories) : '–'
-  const monthName = (m: number) => formatDate(`2026-${String(m).padStart(2, '0')}-15`, 'month').replace(/\s*\d{4}$/, '')
-  const weekdayNames = monthGrid(2026, 11)[1].map((c) => formatDate(c.date, 'dayName'))
+  const monthName = (m: number) => formatDate(`${year}-${String(m).padStart(2, '0')}-15`, 'month').replace(/\s*\d{4}$/, '')
+  const weekdayNames = monthGrid(year, month)[1].map((c) => formatDate(c.date, 'dayName'))
 
   return (
     <Screen title={t(h.title)}>

@@ -8,7 +8,7 @@ import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, fmtW1, 
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { Screen } from './Details'
+import { Screen } from './metrics/shared'
 import { Segmented } from '../components/Segmented'
 import { t, tn, type TKey } from '../i18n'
 import { NumInput } from '../components/Numpad'

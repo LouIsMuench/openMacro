@@ -32,7 +32,12 @@ export function FoodManager() {
   const [limit, setLimit] = useState(100)
   const { deleteFood, deleteMeal, mergeFoods } = useStore.getState()
 
-  const pool = useMemo(() => foods.filter((f) => !f.isQuickAdd && (kind === 'recipes' ? f.source === 'recipe' : f.source !== 'recipe')), [foods, kind])
+  // Own foods and recipes, split once: the lists and the counts on the switch come from here.
+  const catalog = useMemo(() => {
+    const own = foods.filter((f) => !f.isQuickAdd)
+    return { foods: own.filter((f) => f.source !== 'recipe'), recipes: own.filter((f) => f.source === 'recipe') }
+  }, [foods])
+  const pool = kind === 'recipes' ? catalog.recipes : catalog.foods
   const list = useMemo(() => (query.trim() ? searchFoods(pool, query, 500) : [...pool].sort((a, b) => a.name.localeCompare(b.name))), [pool, query])
   const dupes = useMemo(() => findDuplicates(pool), [pool])
   const mealList = useMemo(() => (query.trim() ? searchMeals(meals, query) : [...meals].sort((a, b) => a.name.localeCompare(b.name))), [meals, query])
@@ -56,8 +61,8 @@ export function FoodManager() {
           setLimit(100)
         }}
         options={[
-          ['foods', `${t('Foods')} ${foods.filter((f) => !f.isQuickAdd && f.source !== 'recipe').length}`],
-          ['recipes', `${t('Recipes')} ${foods.filter((f) => f.source === 'recipe').length}`],
+          ['foods', `${t('Foods')} ${catalog.foods.length}`],
+          ['recipes', `${t('Recipes')} ${catalog.recipes.length}`],
           ['meals', `${t('Meals')} ${meals.length}`],
         ]}
       />

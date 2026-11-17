@@ -1,12 +1,13 @@
-import { locale } from '../i18n'
 import { useMemo, useState } from 'react'
+import { ProgressBar, targetShares } from '../components/ui/ProgressBar'
 import { MiniBars } from '../components/charts'
 import { IconChevronLeft, IconChevronRight } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { useBackLayer } from '../components/useBackLayer'
 import { addDays, todayISO } from '../lib/dates'
 import { logsByDate } from '../lib/foodLog'
-import { formatDayLabel } from '../lib/format'
+import { fmtAmount, formatDayLabel } from '../lib/format'
+import { avgOf } from '../lib/insights'
 import {
   NUTRIENT_GROUPS,
   NUTRIENTS,
@@ -21,7 +22,7 @@ import {
 import { useNutrientContext } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { Screen } from './Details'
+import { Screen } from './metrics/shared'
 import { Segmented } from '../components/Segmented'
 import { nutrientGroupLabel, nutrientLabel } from '../i18n/nutrients'
 import { t, tn } from '../i18n'
@@ -35,23 +36,14 @@ export const GROUP_COLOR: Record<NutrientGroup, string> = {
   'Amino Acids': 'var(--color-protein)',
 }
 
-/** Amount with sensible precision for its size (3.2 mg · 45 mg · 1,250 mg). */
-export function fmtAmount(v: number, unit: string): string {
-  const digits = v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 1 : 2
-  return `${v.toLocaleString(locale(), { maximumFractionDigits: digits })} ${unit === 'mcg' ? 'µg' : unit}`
-}
+// fmtAmount lives in lib/format; re-exported here for its importers until Paket 32.
+export { fmtAmount }
 
 /** Bar with a marker at the reference value; going over a target is shown neutrally (no red). */
 export function TargetBar({ amount, target, color }: { amount: number; target: ResolvedTarget | null; color: string }) {
   // Without a reference value a bar would suggest "almost reached" — show a hint instead.
   if (!target) return <div className="text-micro text-muted">{t('no reference')}</div>
-  const scale = Math.max(amount, target.value, 1e-9) * 1.15
-  return (
-    <div className="relative h-2 rounded-full bg-surface-3">
-      <div className="h-full rounded-full" style={{ width: `${Math.min(1, amount / scale) * 100}%`, background: color }} />
-      <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-text" style={{ left: `${(target.value / scale) * 100}%` }} />
-    </div>
-  )
+  return <ProgressBar {...targetShares(amount, target.value, 1.15)} color={color} fill="width" track="surface-3" markerStyle="pin" />
 }
 
 function NutrientRow({
@@ -163,17 +155,7 @@ export function NutrientsPage() {
 }
 
 /** Last 30 days of one nutrient. */
-export function NutrientHistorySheet({
-  nutrientKey,
-  endDate,
-  ctx,
-  onClose,
-}: {
-  nutrientKey: string | null
-  endDate: string
-  ctx: TargetContext
-  onClose(): void
-}) {
+function NutrientHistorySheet({ nutrientKey, endDate, ctx, onClose }: { nutrientKey: string | null; endDate: string; ctx: TargetContext; onClose(): void }) {
   const foodLogs = useStore((s) => s.foodLogs)
   const byDate = useMemo(() => logsByDate(foodLogs), [foodLogs])
   const def = nutrientKey ? nutrientByKey(nutrientKey) : undefined
@@ -185,8 +167,8 @@ export function NutrientHistorySheet({
     return logs?.length ? sumNutrient(logs, def.key) : null
   })
   const withData = totals.filter((t): t is NonNullable<typeof t> => t != null && t.coverage > 0)
-  const avg = withData.length ? withData.reduce((a, t) => a + t.amount, 0) / withData.length : null
-  const avgCoverage = withData.length ? withData.reduce((a, t) => a + t.coverage, 0) / withData.length : 0
+  const avg = avgOf(withData.map((t) => t.amount))
+  const avgCoverage = avgOf(withData.map((t) => t.coverage)) ?? 0
   const target = nutrientTarget(def, ctx)
 
   return (

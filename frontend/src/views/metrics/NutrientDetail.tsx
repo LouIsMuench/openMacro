@@ -12,9 +12,23 @@ import { nutrientByKey, nutrientTarget, sumNutrient, type ResolvedTarget } from 
 import { useNutrientContext, useSeries, useTargetsFor } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { AxisButton, bucketLabel, Card, ChartControls, Header, Screen, useBuckets, useChartControls } from '../Details'
 import { fmtAmount, GROUP_COLOR, TargetBar } from '../Nutrients'
-import { avgOf, Legend, MACROS, type MacroKey, range, swatch } from './shared'
+import { avgOf } from '../../lib/insights'
+import {
+  AxisButton,
+  bucketLabel,
+  Card,
+  ChartControls,
+  Header,
+  Legend,
+  type MacroKey,
+  MACROS,
+  range,
+  Screen,
+  swatch,
+  useBuckets,
+  useChartControls,
+} from './shared'
 
 const ABOUT: Partial<Record<string, TKey>> = {
   calories:
@@ -178,5 +192,3 @@ export function NutrientDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- macros
