@@ -1,24 +1,21 @@
 import { t } from '../i18n'
-import { isNative, NATIVE_BACKUP_DIR } from './index'
+import { downloadFile, isNative, NATIVE_BACKUP_DIR, nativeBackupFolder } from './index'
 
 /** Saving and reading files on the device (backups, CSV). Loaded on demand: only Settings and the backup action use it. */
 
 /**
  * Saves a file on this device without the share sheet: in the app into Documents/openMacro (next to the automatic
- * backups, survives uninstalling); in the browser as a direct download (Downloads folder). Returns where it went, or null when cancelled.
+ * backups, survives uninstalling); in the browser as a direct download (Downloads folder). Returns where it went.
  */
-export async function saveFileLocally(name: string, contents: string, mime = 'application/json'): Promise<string | null> {
+export async function saveFileLocally(name: string, contents: string, mime = 'application/json'): Promise<string> {
   if (isNative()) {
-    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
-    const dir = { directory: Directory.Documents }
-    await Filesystem.mkdir({ ...dir, path: NATIVE_BACKUP_DIR, recursive: true }).catch(() => {}) // exists already
-    await Filesystem.writeFile({ ...dir, path: `${NATIVE_BACKUP_DIR}/${name}`, data: contents, encoding: Encoding.UTF8 })
-    return `Documents/${NATIVE_BACKUP_DIR}/${name}`
+    const folder = await nativeBackupFolder()
+    const file = await (await folder.getFileHandle(name, { create: true })).createWritable()
+    await file.write(contents)
+    await file.close()
+    return `${folder.name}/${name}`
   }
-  const url = URL.createObjectURL(new Blob([contents], { type: mime }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: name })
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  downloadFile(name, new Blob([contents], { type: mime }))
   return t('Downloads/{name}', { name })
 }
 

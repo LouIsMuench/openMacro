@@ -1,5 +1,4 @@
-// Builds the Android source images in assets/ from public/icon.svg, then:
-//   npx @capacitor/assets generate --android --iconBackgroundColor '#151312' --splashBackgroundColor '#151312'
+// Builds the Android source images in assets/ from public/icon.svg, then:  node scripts/make-android-res.mjs
 // Adaptive icons need the artwork without its rounded background, inside the central safe zone.
 import { mkdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

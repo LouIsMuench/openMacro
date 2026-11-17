@@ -1,4 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli'
+import { THEME_BG } from './src/lib/theme.ts'
 
 /**
  * Android app (Capacitor): the production web build is bundled into the APK and runs offline in the
@@ -11,7 +12,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     // Dark app background behind the WebView while it starts (matches --color-bg).
-    backgroundColor: '#151312',
+    backgroundColor: THEME_BG.dark,
   },
   plugins: {
     Keyboard: { resize: 'body' },

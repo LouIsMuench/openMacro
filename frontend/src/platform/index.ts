@@ -47,7 +47,7 @@ export async function shareText(title: string, text: string): Promise<'shared' |
  * Hands a file to the user: in the app it is written to the cache and opened in the share sheet
  * (Drive, mail, Files …); in the browser the Web Share API is used where it supports files, else a download.
  */
-export async function shareFile(name: string, contents: string, mime = 'application/json'): Promise<'shared' | 'downloaded' | 'cancelled'> {
+export async function shareFile(name: string, contents: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (isNative()) {
     const [{ Filesystem, Directory, Encoding }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
     const { uri } = await Filesystem.writeFile({ path: name, data: contents, directory: Directory.Cache, encoding: Encoding.UTF8 })
@@ -58,7 +58,7 @@ export async function shareFile(name: string, contents: string, mime = 'applicat
       return 'cancelled'
     }
   }
-  const file = new File([contents], name, { type: mime })
+  const file = new File([contents], name, { type: 'application/json' })
   try {
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: name })
@@ -67,11 +67,16 @@ export async function shareFile(name: string, contents: string, mime = 'applicat
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
   }
+  downloadFile(name, file)
+  return 'downloaded'
+}
+
+/** Browser download of a file (Downloads folder). */
+export function downloadFile(name: string, file: Blob) {
   const url = URL.createObjectURL(file)
   const a = Object.assign(document.createElement('a'), { href: url, download: name })
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
-  return 'downloaded'
 }
 
 /**
