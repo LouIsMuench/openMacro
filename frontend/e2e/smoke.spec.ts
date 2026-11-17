@@ -1482,10 +1482,14 @@ test.describe('motion', () => {
     await page.waitForTimeout(1000)
     // Fully open: the panel rests without a transform.
     await expect(dlg.getByTestId('sheet-panel')).toHaveCSS('transform', 'none')
+    // …and nothing inside it is left mid-slide (an inline transform is what the motion code writes)
+    expect(await dlg.evaluate((d) => d.querySelectorAll('[style*="translate3d"]').length)).toBe(0)
     await closeSheet(page)
     await page.waitForTimeout(1000)
     await expect(page.locator('[role=dialog]')).toHaveCount(0)
     await expect(page.getByTestId('sheet-panel')).toHaveCount(0)
+    // Closed: no element anywhere keeps a slide transform
+    expect(await page.evaluate(() => document.querySelectorAll('[style*="translate3d"]').length)).toBe(0)
   })
 
   test('detail pages slide in and can be swiped back (touch, from anywhere outside charts)', async ({ page }) => {

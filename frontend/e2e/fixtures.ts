@@ -13,9 +13,13 @@ export { expect }
  * after this fixture) answers before these guards; they only see what no test route handled.
  */
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page, baseURL }, use) => {
     const errors: string[] = []
-    await page.route(/\/(chat\/completions|models)(\?|$)/, (route) => {
+    const own = baseURL ? new URL(baseURL).origin : null
+    // Chat completions anywhere (also the self-hosted /api/ai route); a model list only on another origin, so an
+    // app route of its own ending in /models is not taken for a provider call.
+    const aiCall = (url: URL) => /\/chat\/completions$/.test(url.pathname) || (/\/models$/.test(url.pathname) && url.origin !== own)
+    await page.route(aiCall, (route) => {
       errors.push(`unexpected AI request: ${route.request().url()}`)
       return route.abort()
     })

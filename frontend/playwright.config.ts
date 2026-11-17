@@ -13,6 +13,7 @@ const port = 4173
  * Node). Europe/Berlin rather than UTC: the app's users live there, and a zone off UTC makes local-date bugs
  * (`toISOString()` around midnight) reproducible instead of hiding them. Workers inherit TZ from this process.
  */
+// The e2e/visual.spec.ts-snapshots/*-linux.png baselines must be regenerated in the CI container under this zone.
 const timezoneId = 'Europe/Berlin'
 process.env.TZ = timezoneId
 
