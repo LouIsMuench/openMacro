@@ -78,12 +78,6 @@ export const IconMove = (p: P) => (
     <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
   </svg>
 )
-export const IconPaste = (p: P) => (
-  <svg {...base(p)}>
-    <rect x="8" y="2" width="8" height="4" rx="1" />
-    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-  </svg>
-)
 export const IconBarcode = (p: P) => (
   <svg {...base(p)}>
     <path d="M3 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14" />
@@ -162,11 +156,6 @@ export const IconPencil = (p: P) => (
     <path d="M13.5 6.5l4 4" />
   </svg>
 )
-export const IconFlame = (p: P) => (
-  <svg {...base(p)}>
-    <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5.8 2.5 2 3 0-3 .5-5.5 1-8.5z" />
-  </svg>
-)
 export const IconBack = (p: P) => (
   <svg {...base(p)}>
     <path d="M15 18l-6-6 6-6" />
@@ -176,15 +165,6 @@ export const IconBurger = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 11a8 6 0 0 1 16 0z" />
     <path d="M3 14h18M5 17h14a0 0 0 0 1 0 0 2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />
-  </svg>
-)
-export const IconRocket = material(
-  'm422-232 207-248H469l29-227-185 267h139l-30 208Zm-62-128H236q-24 0-35.5-21.5T203-423l299-430q10-14 26-19.5t33 .5q17 6 25 21t6 32l-32 259h155q26 0 36.5 23t-6.5 43L416-100q-11 13-27 17t-31-3q-15-7-23.5-21.5T328-139l32-221Zm111-110Z',
-)
-export const IconEditDay = (p: P) => (
-  <svg {...base(p)}>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M3 9h18M8 13h4M8 16h3M15 14l2 2 3-3" />
   </svg>
 )
 export const IconChevron = (p: P) => (
@@ -266,12 +246,6 @@ export const IconChevronDown = (p: P) => (
 export const IconChevronUp = (p: P) => (
   <svg {...base(p)}>
     <path d="M6 15l6-6 6 6" />
-  </svg>
-)
-/** Switch between two views (eaten ⇄ left). */
-export const IconSwap = (p: P) => (
-  <svg {...base(p)}>
-    <path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5" />
   </svg>
 )
 /** Back to the computed value. */

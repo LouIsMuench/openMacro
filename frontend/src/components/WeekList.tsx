@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useRef, useState } from 'react'
 import { t } from '../i18n'
 import { addDays, todayISO } from '../lib/dates'
 import { eu, fmt0, fmtE, formatDate } from '../lib/format'
@@ -8,6 +8,7 @@ import { isoWeekNumber, type MacroKey, type WeekDay, weekSummary } from '../lib/
 import { useTargetsFor } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
+import { useAppear } from './charts'
 import { IconChevron } from './icons'
 import { RollingNumber } from './RollingNumber'
 import { usePageSwipe } from './usePageSwipe'
@@ -17,10 +18,10 @@ import { usePageSwipe } from './usePageSwipe'
  * 75 % with a 1 px edge in the card colour, so it stays visible on the empty track and on the calorie fill.
  */
 const SCALE = 1.2
-const MACROS: { key: Exclude<MacroKey, 'calories'>; name: () => string; letter: () => string; bg: string; dot: string }[] = [
-  { key: 'protein', name: () => t('Protein'), letter: () => t('P'), bg: 'bg-protein', dot: 'bg-protein' },
-  { key: 'fat', name: () => t('Fat'), letter: () => t('F'), bg: 'bg-fat', dot: 'bg-fat' },
-  { key: 'carbs', name: () => t('Carbs'), letter: () => t('C'), bg: 'bg-carbs', dot: 'bg-carbs' },
+const MACROS: { key: Exclude<MacroKey, 'calories'>; name: () => string; dot: string }[] = [
+  { key: 'protein', name: () => t('Protein'), dot: 'bg-protein' },
+  { key: 'fat', name: () => t('Fat'), dot: 'bg-fat' },
+  { key: 'carbs', name: () => t('Carbs'), dot: 'bg-carbs' },
 ]
 
 /**
@@ -140,9 +141,8 @@ function DayDetail({ day }: { day: WeekDay }) {
 }
 
 /**
- * The week as a list: one row per day (Monday to Sunday) with a calorie bar against the day's target and thin
- * protein / fat / carbs lines below; the chosen day opens to show its numbers. Above it the week's total, a budget
- * bar and the daily averages.
+ * The week as a list: one row per day (Monday to Sunday) with a calorie bar against the day's target; the chosen
+ * day opens to show its calories and macros. Above it the daily average and the week's total against its target.
  */
 export function WeekList() {
   const today = todayISO()
@@ -170,19 +170,7 @@ export function WeekList() {
   usePageSwipe(surface, content, { onPage: shiftWeek })
 
   // Bars grow from 0 when the card appears and again after every week change.
-  const [grownWeek, setGrownWeek] = useState<ISODate | null>(null)
-  const grown = grownWeek === week[0]
-  const weekStart = week[0]
-  useEffect(() => {
-    const grow = () => setGrownWeek(weekStart)
-    // Two frames so the 0 state is painted first; the timer covers pages where frames don't run (hidden webview).
-    const id = requestAnimationFrame(() => requestAnimationFrame(grow))
-    const timer = setTimeout(grow, 120)
-    return () => {
-      cancelAnimationFrame(id)
-      clearTimeout(timer)
-    }
-  }, [weekStart])
+  const grown = useAppear(week[0], 2)
 
   const picker = useRef<HTMLInputElement>(null)
   const tap = (d: ISODate) => {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { type PointerEvent, type Ref, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { axisDomain, extent, linePath, niceTicks, type Granularity } from '../lib/analytics'
 import { formatDate } from '../lib/format'
 import type { Band } from '../lib/insights'
@@ -17,25 +17,79 @@ export function useWidth<T extends HTMLElement>(fallback = 320) {
   return [ref, w] as const
 }
 
+const NOT_SHOWN = Symbol('not shown')
+
 /**
  * False on the first frame, true afterwards: lets bars grow and lines fade in with a CSS transition when a chart
- * first appears (prefers-reduced-motion shortens every transition to 1 ms globally).
+ * first appears (prefers-reduced-motion shortens every transition to 1 ms globally). A changed `key` starts over
+ * (false again until the next frame). `frames: 2` waits one more frame so the 0 state is painted first.
  */
-export function useAppear() {
-  const [shown, setShown] = useState(false)
+export function useAppear(key: unknown = null, frames: 1 | 2 = 1) {
+  const [shownKey, setShownKey] = useState<unknown>(NOT_SHOWN)
   useEffect(() => {
-    const id = requestAnimationFrame(() => setShown(true))
-    const timer = setTimeout(() => setShown(true), 120) // where frames don't run (hidden webview)
+    const show = () => setShownKey(key)
+    const id = requestAnimationFrame(frames === 2 ? () => requestAnimationFrame(show) : show)
+    const timer = setTimeout(show, 120) // where frames don't run (hidden webview)
     return () => {
       cancelAnimationFrame(id)
       clearTimeout(timer)
     }
-  }, [])
-  return shown
+  }, [key, frames])
+  return shownKey === key
 }
 
 /** Fade-in style for chart lines and areas. */
 export const fadeIn = (shown: boolean) => ({ opacity: shown ? 1 : 0, transition: 'opacity var(--motion-base) var(--ease-spring)' })
+
+/** Bars grow from the baseline when the chart first appears. */
+export const grow = (shown: boolean) => ({
+  transform: shown ? 'scaleY(1)' : 'scaleY(0)',
+  transformBox: 'fill-box' as const,
+  transformOrigin: 'bottom',
+  transition: 'transform var(--motion-base) var(--ease-spring)',
+})
+
+/** Padding of the large charts: labels inside on the left, dates below. */
+export const CHART_PAD = { top: 12, right: 12, bottom: 28, left: 0 }
+
+/** "No data yet" in place of a large chart, at its height (the ref keeps measuring the width). */
+export function ChartEmpty({ ref, height }: { ref: Ref<HTMLDivElement>; height: number }) {
+  return (
+    <div ref={ref} className="grid place-items-center text-label text-muted" style={{ height }}>
+      {t('No data yet')}
+    </div>
+  )
+}
+
+/** Solid horizontal grid lines with their value inside on the left. */
+export function GridLines({ ticks, y, width, format }: { ticks: number[]; y(v: number): number; width: number; format(v: number): string | number }) {
+  return ticks.map((v) => (
+    <g key={v}>
+      <line x1={0} x2={width} y1={y(v)} y2={y(v)} className="stroke-line" strokeWidth={1} />
+      <text x={4} y={y(v) - 4} className="fill-muted text-micro tabular-nums">
+        {format(v)}
+      </text>
+    </g>
+  ))
+}
+
+/** Baseline and the labels below it (first left-aligned, last right-aligned, the others centred). */
+export function XAxis({ width, height, labels }: { width: number; height: number; labels: { key: number; x: number; text: string }[] }) {
+  return (
+    <>
+      <line x1={0} x2={width} y1={height - CHART_PAD.bottom} y2={height - CHART_PAD.bottom} className="stroke-line" strokeWidth={1} />
+      {labels.map((l, k) => (
+        <text key={l.key} x={l.x} y={height - 8} textAnchor={k === 0 ? 'start' : k === labels.length - 1 ? 'end' : 'middle'} className="fill-muted text-micro">
+          {l.text}
+        </text>
+      ))}
+    </>
+  )
+}
+
+/** Date labels at the indices `idx` for `XAxis`. */
+export const dateLabels = (dates: ISODate[], idx: number[], x: (i: number) => number, granularity: Granularity) =>
+  idx.map((i, k) => ({ key: k, x: x(i), text: formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short') }))
 
 /** Vertical gradient under a line: 22 % of the line colour at the top, nothing at the bottom. */
 export function AreaGradient({ id, color }: { id: string; color: string }) {
@@ -64,19 +118,7 @@ function EndDot({ cx, cy, color, r = 3.5 }: { cx: number; cy: number; color: str
 }
 
 /** Tiny line chart for dashboard cards: line, soft area below, and a dot on the latest value. */
-export function Sparkline({
-  values,
-  color,
-  height = 44,
-  fill = true,
-}: {
-  values: (number | null)[]
-  color: string
-  /** Kept for callers; only the latest value gets a dot. */
-  dots?: boolean
-  height?: number
-  fill?: boolean
-}) {
+export function Sparkline({ values, color, height = 44, fill = true }: { values: (number | null)[]; color: string; height?: number; fill?: boolean }) {
   const [ref, w] = useWidth<HTMLDivElement>(140)
   const gradient = useGradientId()
   const shown = useAppear()
@@ -185,7 +227,7 @@ export function DetailChart({
   const gradient = useGradientId()
   const shown = useAppear()
   const n = dates.length
-  const PAD = { top: 12, right: 12, bottom: 28, left: 0 }
+  const PAD = CHART_PAD
   const innerW = width - PAD.left - PAD.right
   const innerH = height - PAD.top - PAD.bottom
   const dom = useMemo(
@@ -197,12 +239,7 @@ export function DetailChart({
       ),
     [main.values, secondary?.values, band, minSpan, axis, target],
   )
-  if (!dom || !n)
-    return (
-      <div ref={ref} className="grid place-items-center text-label text-muted" style={{ height }}>
-        {t('No data yet')}
-      </div>
-    )
+  if (!dom || !n) return <ChartEmpty ref={ref} height={height} />
 
   const x = (i: number) => PAD.left + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW)
   const y = (v: number) => PAD.top + (1 - (v - dom[0]) / (dom[1] - dom[0])) * innerH
@@ -242,20 +279,8 @@ export function DetailChart({
     <div ref={ref} className="select-none">
       <svg width={width} height={height} className="touch-pan-y" onPointerDown={onPointer} onPointerMove={onPointer} onPointerLeave={leave}>
         <AreaGradient id={gradient} color={main.color} />
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={0} x2={width} y1={y(t)} y2={y(t)} className="stroke-line" strokeWidth={1} />
-            <text x={4} y={y(t) - 4} className="fill-muted text-micro tabular-nums">
-              {format(t)}
-            </text>
-          </g>
-        ))}
-        <line x1={0} x2={width} y1={baseY} y2={baseY} className="stroke-line" strokeWidth={1} />
-        {xTicks.map((i, k) => (
-          <text key={k} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-muted text-micro">
-            {formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short')}
-          </text>
-        ))}
+        <GridLines ticks={ticks} y={y} width={width} format={format} />
+        <XAxis width={width} height={height} labels={dateLabels(dates, xTicks, x, granularity)} />
         {target && target.value >= dom[0] && target.value <= dom[1] && (
           <g data-testid="chart-target">
             <line x1={0} x2={width} y1={y(target.value)} y2={y(target.value)} stroke="var(--color-text)" strokeOpacity={0.6} strokeWidth={1.5} />
