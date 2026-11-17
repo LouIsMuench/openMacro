@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, weeklyReport } from './coaching'
+import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, weekEndTarget, weeklyReport } from './coaching'
 import { computeCoachedTargets } from './coachedProgram'
 import { addDays } from './dates'
 import type { DayLog } from './types'
@@ -43,6 +43,25 @@ describe('goal projection', () => {
     expect(projectGoalDate(80, 0.25, 76, '2026-11-06').status).toBe('wrong-direction')
     expect(projectGoalDate(80, -0.5, null, '2026-11-06').status).toBe('no-goal')
     expect(projectGoalDate(80, -0.1, 40, '2026-11-06').status).toBe('no-rate') // > 5 years
+  })
+})
+
+describe('target at the end of a week', () => {
+  const checkIns = [
+    { date: '2026-10-20', after: { kcal: 2300 } },
+    { date: '2026-10-27', after: { kcal: 2250 } },
+    { date: '2026-11-03', after: { kcal: 2200 } },
+  ]
+  it('takes the latest check-in on or before the end, else the fallback', () => {
+    expect(weekEndTarget(checkIns, '2026-11-01', 2100)).toBe(2250)
+    expect(weekEndTarget(checkIns, '2026-11-03', 2100)).toBe(2200)
+    expect(weekEndTarget(checkIns, '2026-10-19', 2100)).toBe(2100)
+    expect(weekEndTarget(checkIns, '2026-10-19', null)).toBeNull()
+    expect(weekEndTarget(checkIns, undefined, 2100)).toBe(2100)
+    expect(weekEndTarget([], '2026-11-01', null)).toBeNull()
+  })
+  it('uses the stored order, not the dates', () => {
+    expect(weekEndTarget([checkIns[1], checkIns[0]], '2026-11-01', null)).toBe(2300)
   })
 })
 

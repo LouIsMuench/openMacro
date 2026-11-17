@@ -117,6 +117,16 @@ export interface WeeklyReport {
   avgSteps: number | null
 }
 
+/** Calorie target active at `end`: the latest check-in on or before it (stored order), else `fallback`. */
+export function weekEndTarget(
+  checkIns: readonly { date: ISODate; after: { kcal: number } }[],
+  end: ISODate | undefined,
+  fallback: number | null,
+): number | null {
+  const past = end ? [...checkIns].reverse().find((c) => c.date <= end)?.after.kcal : undefined
+  return past ?? fallback
+}
+
 /** The Monday of the last complete week before `today`. */
 export const lastWeekStart = (today: ISODate): ISODate => weekOf(addDays(today, -7))[0]
 

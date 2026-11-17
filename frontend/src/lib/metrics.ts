@@ -128,6 +128,12 @@ export function topContributors(logs: FoodLogEntry[], key: string, n = 3): Contr
     .slice(0, n)
 }
 
+/** The macro that brings the most calories (ties: protein, then carbs, then fat). */
+export function dominantMacro(d: { protein: number | null; fat: number | null; carbs: number | null }): 'protein' | 'carbs' | 'fat' {
+  const { protein: p, carbs: c, fat: f } = macroKcal({ ...d, calories: null })
+  return p >= c && p >= f ? 'protein' : c >= f ? 'carbs' : 'fat'
+}
+
 /** Calories from protein, fat and carbs, plus the rest (alcohol, rounding) — for stacked macro bars. */
 export function macroKcal(d: { calories: number | null; protein: number | null; fat: number | null; carbs: number | null }) {
   const protein = 4 * (d.protein ?? 0),

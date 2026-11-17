@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
 import {
+  avgOf,
   balanceSummary,
+  bodyComposition,
   changeOver,
   countThisWeek,
   daysUntilCheckIn,
@@ -85,6 +87,26 @@ describe('weight & energy insights', () => {
   })
 })
 
+describe('averages and body composition', () => {
+  it('avgOf ignores nulls and is unrounded', () => {
+    expect(avgOf([1, null, 2])).toBe(1.5)
+    expect(avgOf([null, null])).toBeNull()
+    expect(avgOf([])).toBeNull()
+  })
+
+  it('bodyComposition sorts measurements and derives fat and lean mass', () => {
+    const rows = bodyComposition({
+      '2026-11-03': { ...emptyDay('2026-11-03'), scaleWeight: 80, fatPercent: 20 },
+      '2026-11-01': { ...emptyDay('2026-11-01'), scaleWeight: null, fatPercent: 21.5 },
+      '2026-11-02': { ...emptyDay('2026-11-02'), scaleWeight: 81 },
+    })
+    expect(rows).toEqual([
+      { date: '2026-11-01', pct: 21.5, weight: null, fatMass: null, leanMass: null },
+      { date: '2026-11-03', pct: 20, weight: 80, fatMass: 16, leanMass: 64 },
+    ])
+  })
+})
+
 describe('holdingStatus', () => {
   it('explains the weekly holding rule', async () => {
     const { holdingStatus } = await import('./insights')
@@ -97,5 +119,9 @@ describe('holdingStatus', () => {
     const s = holdingStatus(grid, P)
     expect(s).toMatchObject({ nutritionDays: 4, weighIns: 1, loggedLong: 7, canUpdate: true }) // days 13,15,17,19
     expect(holdingStatus(grid.slice(0, 15), P)).toMatchObject({ weighIns: 0, canUpdate: false })
+    // An explicit decision (e.g. the engine's own flag) wins; the counts stay the same.
+    expect(holdingStatus(grid, P, false)).toEqual({ ...s, canUpdate: false })
+    expect(holdingStatus(grid.slice(0, 15), P, true).canUpdate).toBe(true)
+    expect(holdingStatus(grid, P, undefined)).toEqual(s)
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dateRange } from './dates'
-import { currentStreak, goalWaterfall, macroKcal, monthGrid, topContributors, yearGrid } from './metrics'
+import { currentStreak, dominantMacro, goalWaterfall, macroKcal, monthGrid, topContributors, yearGrid } from './metrics'
 import type { FoodLogEntry } from './types'
 
 describe('goal waterfall', () => {
@@ -58,5 +58,14 @@ describe('nutrition', () => {
 
   it('splits calories into macros and the rest', () => {
     expect(macroKcal({ calories: 2000, protein: 150, fat: 60, carbs: 200 })).toEqual({ protein: 600, fat: 540, carbs: 800, other: 60 })
+  })
+
+  it('names the macro with the most calories (ties: protein, then carbs)', () => {
+    expect(dominantMacro({ protein: 30, fat: 5, carbs: 10 })).toBe('protein')
+    expect(dominantMacro({ protein: 5, fat: 5, carbs: 50 })).toBe('carbs')
+    expect(dominantMacro({ protein: 5, fat: 20, carbs: 10 })).toBe('fat') // 180 kcal fat > 40 carbs
+    expect(dominantMacro({ protein: 9, fat: 4, carbs: 9 })).toBe('protein') // 36 = 36 = 36
+    expect(dominantMacro({ protein: 1, fat: 4, carbs: 9 })).toBe('carbs') // 36 = 36
+    expect(dominantMacro({ protein: null, fat: null, carbs: null })).toBe('protein')
   })
 })
