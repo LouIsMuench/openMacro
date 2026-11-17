@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, hourToTime, portionsFor, quickAmounts, unitText, type MacroTotals } from '../../lib/foodLog'
+import { calorieShares, foodAtGrams, hourToTime, lastAmount, quickAmounts, unitText, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
 import { useStore } from '../../store/useStore'
 import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, toEnergy } from '../../lib/format'
@@ -122,8 +122,9 @@ export function FoodDetail({
   actions?: FoodAction[]
   /** Heart in the name row. */
   onFavorite?(): void
-  onAdd(amount: number, portion: Portion): void
-  onLog(amount: number, portion: Portion): void
+  /** Mode `log` only: put this food on the plate / log it right away. */
+  onAdd?(amount: number, portion: Portion): void
+  onLog?(amount: number, portion: Portion): void
   /** `plate`: changes a line on the plate ("Apply"); `edit`: changes a journal entry ("Save"). One button either way. */
   onApply?(amount: number, portion: Portion): void
   mode?: 'log' | 'plate' | 'edit'
@@ -180,17 +181,7 @@ export function FoodDetail({
   ]
   const byUnit = by === 'amount' ? unitText(portion.label) : by === 'calories' ? eu() : `g ${byOptions.find((o) => o.key === by)!.text}`
   // "As last time": the most recent amount of this food (only when it differs from what is shown).
-  const lastTime = useMemo(() => {
-    const known = portionsFor(food)
-    let best: (typeof foodLogs)[number] | null = null
-    for (const e of foodLogs) {
-      if (e.foodId !== food.id && e.foodName !== food.name) continue
-      if (!best || e.date > best.date || (e.date === best.date && (e.time ?? '') > (best.time ?? ''))) best = e
-    }
-    if (!best?.servingQty) return null
-    const p = known.find((u) => u.label === (best.servingSize ?? 'g'))
-    return p ? { qty: best.servingQty, portion: p } : null
-  }, [foodLogs, food])
+  const lastTime = useMemo(() => lastAmount(foodLogs, food), [foodLogs, food])
   // The plate is logged with this food; an edited entry is already in the day and is replaced.
   const extra = plate?.count
     ? plate.totals
@@ -361,15 +352,15 @@ export function FoodDetail({
             {mode === 'edit' ? t('Save') : t('Apply')}
           </button>
         ) : plate?.count ? (
-          <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+          <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onAdd?.(qty, portion)}>
             {t('Add to plate ({n})', { n: plate.count + 1 })}
           </button>
         ) : (
           <div className="grid grid-cols-[2fr_3fr] gap-2">
-            <button className="btn" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+            <button className="btn" disabled={!valid} onClick={() => onAdd?.(qty, portion)}>
               {t('Add to Plate')}
             </button>
-            <button className="btn btn-primary" disabled={!valid} onClick={() => onLog(qty, portion)}>
+            <button className="btn btn-primary" disabled={!valid} onClick={() => onLog?.(qty, portion)}>
               {t('Log · {time}', { time: hourToTime(hour ?? 12) })}
             </button>
           </div>

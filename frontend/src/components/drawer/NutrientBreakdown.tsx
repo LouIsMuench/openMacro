@@ -1,18 +1,19 @@
 import { useState } from 'react'
-import { nutrientByKey, NUTRIENTS, nutrientTarget, type ResolvedTarget } from '../../lib/nutrients'
+import { netCarbs, nutrientByKey, NUTRIENTS, nutrientTarget, type ResolvedTarget } from '../../lib/nutrients'
+import { pctOfTarget } from '../../lib/metrics'
 import type { Nutrients } from '../../lib/types'
 import { useDayTargets, useNutrientContext } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
-import { fmtAmount, GROUP_COLOR } from '../../views/Nutrients'
+import { GROUP_COLOR } from '../nutrientColors'
 import { t } from '../../i18n'
-import { eu, toEnergy } from '../../lib/format'
+import { eu, fmtAmount, toEnergy } from '../../lib/format'
 import { ProgressBar, targetShares } from '../ui/ProgressBar'
 
 type Row = { key: string; label: string; unit: string; amount: number | null; target: ResolvedTarget | null; color: string; core?: boolean }
 
 function NutrientLine({ row }: { row: Row }) {
   const none = row.amount == null
-  const pct = row.target && row.amount != null ? Math.round((row.amount / row.target.value) * 100) : null
+  const pct = row.target && row.amount != null ? pctOfTarget(row.amount, row.target.value) : null
   return (
     <div className="py-2">
       <div className="flex items-baseline gap-2 text-body">
@@ -67,7 +68,6 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     color,
     core: true,
   })
-  const netCarbs = core.carbs != null ? Math.round((core.carbs - (core.fiber ?? 0)) * 10) / 10 : null
   const groupKeys = (g: string) => NUTRIENTS.filter((n) => n.group === g).map((n) => n.key)
 
   const sections: { title: string; rows: Row[] }[] = [
@@ -76,7 +76,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
       rows: [
         coreRow('carbs', t('Carbs'), 'g', targets?.carbsG, 'var(--color-carbs)'),
         micro('fiber'),
-        { key: 'net', label: t('Net (non-fiber)'), unit: 'g', amount: netCarbs, target: null, color: 'var(--color-carbs)' },
+        { key: 'net', label: t('Net (non-fiber)'), unit: 'g', amount: netCarbs(core), target: null, color: 'var(--color-carbs)' },
         micro('Starch (g)'),
         micro('Sugars (g)'),
         micro('Sugars Added (g)'),

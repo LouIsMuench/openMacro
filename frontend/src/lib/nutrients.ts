@@ -104,6 +104,11 @@ export function entryNutrient(e: FoodLogEntry, key: string): number | null {
   return v == null ? null : v
 }
 
+/** Carbs without fiber (one decimal); null without carbs. */
+export function netCarbs(core: { carbs?: number | null; fiber?: number | null }): number | null {
+  return core.carbs != null ? Math.round((core.carbs - (core.fiber ?? 0)) * 10) / 10 : null
+}
+
 export interface NutrientTotal {
   amount: number
   /**

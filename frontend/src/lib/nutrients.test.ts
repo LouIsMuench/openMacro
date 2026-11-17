@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { quickAddEntry } from './foodLog'
-import { entryNutrient, NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient } from './nutrients'
+import { entryNutrient, netCarbs, NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient } from './nutrients'
 import { hasSeed, loadSeed } from './testing/seed'
 import type { FoodLogEntry } from './types'
 
@@ -61,5 +61,14 @@ describe.skipIf(!hasSeed)('coverage of the real export', () => {
     const cols = new Set(loadSeed().foodLogs.flatMap((l) => Object.keys(l.micros)))
     const unknown = [...cols].filter((c) => !nutrientByKey(c))
     expect(unknown).toEqual([])
+  })
+})
+
+describe('netCarbs', () => {
+  it('subtracts fiber, rounds to one decimal and is null without carbs', () => {
+    expect(netCarbs({ carbs: 30.27, fiber: 4.1 })).toBe(26.2)
+    expect(netCarbs({ carbs: 12, fiber: null })).toBe(12)
+    expect(netCarbs({ carbs: null, fiber: 3 })).toBeNull()
+    expect(netCarbs({})).toBeNull()
   })
 })
