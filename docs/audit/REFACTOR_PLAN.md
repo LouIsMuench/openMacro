@@ -75,6 +75,14 @@ Branch `refactor/main`, nicht gepusht.
 | 16 Gemeinsame Bausteine | erledigt | `ea7efac` |
 | 17 Seed-Skript | erledigt (E5) | `01a0f26` |
 | 18 Nachpaket Welle 1 (tote Einstellungen, Test-Flakes) | erledigt | `c51293e` |
+| 20 Logger | erledigt; `hourOf`-Kopien bleiben (leere Zeit möglich) | `cfde9df` |
+| 21 Lebensmittelseiten | erledigt; drei Rechnungen → Paket 27; Nährwert-Raster, `Segmented`, Fehlerkasten → Welle 3 | `15a003e` |
+| 22 Übersicht, Journal, Diagramme | erledigt; ±-Tasten im Gewichts-Sheet → Welle 3 | `ea8b79c` |
+| 23 Plan und Onboarding | erledigt; Zieltyp-Knöpfe → Welle 3 (`OptionTile` ändert Rolle und Bild) | `473d0b0` |
+| 24 Detail-Screens | erledigt; Legenden und Zeilen → Welle 3 (Pixel); Prozentrechnung → Paket 27 | `da8c09f` |
+| 25 Mehr und Einstellungen | erledigt; `Settings.tsx` in 8 Dateien; Hinweiskästen und Backup-Zeile → Welle 3 | `5d3f490` |
+| 26 KI-Oberfläche | erledigt; Abbrechen-Test nur für „Beschreiben" (siehe Welle 4) | `9714890` |
+| 27 Nachpaket Welle 2 (Rechenreste nach lib, NutrientsPage verzögert geladen) | erledigt | `2aec81a` |
 
 ### Auflagen für Welle 2 (aus der Gegenprüfung)
 
@@ -103,6 +111,14 @@ Branch `refactor/main`, nicht gepusht.
 - **Gewichtsgrenzen:** openGym nimmt 20 und 400 kg an, Health- und Tracker-Import lehnen genau diese Werte ab.
 - **`editCurrentGoal`:** Ohne offenes Ziel ändert es trotzdem die Rate, und ein mitgegebenes Zielgewicht geht
   verloren.
+- **Abbrechen hängt** (schon vor dem Refactor): In „Was passt?" und beim Etikettfoto bleibt nach „Abbrechen" der
+  Ladezustand stehen, Eingabe und Foto-Knöpfe bleiben gesperrt. Fix: `settled` an `request.run` übergeben und auf
+  `idle` setzen, wie in „Beschreiben". Danach Abbrechen-Tests für beide Abläufe in `e2e/ai.spec.ts`.
+- **Leere Uhrzeit:** Ein Eintrag mit `time === ''` (möglich über Backup, Sync oder Seed) steht in der Zeitleiste
+  unter 12:00, die Stunden-Aktionen (Bearbeiten, „Wohin?", Duplizieren, Stunde auswählen/löschen) behandeln ihn
+  als 0:00. Beim Laden prüft niemand `time`.
+- **`DraftNumInput`:** behält eine abgelehnte Eingabe, bis sich `initial` ändert (betrifft die Einstellungsfelder).
+- **KI-Schalter:** ist nach „Alles auf diesem Gerät löschen" plus Seed aus.
 
 ### Offen ohne Paket
 
