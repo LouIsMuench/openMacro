@@ -322,7 +322,10 @@ describe('store actions: import, portions, meals, goal', () => {
     s.getState().editGoal({ goalWeight: null }) // without a rate the setting stays
     expect(s.getState().goals[0]).toMatchObject({ rate: -0.25, goalWeight: null })
     expect(s.getState().settings.goalRatePctPerWeek).toBe(-0.25)
-    await persisted((p) => (p.state.goals as { goalWeight: unknown }[])[0]?.goalWeight === null)
+    await persisted((p) => {
+      const g = (p.state.goals as { rate: number; goalWeight: unknown }[])[0]
+      return g?.rate === -0.25 && g.goalWeight === null
+    })
   })
 
   it('editGoal without an open goal changes only the rate setting (current behaviour)', async () => {
