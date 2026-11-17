@@ -17,13 +17,8 @@ export const TYPE_LABEL: Record<GoalType, TKey> = { cut: 'Lose', maintain: 'Main
 export const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`
 
 export function ProgramBars({ days }: { days: MacroTargets[] }) {
-  const total = Math.max(
-    1,
-    ...days.map((d) => {
-      const k = macroKcal({ calories: null, protein: d.proteinG, fat: d.fatG, carbs: d.carbsG })
-      return k.protein + k.fat + k.carbs
-    }),
-  )
+  const energy = days.map((d) => macroKcal({ calories: null, protein: d.proteinG, fat: d.fatG, carbs: d.carbsG }))
+  const total = Math.max(1, ...energy.map((k) => k.protein + k.fat + k.carbs))
   const h = (k: number) => `${Math.max(16, (k / total) * 190)}px`
   return (
     <div className="grid grid-cols-7 gap-1.5" data-testid="program-bars">
@@ -34,13 +29,13 @@ export function ProgramBars({ days }: { days: MacroTargets[] }) {
             <span className="text-label font-semibold tabular-nums text-text" data-testid="program-bar-kcal">
               {roundE(kcal)}
             </span>
-            <span className="grid place-items-center rounded-control bg-protein text-on-protein" style={{ height: h(4 * p) }}>
+            <span className="grid place-items-center rounded-control bg-protein text-on-protein" style={{ height: h(energy[i].protein) }}>
               {p} {t('P')}
             </span>
-            <span className="grid place-items-center rounded-control bg-fat text-on-fat" style={{ height: h(9 * f) }}>
+            <span className="grid place-items-center rounded-control bg-fat text-on-fat" style={{ height: h(energy[i].fat) }}>
               {f} {t('F')}
             </span>
-            <span className="grid place-items-center rounded-control bg-carbs text-on-carbs" style={{ height: h(4 * c) }}>
+            <span className="grid place-items-center rounded-control bg-carbs text-on-carbs" style={{ height: h(energy[i].carbs) }}>
               {c} {t('C')}
             </span>
             <span className="mt-1 text-body font-medium text-text">{d}</span>
