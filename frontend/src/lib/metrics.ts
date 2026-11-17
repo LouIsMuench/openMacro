@@ -1,4 +1,4 @@
-import { addDays, dateRange } from './dates'
+import { addDays, dateRange, daysBetween, weekdayIndex } from './dates'
 import { entryNutrient } from './nutrients'
 import type { FoodLogEntry, ISODate } from './types'
 
@@ -37,7 +37,7 @@ export function goalWaterfall(dates: ISODate[], values: (number | null)[], goalS
       if (values[i] != null) first = values[i] // last value before the start counts as the start weight
       return
     }
-    const w = Math.floor((Date.parse(d) - Date.parse(goalStart)) / (7 * 86_400_000))
+    const w = Math.floor(daysBetween(goalStart, d) / 7)
     while (weekly.length <= w) weekly.push(null)
     if (values[i] != null) {
       weekly[w] = values[i]
@@ -86,9 +86,8 @@ export interface CalendarCell {
 export function monthGrid(year: number, month: number): CalendarCell[][] {
   const first = `${year}-${String(month).padStart(2, '0')}-01` as ISODate
   const last = addDays(month === 12 ? (`${year + 1}-01-01` as ISODate) : (`${year}-${String(month + 1).padStart(2, '0')}-01` as ISODate), -1)
-  const dow = (d: ISODate) => (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7
-  const start = addDays(first, -dow(first))
-  const end = addDays(last, 6 - dow(last))
+  const start = addDays(first, -weekdayIndex(first))
+  const end = addDays(last, 6 - weekdayIndex(last))
   const days = dateRange(start, end)
   const weeks: CalendarCell[][] = []
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7).map((date) => ({ date, outside: date < first || date > last })))
@@ -99,8 +98,7 @@ export function monthGrid(year: number, month: number): CalendarCell[][] {
 export function yearGrid(year: number): (ISODate | null)[][] {
   const jan1 = `${year}-01-01` as ISODate
   const dec31 = `${year}-12-31` as ISODate
-  const dow = (new Date(`${jan1}T12:00:00Z`).getUTCDay() + 6) % 7
-  const days = dateRange(addDays(jan1, -dow), dec31)
+  const days = dateRange(addDays(jan1, -weekdayIndex(jan1)), dec31)
   const cols: (ISODate | null)[][] = []
   for (let i = 0; i < days.length; i += 7) cols.push(days.slice(i, i + 7).map((d) => (d < jan1 || d > dec31 ? null : d)))
   return cols
@@ -128,6 +126,12 @@ export function topContributors(logs: FoodLogEntry[], key: string, n = 3): Contr
     .map(([name, amount]) => ({ name, amount: Math.round(amount * 10) / 10, share: amount / total }))
     .sort((a, b) => b.amount - a.amount)
     .slice(0, n)
+}
+
+/** The macro that brings the most calories (ties: protein, then carbs, then fat). */
+export function dominantMacro(d: { protein: number | null; fat: number | null; carbs: number | null }): 'protein' | 'carbs' | 'fat' {
+  const { protein: p, carbs: c, fat: f } = macroKcal({ ...d, calories: null })
+  return p >= c && p >= f ? 'protein' : c >= f ? 'carbs' : 'fat'
 }
 
 /** Calories from protein, fat and carbs, plus the rest (alcohol, rounding) — for stacked macro bars. */

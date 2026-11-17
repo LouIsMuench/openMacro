@@ -1,4 +1,5 @@
 import { getLang, locale, setUnitLabel, setWeightLabel, t } from '../i18n'
+import { daysBetween } from './dates'
 import { kgToLb, lbToKg, perKgToPerLb, type UnitSystem } from './units'
 import type { ISODate } from './types'
 
@@ -86,8 +87,17 @@ export const fmtW = (kg: number | null | undefined) => kg1(toW(kg))
 export const fmtW1 = (kg: number | null | undefined) => fmt1(toW(kg))
 /** Grams per kg body weight shown per kg or per lb. */
 export const perW = (gPerKg: number) => (weightUnit === 'lb' ? perKgToPerLb(gPerKg) : gPerKg)
-/** Value with an explicit sign and a typographic minus ("+120", "−45", "0"), formatted by `f`. */
-export const signed = (v: number, f: (n: number) => string = fmt0) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : f(0))
+/** Value with an explicit sign and a typographic minus ("+120", "−45", "0"), formatted by `f`; `zero` prefixes 0 (e.g. "±0"). */
+export const signed = (v: number, f: (n: number) => string = fmt0, zero = '') => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : `${zero}${f(0)}`)
+
+/** Amount with sensible precision for its size (3.2 mg · 45 mg · 1,250 mg). */
+export function fmtAmount(v: number, unit: string): string {
+  const digits = v >= 100 ? 0 : v >= 10 ? 1 : v >= 1 ? 1 : 2
+  return `${v.toLocaleString(locale(), { maximumFractionDigits: digits })} ${unit === 'mcg' ? 'µg' : unit}`
+}
+
+/** The message of a caught error (anything thrown, not only `Error`). */
+export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 export function isoToLocalDate(d: ISODate): Date {
   const [y, m, day] = d.split('-').map(Number)
@@ -131,7 +141,7 @@ export function formatDate(d: ISODate, style: DateStyle): string {
 
 /** "Today" / "Yesterday" / "Tomorrow", otherwise "Fri, Sep 18". */
 export function formatDayLabel(d: ISODate, today: ISODate): string {
-  const diff = Math.round((isoToLocalDate(d).getTime() - isoToLocalDate(today).getTime()) / 86_400_000)
+  const diff = daysBetween(today, d)
   if (diff === 0) return t('Today')
   if (diff === -1) return t('Yesterday')
   if (diff === 1) return t('Tomorrow')

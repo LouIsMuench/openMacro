@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dateRange, daysBetween, isPlausibleDate, todayISO } from './dates'
+import { addDays, dateRange, daysBetween, isPlausibleDate, todayISO, weekdayIndex } from './dates'
 
 describe('date helpers (UTC-based, DST-safe)', () => {
   it('adds days across month, year and DST boundaries', () => {
@@ -43,5 +43,13 @@ describe('date helpers (UTC-based, DST-safe)', () => {
     expect(isPlausibleDate('2024-13-45', today)).toBe(false)
     expect(isPlausibleDate('2023-02-29', today)).toBe(false)
     expect(isPlausibleDate('2024-04-10T00:00', today)).toBe(false)
+  })
+
+  it('weekdayIndex is Monday-first', () => {
+    expect(weekdayIndex('2026-11-09')).toBe(0) // Monday
+    expect(weekdayIndex('2026-11-12')).toBe(3) // Thursday
+    expect(weekdayIndex('2026-11-15')).toBe(6) // Sunday
+    expect(weekdayIndex('2028-02-29')).toBe(1) // leap day, Tuesday
+    expect(weekdayIndex('2026-03-29')).toBe(6) // EU DST start, Sunday
   })
 })

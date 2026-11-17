@@ -1,4 +1,4 @@
-import { addDays, toUtcMs } from './dates'
+import { addDays, daysBetween, weekdayIndex } from './dates'
 import type { ISODate } from './types'
 
 /** Data for the week list: one row per day plus the week's totals. Pure, no clock access (`today` is passed in). */
@@ -80,8 +80,7 @@ export function weekSummary(
 
 /** ISO-8601 calendar week: weeks start on Monday, week 1 is the one with the year's first Thursday. */
 export function isoWeekNumber(date: ISODate): number {
-  const dow = (new Date(toUtcMs(date)).getUTCDay() + 6) % 7 // Mon = 0
-  const thursday = addDays(date, 3 - dow)
+  const thursday = addDays(date, 3 - weekdayIndex(date))
   const jan1 = `${thursday.slice(0, 4)}-01-01`
-  return Math.floor((toUtcMs(thursday) - toUtcMs(jan1)) / 86_400_000 / 7) + 1
+  return Math.floor(daysBetween(jan1, thursday) / 7) + 1
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createEmptyData, emptyDay, initFromOnboarding, upsertDay } from './appState'
-import { startGoal } from './checkIn'
+import { emptyDay } from './appState'
 import {
+  avgOf,
   balanceSummary,
+  bodyComposition,
   changeOver,
   countThisWeek,
   daysUntilCheckIn,
@@ -86,52 +87,23 @@ describe('weight & energy insights', () => {
   })
 })
 
-describe('goal phases', () => {
-  it('startGoal closes the open phase at the current trend and opens a new one', () => {
-    let d = initFromOnboarding(
-      createEmptyData(),
-      {
-        sex: 'male',
-        ageYears: 30,
-        heightCm: 180,
-        weightKg: 90,
-        activity: 'moderate',
-        goalRatePctPerWeek: 0,
-        date: '2026-10-01',
-      },
-      1,
-    )
-    d = upsertDay(d, '2026-10-10', { scaleWeight: 89 })
-    const g = startGoal(d, { rate: -0.75, goalWeight: 82 }, '2026-10-10', 5)
-    expect(g.goals).toHaveLength(2)
-    expect(g.goals[0]).toMatchObject({ start: '2026-10-01', end: '2026-10-10', startWeight: 90 })
-    expect(g.goals[0].endWeight).toBeCloseTo(g.goals[1].startWeight, 6)
-    expect(g.goals[1]).toMatchObject({ start: '2026-10-10', end: null, rate: -0.75, goalWeight: 82 })
-    expect(g.settings.goalRatePctPerWeek).toBe(-0.75)
+describe('averages and body composition', () => {
+  it('avgOf ignores nulls and is unrounded', () => {
+    expect(avgOf([1, null, 2])).toBe(1.5)
+    expect(avgOf([null, null])).toBeNull()
+    expect(avgOf([])).toBeNull()
   })
-})
 
-describe('editCurrentGoal', () => {
-  it('updates the open phase only', async () => {
-    const { editCurrentGoal } = await import('./checkIn')
-    let d = initFromOnboarding(
-      createEmptyData(),
-      {
-        sex: 'female',
-        ageYears: 30,
-        heightCm: 165,
-        weightKg: 70,
-        activity: 'light',
-        goalRatePctPerWeek: -0.5,
-        date: '2026-10-01',
-      },
-      1,
-    )
-    d = startGoal(d, { rate: -0.5, goalWeight: 65 }, '2026-10-08')
-    const e = editCurrentGoal(d, { goalWeight: 63, rate: -0.75 })
-    expect(e.goals[0].goalWeight).toBeNull()
-    expect(e.goals[1]).toMatchObject({ goalWeight: 63, rate: -0.75 })
-    expect(e.settings.goalRatePctPerWeek).toBe(-0.75)
+  it('bodyComposition sorts measurements and derives fat and lean mass', () => {
+    const rows = bodyComposition({
+      '2026-11-03': { ...emptyDay('2026-11-03'), scaleWeight: 80, fatPercent: 20 },
+      '2026-11-01': { ...emptyDay('2026-11-01'), scaleWeight: null, fatPercent: 21.5 },
+      '2026-11-02': { ...emptyDay('2026-11-02'), scaleWeight: 81 },
+    })
+    expect(rows).toEqual([
+      { date: '2026-11-01', pct: 21.5, weight: null, fatMass: null, leanMass: null },
+      { date: '2026-11-03', pct: 20, weight: 80, fatMass: 16, leanMass: 64 },
+    ])
   })
 })
 
@@ -147,5 +119,12 @@ describe('holdingStatus', () => {
     const s = holdingStatus(grid, P)
     expect(s).toMatchObject({ nutritionDays: 4, weighIns: 1, loggedLong: 7, canUpdate: true }) // days 13,15,17,19
     expect(holdingStatus(grid.slice(0, 15), P)).toMatchObject({ weighIns: 0, canUpdate: false })
+    // The engine's own `updated` series wins (last flag); the counts stay the same.
+    expect(holdingStatus(grid, P, [true, false])).toEqual({ ...s, canUpdate: false })
+    expect(holdingStatus(grid.slice(0, 15), P, [false, true]).canUpdate).toBe(true)
+    expect(holdingStatus(grid, P, undefined)).toEqual(s)
+    // No days in the series: not holding, as the expenditure screen shows it today.
+    expect(holdingStatus([], P, []).canUpdate).toBe(true)
+    expect(holdingStatus([], P).canUpdate).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import type { MacroTargets } from './coachedProgram'
-import { addDays } from './dates'
+import { addDays, weekdayIndex } from './dates'
 import type { ISODate } from './types'
 
 /**
@@ -43,9 +43,6 @@ export function distributeWeekly(base: MacroTargets, offsets: WeekOffsets): Macr
     return { ...base, kcal, carbsG, deltaKcal: base.deltaKcal + (kcal - base.kcal) }
   })
 }
-
-/** Monday-first weekday index (0 = Mon … 6 = Sun) of an ISO date. */
-export const weekdayIndex = (date: ISODate): number => (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7
 
 /** Targets for one date under a program (uniform when there is none). */
 export function targetsForDate(base: MacroTargets, program: ProgramSettings | undefined, date: ISODate): MacroTargets {

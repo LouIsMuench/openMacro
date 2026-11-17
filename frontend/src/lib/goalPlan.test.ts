@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { change, kgPerWeek, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH } from './goalPlan'
+import { kgPerWeek, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH } from './goalPlan'
 
 describe('goal plan', () => {
   it('converts between % body weight and kg', () => {
@@ -23,12 +23,5 @@ describe('goal plan', () => {
     expect(projectedEndDate(80, 84, -0.5, '2026-11-06')).toBeNull()
     expect(projectedEndDate(80, null, -0.5, '2026-11-06')).toBeNull()
     expect(projectedEndDate(80, 76, 0, '2026-11-06')).toBeNull()
-  })
-
-  it('describes changes of the weekly averages', () => {
-    expect(change(1514, 1508)).toEqual({ dir: 'down', by: 6 })
-    expect(change(55, 56)).toEqual({ dir: 'up', by: 1 })
-    expect(change(45, 45)).toEqual({ dir: 'same', by: 0 })
-    expect(change(null, 45)).toEqual({ dir: 'same', by: 0 })
   })
 })

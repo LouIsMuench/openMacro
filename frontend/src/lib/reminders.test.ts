@@ -19,6 +19,7 @@ describe('reminders', () => {
   it('uses the plugin weekday numbering (1 = Sunday)', () => {
     expect(pluginWeekday('2026-11-08')).toBe(1)
     expect(pluginWeekday('2026-11-14')).toBe(7)
+    expect(pluginWeekday('2026-11-09')).toBe(2) // Monday
   })
 
   it('finds the next check-in day', () => {

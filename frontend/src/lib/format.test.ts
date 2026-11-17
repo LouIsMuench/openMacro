@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { loadLang, setLang } from '../i18n'
-import { fmt0, fmt1, formatDate, formatDayLabel, kg1, parseNum, signed } from './format'
+import { errorText, fmt0, fmt1, fmtAmount, formatDate, formatDayLabel, kg1, parseNum, signed } from './format'
 
 beforeAll(() => loadLang('de'))
 
@@ -48,6 +48,8 @@ describe('German notation', () => {
     expect(kg1(86)).toBe('86,0')
     expect(formatDate('2026-09-18', 'medium')).toBe('18. Sept. 2026')
     expect(formatDayLabel('2026-11-05', '2026-11-05')).toBe('Heute')
+    expect(fmtAmount(1250, 'mg')).toBe('1.250 mg')
+    expect(fmtAmount(3.24, 'mcg')).toBe('3,2 µg')
   })
 })
 
@@ -66,6 +68,28 @@ describe('number formatting', () => {
     expect(signed(-45)).toBe('−45')
     expect(signed(0)).toBe('0')
     expect(signed(-0.25, (n) => n.toFixed(2))).toBe('−0.25')
+  })
+
+  it('prefixes zero with an optional symbol', () => {
+    expect(signed(0, fmt0, '±')).toBe('±0')
+    expect(signed(0.3, (n) => n.toFixed(2), '±')).toBe('+0.30')
+    expect(signed(-0.3, (n) => n.toFixed(2), '±')).toBe('−0.30')
+  })
+
+  it('formats amounts with precision by size', () => {
+    expect(fmtAmount(1250, 'mg')).toBe('1,250 mg')
+    expect(fmtAmount(100, 'g')).toBe('100 g')
+    expect(fmtAmount(45.26, 'mg')).toBe('45.3 mg')
+    expect(fmtAmount(3.24, 'mg')).toBe('3.2 mg')
+    expect(fmtAmount(0.456, 'mcg')).toBe('0.46 µg')
+    expect(fmtAmount(0, 'g')).toBe('0 g')
+  })
+
+  it('turns anything thrown into a message', () => {
+    expect(errorText(new Error('offline'))).toBe('offline')
+    expect(errorText('bad')).toBe('bad')
+    expect(errorText(404)).toBe('404')
+    expect(errorText(undefined)).toBe('undefined')
   })
 })
 

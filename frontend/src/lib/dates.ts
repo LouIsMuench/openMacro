@@ -20,6 +20,9 @@ export function daysBetween(a: ISODate, b: ISODate): number {
   return Math.round((toUtcMs(b) - toUtcMs(a)) / DAY_MS)
 }
 
+/** Monday-first weekday index (0 = Mon … 6 = Sun) of an ISO date. */
+export const weekdayIndex = (date: ISODate): number => (new Date(toUtcMs(date)).getUTCDay() + 6) % 7
+
 /** Inclusive contiguous list of dates from `start` to `end`. */
 export function dateRange(start: ISODate, end: ISODate): ISODate[] {
   const out: ISODate[] = []

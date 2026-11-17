@@ -25,10 +25,6 @@ export function macroProgress(eaten: number, target: number): MacroProgress {
   }
 }
 
-/**
- * Targets for display: the last check-in's targets if any, otherwise derived on the fly from the
- * current expenditure & trend weight with the configured goal (Pure Coached Mode).
- */
 /** Latest expenditure and trend weight of a derived series (what check-ins and targets are based on). */
 export function latestBasis(s: Pick<DerivedSeries, 'baseTdee' | 'trendWeight'>): { tdee: number; trendWeight: number } | null {
   const tdee = s.baseTdee.at(-1)
@@ -36,6 +32,10 @@ export function latestBasis(s: Pick<DerivedSeries, 'baseTdee' | 'trendWeight'>):
   return tdee == null || trendWeight == null ? null : { tdee, trendWeight }
 }
 
+/**
+ * Targets for display: manual targets win; otherwise the last check-in's targets if any, otherwise derived on
+ * the fly from the current expenditure & trend weight with the configured goal (Pure Coached Mode).
+ */
 export function currentTargets(data: AppData, today: ISODate, series: DerivedSeries = deriveSeries(data, today)): MacroTargets | null {
   // Manual mode wins over the coached targets (the check-in does not change them).
   if (data.settings.manualTargets) return manualTargets(data.settings.manualTargets, latestBasis(series)?.tdee)

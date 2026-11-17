@@ -92,6 +92,50 @@ describe('goal phases', () => {
     expect(e.settings.goalRatePctPerWeek).toBe(-0.75)
     expect(editCurrentGoal(d, { goalWeight: 70 }, 4).settings.goalRatePctPerWeek).toBe(-0.5)
   })
+
+  it('the closed phase ends where the new one starts', () => {
+    let d = initFromOnboarding(
+      createEmptyData(),
+      {
+        sex: 'male',
+        ageYears: 30,
+        heightCm: 180,
+        weightKg: 90,
+        activity: 'moderate',
+        goalRatePctPerWeek: 0,
+        date: '2026-10-01',
+      },
+      1,
+    )
+    d = upsertDay(d, '2026-10-10', { scaleWeight: 89 })
+    const g = startGoal(d, { rate: -0.75, goalWeight: 82 }, '2026-10-10', 5)
+    expect(g.goals).toHaveLength(2)
+    expect(g.goals[0]).toMatchObject({ start: '2026-10-01', end: '2026-10-10', startWeight: 90 })
+    expect(g.goals[0].endWeight).toBeCloseTo(g.goals[1].startWeight, 6)
+    expect(g.goals[1]).toMatchObject({ start: '2026-10-10', end: null, rate: -0.75, goalWeight: 82 })
+    expect(g.settings.goalRatePctPerWeek).toBe(-0.75)
+  })
+
+  it('editing leaves the closed phase untouched', () => {
+    let d = initFromOnboarding(
+      createEmptyData(),
+      {
+        sex: 'female',
+        ageYears: 30,
+        heightCm: 165,
+        weightKg: 70,
+        activity: 'light',
+        goalRatePctPerWeek: -0.5,
+        date: '2026-10-01',
+      },
+      1,
+    )
+    d = startGoal(d, { rate: -0.5, goalWeight: 65 }, '2026-10-08')
+    const e = editCurrentGoal(d, { goalWeight: 63, rate: -0.75 })
+    expect(e.goals[0].goalWeight).toBeNull()
+    expect(e.goals[1]).toMatchObject({ goalWeight: 63, rate: -0.75 })
+    expect(e.settings.goalRatePctPerWeek).toBe(-0.75)
+  })
 })
 
 describe('diet break', () => {
