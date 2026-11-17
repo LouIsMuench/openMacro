@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
 import type { DayLog } from './types'
-import { applyDailyWeight, dailyWeight, readingsOf, replaceSourceReadings, setOwnWeight, timeOf, withReadings, type WeighIn } from './weighIns'
+import { applyDailyWeight, byTime, dailyWeight, readingsOf, replaceSourceReadings, setOwnWeight, timeOf, withReadings, type WeighIn } from './weighIns'
 
 const day = (patch: Partial<DayLog> = {}): DayLog => ({ ...emptyDay('2026-11-05'), ...patch })
 const hc = (at: string, kg: number): WeighIn => ({ at, kg, src: 'health' })
@@ -119,4 +119,12 @@ describe('changing the daily-value choice', () => {
 it('timeOf gives the local time of an instant', () => {
   expect(timeOf(new Date(2026, 10, 5, 7, 9).toISOString())).toBe('07:09')
   expect(timeOf('nope')).toBeNull()
+})
+
+it('byTime orders by minute of the day; no time or a malformed one counts as noon', () => {
+  expect(byTime(hc('07:12', 1), hc('21:40', 1))).toBe(-868)
+  expect(byTime({ at: null, kg: 1 }, hc('12:00', 1))).toBe(0)
+  expect(byTime({ at: '7:05', kg: 1 }, hc('12:01', 1))).toBe(-1)
+  const sorted = [hc('21:40', 4), { at: null, kg: 2 }, hc('07:12', 1), { at: '7:05', kg: 3 }].sort(byTime)
+  expect(sorted.map((r) => r.kg)).toEqual([1, 2, 3, 4])
 })

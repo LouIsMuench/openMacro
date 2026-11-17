@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodItem } from '../types'
-import { matchItem, resolveAmount } from './match'
+import { findFoods, matchItem, resolveAmount } from './match'
 
 const food = (id: string, name: string, logCount: number, extra: Partial<FoodItem> = {}): FoodItem => ({
   id,
@@ -61,5 +61,27 @@ describe('resolveAmount', () => {
   it('no quantity: the usual amount', () => {
     expect(resolveAmount({ quantity: null, unit: null }, foods[4])).toEqual({ amount: 250, portion: { label: 'ml', grams: 1.03 } })
     expect(resolveAmount({ quantity: null, unit: null }, foods[3])).toEqual({ amount: 100, portion: { label: 'g', grams: 1 } })
+  })
+})
+
+describe('findFoods', () => {
+  const ids = (name: string, list = foods) => findFoods(name, list).map((f) => f.id)
+
+  it('all words of one name in the other, either way; accents and case do not matter', () => {
+    expect(ids('brot')).toEqual(['rbread'])
+    expect(ids('Roggen Brot mit Butter')).toEqual(['rbread'])
+    expect(ids('creme fraiche')).toEqual(['creme'])
+    expect(ids('MILCH')).toEqual(['milk'])
+  })
+
+  it('never Quick Add, nothing for an empty name', () => {
+    expect(ids('Quick Add')).toEqual([])
+    expect(ids('')).toEqual([])
+    expect(ids('!!')).toEqual([])
+  })
+
+  it('favourites first, then by how often they were logged', () => {
+    const rice = [food('a', 'Reis', 5), food('b', 'Reis Basmati', 20), food('c', 'Reis Jasmin', 1, { favorite: true })]
+    expect(ids('reis', rice)).toEqual(['c', 'b', 'a'])
   })
 })

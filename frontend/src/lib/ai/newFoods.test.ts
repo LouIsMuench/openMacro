@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodItem } from '../types'
-import { collectNewFoods, MAX_NEW_LOOKUPS, newFoodKey, pickAlternative, resolveNewFood } from './newFoods'
+import { catalogFood, collectNewFoods, estimatedFood, MAX_NEW_LOOKUPS, newFoodKey, pickAlternative, resolveNewFood } from './newFoods'
 
 const food = (id: string, name: string, kcal = 100): FoodItem => ({
   id,
@@ -72,5 +72,28 @@ describe('pickAlternative', () => {
   it('only Open Food Facts hits can be swapped', () => {
     const r = { source: 'estimate' as const, food: food('e', 'E'), alternatives: [] }
     expect(pickAlternative(r, food('x', 'X'))).toBe(r)
+  })
+})
+
+describe('catalogFood', () => {
+  it('the best catalog hit that has values per 100 g', () => {
+    const noValues = { ...food('a', 'Banane'), per100g: undefined }
+    expect(catalogFood('banane', [noValues, food('b', 'Banane Bio')])?.id).toBe('b')
+    expect(catalogFood('Reis', [noValues, food('b', 'Banane Bio')])).toBeUndefined()
+    expect(catalogFood('Banane', [noValues])).toBeUndefined()
+  })
+})
+
+describe('estimatedFood', () => {
+  it('a custom food marked estimated, values taken from the estimate', () => {
+    expect(estimatedFood('Banane', est, '2026-11-16', 'est1')).toEqual({
+      id: 'est1',
+      name: 'Banane',
+      logCount: 0,
+      lastLogged: '2026-11-16',
+      source: 'custom',
+      estimated: true,
+      per100g: { calories: 89, protein: 1.1, carbs: 20.2, fat: 0.3 },
+    })
   })
 })

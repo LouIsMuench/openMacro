@@ -6,6 +6,7 @@ import {
   findDuplicates,
   isEdited,
   mergeFoods,
+  mergeRefreshedFood,
   removeFoods,
   removeUserPortion,
   resetNutrition,
@@ -142,5 +143,53 @@ describe('catalog management', () => {
     expect(m.updatedAt).toBe(9)
     expect(mergeFoods(d, 'k', 'k')).toBe(d)
     expect(removeFoods(m, ['r'], 10).foods.map((f) => f.id)).toEqual(['k'])
+  })
+})
+
+describe('mergeRefreshedFood', () => {
+  const mine: FoodItem = {
+    id: 'mine',
+    name: 'Brot alt',
+    logCount: 12,
+    lastLogged: '2026-11-01',
+    per100g: { calories: 230, protein: 8, carbs: 45, fat: 3 },
+    originalNutrition: { per100g: { calories: 250, protein: 8, carbs: 45, fat: 3 } },
+    userPortions: [{ label: 'Scheibe', grams: 40 }],
+    favorite: true,
+  }
+  const fresh: FoodItem = {
+    id: 'off-1',
+    name: 'Brot',
+    barcode: '4000000000017',
+    logCount: 0,
+    lastLogged: '2026-11-10',
+    per100g: { calories: 260, protein: 9, carbs: 44, fat: 3 },
+  }
+
+  it('takes the fresh product data, keeps id, usage, own units, favorite and the corrected values', () => {
+    const m = mergeRefreshedFood(mine, fresh)
+    expect(m).toMatchObject({ id: 'mine', name: 'Brot', barcode: '4000000000017', logCount: 12, lastLogged: '2026-11-10', favorite: true })
+    expect(m.userPortions).toEqual([{ label: 'Scheibe', grams: 40 }])
+    expect(m.per100g).toEqual({ calories: 230, protein: 8, carbs: 45, fat: 3 })
+    expect(m.originalNutrition).toEqual({ per100g: { calories: 260, protein: 9, carbs: 44, fat: 3 } })
+  })
+
+  it('without corrections the fresh values are in effect', () => {
+    const plain = { ...mine, originalNutrition: undefined }
+    const m = mergeRefreshedFood(plain, fresh)
+    expect(m.per100g).toEqual({ calories: 260, protein: 9, carbs: 44, fat: 3 })
+    expect(m.originalNutrition).toBeUndefined()
+  })
+
+  it('units and favorite set on the incoming copy win', () => {
+    const m = mergeRefreshedFood(mine, { ...fresh, userPortions: [{ label: 'Stück', grams: 60 }], favorite: false })
+    expect(m.userPortions).toEqual([{ label: 'Stück', grams: 60 }])
+    expect(m.favorite).toBe(false)
+  })
+
+  it('a fresh copy without values keeps the old original', () => {
+    const m = mergeRefreshedFood(mine, { ...fresh, per100g: undefined })
+    expect(m.per100g).toEqual({ calories: 230, protein: 8, carbs: 45, fat: 3 })
+    expect(m.originalNutrition).toEqual({ per100g: { calories: 250, protein: 8, carbs: 45, fat: 3 } })
   })
 })
