@@ -1,7 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, type AppData } from './appState'
+import { setEnergyUnit } from './format'
 import {
   addLogs,
+  caloriesFromInput,
+  convertAmount,
+  hourOf,
+  itemNutrients,
+  itemValid,
+  plateEntry,
+  plateGrams,
+  plateNutrients,
+  prefillFromEntry,
+  restoreItems,
+  unitText,
   buildRecipe,
   calorieShares,
   duplicateFood,
@@ -412,5 +424,129 @@ describe('direct nutrient helpers', () => {
     expect(moved.days['2026-11-05']).toMatchObject({ calories: 126, protein: 22, carbs: 8, fat: 0.4, isPartial: true })
 
     expect(updateLog(d, 'nope', (e) => e, 9)).toBe(d)
+  })
+})
+
+describe('hourOf', () => {
+  it('reads the hour; no time (null, undefined, empty) counts as noon', () => {
+    expect(hourOf('08:30')).toBe(8)
+    expect(hourOf('23:59')).toBe(23)
+    expect(hourOf(null)).toBe(12)
+    expect(hourOf(undefined)).toBe(12)
+    expect(hourOf('')).toBe(12)
+  })
+})
+
+describe('plate lines', () => {
+  const serving = { label: 'serving', grams: 37.5 }
+  const qv = (calories: number, protein = 0, carbs = 0, fat = 0) => ({ name: 'Lunch', calories, protein, carbs, fat })
+  const line = (amount: string, portion = GRAMS) => ({ food: skyr, amount, portion })
+  const quickLine = (q: ReturnType<typeof qv>) => ({ amount: '1', portion: { label: 'serving', grams: 0 }, quick: q })
+
+  it('plateGrams: amount as typed × unit weight, calculations count, unreadable amounts are 0', () => {
+    expect(plateGrams(line('2', serving))).toBe(75)
+    expect(plateGrams(line('150 ÷ 2'))).toBe(75)
+    expect(plateGrams(line(''))).toBe(0)
+    expect(plateGrams(line('abc'))).toBe(0)
+  })
+
+  it('itemNutrients and plateNutrients: foods scale per 100 g, quick entries count as typed', () => {
+    expect(itemNutrients(line('200'))).toEqual({ calories: 126, protein: 22, carbs: 8, fat: 0.4 })
+    expect(itemNutrients(quickLine(qv(300, 10, 20, 5)))).toEqual({ calories: 300, protein: 10, carbs: 20, fat: 5 })
+    expect(plateNutrients([line('200'), quickLine(qv(300, 10, 20, 5))])).toEqual({ calories: 426, protein: 32, carbs: 28, fat: 5.4 })
+    expect(plateNutrients([])).toEqual({ calories: 0, protein: 0, carbs: 0, fat: 0 })
+  })
+
+  it('itemValid: a quick entry needs calories or macros, a food an amount above zero', () => {
+    expect(itemValid(quickLine(qv(0)))).toBe(false)
+    expect(itemValid(quickLine(qv(0, 1)))).toBe(true)
+    expect(itemValid(quickLine(qv(5)))).toBe(true)
+    expect(itemValid(line('0'))).toBe(false)
+    expect(itemValid(line(''))).toBe(false)
+    expect(itemValid(line('50'))).toBe(true)
+  })
+
+  it('plateEntry: a food becomes its entry in the chosen unit, a quick entry a quick add', () => {
+    expect(plateEntry(line('2', serving), '2026-11-04', '12:00', 'p1')).toEqual(entryFromFood(skyr, 2, '2026-11-04', '12:00', 'p1', serving))
+    expect(plateEntry(quickLine(qv(300, 10, 20, 5)), '2026-11-04', '12:00', 'p2')).toEqual(quickAddEntry(qv(300, 10, 20, 5), '2026-11-04', '12:00', 'p2'))
+    // Today an unreadable amount is passed through as null (callers check itemValid first).
+    expect(plateEntry(line('abc'), '2026-11-04', '12:00', 'p3')).toMatchObject({ servingQty: null, calories: 0 })
+  })
+})
+
+describe('food forms', () => {
+  afterEach(() => setEnergyUnit('kcal'))
+
+  it('prefillFromEntry: an entry with a weight gives values per 100 g and its unit', () => {
+    const cup = { label: 'cup', grams: 150 }
+    expect(prefillFromEntry(entryFromFood(skyr, 2, '2026-11-04', '08:00', 'x', cup))).toEqual({
+      name: 'Skyr Natur',
+      per100g: { calories: 63, protein: 11, carbs: 4, fat: 0.2 },
+      portions: [cup],
+    })
+    expect(prefillFromEntry(entryFromFood(skyr, 200, '2026-11-04', '08:00', 'x')).portions).toEqual([])
+  })
+
+  it('prefillFromEntry: a quick add keeps its values, gets no name and one unit "serving = 100 g"', () => {
+    expect(prefillFromEntry(quickAddEntry({ calories: 250, protein: 10 }, '2026-11-04', '08:00', 'q'))).toEqual({
+      name: '',
+      per100g: { calories: 250, protein: 10, carbs: 0, fat: 0 },
+      portions: [{ label: 'serving', grams: 100 }],
+    })
+  })
+
+  it('unitText: grams stay "g", serving names are translated, other units as they are', () => {
+    expect(unitText('g')).toBe('g')
+    expect(unitText('ml')).toBe('ml')
+    expect(unitText('Portion')).toBe(portionLabel('Portion'))
+    expect(unitText('slice')).toBe('slice')
+  })
+
+  it('convertAmount keeps the weight, whole numbers for g and ml, one decimal otherwise', () => {
+    const serving = { label: 'serving', grams: 37.5 }
+    expect(convertAmount('2', serving, GRAMS)).toBe('75')
+    expect(convertAmount('75', GRAMS, serving)).toBe('2')
+    expect(convertAmount('100', GRAMS, { label: 'slice', grams: 30 })).toBe('3.3')
+    expect(convertAmount('1', { label: 'cup', grams: 250 }, { label: 'ml', grams: 1.03 })).toBe('243')
+    // Nothing to convert: 100 g, or one unit.
+    expect(convertAmount('0', serving, GRAMS)).toBe('100')
+    expect(convertAmount('', GRAMS, serving)).toBe('1')
+  })
+
+  it('caloriesFromInput: typed energy wins (kcal or kJ), else 4P + 4C + 9F', () => {
+    expect(caloriesFromInput(null, 10, 20, 5)).toBe(165)
+    expect(caloriesFromInput(500.4, 10, 20, 5)).toBe(500)
+    expect(caloriesFromInput(500.4, 10, 20, 5, { round: false })).toBe(500.4)
+    expect(caloriesFromInput(0, 10, 20, 5)).toBe(0)
+    setEnergyUnit('kJ')
+    expect(caloriesFromInput(1000, 0, 0, 0)).toBe(239)
+    expect(caloriesFromInput(1000, 0, 0, 0, { round: false })).toBeCloseTo(239.006, 3)
+    expect(caloriesFromInput(null, 10, 20, 5)).toBe(165)
+  })
+
+  it('restoreItems: ingredients in their saved unit, else in grams; deleted foods are reported', () => {
+    const skyrCup: FoodItem = { ...skyr, portions: [{ label: 'cup', grams: 150 }] }
+    const recipe: FoodItem = {
+      id: 'r',
+      name: 'Bowl',
+      source: 'recipe',
+      logCount: 0,
+      lastLogged: '2026-11-01',
+      ingredients: [
+        { foodId: 'f-skyr', name: 'Skyr Natur', grams: 150, qty: 1, unit: 'cup' },
+        { foodId: 'f-oats', name: 'Haferflocken', grams: 33.333 },
+        { foodId: 'gone', name: 'Gone', grams: 10 },
+        { foodId: 'f-oats', name: 'Haferflocken', grams: 50, qty: 2, unit: 'scoop' },
+      ],
+    }
+    let k = 0
+    const { items, missing } = restoreItems(recipe, [oats, skyrCup], () => `k${++k}`)
+    expect(items).toEqual([
+      { key: 'k1', food: skyrCup, amount: '1', portion: { label: 'cup', grams: 150 } },
+      { key: 'k2', food: oats, amount: '33.3', portion: GRAMS },
+      { key: 'k3', food: oats, amount: '50', portion: GRAMS },
+    ])
+    expect(missing).toEqual(['Gone'])
+    expect(restoreItems(undefined, [oats], () => 'x')).toEqual({ items: [], missing: [] })
   })
 })

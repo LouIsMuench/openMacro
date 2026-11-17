@@ -1,3 +1,5 @@
+import { parseNum } from './format'
+
 /**
  * Key handling of the in-app numpad (components/Numpad). Pure: takes the current text and a key, returns the
  * new text. `fresh` means the field was just opened: the first digit replaces the old value (like a selected
@@ -42,4 +44,14 @@ export function applyNumpadKey(state: NumpadState, key: NumpadKey, decimalSep: '
       return { value: v + key, fresh: false }
     }
   }
+}
+
+/** True when the text is a calculation ("150 ÷ 2"), not a plain number. */
+export const isExpression = (s: string) => /[*×x/÷:]/i.test(s) && /\d/.test(s)
+
+/** On leaving the field, a valid calculation becomes its result. */
+export function resolveExpression(value: string): string {
+  if (!isExpression(value)) return value
+  const n = parseNum(value)
+  return n == null ? value : String(n)
 }
