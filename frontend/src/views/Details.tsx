@@ -204,7 +204,7 @@ export function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] 
 
 export function Tile({ value, unit, title, text }: { value: string; unit?: string; title: string; text: string }) {
   return (
-    <div className="flex gap-4 py-3">
+    <div className="flex gap-4 py-3" data-testid="tile">
       <div className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-control bg-surface-2 text-center">
         <div>
           <div className="text-value font-semibold tabular-nums">{value}</div>

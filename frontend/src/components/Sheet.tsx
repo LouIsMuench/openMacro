@@ -248,6 +248,7 @@ export function Sheet({
       <div
         ref={panel}
         tabIndex={-1}
+        data-testid="sheet-panel"
         className={`pb-safe sheet-material relative flex outline-none w-full max-w-xl flex-col rounded-t-card will-change-transform sm:rounded-card ${
           size === 'full' ? 'h-[88dvh] sm:h-[80dvh]' : 'max-h-[88dvh]'
         }`}

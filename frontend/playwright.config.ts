@@ -8,6 +8,14 @@ import { defineConfig, devices } from '@playwright/test'
  */
 const port = 4173
 
+/**
+ * One fixed time zone for the browser and the test process (date helpers in e2e/fixtures.ts compute "today" in
+ * Node). Europe/Berlin rather than UTC: the app's users live there, and a zone off UTC makes local-date bugs
+ * (`toISOString()` around midnight) reproducible instead of hiding them. Workers inherit TZ from this process.
+ */
+const timezoneId = 'Europe/Berlin'
+process.env.TZ = timezoneId
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
@@ -17,6 +25,7 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}/`,
     ...devices['Pixel 7'],
     locale: 'en-US',
+    timezoneId,
     // The app follows the system theme; tests (and screenshot baselines) use dark unless a test sets light.
     colorScheme: 'dark',
     // Content checks don't wait for page slides; tests that are about motion opt back in (test.use).
