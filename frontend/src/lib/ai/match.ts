@@ -9,7 +9,7 @@ import type { ParseItem, ParseUnit } from './schemas'
  */
 export type Match = { kind: 'unique'; food: FoodItem } | { kind: 'ambiguous'; candidates: FoodItem[] } | { kind: 'none' }
 
-export const MAX_CANDIDATES = 4
+const MAX_CANDIDATES = 4
 
 export const words = (s: string) =>
   s

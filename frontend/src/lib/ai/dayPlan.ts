@@ -1,24 +1,18 @@
+import type { Rest } from './quick'
+
 /**
  * F3 "Rest of the day" (R42): how many meals are still ahead, at what hour, and how many kcal / macros each
- * gets. Pure; the model only fills the meals with foods. From about 400 kcal left: a plan, below: one small thing.
+ * gets. Pure; the model only fills the meals with foods. Offered from about 400 kcal left (`quickChips`).
  */
 export const PLAN_MIN_KCAL = 400
 /** A planned meal is at least this large, so a small rest means fewer meals. */
-export const MIN_MEAL_KCAL = 250
+const MIN_MEAL_KCAL = 250
 
 export type SlotId = 'breakfast' | 'lunch' | 'snack' | 'dinner' | 'evening'
 
-export interface PlanSlot {
+export interface PlanSlot extends Rest {
   slot: SlotId
   hour: number
-  kcal: number
-  protein: number
-  fat: number
-  carbs: number
-}
-export interface DayPlan {
-  kind: 'plan' | 'small'
-  meals: PlanSlot[]
 }
 
 const SLOTS: { slot: SlotId; hour: number; weight: number }[] = [
@@ -35,24 +29,18 @@ const clampHour = (h: number) => Math.min(23, Math.max(0, h))
  * @param rest what is left today (negative values count as 0)
  * @param nowHour the current hour 0–23: only meals at or after it are planned
  */
-export function planDay(rest: { kcal: number; protein: number; fat: number; carbs: number }, nowHour: number): DayPlan {
+export function planDay(rest: Rest, nowHour: number): { meals: PlanSlot[] } {
   const left = Math.max(0, rest.kcal)
   const hour = clampHour(Math.floor(nowHour))
-  const kind = left >= PLAN_MIN_KCAL ? 'plan' : 'small'
-  if (left <= 0) return { kind: 'small', meals: [] }
+  if (left <= 0) return { meals: [] }
 
-  let slots: { slot: SlotId; hour: number; weight: number }[]
-  if (kind === 'small') {
-    slots = [{ slot: 'snack', hour: clampHour(hour + 1), weight: 1 }]
-  } else {
-    slots = SLOTS.filter((s) => s.hour >= hour)
-    if (!slots.length) slots = [{ slot: 'evening', hour: clampHour(hour + 1), weight: 1 }]
-    // Too little for that many meals: drop the smallest first, keep the order of the day.
-    const allowed = Math.max(1, Math.floor(left / MIN_MEAL_KCAL))
-    while (slots.length > allowed) {
-      const smallest = slots.reduce((m, s) => (s.weight < m.weight ? s : m))
-      slots = slots.filter((s) => s !== smallest)
-    }
+  let slots = SLOTS.filter((s) => s.hour >= hour)
+  if (!slots.length) slots = [{ slot: 'evening', hour: clampHour(hour + 1), weight: 1 }]
+  // Too little for that many meals: drop the smallest first, keep the order of the day.
+  const allowed = Math.max(1, Math.floor(left / MIN_MEAL_KCAL))
+  while (slots.length > allowed) {
+    const smallest = slots.reduce((m, s) => (s.weight < m.weight ? s : m))
+    slots = slots.filter((s) => s !== smallest)
   }
 
   const total = slots.reduce((a, s) => a + s.weight, 0)
@@ -71,5 +59,5 @@ export function planDay(rest: { kcal: number; protein: number; fat: number; carb
       carbs: Math.round(Math.max(0, rest.carbs) * share),
     }
   })
-  return { kind, meals }
+  return { meals }
 }

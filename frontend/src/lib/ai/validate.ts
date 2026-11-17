@@ -20,13 +20,13 @@ import { plausibleEstimate } from './plausibility'
  */
 export type Valid<T> = { ok: true; value: T } | { ok: false; reason: string }
 
-export const MAX_TEXT = 80
-export const MAX_REASON = 140
+const MAX_TEXT = 80
+const MAX_REASON = 140
 export const MAX_PARSE_ITEMS = 20
 export const MAX_ALTERNATIVES = 4
 export const MAX_SUGGESTIONS = 3
 export const MAX_PARTS = 5
-export const MAX_PART_GRAMS = 2000
+const MAX_PART_GRAMS = 2000
 /** New foods (not in the sent list) per combination. */
 export const MAX_NEW_PER_SUGGESTION = 2
 

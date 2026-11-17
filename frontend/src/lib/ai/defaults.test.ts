@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AI_PROVIDERS, aiBaseUrl, aiModel, CHEAP_AI_MODEL, DEFAULT_AI_MODEL, providerOf } from './defaults'
+import { AI_PROVIDERS, aiBaseUrl, aiEndpoint, DEFAULT_AI_MODEL, defaultAiModel, providerOf } from './defaults'
 
 describe('AI defaults', () => {
   it('recognises the providers by address', () => {
@@ -10,10 +10,19 @@ describe('AI defaults', () => {
     expect(aiBaseUrl('http://localhost:11434/v1/')).toBe('http://localhost:11434/v1')
   })
 
-  it('uses the "accurate" model on OpenRouter unless one is chosen; no default elsewhere', () => {
-    expect(aiModel(undefined)).toBe(DEFAULT_AI_MODEL)
-    expect(aiModel({ model: ` ${CHEAP_AI_MODEL} ` })).toBe(CHEAP_AI_MODEL)
-    expect(aiModel({ baseUrl: AI_PROVIDERS.openai })).toBe('')
-    expect(aiModel({ baseUrl: AI_PROVIDERS.openai, model: 'gpt-x' })).toBe('gpt-x')
+  it('a default model only on OpenRouter', () => {
+    expect(defaultAiModel(undefined)).toBe(DEFAULT_AI_MODEL)
+    expect(defaultAiModel(AI_PROVIDERS.openai)).toBe('')
+    expect(defaultAiModel('http://localhost:11434/v1')).toBe('')
+  })
+
+  it('endpoint: the provider address with the key, or the own server with the sync token', () => {
+    expect(aiEndpoint({ route: 'direct', apiKey: 'sk-1', syncToken: 'tok' })).toEqual({ base: AI_PROVIDERS.openrouter, token: 'sk-1' })
+    expect(aiEndpoint({ baseUrl: 'http://localhost:11434/v1/', apiKey: null })).toEqual({ base: 'http://localhost:11434/v1', token: null })
+    expect(aiEndpoint({ route: 'server', baseUrl: AI_PROVIDERS.openai, apiKey: 'sk-1', serverUrl: 'https://pi.local/api//', syncToken: 'tok' })).toEqual({
+      base: 'https://pi.local/api/ai/v1',
+      token: 'tok',
+    })
+    expect(aiEndpoint({ route: 'server' })).toEqual({ base: '/api/ai/v1', token: undefined })
   })
 })

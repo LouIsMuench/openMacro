@@ -1,4 +1,4 @@
-import { aiModel } from './defaults'
+import { defaultAiModel } from './defaults'
 
 /**
  * Several saved models and the assignment per feature. Pure: migration of the old single `model`, reading the
@@ -33,7 +33,7 @@ export interface ListedModel {
 }
 
 /** What a feature needs the model to read; none for plain text. */
-export const requiredInput = (f: AiFeature): AiInput | null => (f === 'label' ? 'image' : f === 'speech' ? 'audio' : null)
+const requiredInput = (f: AiFeature): AiInput | null => (f === 'label' ? 'image' : f === 'speech' ? 'audio' : null)
 
 /** Parses the `/models` answer. OpenRouter lists `architecture.input_modalities`; OpenAI and others only ids. */
 export function parseModelsResponse(json: unknown): ListedModel[] {
@@ -100,7 +100,7 @@ export function entryForFeature(ai: AiModelSettings | undefined, feature: AiFeat
 
 /** The model ID to send for a feature: the assigned one, else the provider default ('' = none). */
 export function modelForFeature(ai: AiModelSettings | undefined, feature: AiFeature): string {
-  return entryForFeature(ai, feature)?.modelId.trim() || aiModel({ baseUrl: ai?.baseUrl })
+  return entryForFeature(ai, feature)?.modelId.trim() || defaultAiModel(ai?.baseUrl)
 }
 
 /** The capability a feature misses according to what the provider reported; null when fine or unknown. */

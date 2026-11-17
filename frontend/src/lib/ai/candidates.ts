@@ -10,7 +10,7 @@ export interface Candidate {
   usual: { qty: number; unit: string; grams: number }
 }
 
-export const MAX_CANDIDATES_SENT = 40
+const MAX_CANDIDATES_SENT = 40
 const r1 = (v: number | null | undefined) => Math.round((v ?? 0) * 10) / 10
 
 /**
