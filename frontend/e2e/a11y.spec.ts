@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { back, closeSheet, expect, foodMenu, quickAction, seed, tab, test } from './fixtures'
+import { back, closeSheet, expect, foodMenu, quickAction, seed, tab, test, typeOnPad } from './fixtures'
 
 /**
  * Automated accessibility checks (axe-core, WCAG 2.1 A/AA) on the main screens and the most used sheets.
@@ -107,9 +107,21 @@ test.describe('light theme', () => {
     await seed(page)
     await tab(page, 'More')
     await page.getByRole('button', { name: /^Appearance/ }).click()
+    const bodyBg = () => page.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor)
+    const light = await bodyBg()
     await page.getByRole('radio', { name: 'Dark', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 18)')
+    // The page background is the dark theme's `--color-bg` token (resolved by the browser), not the light one
+    const token = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = 'var(--color-bg)'
+      document.body.append(probe)
+      const c = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return c
+    })
+    await expect.poll(bodyBg).toBe(token)
+    expect(token).not.toBe(light)
   })
 })
 
@@ -291,9 +303,9 @@ test.describe('targets and names', () => {
     await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
     await c.check('onboarding 0')
     await page.getByRole('button', { name: /^Start fresh/ }).click()
-    await page.getByLabel('Age', { exact: true }).fill('30')
-    await page.getByLabel('Height (cm)').fill('180')
-    await page.getByLabel('Weight (kg)').fill('80')
+    await typeOnPad(page.getByLabel('Age', { exact: true }), '30')
+    await typeOnPad(page.getByLabel('Height (cm)'), '180')
+    await typeOnPad(page.getByLabel('Weight (kg)'), '80')
     await c.check('onboarding 1')
     const next = page.getByRole('button', { name: 'Next', exact: true })
     await next.click()

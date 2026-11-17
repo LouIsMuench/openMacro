@@ -244,7 +244,7 @@ export function FoodLog() {
             </IconButton>
           </div>
           <div ref={weekStrip} className="px-3">
-            <div ref={weekContent} className="flex justify-between">
+            <div ref={weekContent} className="flex justify-between" data-testid="week-strip">
               {week.map((d) => {
                 const kcal = days[d]?.calories ?? 0
                 return (

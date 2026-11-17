@@ -79,7 +79,7 @@ export function ScaleDetail() {
         <MonthList
           rows={rows}
           render={(d) => (
-            <div key={d.date} className="flex items-center gap-3 px-4 py-3">
+            <div key={d.date} className="flex items-center gap-3 px-4 py-3" data-testid="weigh-in-row">
               <div className="flex-1">
                 <div className="text-body font-medium tabular-nums">
                   {fmtW(d.scaleWeight)} {wu()}
