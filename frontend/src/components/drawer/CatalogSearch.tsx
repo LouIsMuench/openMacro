@@ -13,6 +13,7 @@ import { EmptyState } from '../ui/EmptyState'
 import { Notice } from '../ui/Notice'
 import { useOnline } from '../../store/online'
 import { t, tn, type TKey } from '../../i18n'
+import { cacheOnlineFood } from './onlineFood'
 
 /** Filter chips under the search field ([E-03]). */
 export type CatalogFilter = 'all' | 'favorites' | 'meals' | 'recipes'
@@ -25,18 +26,35 @@ const FILTERS: { id: CatalogFilter; label: TKey }[] = [
 
 const HEADING = 'px-4 pt-3 pb-1 text-micro uppercase tracking-wide text-muted'
 
-/** Round 44 px "+" that turns into a selected "✓" while the food is on the plate ([E-08]). */
+/**
+ * Round 44 px "+" that turns into a selected "✓" while the food is on the plate ([E-08]). With `onClick` it is its own
+ * button, without it only the mark inside a row button (hidden from screen readers).
+ */
+function PlateMark({ picked = false, onClick, label, pressed }: { picked?: boolean; onClick?(): void; label?: string; pressed?: boolean }) {
+  const look = `grid h-11 w-11 shrink-0 place-items-center rounded-full ${picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`
+  const icon = picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />
+  if (!onClick)
+    return (
+      <span aria-hidden className={look}>
+        {icon}
+      </span>
+    )
+  return (
+    <button type="button" onClick={onClick} aria-pressed={pressed} aria-label={label} className={`pressable ${look}`}>
+      {icon}
+    </button>
+  )
+}
+
+/** "+" of a food row: adds the food to the plate, "✓" takes it off again. */
 function PlateToggle({ picked, name, onClick }: { picked: boolean; name: string; onClick(): void }) {
   return (
-    <button
-      type="button"
+    <PlateMark
+      picked={picked}
+      pressed={picked}
       onClick={onClick}
-      aria-pressed={picked}
-      aria-label={picked ? t('{name} is on the plate – tap to remove', { name }) : t('Add {name} to plate', { name })}
-      className={`pressable grid h-11 w-11 shrink-0 place-items-center rounded-full ${picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`}
-    >
-      {picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />}
-    </button>
+      label={picked ? t('{name} is on the plate – tap to remove', { name }) : t('Add {name} to plate', { name })}
+    />
   )
 }
 
@@ -98,12 +116,7 @@ function FoodRow({
           className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left active:bg-surface-2"
         >
           {text}
-          <span
-            aria-hidden
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${multi && picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`}
-          >
-            {multi && picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />}
-          </span>
+          <PlateMark picked={multi && picked} />
         </button>
       </li>
     )
@@ -261,12 +274,6 @@ export function CatalogSearch({
     })
   }
 
-  /** Online products are cached into the catalog first (saveFood merges by barcode, keeping id & usage). */
-  function cacheOnline(food: FoodItem): FoodItem {
-    useStore.getState().saveFood(food, { refresh: true })
-    return (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
-  }
-
   /** "+" adds, "✓" takes the food off again; after adding, the search text is selected so typing replaces it ([E-07]). */
   const toggle = (food: FoodItem, add: () => void) => {
     if (multi) return add()
@@ -370,9 +377,7 @@ export function CatalogSearch({
                       {tn(yesterday!.count, '{n} entry', '{n} entries')} · {fmtE(yesterday!.kcal)} {eu()}
                     </div>
                   </div>
-                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2">
-                    <IconPlus width={20} height={20} />
-                  </span>
+                  <PlateMark />
                 </button>
               </li>
             )}
@@ -421,15 +426,7 @@ export function CatalogSearch({
                       </div>
                     </div>
                   </button>
-                  {onAddMeal && (
-                    <button
-                      onClick={() => onAddMeal(m)}
-                      className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2"
-                      aria-label={t('Add meal {name} to plate', { name: m.name })}
-                    >
-                      <IconPlus width={20} height={20} />
-                    </button>
-                  )}
+                  {onAddMeal && <PlateMark onClick={() => onAddMeal(m)} label={t('Add meal {name} to plate', { name: m.name })} />}
                 </li>
               )
             })}
@@ -503,8 +500,9 @@ export function CatalogSearch({
                       food={f}
                       badge={knownBarcodes.has(f.barcode) ? t('in catalog') : undefined}
                       picked={picked}
-                      onPick={() => toggle(known ?? f, () => onPick(cacheOnline(f)))}
-                      onOpen={onOpen && (() => onOpen(cacheOnline(f)))}
+                      // Online products are cached into the catalog first (saveFood merges by barcode, keeping id & usage).
+                      onPick={() => toggle(known ?? f, () => onPick(cacheOnlineFood(f)))}
+                      onOpen={onOpen && (() => onOpen(cacheOnlineFood(f)))}
                     />
                   )
                 })}

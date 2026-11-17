@@ -26,7 +26,6 @@ type Status = 'starting' | 'scanning' | 'unsupported' | 'denied' | 'error'
 /** Android app: Google's ML Kit code scanner (own camera screen, works offline, no camera permission). */
 function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
   const [state, setState] = useState<'idle' | 'scanning' | 'error'>('idle')
-  const [manual, setManual] = useState('')
   const start = async () => {
     setState('scanning')
     try {
@@ -50,27 +49,35 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
         {state === 'scanning' ? t('Scanning…') : t('Scan barcode')}
       </button>
       {state === 'error' && <p className="text-label text-muted">{t('The scanner could not start. Enter the barcode below.')}</p>}
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const c = manual.replace(/\D/g, '')
-          if (c.length >= 8) onDetected(c)
-        }}
-      >
-        <input
-          className="field"
-          inputMode="numeric"
-          placeholder={t('Enter barcode manually')}
-          value={manual}
-          onChange={(e) => setManual(e.target.value)}
-          aria-label={t('Barcode')}
-        />
-        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>
-          {t('Search')}
-        </button>
-      </form>
+      <ManualBarcode onDetected={onDetected} />
     </div>
+  )
+}
+
+/** Typed barcode below the scanner: only its digits count, from 8 on. */
+function ManualBarcode({ onDetected }: { onDetected(code: string): void }) {
+  const [manual, setManual] = useState('')
+  const code = manual.replace(/\D/g, '')
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (code.length >= 8) onDetected(code)
+      }}
+    >
+      <input
+        className="field"
+        inputMode="numeric"
+        placeholder={t('Enter barcode manually')}
+        value={manual}
+        onChange={(e) => setManual(e.target.value)}
+        aria-label={t('Barcode')}
+      />
+      <button className="btn" type="submit" disabled={code.length < 8}>
+        {t('Search')}
+      </button>
+    </form>
   )
 }
 
@@ -79,21 +86,19 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
  * getUserMedia({ video: { facingMode: 'environment' } }) and falls back to @zxing/browser.
  * Calls `onDetected` once per mount; remount (change `key`) to scan again.
  */
-export function BarcodeScanner(props: { onDetected(code: string): void; paused?: boolean }) {
-  return isNative() ? <NativeScanner onDetected={props.onDetected} /> : <WebScanner {...props} />
+export function BarcodeScanner({ onDetected }: { onDetected(code: string): void }) {
+  return isNative() ? <NativeScanner onDetected={onDetected} /> : <WebScanner onDetected={onDetected} />
 }
 
-function WebScanner({ onDetected, paused = false }: { onDetected(code: string): void; paused?: boolean }) {
+function WebScanner({ onDetected }: { onDetected(code: string): void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [status, setStatus] = useState<Status>('starting')
   const [engine, setEngine] = useState<'native' | 'zxing' | null>(null)
-  const [manual, setManual] = useState('')
   const done = useRef(false)
   const onDetectedRef = useRef(onDetected)
   onDetectedRef.current = onDetected
 
   useEffect(() => {
-    if (paused) return
     let cancelled = false
     let stream: MediaStream | null = null
     let stopZxing: (() => void) | null = null
@@ -157,12 +162,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
       stopZxing?.()
       for (const t of stream?.getTracks() ?? []) t.stop()
     }
-  }, [paused])
-
-  const submitManual = () => {
-    const code = manual.replace(/\D/g, '')
-    if (code.length >= 8) onDetected(code)
-  }
+  }, [])
 
   return (
     <div className="space-y-3">
@@ -180,25 +180,7 @@ function WebScanner({ onDetected, paused = false }: { onDetected(code: string): 
           </div>
         )}
       </div>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          submitManual()
-        }}
-      >
-        <input
-          className="field"
-          inputMode="numeric"
-          placeholder={t('Enter barcode manually')}
-          value={manual}
-          onChange={(e) => setManual(e.target.value)}
-          aria-label={t('Barcode')}
-        />
-        <button className="btn" type="submit" disabled={manual.replace(/\D/g, '').length < 8}>
-          {t('Search')}
-        </button>
-      </form>
+      <ManualBarcode onDetected={onDetected} />
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { IconBack, IconHeart, IconList, IconPencil, IconTrash } from '../icons'
 import { MacroHeader } from './FoodDetail'
 import { t } from '../../i18n'
 import { NumInput } from '../Numpad'
+import { NameForm } from '../ui/NameForm'
 
 const amountText = (qty: number, unit: string, unitGrams: number) =>
   unit === 'g' ? `${fmt1(qty)} g` : unit === 'ml' ? `${fmt1(qty)} ml` : `${fmt1(qty)} ${portionLabel(unit)} (${fmt0(qty * unitGrams)} g)`
@@ -89,20 +90,16 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
       </div>
 
       {renaming && (
-        <form
-          className="mx-5 mt-3 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!name.trim()) return
-            saveMeal({ ...meal, name: name.trim() })
+        <NameForm
+          className="mx-5 mt-3"
+          disableWhenEmpty={false}
+          value={name}
+          onChange={setName}
+          onSubmit={(n) => {
+            saveMeal({ ...meal, name: n })
             setRenaming(false)
           }}
-        >
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Meal name')} autoFocus />
-          <button type="submit" className="btn">
-            {t('Save')}
-          </button>
-        </form>
+        />
       )}
 
       <section className="mt-5 px-5 pb-6">
