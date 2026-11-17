@@ -162,12 +162,14 @@ describe('toPortable key sets', () => {
 })
 
 describe('backup round trip (lib functions behind the store actions exportBackup / restoreBackup)', () => {
-  // The store actions cannot be called from a lib test; this mirrors them exactly:
+  // The store actions cannot be called from a lib test; this mirrors them with the lib functions they wrap:
   //   exportBackup  = toPortable(selectData(get()))  (then JSON.stringify into a file)
-  //   restoreBackup = { ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }
+  //   restoreBackup = set({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })
+  // zustand's set merges shallowly into the old state, hence `...local` first.
   const NOW = 1_800_000_000_000
   const exportBackup = (d: AppData) => JSON.stringify(toPortable(d))
   const restoreBackup = (local: AppData, file: string): AppData => ({
+    ...local,
     ...fromPortable(local, migrateAppData(JSON.parse(file)), NOW),
     source: 'backup',
     updatedAt: NOW,
