@@ -21,9 +21,16 @@ describe('undoable actions', () => {
     expect(useStore.getState().days['2026-11-02'].scaleWeight).toBe(59.6)
   })
 
-  it('undoableLog marks the new entries for the timeline; undo clears the mark and calls onUndo', () => {
-    const food = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-02', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+  const food = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-02', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+  /** Each undoableLog test starts from an empty store with one entry 'old' (independent of test order). */
+  const startWithOneEntry = () => {
+    useStore.getState().reset()
+    useUI.getState().set({ justLogged: null, toast: null })
     useStore.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-02', '08:00', 'old')])
+  }
+
+  it('undoableLog marks the new entries for the timeline; undo clears the mark and calls onUndo', () => {
+    startWithOneEntry()
     const onUndo = vi.fn()
 
     undoableLog(
@@ -47,8 +54,10 @@ describe('undoable actions', () => {
   })
 
   it('undoableLog takes the given ids for moved entries (their ids do not change)', () => {
+    startWithOneEntry()
     undoableLog('Moved', 9, () => useStore.getState().moveFoodLogs(['old'], '2026-11-03', '09:00'), ['old'])
     expect(useUI.getState().justLogged).toMatchObject({ ids: ['old'], hour: 9 })
+    expect(useStore.getState().foodLogs[0].date).toBe('2026-11-03')
     useUI.getState().toast!.action!.run()
     expect(useStore.getState().foodLogs[0].date).toBe('2026-11-02')
   })

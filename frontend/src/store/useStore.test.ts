@@ -266,8 +266,10 @@ describe('store actions: import, portions, meals, goal', () => {
     }
     const s = await freshStore()
     s.getState().completeOnboarding(onboarding)
+    const { profile, settings, goals } = s.getState()
     s.getState().importDataset(ds, 'file-import')
     expect(s.getState()).toMatchObject({ initialized: true, source: 'file-import', startDate: '2025-01-01', initialTdee: 2600, initialTrendWeight: 80.5 })
+    expect(s.getState()).toMatchObject({ profile, settings, goals }) // onboarding profile, settings and goal survive
     expect(Object.keys(s.getState().days).sort()).toEqual(['2025-01-01', '2025-01-02']) // onboarding day is gone
     expect(s.getState().days['2025-01-01'].calories).toBe(380) // missing total computed from the entry
     expect(s.getState().days['2025-01-02'].calories).toBe(2000) // an imported total stays
@@ -284,6 +286,7 @@ describe('store actions: import, portions, meals, goal', () => {
 
     s.getState().setFoodLogPortion('l1', 0, { label: 'Scoop', grams: 40 }) // zero grams: entry stays as it is
     expect(s.getState().foodLogs[0].calories).toBe(304)
+    await persisted((p) => (p.state.foodLogs as { calories: number }[])[0]?.calories === 304)
   })
 
   it('saveMeal adds or replaces by id; deleteMeal records the deletion mark', async () => {
@@ -296,11 +299,17 @@ describe('store actions: import, portions, meals, goal', () => {
     expect(s.getState().deleted).toBeUndefined()
 
     const before = s.getState().updatedAt
-    await new Promise((r) => setTimeout(r, 2))
-    s.getState().deleteMeal('m1')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(before + 1000)
+      s.getState().deleteMeal('m1')
+    } finally {
+      vi.useRealTimers()
+    }
     expect(s.getState().meals).toEqual([])
-    expect(Object.keys(s.getState().deleted?.meals ?? {})).toEqual(['m1'])
-    expect(s.getState().updatedAt).toBeGreaterThan(before)
+    expect(s.getState().deleted?.meals).toEqual({ m1: before + 1000 })
+    expect(s.getState().updatedAt).toBe(before + 1000)
+    await persisted((p) => !!(p.state.deleted as { meals?: object } | undefined)?.meals)
   })
 
   it('editGoal edits the open goal in place and keeps the rate setting in step', async () => {
@@ -313,6 +322,7 @@ describe('store actions: import, portions, meals, goal', () => {
     s.getState().editGoal({ goalWeight: null }) // without a rate the setting stays
     expect(s.getState().goals[0]).toMatchObject({ rate: -0.25, goalWeight: null })
     expect(s.getState().settings.goalRatePctPerWeek).toBe(-0.25)
+    await persisted((p) => (p.state.goals as { goalWeight: unknown }[])[0]?.goalWeight === null)
   })
 
   it('editGoal without an open goal changes only the rate setting (current behaviour)', async () => {
@@ -320,6 +330,7 @@ describe('store actions: import, portions, meals, goal', () => {
     s.getState().editGoal({ rate: 0.25, goalWeight: 90 })
     expect(s.getState().goals).toEqual([])
     expect(s.getState().settings.goalRatePctPerWeek).toBe(0.25)
+    await persisted((p) => (p.state.settings as { goalRatePctPerWeek: number }).goalRatePctPerWeek === 0.25)
   })
 })
 
