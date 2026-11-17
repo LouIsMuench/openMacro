@@ -15,7 +15,6 @@ import {
   nutrientTarget,
   sumNutrient,
   type NutrientDef,
-  type NutrientGroup,
   type ResolvedTarget,
   type TargetContext,
 } from '../lib/nutrients'
@@ -24,20 +23,12 @@ import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { Screen } from './metrics/shared'
 import { Segmented } from '../components/Segmented'
+import { GROUP_COLOR } from '../components/nutrientColors'
 import { nutrientGroupLabel, nutrientLabel } from '../i18n/nutrients'
 import { t, tn } from '../i18n'
 
-export const GROUP_COLOR: Record<NutrientGroup, string> = {
-  General: 'var(--color-carbs)',
-  Carbohydrates: 'var(--color-carbs)',
-  Fats: 'var(--color-fat)',
-  Vitamins: 'var(--color-trend)',
-  Minerals: 'var(--color-kcal)',
-  'Amino Acids': 'var(--color-protein)',
-}
-
-// fmtAmount lives in lib/format; re-exported here for its importers until Paket 32.
-export { fmtAmount }
+// GROUP_COLOR lives in components/nutrientColors, fmtAmount in lib/format; both re-exported here for Dashboard.
+export { fmtAmount, GROUP_COLOR }
 
 /** Bar with a marker at the reference value; going over a target is shown neutrally (no red). */
 export function TargetBar({ amount, target, color }: { amount: number; target: ResolvedTarget | null; color: string }) {

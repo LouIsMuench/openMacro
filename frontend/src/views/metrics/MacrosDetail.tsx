@@ -5,7 +5,7 @@ import { MonthList } from '../../components/MonthList'
 import { aggregateMean } from '../../lib/analytics'
 import { hasValidCalories } from '../../lib/cleaning'
 import { fmt0, formatDate, toEnergy } from '../../lib/format'
-import { macroKcal } from '../../lib/metrics'
+import { macroKcal, macroKcalShares } from '../../lib/metrics'
 import type { DayLog } from '../../lib/types'
 import { useSeries } from '../../store/selectors'
 import { avgOf } from '../../lib/insights'
@@ -71,20 +71,19 @@ export function MacrosDetail() {
         <MonthList
           rows={rows}
           render={(d) => {
-            const m = macroKcal(d)
-            const total = m.protein + m.fat + m.carbs + m.other || 1
-            const pct = (v: number) => Math.round((v / total) * 100)
+            const share = macroKcalShares(macroKcal(d))
+            const pct = (k: 'protein' | 'fat' | 'carbs') => Math.round(share[k])
             return (
               <div key={d.date} className="px-4 py-3">
                 <div className="mb-1.5 flex items-baseline justify-between text-body">
                   <span className="font-medium">{formatDate(d.date, 'weekday')}</span>
                   <span className="text-body tabular-nums">
-                    {pct(m.protein)}% {t('P')} • {pct(m.fat)}% {t('F')} • {pct(m.carbs)}% {t('C')}
+                    {pct('protein')}% {t('P')} • {pct('fat')}% {t('F')} • {pct('carbs')}% {t('C')}
                   </span>
                 </div>
                 <div className="flex h-2 overflow-hidden rounded-full bg-surface-3">
                   {MACRO_STACK.map(([k, color]) => (
-                    <span key={k} style={{ width: `${(m[k] / total) * 100}%`, background: color }} />
+                    <span key={k} style={{ width: `${share[k]}%`, background: color }} />
                   ))}
                 </div>
               </div>

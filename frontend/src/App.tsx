@@ -11,7 +11,6 @@ import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
-import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
 import { setEnergyUnit, setUnitSystem } from './lib/format'
 
@@ -41,6 +40,7 @@ const CheckInSheet = lazy(() => sheets.checkin().then((m) => ({ default: m.Check
 const DietBreakSheet = lazy(() => sheets.dietbreak().then((m) => ({ default: m.DietBreakSheet })))
 const OpenGymImportSheet = lazy(() => sheets.opengym().then((m) => ({ default: m.OpenGymImportSheet })))
 const loadBody = () => import('./views/Body')
+const loadNutrients = () => import('./views/Nutrients')
 const loadMore = () => import('./views/More')
 // Data managers and their sheets (More → Your data, weigh-in list): not needed for the first screen.
 const loadData = () => import('./views/DataManager')
@@ -65,13 +65,16 @@ const GoalDetail = lazy(() => metricPages.goal().then((m) => ({ default: m.GoalD
 const WeighInHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.WeighInHabit })))
 const LoggingHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.LoggingHabit })))
 const BodyPage = lazy(() => loadBody().then((m) => ({ default: m.BodyPage })))
+const NutrientsPage = lazy(() => loadNutrients().then((m) => ({ default: m.NutrientsPage })))
 const More = lazy(() => loadMore().then((m) => ({ default: m.More })))
 const Dashboard = lazy(() => loadDashboard().then((m) => ({ default: m.Dashboard })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
 function preloadScreens() {
   const run = () =>
-    void Promise.all([loadDashboard(), loadStrategy(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets(), loadData()]).catch(() => {})
+    void Promise.all([loadDashboard(), loadStrategy(), loadDetails(), loadMetrics(), loadBody(), loadNutrients(), loadMore(), loadSheets(), loadData()]).catch(
+      () => {},
+    )
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
 }

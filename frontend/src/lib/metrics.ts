@@ -128,6 +128,15 @@ export function topContributors(logs: FoodLogEntry[], key: string, n = 3): Contr
     .slice(0, n)
 }
 
+/** Amount as whole percent of its target value (e.g. 45 g of 60 g → 75). */
+export const pctOfTarget = (amount: number, target: number) => Math.round((amount / target) * 100)
+
+/** Share of each part of `macroKcal` in its total (percent, unrounded; an empty day divides by 1). */
+export function macroKcalShares(m: ReturnType<typeof macroKcal>) {
+  const total = m.protein + m.fat + m.carbs + m.other || 1
+  return { protein: (m.protein / total) * 100, fat: (m.fat / total) * 100, carbs: (m.carbs / total) * 100, other: (m.other / total) * 100 }
+}
+
 /** The macro that brings the most calories (ties: protein, then carbs, then fat). */
 export function dominantMacro(d: { protein: number | null; fat: number | null; carbs: number | null }): 'protein' | 'carbs' | 'fat' {
   const { protein: p, carbs: c, fat: f } = macroKcal({ ...d, calories: null })

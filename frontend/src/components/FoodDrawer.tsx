@@ -389,8 +389,6 @@ export function FoodDrawer() {
             initial={{ amount: editing.servingQty ?? 0, portion: { label: editing.servingSize ?? 'g', grams: editing.servingWeightG ?? 1 } }}
             menuItems={entryMenu(editing, closeDrawer)}
             onFavorite={() => toggleFavorite(editFood)}
-            onAdd={() => {}}
-            onLog={() => {}}
             onApply={saveEdit}
             onDraft={(qty, portion) => {
               editDraft.current = { qty, portion }
@@ -419,8 +417,6 @@ export function FoodDrawer() {
           initial={{ amount: parseNum(plateEdit.amount) ?? 0, portion: plateEdit.portion }}
           actions={foodActions(plateEdit.food)}
           onFavorite={() => toggleFavorite(plateEdit.food!)}
-          onAdd={() => {}}
-          onLog={() => {}}
           onApply={(amount, portion) => updatePlateItem({ amount: String(amount), portion })}
           plate={{ count: others.length, totals: plateNutrients(others) }}
         />

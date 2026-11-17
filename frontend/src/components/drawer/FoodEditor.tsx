@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
-import { caloriesFromInput, kcalFromMacros } from '../../lib/foodLog'
+import { caloriesFromInput, defaultServingFor, editorPortions, kcalFromMacros } from '../../lib/foodLog'
 import { eu, parseNum, roundE } from '../../lib/format'
-import type { FoodItem, Portion } from '../../lib/types'
+import type { FoodItem } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import type { FoodPrefill } from '../../store/useUI'
 import { IconCamera, IconChevron, IconInfo, IconPlus, IconTrash } from '../icons'
@@ -111,10 +111,7 @@ export function CustomFoodEditor({
 
   const macrosKcal = kcalFromMacros(parseNum(p) ?? 0, parseNum(c) ?? 0, parseNum(f) ?? 0)
   const calories = caloriesFromInput(parseNum(kcal), parseNum(p) ?? 0, parseNum(c) ?? 0, parseNum(f) ?? 0)
-  const portions: Portion[] = units
-    .map((u) => ({ label: u.label.trim(), grams: parseNum(u.grams) ?? 0 }))
-    .filter((u) => u.label && u.label !== 'g' && u.grams > 0)
-  if (liquid && (parseNum(density) ?? 0) > 0) portions.push({ label: 'ml', grams: parseNum(density)! })
+  const portions = editorPortions(units, liquid, density)
   const valid = name.trim().length > 0 && calories >= 0
 
   return (
@@ -123,7 +120,6 @@ export function CustomFoodEditor({
       onSubmit={(e) => {
         e.preventDefault()
         if (!valid) return
-        const first = portions[0]
         onSave({
           ...(initial ?? {}),
           id: initial?.id ?? newId(),
@@ -137,9 +133,7 @@ export function CustomFoodEditor({
           per100g: { ...(initial?.per100g ?? prefill?.per100g ?? {}), calories, protein: parseNum(p) ?? 0, carbs: parseNum(c) ?? 0, fat: parseNum(f) ?? 0 },
           portions,
           // Default: one of the first unit (e.g. "1 serving"), otherwise 100 g.
-          defaultServing: first
-            ? { label: first.label, qty: first.label === 'ml' ? 250 : 1, grams: first.label === 'ml' ? 250 * first.grams : first.grams }
-            : { label: 'g', qty: 100, grams: 100 },
+          defaultServing: defaultServingFor(portions),
         })
       }}
     >

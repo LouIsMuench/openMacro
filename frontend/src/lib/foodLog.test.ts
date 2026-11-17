@@ -23,6 +23,9 @@ import {
   removeFood,
   copyLogs,
   defaultAmount,
+  defaultServingFor,
+  editorPortions,
+  lastAmount,
   foodAtGrams,
   deleteLogs,
   entryFromFood,
@@ -548,5 +551,57 @@ describe('food forms', () => {
     ])
     expect(missing).toEqual(['Gone'])
     expect(restoreItems(undefined, [oats], () => 'x')).toEqual({ items: [], missing: [] })
+  })
+})
+
+describe('lastAmount ("As last time")', () => {
+  const food = { id: 'f1', name: 'Oats', portions: [{ label: 'cup', grams: 80 }] }
+  const log = (date: string, time: string | null, qty: number | null, size: string | null, extra: object = {}) => ({
+    foodId: 'f1',
+    foodName: 'Oats',
+    date,
+    time,
+    servingQty: qty,
+    servingSize: size,
+    ...extra,
+  })
+  it('takes the latest entry by date, then time, matched by id or name', () => {
+    const logs = [
+      log('2026-11-01', '08:00', 2, 'cup'),
+      log('2026-11-02', '07:00', 50, 'g'),
+      log('2026-11-02', '09:00', 1.5, 'cup'),
+      log('2026-11-03', '07:00', 999, 'g', { foodId: 'other', foodName: 'Other' }),
+    ]
+    expect(lastAmount(logs, food)).toEqual({ qty: 1.5, portion: { label: 'cup', grams: 80 } })
+    // Same name, other id still counts; a missing time sorts first.
+    expect(lastAmount([log('2026-11-04', null, 30, null, { foodId: 'x' }), ...logs], food)).toEqual({ qty: 30, portion: GRAMS })
+  })
+  it('is null without an entry, without an amount or with an unknown unit', () => {
+    expect(lastAmount([], food)).toBeNull()
+    expect(lastAmount([log('2026-11-01', '08:00', 0, 'cup')], food)).toBeNull()
+    expect(lastAmount([log('2026-11-01', '08:00', 2, 'bowl')], food)).toBeNull()
+  })
+})
+
+describe('food editor units', () => {
+  it('drops "g", empty and weightless rows, trims labels and adds ml for liquids', () => {
+    const units = [
+      { label: ' slice ', grams: '30' },
+      { label: 'g', grams: '1' },
+      { label: '', grams: '20' },
+      { label: 'cup', grams: '' },
+      { label: 'bar', grams: '12,5' },
+    ]
+    expect(editorPortions(units, false, '1')).toEqual([
+      { label: 'slice', grams: 30 },
+      { label: 'bar', grams: 12.5 },
+    ])
+    expect(editorPortions([], true, '1.03')).toEqual([{ label: 'ml', grams: 1.03 }])
+    expect(editorPortions([], true, '0')).toEqual([])
+  })
+  it('defaults to one of the first unit, 250 ml for liquids, otherwise 100 g', () => {
+    expect(defaultServingFor([{ label: 'slice', grams: 30 }])).toEqual({ label: 'slice', qty: 1, grams: 30 })
+    expect(defaultServingFor([{ label: 'ml', grams: 1.03 }])).toEqual({ label: 'ml', qty: 250, grams: 257.5 })
+    expect(defaultServingFor([])).toEqual({ label: 'g', qty: 100, grams: 100 })
   })
 })

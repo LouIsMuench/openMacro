@@ -109,6 +109,44 @@ export function defaultAmount(food: Pick<FoodItem, 'portions' | 'defaultServing'
   return { amount: d?.grams ?? 100, portion: GRAMS }
 }
 
+/**
+ * "As last time": the amount of the most recent entry of this food (matched by id or name; latest date, then time).
+ * Null when that entry has no amount or its unit is not one the food knows.
+ */
+export function lastAmount(
+  logs: Pick<FoodLogEntry, 'foodId' | 'foodName' | 'date' | 'time' | 'servingQty' | 'servingSize'>[],
+  food: Pick<FoodItem, 'id' | 'name' | 'portions' | 'defaultServing' | 'userPortions'>,
+): { qty: number; portion: Portion } | null {
+  let best: (typeof logs)[number] | null = null
+  for (const e of logs) {
+    if (e.foodId !== food.id && e.foodName !== food.name) continue
+    if (!best || e.date > best.date || (e.date === best.date && (e.time ?? '') > (best.time ?? ''))) best = e
+  }
+  if (!best?.servingQty) return null
+  const p = portionsFor(food).find((u) => u.label === (best.servingSize ?? 'g'))
+  return p ? { qty: best.servingQty, portion: p } : null
+}
+
+/**
+ * Units of the food editor as stored: named rows with a weight (grams are implicit, so "g" is dropped), then "ml"
+ * with the density when the food is a liquid.
+ */
+export function editorPortions(units: { label: string; grams: string }[], liquid: boolean, density: string): Portion[] {
+  const portions: Portion[] = units
+    .map((u) => ({ label: u.label.trim(), grams: parseNum(u.grams) ?? 0 }))
+    .filter((u) => u.label && u.label !== 'g' && u.grams > 0)
+  if (liquid && (parseNum(density) ?? 0) > 0) portions.push({ label: 'ml', grams: parseNum(density)! })
+  return portions
+}
+
+/** Default serving of an edited food: one of its first unit (250 of "ml"), otherwise 100 g. */
+export function defaultServingFor(portions: Portion[]): { label: string; qty: number; grams: number } {
+  const first = portions[0]
+  return first
+    ? { label: first.label, qty: first.label === 'ml' ? 250 : 1, grams: first.label === 'ml' ? 250 * first.grams : first.grams }
+    : { label: 'g', qty: 100, grams: 100 }
+}
+
 /** "200 g", "9 ml", "2 serving (75 g)" — how an entry's amount is shown. */
 export function formatEntryAmount(e: Pick<FoodLogEntry, 'servingSize' | 'servingQty' | 'servingWeightG'>): string | null {
   const grams = entryGrams(e)
