@@ -23,7 +23,7 @@ export function OpenGymImport() {
   )
 }
 
-export function TrackerImport({ onDone }: { onDone?(): void } = {}) {
+export function TrackerImport() {
   const parseTrackerFiles = useStore((s) => s.parseTrackerFiles)
   const [pending, setPending] = useState<{ ds: ImportedDataset; preview: MergePreview | null } | null>(null)
   const loadDevSeed = useStore((s) => s.loadDevSeed)
@@ -174,7 +174,6 @@ export function TrackerImport({ onDone }: { onDone?(): void } = {}) {
               const ui = useUI.getState()
               ui.set({ morePage: null })
               ui.setView('foodlog')
-              onDone?.()
             }}
           >
             {t('Open journal')}
