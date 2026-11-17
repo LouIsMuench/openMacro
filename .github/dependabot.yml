@@ -20,11 +20,6 @@ updates:
       # Must match the CI container image and the screenshot baselines; update together.
       - dependency-name: "@playwright/test"
 
-  - package-ecosystem: npm
-    directory: /api
-    schedule:
-      interval: weekly
-
   - package-ecosystem: github-actions
     directory: /
     schedule:
