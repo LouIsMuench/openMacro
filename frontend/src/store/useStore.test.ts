@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { clear, get, keys, set } from 'idb-keyval'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEmptyData, pickData, SCHEMA_VERSION } from '../lib/appState'
 import { entryFromFood } from '../lib/foodLog'
 import { SchemaError } from '../lib/migrations'
@@ -20,8 +20,12 @@ const onboarding = {
   date: '2026-11-04',
 }
 
+/** Stores of the running test; their batched writes are flushed before the next test clears IndexedDB. */
+const stores: ReturnType<typeof createAppStore>[] = []
+
 async function freshStore() {
   const store = createAppStore()
+  stores.push(store)
   await whenHydrated(store)
   return store
 }
@@ -35,6 +39,9 @@ async function persisted(pred: (s: { state: Record<string, unknown> }) => boolea
 }
 
 beforeEach(() => clear())
+afterEach(async () => {
+  for (const s of stores.splice(0)) await s.flushPersist().catch(() => {})
+})
 
 describe('useStore persistence (IndexedDB via idb-keyval)', () => {
   it('starts uninitialized in local mode on an empty IndexedDB', async () => {
@@ -230,12 +237,14 @@ describe('selectData (the persisted data part of the store)', () => {
       expect(pickData(state)).toEqual(selectData(state))
       expect(Object.keys(pickData(state))).toEqual(KEYS.filter((k) => k !== 'deleted'))
     }
+    // Wait for this test's own write, so it cannot land after the next test's clear().
+    await persisted((p) => !!(p.state.deleted as { foodLogs?: Record<string, number> } | undefined)?.foodLogs?.l1)
   })
 })
 
 describe('health merges (mergeHealth, mergeHealthWorkouts)', () => {
   const NOW = new Date('2026-11-06T12:00:00').getTime()
-  const workouts = [{ start: '2026-11-05T07:00:00', end: '2026-11-05T08:00:00', durationSeconds: 3600, kind: 'running', energyKcal: 500, id: 'w1' }]
+  const workouts = [{ start: '2026-11-03T07:00:00', end: '2026-11-03T08:00:00', durationSeconds: 3600, kind: 'running', energyKcal: 500, id: 'w1' }]
   const window = { from: '2026-11-01', to: '2026-11-06' }
 
   it('write through the store; an unchanged merge leaves state, updatedAt and subscribers untouched', async () => {
@@ -243,13 +252,13 @@ describe('health merges (mergeHealth, mergeHealthWorkouts)', () => {
     try {
       const s = await freshStore()
       s.getState().completeOnboarding(onboarding)
-      const input = { steps: [{ date: '2026-11-05', count: 9000 }] }
+      const input = { steps: [{ date: '2026-11-03', count: 9000 }] }
 
       vi.setSystemTime(NOW + 1000)
       expect(s.getState().mergeHealth(input)).toMatchObject({ steps: 1 })
-      expect(s.getState().days['2026-11-05']).toMatchObject({ steps: 9000, sources: { steps: 'health' } })
+      expect(s.getState().days['2026-11-03']).toMatchObject({ steps: 9000, sources: { steps: 'health' } })
       expect(s.getState().mergeHealthWorkouts(workouts, window)).toMatchObject({ days: 1 })
-      expect(s.getState().days['2026-11-05'].workoutSummary).toBeDefined()
+      expect(s.getState().days['2026-11-03'].workoutSummary).toBeDefined()
       expect(s.getState().updatedAt).toBe(NOW + 1000)
 
       const state = s.getState()
@@ -262,6 +271,11 @@ describe('health merges (mergeHealth, mergeHealthWorkouts)', () => {
       expect(s.getState()).toBe(state)
       expect(s.getState().updatedAt).toBe(NOW + 1000)
       expect(listener).not.toHaveBeenCalled()
+      // Wait for this test's own write, so it cannot land after the next test's clear().
+      await persisted((p) => {
+        const day = (p.state.days as Record<string, { steps?: number; workoutSummary?: unknown }>)['2026-11-03']
+        return day?.steps === 9000 && !!day.workoutSummary
+      })
     } finally {
       vi.useRealTimers()
     }
