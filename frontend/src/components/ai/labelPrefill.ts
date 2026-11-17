@@ -1,19 +1,8 @@
 import { t } from '../../i18n'
+import { labelFlagFields, labelValues } from '../../lib/ai/label'
 import { checkLabel, type LabelHint } from '../../lib/ai/plausibility'
-import type { LabelField, LabelResult } from '../../lib/ai/schemas'
-import type { FoodField, FoodPrefill } from '../../store/useUI'
-
-/** Which editor field a label field (or a hint about it) is checked in. Values the editor has no field for: none. */
-const FIELD: Partial<Record<LabelField, FoodField>> = {
-  kcal: 'kcal',
-  kj: 'kcal',
-  protein: 'protein',
-  carbs: 'carbs',
-  fat: 'fat',
-  name: 'name',
-  brand: 'brand',
-  servingSize: 'units',
-}
+import type { LabelResult } from '../../lib/ai/schemas'
+import type { FoodPrefill } from '../../store/useUI'
 
 function hintText(h: LabelHint): string {
   switch (h.kind) {
@@ -31,37 +20,12 @@ function hintText(h: LabelHint): string {
 }
 
 /**
- * The editor's starting values from a label photo (6.4 step 5–6): nutrition per 100 g, sugar / saturated fat /
- * salt as nutrients, the serving as a unit, "liquid" for values per 100 ml, and "Check this value" on every field
- * the model was unsure about or a plausibility hint points at.
+ * The editor's starting values from a label photo (6.4 step 5–6): the numbers from `lib/ai/label`, the plausibility
+ * hints as text, and "Check this value" on every field the model was unsure about or a hint points at.
  */
 export function labelToPrefill(label: LabelResult, barcode?: string): FoodPrefill {
   const hints = checkLabel(label)
   const flags: FoodPrefill['flags'] = {}
-  for (const f of [...label.uncertain, ...hints.flatMap((h) => h.fields)]) {
-    const field = FIELD[f]
-    if (field) flags[field] = t('Check this value')
-  }
-  const micros: Record<string, number> = {}
-  if (label.sugar != null) micros['Sugars (g)'] = label.sugar
-  if (label.saturatedFat != null) micros['Saturated Fat (g)'] = label.saturatedFat
-  if (label.salt != null) micros['Sodium (mg)'] = Math.round(label.salt * 400) // salt = sodium × 2.5
-  return {
-    name: label.name ?? undefined,
-    brand: label.brand ?? undefined,
-    barcode,
-    per100g: {
-      calories: label.kcal,
-      protein: label.protein,
-      carbs: label.carbs,
-      fat: label.fat,
-      ...(label.fiber != null ? { fiber: label.fiber } : {}),
-    },
-    portions: label.servingSize ? [{ label: 'serving', grams: label.servingSize.amount }] : [],
-    liquid: label.basis === 'per100ml',
-    micros100g: Object.keys(micros).length ? micros : undefined,
-    fromPhoto: true,
-    hints: hints.map(hintText),
-    flags,
-  }
+  for (const field of labelFlagFields(label, hints)) flags[field] = t('Check this value')
+  return { ...labelValues(label, barcode), fromPhoto: true, hints: hints.map(hintText), flags }
 }
