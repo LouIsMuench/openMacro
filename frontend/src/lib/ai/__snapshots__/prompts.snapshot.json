@@ -1,0 +1,788 @@
+{
+  "labelOne": {
+    "system": "You read nutrition labels from photos for a nutrition tracking app.\nRead the nutrition table per 100 g, or per 100 ml if the table only gives values per 100 ml (then set basis to \"per100ml\").\nDo not guess. Any value you cannot read clearly is null. Never compute a value that is not printed, except converting units (mg to g).\nList the names of fields that were hard to read in \"uncertain\" (use the JSON field names).\nGive name and brand only if they are printed on one of the photos; otherwise null.\nservingSize is the serving or portion printed on the label (amount and g or ml), otherwise null.\nAnswer only with JSON that matches the schema.",
+    "text": "The photo shows the nutrition table. Read the label.",
+    "images": [
+      {
+        "mediaType": "image/jpeg",
+        "base64": "AAAA"
+      }
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "brand": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "type": "string",
+          "enum": [
+            "per100g",
+            "per100ml"
+          ]
+        },
+        "kcal": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kj": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "protein": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "carbs": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sugar": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fat": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "saturatedFat": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fiber": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "salt": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "servingSize": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "g",
+                "ml"
+              ]
+            }
+          },
+          "required": [
+            "amount",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "uncertain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "brand",
+        "basis",
+        "kcal",
+        "kj",
+        "protein",
+        "carbs",
+        "sugar",
+        "fat",
+        "saturatedFat",
+        "fiber",
+        "salt",
+        "servingSize",
+        "uncertain"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "nutrition_label"
+  },
+  "labelTwo": {
+    "system": "You read nutrition labels from photos for a nutrition tracking app.\nRead the nutrition table per 100 g, or per 100 ml if the table only gives values per 100 ml (then set basis to \"per100ml\").\nDo not guess. Any value you cannot read clearly is null. Never compute a value that is not printed, except converting units (mg to g).\nList the names of fields that were hard to read in \"uncertain\" (use the JSON field names).\nGive name and brand only if they are printed on one of the photos; otherwise null.\nservingSize is the serving or portion printed on the label (amount and g or ml), otherwise null.\nAnswer only with JSON that matches the schema.",
+    "text": "Photo 1 shows the nutrition table, photo 2 the front of the pack. Read the label.",
+    "images": [
+      {
+        "mediaType": "image/jpeg",
+        "base64": "AAAA"
+      },
+      {
+        "mediaType": "image/jpeg",
+        "base64": "AAAA"
+      }
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "brand": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "basis": {
+          "type": "string",
+          "enum": [
+            "per100g",
+            "per100ml"
+          ]
+        },
+        "kcal": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kj": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "protein": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "carbs": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sugar": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fat": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "saturatedFat": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fiber": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "salt": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "servingSize": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "g",
+                "ml"
+              ]
+            }
+          },
+          "required": [
+            "amount",
+            "unit"
+          ],
+          "additionalProperties": false
+        },
+        "uncertain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "brand",
+        "basis",
+        "kcal",
+        "kj",
+        "protein",
+        "carbs",
+        "sugar",
+        "fat",
+        "saturatedFat",
+        "fiber",
+        "salt",
+        "servingSize",
+        "uncertain"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "nutrition_label"
+  },
+  "parse": {
+    "system": "You split a short description of a meal into single foods for a nutrition tracking app. For each food give the name as written, the quantity and the unit (g, ml, piece, slice, cup, tbsp, tsp, serving). Do not invent amounts: quantity and unit are null when the text does not say them. If a name is vague (e.g. \"bread\"), give up to four more precise names in \"alternatives\"; otherwise an empty list. hourHint is the hour (0-23) only if the text names a time or a meal: breakfast 8, lunch 12, dinner 19; otherwise null. Write the names in the language of the text. Answer only with JSON that matches the schema.",
+    "text": "App language: de. Text: 2 Eier, 1 Scheibe Toast zum Frühstück",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "hourHint": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "g",
+                  "ml",
+                  "piece",
+                  "slice",
+                  "cup",
+                  "tbsp",
+                  "tsp",
+                  "serving",
+                  null
+                ]
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "quantity",
+              "unit",
+              "alternatives"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "hourHint",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "meal_description"
+  },
+  "speech": {
+    "system": "You listen to a short spoken description of a meal and split it into single foods for a nutrition tracking app. For each food give the name as spoken, the quantity and the unit (g, ml, piece, slice, cup, tbsp, tsp, serving). Do not invent amounts: quantity and unit are null when the recording does not say them. If a name is vague (e.g. \"bread\"), give up to four more precise names in \"alternatives\"; otherwise an empty list. hourHint is the hour (0-23) only if a time or a meal is named: breakfast 8, lunch 12, dinner 19; otherwise null. Use only what is said. If nothing about food can be heard, return an empty list of items. Write the names in the language spoken. Answer only with JSON that matches the schema.",
+    "text": "App language: en. The recording is a spoken description of what was eaten.",
+    "audio": {
+      "format": "wav",
+      "base64": "UklGRg=="
+    },
+    "schema": {
+      "type": "object",
+      "properties": {
+        "hourHint": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "g",
+                  "ml",
+                  "piece",
+                  "slice",
+                  "cup",
+                  "tbsp",
+                  "tsp",
+                  "serving",
+                  null
+                ]
+              },
+              "alternatives": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "name",
+              "quantity",
+              "unit",
+              "alternatives"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "hourHint",
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "meal_description"
+  },
+  "suggest": {
+    "system": "You suggest what to eat for the rest of the day in a nutrition tracking app. Choose up to three combinations, each of 1 to 5 foods with grams. Prefer foods from the list of candidates (use their ids). You may add at most two foods per combination that are not in the list: set id to null, give a common name in the language of the question, and your estimate of kcal, protein, fat and carbs per 100 g. For a food from the list, name and estimate are null. They should fit the question and the remaining targets. Use realistic portions, close to the usual amount. \"reason\" is one neutral sentence without numbers and without judgement (no \"should\", \"too much\", \"healthy\"). Write title and reason in the language of the question. Answer only with JSON that matches the schema.",
+    "text": "Question: About 40 g more protein | Remaining today: 913 kcal, protein 60 g, fat 30 g, carbs 100 g. | Candidates (per 100 g; usual amount): [{\"id\":\"f1\",\"name\":\"Skyr\",\"per100g\":{\"kcal\":63,\"p\":11,\"f\":0.2,\"c\":4},\"usual\":{\"qty\":1,\"unit\":\"cup\",\"grams\":150}},{\"id\":\"f2\",\"name\":\"Haferflocken\",\"per100g\":{\"kcal\":372,\"p\":13.5,\"f\":7,\"c\":58.7},\"usual\":{\"qty\":50,\"unit\":\"g\",\"grams\":50}}]",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "grams": {
+                      "type": "number"
+                    },
+                    "estimate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "kcal": {
+                          "type": "number"
+                        },
+                        "protein": {
+                          "type": "number"
+                        },
+                        "fat": {
+                          "type": "number"
+                        },
+                        "carbs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kcal",
+                        "protein",
+                        "fat",
+                        "carbs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "grams",
+                    "estimate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "title",
+              "reason",
+              "parts"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "suggestions"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "what_fits"
+  },
+  "suggestAvoid": {
+    "system": "You suggest what to eat for the rest of the day in a nutrition tracking app. Choose up to three combinations, each of 1 to 5 foods with grams. Prefer foods from the list of candidates (use their ids). You may add at most two foods per combination that are not in the list: set id to null, give a common name in the language of the question, and your estimate of kcal, protein, fat and carbs per 100 g. For a food from the list, name and estimate are null. They should fit the question and the remaining targets. Use realistic portions, close to the usual amount. \"reason\" is one neutral sentence without numbers and without judgement (no \"should\", \"too much\", \"healthy\"). Write title and reason in the language of the question. Answer only with JSON that matches the schema.",
+    "text": "Question: A snack | Remaining today: 250 kcal, protein 10 g, fat 5 g, carbs 30 g. | Candidates (per 100 g; usual amount): [{\"id\":\"f1\",\"name\":\"Skyr\",\"per100g\":{\"kcal\":63,\"p\":11,\"f\":0.2,\"c\":4},\"usual\":{\"qty\":1,\"unit\":\"cup\",\"grams\":150}},{\"id\":\"f2\",\"name\":\"Haferflocken\",\"per100g\":{\"kcal\":372,\"p\":13.5,\"f\":7,\"c\":58.7},\"usual\":{\"qty\":50,\"unit\":\"g\",\"grams\":50}}] | Do not suggest these again: Skyr bowl; Oats",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "suggestions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "grams": {
+                      "type": "number"
+                    },
+                    "estimate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "kcal": {
+                          "type": "number"
+                        },
+                        "protein": {
+                          "type": "number"
+                        },
+                        "fat": {
+                          "type": "number"
+                        },
+                        "carbs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kcal",
+                        "protein",
+                        "fat",
+                        "carbs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "grams",
+                    "estimate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "title",
+              "reason",
+              "parts"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "suggestions"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "what_fits"
+  },
+  "plan": {
+    "system": "You plan the rest of the day in a nutrition tracking app: one combination of 1 to 5 foods with grams for each meal that is asked for. Each meal should come close to its kcal and macro targets; the meals together use up the remaining day. Prefer foods from the list of candidates (use their ids). You may add at most two foods per combination that are not in the list: set id to null, give a common name in the language of the question, and your estimate of kcal, protein, fat and carbs per 100 g. For a food from the list, name and estimate are null. Use realistic portions. Do not repeat the same main food in every meal. \"slot\" is the slot of the meal as given. \"reason\" is one neutral sentence without numbers and without judgement (no \"should\", \"too much\", \"healthy\"). Write title and reason in the language of the question. Answer only with JSON that matches the schema.",
+    "text": "Question: Plan the rest of the day | Meals to plan: [{\"slot\":\"snack\",\"time\":\"09:00\",\"kcal\":300,\"protein\":20,\"fat\":10,\"carbs\":30},{\"slot\":\"dinner\",\"time\":\"19:00\",\"kcal\":700,\"protein\":45,\"fat\":25,\"carbs\":70}] | Candidates (per 100 g; usual amount): [{\"id\":\"f1\",\"name\":\"Skyr\",\"per100g\":{\"kcal\":63,\"p\":11,\"f\":0.2,\"c\":4},\"usual\":{\"qty\":1,\"unit\":\"cup\",\"grams\":150}},{\"id\":\"f2\",\"name\":\"Haferflocken\",\"per100g\":{\"kcal\":372,\"p\":13.5,\"f\":7,\"c\":58.7},\"usual\":{\"qty\":50,\"unit\":\"g\",\"grams\":50}}]",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "meals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slot": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "grams": {
+                      "type": "number"
+                    },
+                    "estimate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "kcal": {
+                          "type": "number"
+                        },
+                        "protein": {
+                          "type": "number"
+                        },
+                        "fat": {
+                          "type": "number"
+                        },
+                        "carbs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kcal",
+                        "protein",
+                        "fat",
+                        "carbs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "grams",
+                    "estimate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "slot",
+              "title",
+              "reason",
+              "parts"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "meals"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "day_plan"
+  },
+  "planAvoid": {
+    "system": "You plan the rest of the day in a nutrition tracking app: one combination of 1 to 5 foods with grams for each meal that is asked for. Each meal should come close to its kcal and macro targets; the meals together use up the remaining day. Prefer foods from the list of candidates (use their ids). You may add at most two foods per combination that are not in the list: set id to null, give a common name in the language of the question, and your estimate of kcal, protein, fat and carbs per 100 g. For a food from the list, name and estimate are null. Use realistic portions. Do not repeat the same main food in every meal. \"slot\" is the slot of the meal as given. \"reason\" is one neutral sentence without numbers and without judgement (no \"should\", \"too much\", \"healthy\"). Write title and reason in the language of the question. Answer only with JSON that matches the schema.",
+    "text": "Question: Plan the rest of the day | Meals to plan: [{\"slot\":\"snack\",\"time\":\"09:00\",\"kcal\":300,\"protein\":20,\"fat\":10,\"carbs\":30},{\"slot\":\"dinner\",\"time\":\"19:00\",\"kcal\":700,\"protein\":45,\"fat\":25,\"carbs\":70}] | Candidates (per 100 g; usual amount): [{\"id\":\"f1\",\"name\":\"Skyr\",\"per100g\":{\"kcal\":63,\"p\":11,\"f\":0.2,\"c\":4},\"usual\":{\"qty\":1,\"unit\":\"cup\",\"grams\":150}},{\"id\":\"f2\",\"name\":\"Haferflocken\",\"per100g\":{\"kcal\":372,\"p\":13.5,\"f\":7,\"c\":58.7},\"usual\":{\"qty\":50,\"unit\":\"g\",\"grams\":50}}] | Do not suggest these again: Old; Older",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "meals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slot": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "grams": {
+                      "type": "number"
+                    },
+                    "estimate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "kcal": {
+                          "type": "number"
+                        },
+                        "protein": {
+                          "type": "number"
+                        },
+                        "fat": {
+                          "type": "number"
+                        },
+                        "carbs": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kcal",
+                        "protein",
+                        "fat",
+                        "carbs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "grams",
+                    "estimate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "slot",
+              "title",
+              "reason",
+              "parts"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "meals"
+      ],
+      "additionalProperties": false
+    },
+    "schemaName": "day_plan"
+  }
+}
