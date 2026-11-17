@@ -30,6 +30,8 @@ import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/ui/Switch'
 import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
 import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
+import { todayISO } from '../lib/dates'
+import { formatDate } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
@@ -110,22 +112,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="px-1 pt-5 text-label font-semibold text-muted">{title}</h2>
       <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">{children}</section>
     </>
-  )
-}
-
-/** Row with a control on the right instead of a page behind it (same layout as `ListRow`). */
-function ControlRow({ Icon, title, subtitle, children }: { Icon: Icon; title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex min-h-14 w-full items-center gap-4 px-4 py-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2">
-        <Icon width={20} height={20} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-body">{title}</span>
-        {subtitle != null && <span className="block text-label text-muted">{subtitle}</span>}
-      </span>
-      {children}
-    </div>
   )
 }
 
@@ -221,7 +207,7 @@ function HealthStatusRow() {
   const when = lastAt
     ? new Date(lastAt).toDateString() === new Date().toDateString()
       ? new Date(lastAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
-      : new Date(lastAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+      : formatDate(todayISO(new Date(lastAt)), 'short')
     : null
   return (
     <button
@@ -244,21 +230,26 @@ function HealthStatusRow() {
 function LanguageRow({ value }: { value: string }) {
   const current = useStore((s) => s.settings.language)
   return (
-    <ControlRow Icon={IconGlobe} title={t('Language')} subtitle={value}>
-      <select
-        className="field !w-auto"
-        aria-label={t('Language')}
-        value={current ?? ''}
-        onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
-      >
-        <option value="">{t('Automatic')}</option>
-        {LANGS.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.label}
-          </option>
-        ))}
-      </select>
-    </ControlRow>
+    <ListRow
+      Icon={IconGlobe}
+      title={t('Language')}
+      subtitle={value}
+      control={
+        <select
+          className="field !w-auto"
+          aria-label={t('Language')}
+          value={current ?? ''}
+          onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
+        >
+          <option value="">{t('Automatic')}</option>
+          {LANGS.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      }
+    />
   )
 }
 
@@ -314,16 +305,22 @@ function LoggingPage() {
   const { updateSettings } = useStore.getState()
   return (
     <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">
-      <ControlRow Icon={IconBarcode} title={t('Put scans straight on the plate')} subtitle={t('For scanning several products in a row')}>
-        <Switch checked={scanToPlate} label={t('Put scans straight on the plate')} onChange={(on) => updateSettings({ scanToPlate: on || undefined })} />
-      </ControlRow>
-      <ControlRow
+      <ListRow
+        Icon={IconBarcode}
+        title={t('Put scans straight on the plate')}
+        subtitle={t('For scanning several products in a row')}
+        control={
+          <Switch checked={scanToPlate} label={t('Put scans straight on the plate')} onChange={(on) => updateSettings({ scanToPlate: on || undefined })} />
+        }
+      />
+      <ListRow
         Icon={IconSearch}
         title={t('Search online automatically')}
         subtitle={t('When your catalog finds nothing. Sends your search text to Open Food Facts.')}
-      >
-        <Switch checked={autoOnline} label={t('Search online automatically')} onChange={(on) => updateSettings({ autoOnlineSearch: on || undefined })} />
-      </ControlRow>
+        control={
+          <Switch checked={autoOnline} label={t('Search online automatically')} onChange={(on) => updateSettings({ autoOnlineSearch: on || undefined })} />
+        }
+      />
     </section>
   )
 }
@@ -373,9 +370,11 @@ function WaterSettingsRow() {
   const note = useFieldNote()
   return (
     <div>
-      <ControlRow Icon={IconDrop} title={t('Water tracking')}>
-        <Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />
-      </ControlRow>
+      <ListRow
+        Icon={IconDrop}
+        title={t('Water tracking')}
+        control={<Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />}
+      />
       {enabled && (
         <label className="flex items-center gap-3 px-4 pb-3 pl-[4.5rem]">
           <span className="flex-1 text-label text-muted">
