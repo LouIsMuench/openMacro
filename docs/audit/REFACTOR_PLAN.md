@@ -74,7 +74,7 @@ Branch `refactor/main`, nicht gepusht.
 | 15 Ränder und Konfiguration | erledigt | `5c36804` |
 | 16 Gemeinsame Bausteine | erledigt | `ea7efac` |
 | 17 Seed-Skript | erledigt (E5) | `01a0f26` |
-| 18 Nachpaket Welle 1 | siehe unten | – |
+| 18 Nachpaket Welle 1 (tote Einstellungen, Test-Flakes) | erledigt | `c51293e` |
 
 ### Auflagen für Welle 2 (aus der Gegenprüfung)
 
