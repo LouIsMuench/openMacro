@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../components/ui/ProgressBar'
 import { formatDate, isoToLocalDate } from '../../lib/format'
 import type { ISODate } from '../../lib/types'
 import { t } from '../../i18n'
@@ -30,9 +31,7 @@ export function DayPill({
       >
         {d.getDate()}
       </span>
-      <span className="h-[3px] w-6 overflow-hidden rounded-full bg-track" aria-hidden>
-        <span className="block h-full w-full origin-left rounded-full bg-text" style={{ transform: `scaleX(${Math.min(1, Math.max(0, fraction))})` }} />
-      </span>
+      <ProgressBar fraction={fraction} color="var(--color-text)" animate={false} className="h-[3px] w-6" />
       {/* Full date for screen readers; the visible day number stays part of the name. */}
       <span className="sr-only">
         {formatDate(date, 'weekdayYear')}

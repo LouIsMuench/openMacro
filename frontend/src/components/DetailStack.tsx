@@ -7,8 +7,8 @@ import { haptic, prefersReducedMotion, SpringValue } from './motion'
 
 /** Like a sheet settling: fast, no bounce. */
 const PUSH = { damping: 1, response: 0.32 }
-/** Touches starting on these keep their own horizontal gestures (chart scrubbing, sliders, scrollers, fields). */
 const widthOf = (el: HTMLElement | null) => el?.offsetWidth || window.innerWidth
+/** Touches starting on these keep their own horizontal gestures (chart scrubbing, sliders, scrollers, fields). */
 const OWN_GESTURE = 'svg, input, select, textarea, [role="slider"], .overflow-x-auto, [data-noswipe]'
 
 /**

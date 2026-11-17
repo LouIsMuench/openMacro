@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { lastWeekStart, weeklyReport } from '../lib/coaching'
+import { lastWeekStart, weekEndTarget, weeklyReport } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
 import { eu, fmt0, fmtE, formatDate, toW, wu } from '../lib/format'
 import { useSeries, useTargets } from '../store/selectors'
@@ -20,8 +20,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
   const report = useMemo(() => {
     // Target that was active at the end of that week (check-in history), else the current one.
     const end = weeklyReport(s.grid, s.trendWeight, week)?.end
-    const past = end ? [...checkIns].reverse().find((c) => c.date <= end)?.after.kcal : undefined
-    return weeklyReport(s.grid, s.trendWeight, week, past ?? targets?.kcal ?? null)
+    return weeklyReport(s.grid, s.trendWeight, week, weekEndTarget(checkIns, end, targets?.kcal ?? null))
   }, [s, week, checkIns, targets])
 
   if (!report || seen === week || report.loggedDays + report.weighIns === 0) return null

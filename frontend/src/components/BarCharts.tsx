@@ -1,20 +1,10 @@
 import { useState, type PointerEvent } from 'react'
 import { t } from '../i18n'
 import { niceTicks, type Granularity } from '../lib/analytics'
-import { fmt1, formatDate } from '../lib/format'
+import { fmt1 } from '../lib/format'
 import type { Waterfall } from '../lib/metrics'
 import type { ISODate } from '../lib/types'
-import { useAppear, useWidth } from './charts'
-
-const PAD = { top: 12, right: 12, bottom: 28, left: 0 }
-
-/** Bars grow from the baseline when the chart first appears. */
-const grow = (shown: boolean) => ({
-  transform: shown ? 'scaleY(1)' : 'scaleY(0)',
-  transformBox: 'fill-box' as const,
-  transformOrigin: 'bottom',
-  transition: 'transform var(--motion-base) var(--ease-spring)',
-})
+import { CHART_PAD as PAD, ChartEmpty, dateLabels, GridLines, grow, useAppear, useWidth, XAxis } from './charts'
 
 export interface BarStack {
   values: (number | null)[]
@@ -56,12 +46,7 @@ export function BarChart({
   const innerH = height - PAD.top - PAD.bottom
   const sums = dates.map((_, i) => stacks.reduce((a, s) => a + (s.values[i] ?? 0), 0))
   const peak = Math.max(0, ...sums, ...(target ?? []).map((v) => v ?? 0), ...(band ?? []).map((b) => (b && Number.isFinite(b.hi) ? b.hi : (b?.lo ?? 0))))
-  if (!n || peak <= 0)
-    return (
-      <div ref={ref} className="grid place-items-center text-label text-muted" style={{ height }}>
-        {t('No data yet')}
-      </div>
-    )
+  if (!n || peak <= 0) return <ChartEmpty ref={ref} height={height} />
   const ticks = niceTicks(0, peak * (axis === 'expanded' ? 1.5 : 1.08), 3)
   const top = Math.max(ticks.at(-1)!, peak * 1.04)
   const slot = innerW / n
@@ -103,14 +88,7 @@ export function BarChart({
               />
             ),
         )}
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={0} x2={width} y1={y(v)} y2={y(v)} className="stroke-line" strokeWidth={1} />
-            <text x={4} y={y(v) - 4} className="fill-muted text-micro tabular-nums">
-              {format(v)}
-            </text>
-          </g>
-        ))}
+        <GridLines ticks={ticks} y={y} width={width} format={format} />
         {dates.map((_, i) => {
           let acc = 0
           return (
@@ -130,12 +108,7 @@ export function BarChart({
           )
         })}
         {targetPath && <path d={targetPath} fill="none" stroke={targetColor} strokeOpacity={0.6} strokeWidth={1.5} data-testid="bar-target" />}
-        <line x1={0} x2={width} y1={height - PAD.bottom} y2={height - PAD.bottom} className="stroke-line" strokeWidth={1} />
-        {xTicks.map((i, k) => (
-          <text key={k} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'} className="fill-muted text-micro">
-            {formatDate(dates[i], granularity === 'M' ? 'monthShort' : 'short')}
-          </text>
-        ))}
+        <XAxis width={width} height={height} labels={dateLabels(dates, xTicks, x, granularity)} />
       </svg>
     </div>
   )
@@ -194,14 +167,7 @@ export function WaterfallChart({
           setSel(Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left - PAD.left) / slot))))
         }}
       >
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={0} x2={width} y1={y(v)} y2={y(v)} className="stroke-line" strokeWidth={1} />
-            <text x={4} y={y(v) - 4} className="fill-muted text-micro tabular-nums">
-              {v}
-            </text>
-          </g>
-        ))}
+        <GridLines ticks={ticks} y={y} width={width} format={(v) => v} />
         {bars.map((b, i) => {
           const lo = Math.min(b.from, b.to),
             hi = Math.max(b.from, b.to)
@@ -221,12 +187,7 @@ export function WaterfallChart({
             </g>
           )
         })}
-        <line x1={0} x2={width} y1={height - PAD.bottom} y2={height - PAD.bottom} className="stroke-line" strokeWidth={1} />
-        {labelIdx.map((i, k) => (
-          <text key={i} x={x(i)} y={height - 8} textAnchor={k === 0 ? 'start' : k === labelIdx.length - 1 ? 'end' : 'middle'} className="fill-muted text-micro">
-            {bars[i].label}
-          </text>
-        ))}
+        <XAxis width={width} height={height} labels={labelIdx.map((i) => ({ key: i, x: x(i), text: bars[i].label }))} />
       </svg>
       {s && (
         <div

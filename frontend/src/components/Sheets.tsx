@@ -3,7 +3,8 @@ import { todayISO } from '../lib/dates'
 import { hourToTime, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { ISODate } from '../lib/types'
-import { ConfirmSheet } from './ConfirmSheet'
+import { MIN_VALID_STEPS, sanitizeSteps } from '../lib/cleaning'
+import { DiscardSheet } from './ConfirmSheet'
 import { TimeChip } from './drawer/TimeChip'
 import { entryMenu } from './entryMenu'
 import { saveEntryAsFood } from './drawer/foodActions'
@@ -18,6 +19,7 @@ import { useUI } from '../store/useUI'
 import { IconBarcode, IconBolt, IconBox, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
 import { ListRow } from './ui/ListRow'
+import { NameForm } from './ui/NameForm'
 import { Notice } from './ui/Notice'
 import { t, tn } from '../i18n'
 import { NumInput } from './Numpad'
@@ -101,7 +103,7 @@ export function WeightSheet() {
   // Extra values: explained at the field instead of silently dropped ([W-02]).
   const st = parseNum(steps)
   const f = parseNum(fat)
-  const stepsHint = st != null && st > 0 && st < 1000 ? t('Below 1,000 steps counts as not recorded.') : null
+  const stepsHint = st != null && st > 0 && st < MIN_VALID_STEPS ? t('Below 1,000 steps counts as not recorded.') : null
   const fatHint =
     f == null || f === 0
       ? null
@@ -110,7 +112,8 @@ export function WeightSheet() {
         : kgNow == null
           ? t('Body fat needs a weight on the same day.')
           : null
-  const stepsOk = st != null && st >= 1000
+  const validSteps = sanitizeSteps(st)
+  const stepsOk = validSteps != null
   const scaleWeight = w === shown.current.text && shown.current.kg != null ? shown.current.kg : kgNow != null ? Math.round(kgNow * 100) / 100 : null
   const canSave = scaleWeight != null || stepsOk
 
@@ -120,7 +123,7 @@ export function WeightSheet() {
       ...(scaleWeight != null ? { scaleWeight } : {}),
       // Body fat belongs to a weigh-in (same as the data manager).
       ...(scaleWeight != null ? { fatPercent: f != null && !fatHint && f > 0 ? Math.round(f * 10) / 10 : null } : {}),
-      steps: stepsOk ? Math.round(st) : null,
+      steps: validSteps != null ? Math.round(validSteps) : null,
     }
     const message =
       scaleWeight != null
@@ -332,18 +335,7 @@ export function HourSheet() {
         {name == null ? (
           <ListRow Icon={IconBurger} title={t('Save as meal')} onClick={() => setName(defaultMealName(hour))} />
         ) : (
-          <form
-            className="flex gap-2 px-4 py-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (name.trim()) save(name.trim())
-            }}
-          >
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Meal name')} autoFocus />
-            <button type="submit" className="btn" disabled={!name.trim()}>
-              {t('Save')}
-            </button>
-          </form>
+          <NameForm className="px-4 py-3" value={name} onChange={setName} onSubmit={save} />
         )}
         <ListRow
           Icon={IconCheck}
@@ -519,18 +511,7 @@ export function EntrySheet() {
           ]}
         />
       </div>
-      <ConfirmSheet
-        open={confirm}
-        title={t('Discard changes?')}
-        confirmLabel={t('Discard')}
-        cancelLabel={t('Keep editing')}
-        safe="cancel"
-        onCancel={() => setConfirm(false)}
-        onConfirm={() => {
-          setConfirm(false)
-          close()
-        }}
-      />
+      <DiscardSheet open={confirm} onClose={() => setConfirm(false)} onDiscard={close} />
     </Sheet>
   )
 }
