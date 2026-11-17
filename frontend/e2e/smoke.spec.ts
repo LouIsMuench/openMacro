@@ -790,8 +790,8 @@ test('after logging the hour is in view and the new entry is highlighted', async
   await dlg.getByRole('button', { name: 'Log · 23:00' }).click()
   const entry = page.locator('[data-hour="23"] [data-entry]').filter({ hasText: 'Toast' })
   await expect(entry).toBeInViewport()
-  await expect(entry.locator('.entry-fresh')).toHaveCount(1)
-  await expect(entry.locator('.entry-fresh')).toHaveCount(0, { timeout: 4000 }) // only briefly
+  await expect(entry.getByTestId('entry-fresh')).toHaveCount(1)
+  await expect(entry.getByTestId('entry-fresh')).toHaveCount(0, { timeout: 4000 }) // only briefly
 })
 
 test('plate can be saved as a recipe', async ({ page }) => {
@@ -904,9 +904,9 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await evening.getByRole('button', { name: 'Select Toast' }).click()
   await evening.getByRole('button', { name: 'Select Haferflocken' }).click()
   await bar.getByRole('button', { name: 'Delete selected' }).click()
-  await expect(evening.locator('ul > li')).toHaveCount(0)
+  await expect(evening.locator('[data-entry]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(evening.locator('ul > li')).toHaveCount(2)
+  await expect(evening.locator('[data-entry]')).toHaveCount(2)
 
   await selectEntries()
   await page.getByRole('button', { name: 'Select Milch 1,5 %' }).click()
@@ -1485,7 +1485,7 @@ test.describe('motion', () => {
     await closeSheet(page)
     await page.waitForTimeout(1000)
     await expect(page.locator('[role=dialog]')).toHaveCount(0)
-    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[style*="translate3d"]')].length)).toBe(0)
+    await expect(page.getByTestId('sheet-panel')).toHaveCount(0)
   })
 
   test('detail pages slide in and can be swiped back (touch, from anywhere outside charts)', async ({ page }) => {

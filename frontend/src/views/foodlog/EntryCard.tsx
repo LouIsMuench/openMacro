@@ -116,6 +116,7 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
+        data-testid={fresh && !selected ? 'entry-fresh' : undefined}
         className={`relative flex w-full touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 text-left [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${fresh && !selected ? 'entry-fresh' : ''}`}
       >
         {/* Name for screen readers: "Edit Toast …" / "Select Toast …" — the visible text stays part of it. */}
