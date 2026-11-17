@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay, type AppData } from './appState'
 import { addLogs, deleteLogs, entryFromFood, updateLogGrams, upsertFood } from './foodLog'
 import { removeMeal, upsertMeal } from './meals'
-import { mergeStates, recordDeletions } from './syncMerge'
+import { DELETION_MARK_MS, mergeStates, recordDeletions } from './syncMerge'
 import type { FoodItem } from './types'
 
 const oats: FoodItem = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-01', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
@@ -118,13 +118,15 @@ describe('two-device scenario (whole merged state)', () => {
     const { phone, laptop } = scenario()
     const { data, conflicts } = mergeStates(null, phone, laptop, 100)
     expect(conflicts).toBe(0)
+    // Current behaviour: without a base the newer device (laptop) wins every synced setting, so the phone's
+    // proteinGPerKg 2.0 is lost on a first sync (the snapshot holds 2.2).
+    expect(data.settings.proteinGPerKg).toBe(2.2)
     expect(withoutUpdatedAt(data)).toMatchSnapshot()
   })
 })
 
 describe('deletion marks', () => {
-  it('records deleted entries, foods and meals, and clears the mark when one comes back', async () => {
-    const { recordDeletions } = await import('./syncMerge')
+  it('records deleted entries, foods and meals, and clears the mark when one comes back', () => {
     const b = base()
     const deleted = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20)
     expect(deleted.deleted).toEqual({ foodLogs: { e1: 20 } })
@@ -136,16 +138,14 @@ describe('deletion marks', () => {
     expect(recordDeletions(b, same, 40)).toBe(same)
   })
 
-  it('drops marks after a year', async () => {
-    const { recordDeletions, DELETION_MARK_MS } = await import('./syncMerge')
+  it('drops marks after a year', () => {
     const b = base()
     const first = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20)
     const later = recordDeletions(first, deleteLogs(first, ['e2'], 20 + DELETION_MARK_MS), 20 + DELETION_MARK_MS)
     expect(later.deleted).toEqual({ foodLogs: { e2: 20 + DELETION_MARK_MS } })
   })
 
-  it('first sync without a base: an entry deleted on one device does not come back from the other', async () => {
-    const { recordDeletions } = await import('./syncMerge')
+  it('first sync without a base: an entry deleted on one device does not come back from the other', () => {
     const b = base()
     const phone = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20) // deleted e1
     const oldTablet = addLogs(b, [entryFromFood(skyr, 100, '2026-11-05', '09:00', 't1')], 25) // never saw that
@@ -155,8 +155,7 @@ describe('deletion marks', () => {
     expect(data.days['2026-11-02'].calories).toBeNull() // the day total follows
   })
 
-  it('with a base, an undone deletion stays undone on the other device', async () => {
-    const { recordDeletions } = await import('./syncMerge')
+  it('with a base, an undone deletion stays undone on the other device', () => {
     const b = base()
     const deleted = recordDeletions(b, deleteLogs(b, ['e1'], 20), 20)
     const synced = mergeStates(b, deleted, b, 30).data // server now knows the deletion (and the mark)

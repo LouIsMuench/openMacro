@@ -220,6 +220,34 @@ describe('cleaning on import (synthetic, no seed needed)', () => {
     expect(ds.meta).toMatchObject({ stepsNulled: 2, partialDays: 2, dayCount: 4 })
   })
 
+  it('boundaries: exactly 800 kcal is not partial; a gap of exactly 180 days does not cut, 181 days does', () => {
+    const one = (date: string, calories: number) => ({
+      weights: new Map(),
+      macros: new Map([[date, { calories, protein: 0, carbs: 0, fat: 0 }]]),
+      steps: new Map(),
+      mfTrend: new Map(),
+      mfExpenditure: new Map(),
+    })
+    expect(buildDataset({ workbook: one('2024-04-10', 800), today }).days[0].isPartial).toBe(false)
+    expect(buildDataset({ workbook: one('2024-04-10', 799), today }).days[0].isPartial).toBe(true)
+    const gap = (later: string) =>
+      buildDataset({
+        workbook: {
+          weights: new Map([
+            ['2024-01-01', { scaleWeight: 80, fatPercent: null }],
+            [later, { scaleWeight: 79, fatPercent: null }],
+          ]),
+          macros: new Map(),
+          steps: new Map(),
+          mfTrend: new Map(),
+          mfExpenditure: new Map(),
+        },
+        today,
+      }).meta
+    expect(gap('2024-06-29')).toMatchObject({ cutoffDate: null, startDate: '2024-01-01' }) // 180 days later
+    expect(gap('2024-06-30')).toMatchObject({ cutoffDate: '2024-06-30', startDate: '2024-06-30' }) // 181 days later
+  })
+
   it('keepEarlyData keeps the 2023 days and the whole grid in between', () => {
     const ds = buildDataset({ workbook: workbook(), today, keepEarlyData: true })
     expect(ds.meta.cutoffDate).toBeNull()

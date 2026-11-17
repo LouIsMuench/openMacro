@@ -191,6 +191,15 @@ describe('backup round trip (lib functions behind the store actions exportBackup
     for (const k of DEVICE_LOCAL.filter((k) => !['syncMode', 'serverUrl', 'syncToken'].includes(k))) expect(restored.settings[k]).toBeUndefined()
   })
 
+  it('deletion marks of the restoring device survive a backup without marks', () => {
+    // heutiges Verhalten, siehe Befund Löschmarken nach Restore: fromPortable only copies keys the backup has and
+    // the store merges shallowly, so the old `deleted` stays. A later fix changes this expectation on purpose.
+    const { deleted: _d, ...noMarks } = fullState('phone')
+    const tablet: AppData = { ...createEmptyData(), settings: fullSettings('tablet'), deleted: { foods: { old: 7 } } }
+    const restored = restoreBackup(tablet, exportBackup(noMarks as AppData))
+    expect(restored.deleted).toEqual({ foods: { old: 7 } })
+  })
+
   it('export → restore → export gives the same file', () => {
     const file = exportBackup(fullState('phone'))
     const again = exportBackup({ ...restoreBackup(createEmptyData(), file), source: 'onboarding', updatedAt: 15 })
