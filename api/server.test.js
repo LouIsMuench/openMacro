@@ -291,13 +291,16 @@ describe('AI route (optional, key stays on the server)', () => {
 
   it('normalises trailing slashes on the route and on AI_BASE_URL', async () => {
     s = await start({ syncToken: token, aiApiKey: 'sk-server', aiBaseUrl: `${providerUrl}//` })
-    const models = await s.req('/api/ai/v1/models/', { headers: auth })
-    assert.equal(models.status, 200)
-    assert.equal(seen.at(-1).url, '/v1/models')
-    const chat = await s.req('/api/ai/v1/chat/completions/', post({ model: 'm', messages: [] }, auth))
-    assert.equal(chat.status, 200)
-    assert.equal(seen.at(-1).url, '/v1/chat/completions')
-    await s.close()
+    try {
+      const models = await s.req('/api/ai/v1/models/', { headers: auth })
+      assert.equal(models.status, 200)
+      assert.equal(seen.at(-1).url, '/v1/models')
+      const chat = await s.req('/api/ai/v1/chat/completions/', post({ model: 'm', messages: [] }, auth))
+      assert.equal(chat.status, 200)
+      assert.equal(seen.at(-1).url, '/v1/chat/completions')
+    } finally {
+      await s.close()
+    }
   })
 })
 
@@ -332,7 +335,7 @@ describe('AI route error paths (no internet: closed local port / silent local se
       hits++ // accept the request, never respond
     })
     await new Promise((r) => silent.listen(0, '127.0.0.1', r))
-    const s = await start({ syncToken: token, aiApiKey: 'k', aiBaseUrl: `http://127.0.0.1:${silent.address().port}/v1`, aiTimeoutMs: 100 })
+    const s = await start({ syncToken: token, aiApiKey: 'k', aiBaseUrl: `http://127.0.0.1:${silent.address().port}/v1`, aiTimeoutMs: 400 })
     try {
       const chat = await s.req('/api/ai/v1/chat/completions', chatBody)
       assert.equal(chat.status, 504)
