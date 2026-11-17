@@ -7,7 +7,6 @@ import {
   isEdited,
   mergeFoods,
   mergeRefreshedFood,
-  removeFoods,
   removeUserPortion,
   resetNutrition,
   scaledYield,
@@ -142,7 +141,6 @@ describe('catalog management', () => {
     expect(m.foods[1].ingredients![0].foodId).toBe('k')
     expect(m.updatedAt).toBe(9)
     expect(mergeFoods(d, 'k', 'k')).toBe(d)
-    expect(removeFoods(m, ['r'], 10).foods.map((f) => f.id)).toEqual(['k'])
   })
 })
 

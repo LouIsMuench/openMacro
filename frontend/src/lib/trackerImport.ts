@@ -1,6 +1,8 @@
+import { sumNutrients } from './foodLog'
 import type { CsvRow, WorkbookData } from './importer'
 import { toISODate, toNum } from './importer'
 import type { ISODate } from './types'
+import { lbToKg, MAX_KG, MIN_KG } from './units'
 
 /**
  * Imports from other trackers (Cronometer, MyFitnessPal, Lose It, or any similar CSV) by translating their
@@ -14,7 +16,6 @@ import type { ISODate } from './types'
  */
 export type TrackerFormat = 'workbook' | 'cronometer' | 'myfitnesspal' | 'loseit' | 'other'
 
-const LB_TO_KG = 0.45359237
 const MEAL_TIMES: [RegExp, string][] = [
   [/breakfast|frühstück/i, '08:00'],
   [/lunch|mittag/i, '12:00'],
@@ -82,18 +83,18 @@ export function parseTrackerRows(rows: CsvRow[]): TrackerData {
     let kg: number | null = null
     if (cMetric && /weight/i.test(r[cMetric] ?? '') && cMetricAmount) {
       const v = toNum(r[cMetricAmount])
-      if (v != null) kg = weightInLbs(null, cMetricUnit ? r[cMetricUnit] : undefined) ? v * LB_TO_KG : v
+      if (v != null) kg = weightInLbs(null, cMetricUnit ? r[cMetricUnit] : undefined) ? lbToKg(v) : v
     } else if (cWeight && !cKcal) {
       const v = toNum(r[cWeight])
-      if (v != null) kg = weightInLbs(cWeight) ? v * LB_TO_KG : v
+      if (v != null) kg = weightInLbs(cWeight) ? lbToKg(v) : v
     }
-    if (kg != null && kg > 20 && kg < 400 && !out.weights.has(date)) out.weights.set(date, Math.round(kg * 100) / 100)
+    if (kg != null && kg > MIN_KG && kg < MAX_KG && !out.weights.has(date)) out.weights.set(date, Math.round(kg * 100) / 100)
   }
   // Weight files without a unit: values that only make sense in pounds are converted.
   if (cWeight && !cKcal && !/kg|lb/i.test(cWeight)) {
     const vals = [...out.weights.values()].sort((a, b) => a - b)
     const median = vals[Math.floor(vals.length / 2)]
-    if (median > 160) for (const [d, v] of out.weights) out.weights.set(d, Math.round(v * LB_TO_KG * 100) / 100)
+    if (median > 160) for (const [d, v] of out.weights) out.weights.set(d, Math.round(lbToKg(v) * 100) / 100)
   }
 
   if (!cKcal) return out
@@ -138,17 +139,19 @@ export function parseTrackerRows(rows: CsvRow[]): TrackerData {
 export function mergeIntoWorkbook(wb: WorkbookData, data: TrackerData): void {
   for (const [d, kg] of data.weights) if (!wb.weights.has(d)) wb.weights.set(d, { scaleWeight: kg, fatPercent: null })
   for (const [d, t] of data.totals) wb.macros.set(d, t)
-  const sums = new Map<ISODate, { calories: number; protein: number; carbs: number; fat: number }>()
+  const rowsByDate = new Map<ISODate, CsvRow[]>()
   for (const r of data.foodRows) {
-    const s = sums.get(r.Date) ?? { calories: 0, protein: 0, carbs: 0, fat: 0 }
-    s.calories += toNum(r['Calories (kcal)']) ?? 0
-    s.protein += toNum(r['Protein (g)']) ?? 0
-    s.carbs += toNum(r['Carbs (g)']) ?? 0
-    s.fat += toNum(r['Fat (g)']) ?? 0
-    sums.set(r.Date, s)
+    const list = rowsByDate.get(r.Date)
+    if (list) list.push(r)
+    else rowsByDate.set(r.Date, [r])
   }
-  const r1 = (v: number) => Math.round(v * 10) / 10
-  for (const [d, s] of sums) {
-    if (!data.totals.has(d)) wb.macros.set(d, { calories: Math.round(s.calories), protein: r1(s.protein), carbs: r1(s.carbs), fat: r1(s.fat) })
+  for (const [d, rows] of rowsByDate) {
+    if (data.totals.has(d)) continue
+    wb.macros.set(
+      d,
+      sumNutrients(
+        rows.map((r) => ({ calories: toNum(r['Calories (kcal)']), protein: toNum(r['Protein (g)']), carbs: toNum(r['Carbs (g)']), fat: toNum(r['Fat (g)']) })),
+      ),
+    )
   }
 }

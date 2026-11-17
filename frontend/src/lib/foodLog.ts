@@ -4,6 +4,7 @@ import type { AppData } from './appState'
 import { emptyDay } from './appState'
 import type { FoodItem, FoodLogEntry, ISODate, Nutrients, Portion } from './types'
 import { locale, t } from '../i18n'
+import { fromEnergy, parseNum } from './format'
 
 /** Pure food-log operations. Every mutation re-derives the affected days' calorie/macro totals. */
 
@@ -11,6 +12,8 @@ export type MacroTotals = { calories: number; protein: number; carbs: number; fa
 
 const round1 = (v: number) => Math.round(v * 10) / 10
 const NUTRIENT_KEYS = ['calories', 'protein', 'carbs', 'fat', 'alcohol', 'fiber'] as const
+/** Nutrients of a food without values (a fresh object each time). */
+const noNutrients = (): Nutrients => ({ calories: null, protein: null, carbs: null, fat: null })
 
 /** Atwater estimate used by Quick Add: 4 kcal/g protein & carbs, 9 kcal/g fat. */
 export function kcalFromMacros(protein: number, carbs: number, fat: number): number {
@@ -51,7 +54,7 @@ export function entryGrams(e: Pick<FoodLogEntry, 'servingQty' | 'servingWeightG'
 /** Quick adds (imported "Quick Add" rows carry a dummy 1 × 100 g serving) are edited by kcal, not grams. */
 export const isGramEditable = (e: FoodLogEntry) => entryGrams(e) != null && e.foodName.toLowerCase() !== 'quick add'
 
-export const hourOf = (time: string | null): number => (time ? Number(time.slice(0, 2)) : 12)
+export const hourOf = (time: string | null | undefined): number => (time ? Number(time.slice(0, 2)) : 12)
 export const hourToTime = (h: number) => `${String(h).padStart(2, '0')}:00`
 
 export function groupByHour(entries: FoodLogEntry[]): Map<number, FoodLogEntry[]> {
@@ -135,8 +138,7 @@ export function scaleMicros(micros: Record<string, number> | undefined, factor: 
 
 /** Logs `amount` units of `portion` (default: grams) of a food. */
 export function entryFromFood(food: FoodItem, amount: number, date: ISODate, time: string, id: string, portion: Portion = GRAMS): FoodLogEntry {
-  const grams = amount * portion.grams
-  const n = food.per100g ? nutrientsForGrams(food.per100g, grams) : { calories: null, protein: null, carbs: null, fat: null }
+  const { core: n, micros } = foodAtGrams(food, amount * portion.grams)
   return {
     id,
     foodId: food.id,
@@ -152,7 +154,7 @@ export function entryFromFood(food: FoodItem, amount: number, date: ISODate, tim
     fat: n.fat ?? null,
     alcohol: n.alcohol ?? null,
     fiber: n.fiber ?? null,
-    micros: scaleMicros(food.micros100g, grams / 100),
+    micros,
   }
 }
 
@@ -186,12 +188,11 @@ export function scaleEntry(e: FoodLogEntry, grams: number): FoodLogEntry {
   const current = entryGrams(e)
   if (current == null || grams <= 0) return e
   const f = grams / current
-  const scaled: FoodLogEntry = { ...e, servingQty: Math.round((grams / e.servingWeightG!) * 1000) / 1000, micros: {} }
+  const scaled: FoodLogEntry = { ...e, servingQty: Math.round((grams / e.servingWeightG!) * 1000) / 1000, micros: scaleMicros(e.micros, f) }
   for (const k of NUTRIENT_KEYS) {
     const v = e[k]
     if (v != null) scaled[k] = k === 'calories' ? Math.round(v * f) : round1(v * f)
   }
-  for (const [k, v] of Object.entries(e.micros)) scaled.micros[k] = Math.round(v * f * 1000) / 1000
   return scaled
 }
 
@@ -329,15 +330,7 @@ export function buildRecipe(
   ingredients: RecipeIngredient[],
   { cookedWeightG, servings = 1, today }: { cookedWeightG?: number; servings?: number; today: ISODate },
 ): FoodItem {
-  const totals = sumNutrients(
-    ingredients.map(({ food, grams }) => ({
-      calories: null,
-      protein: null,
-      carbs: null,
-      fat: null,
-      ...(food.per100g ? nutrientsForGrams(food.per100g, grams) : {}),
-    })),
-  )
+  const totals = sumNutrients(ingredients.map(({ food, grams }) => ({ ...noNutrients(), ...(food.per100g ? nutrientsForGrams(food.per100g, grams) : {}) })))
   const rawWeight = ingredients.reduce((a, i) => a + i.grams, 0)
   const weight = cookedWeightG && cookedWeightG > 0 ? cookedWeightG : rawWeight
   const f = weight > 0 ? 100 / weight : 0
@@ -432,7 +425,7 @@ export function removeFood(data: AppData, id: string, now = Date.now()): AppData
 
 /** Everything a food contributes at a given amount: core nutrients plus scaled micronutrients. */
 export function foodAtGrams(food: Pick<FoodItem, 'per100g' | 'micros100g'>, grams: number): { core: Nutrients; micros: Record<string, number> } {
-  const core = food.per100g ? nutrientsForGrams(food.per100g, grams) : { calories: null, protein: null, carbs: null, fat: null }
+  const core = food.per100g ? nutrientsForGrams(food.per100g, grams) : noNutrients()
   return { core, micros: scaleMicros(food.micros100g, grams / 100) }
 }
 
@@ -452,4 +445,119 @@ export function calorieShares(n: Pick<Nutrients, 'calories' | 'protein' | 'fat' 
 /** One-tap amounts under the amount field: grams/ml in round steps, other units in portions. */
 export function quickAmounts(unitLabel: string): number[] {
   return unitLabel === 'g' || unitLabel === 'ml' ? [50, 100, 150, 200, 250] : [0.5, 1, 1.5, 2, 3]
+}
+
+// ---------------------------------------------------------------- plate, amount input, food forms
+
+/** Values of a quick entry (calories and macros typed directly, no food). */
+export interface QuickLine {
+  name: string
+  calories: number
+  protein: number
+  carbs: number
+  fat: number
+}
+
+/** A line on the plate: a food with its amount as typed and its unit, or a quick entry (`quick`, no food). */
+export interface PlateLine {
+  food?: FoodItem
+  amount: string
+  portion: Portion
+  quick?: QuickLine
+}
+
+/** Grams of a plate line (amount as typed × unit weight; an unreadable amount counts as 0). */
+export const plateGrams = (i: PlateLine) => (parseNum(i.amount) ?? 0) * i.portion.grams
+
+/** Energy and macros of one plate line. */
+export const itemNutrients = (i: PlateLine) =>
+  i.quick
+    ? { calories: i.quick.calories, protein: i.quick.protein, carbs: i.quick.carbs, fat: i.quick.fat }
+    : nutrientsForGrams(i.food!.per100g!, plateGrams(i))
+
+export const plateNutrients = (items: PlateLine[]) => sumNutrients(items.map(itemNutrients))
+
+/** A line can be logged: a quick entry with values, or a food with an amount above zero. */
+export const itemValid = (i: PlateLine) => (i.quick ? i.quick.calories > 0 || i.quick.protein + i.quick.carbs + i.quick.fat > 0 : plateGrams(i) > 0)
+
+/** The journal entry a plate line becomes. */
+export function plateEntry(i: PlateLine, date: ISODate, time: string, id: string): FoodLogEntry {
+  return i.quick ? quickAddEntry(i.quick, date, time, id) : entryFromFood(i.food!, parseNum(i.amount)!, date, time, id, i.portion)
+}
+
+/** Start values of a new food made from a journal entry (see `prefillFromEntry`). */
+export interface EntryPrefill {
+  name: string
+  per100g: { calories: number; protein: number; carbs: number; fat: number }
+  portions: Portion[]
+}
+
+/**
+ * A journal entry without a food as the start of a new food ("Save as a food"): with a weight, the values per
+ * 100 g; without one, the entry's values as they are and one unit "serving = 100 g".
+ */
+export function prefillFromEntry(e: FoodLogEntry): EntryPrefill {
+  const grams = entryGrams(e)
+  const k = grams && grams > 0 ? 100 / grams : 1
+  const name = e.foodName.trim().toLowerCase() === 'quick add' ? '' : e.foodName
+  const unit = grams && e.servingSize && e.servingSize !== 'g' && e.servingWeightG ? { label: e.servingSize, grams: e.servingWeightG } : null
+  return {
+    name,
+    per100g: {
+      calories: Math.round((e.calories ?? 0) * k),
+      protein: round1((e.protein ?? 0) * k),
+      carbs: round1((e.carbs ?? 0) * k),
+      fat: round1((e.fat ?? 0) * k),
+    },
+    portions: grams && grams > 0 ? (unit ? [unit] : []) : [{ label: 'serving', grams: 100 }],
+  }
+}
+
+const wholeUnit = (p: Pick<Portion, 'label'>) => p.label === 'g' || p.label === 'ml'
+
+/** How a unit is shown next to an amount ("g", "ml", "serving", "slice"). */
+export const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
+
+/** New amount in another unit with the same total weight (2 servings of 37.5 g → 75 g), rounded sensibly. */
+export function convertAmount(amount: string, from: Portion, to: Portion): string {
+  const grams = (parseNum(amount) ?? 0) * from.grams
+  const q = grams > 0 ? grams / to.grams : to.label === 'g' ? 100 : 1
+  return String(wholeUnit(to) ? Math.round(q) : Math.round(q * 10) / 10)
+}
+
+/**
+ * Calories of a form: the typed energy (in the chosen unit kcal / kJ, stored as kcal), else 4P + 4C + 9F.
+ * `typed` is the already parsed field, `null` when nothing was typed. `round` rounds the typed value to whole kcal.
+ */
+export function caloriesFromInput(typed: number | null, protein: number, carbs: number, fat: number, { round = true }: { round?: boolean } = {}): number {
+  if (typed == null) return kcalFromMacros(protein, carbs, fat)
+  return round ? Math.round(fromEnergy(typed)) : fromEnergy(typed)
+}
+
+/** An editable ingredient line of a recipe: amount as typed and its unit. */
+export interface RecipeLine {
+  key: string
+  food: FoodItem
+  amount: string
+  portion: Portion
+}
+
+/** Restores the editable ingredient list of an existing recipe from the catalog. */
+export function restoreItems(recipe: FoodItem | undefined, catalog: FoodItem[], newId: () => string): { items: RecipeLine[]; missing: string[] } {
+  const items: RecipeLine[] = []
+  const missing: string[] = []
+  for (const i of recipe?.ingredients ?? []) {
+    const food = catalog.find((f) => f.id === i.foodId)
+    if (!food) {
+      missing.push(i.name)
+      continue
+    }
+    const unit = i.unit ? portionsFor(food).find((p) => p.label === i.unit) : undefined
+    items.push(
+      unit && i.qty != null
+        ? { key: newId(), food, amount: String(i.qty), portion: unit }
+        : { key: newId(), food, amount: String(Math.round(i.grams * 10) / 10), portion: GRAMS },
+    )
+  }
+  return { items, missing }
 }

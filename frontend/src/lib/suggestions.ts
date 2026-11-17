@@ -1,4 +1,4 @@
-import { addDays } from './dates'
+import { addDays, daysBetween } from './dates'
 import { entryFromFood, GRAMS, hourOf, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
 import type { FoodItem, FoodLogEntry, ISODate, Portion } from './types'
 
@@ -42,7 +42,7 @@ export function suggestFoods(
     const a = acc.get(food.id) ?? { food, dates: new Set<ISODate>(), score: 0, last: e }
     if (!a.dates.has(e.date)) {
       a.dates.add(e.date)
-      const age = (Date.parse(date) - Date.parse(e.date)) / 86_400_000 // 1 … days
+      const age = daysBetween(e.date, date) // 1 … days
       a.score += 1 - (age - 1) / (days * 2) // yesterday 1.0, a month ago ~0.5
     }
     if (e.date > a.last.date || (e.date === a.last.date && (e.time ?? '') > (a.last.time ?? ''))) a.last = e
@@ -132,4 +132,23 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
     window: SUGGEST_DAYS,
     alternatives: suggestions.slice(1, 3),
   }
+}
+
+/**
+ * The usual meal as catalog foods with their usual amounts (entries whose food is not in the catalog are left out).
+ * Yesterday's entries are found in `logs` by id and matched to the first catalog food with their food id or name.
+ */
+export function usualItems(meal: UsualMeal, logs: FoodLogEntry[], catalog: FoodItem[]): { food: FoodItem; qty: number; portion: Portion }[] {
+  if (meal.source === 'foods') return meal.foods.map((f) => ({ food: f.food, qty: f.qty, portion: f.portion }))
+  const ids = new Set(meal.copyIds)
+  const out: { food: FoodItem; qty: number; portion: Portion }[] = []
+  for (const e of logs) {
+    if (!ids.has(e.id)) continue
+    const food = catalog.find((f) => (e.foodId && f.id === e.foodId) || f.name === e.foodName)
+    if (!food) continue
+    const portion = portionsFor(food).find((p) => p.label === (e.servingSize ?? 'g'))
+    if (portion && e.servingQty) out.push({ food, qty: e.servingQty, portion })
+    else out.push({ food, qty: Math.round(e.servingQty && e.servingWeightG ? e.servingQty * e.servingWeightG : 100), portion: GRAMS })
+  }
+  return out
 }

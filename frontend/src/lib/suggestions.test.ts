@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { entryFromFood, GRAMS, quickAddEntry } from './foodLog'
-import { sameHourYesterday, suggestFoods } from './suggestions'
+import { sameHourYesterday, suggestFoods, type UsualMeal, usualItems } from './suggestions'
 import type { FoodItem } from './types'
 
 const food = (id: string, name: string, extra: Partial<FoodItem> = {}): FoodItem => ({
@@ -94,5 +94,54 @@ describe('usual meal alternatives', () => {
     const m = usualMealAt(logs, catalog, '2026-11-06', 8)!
     expect(m.source).toBe('yesterday')
     expect(m.alternatives.map((s) => s.food.id)).toEqual(['pasta'])
+  })
+})
+
+describe('usualItems', () => {
+  const meal = (copyIds: string[], extra: Partial<UsualMeal> = {}): UsualMeal => ({
+    hour: 8,
+    source: 'yesterday',
+    names: [],
+    copyIds,
+    foods: [],
+    totals: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    days: 2,
+    window: 7,
+    alternatives: [],
+    ...extra,
+  })
+
+  it('foods: the suggested foods with their amounts', () => {
+    const s = suggestFoods([at(oats, '2026-11-04', '08:00', 80), at(oats, '2026-11-03', '08:00', 80)], catalog, 8, '2026-11-05')
+    expect(usualItems(meal([], { source: 'foods', foods: s }), [], catalog)).toEqual([{ food: oats, qty: 80, portion: GRAMS }])
+  })
+
+  it('yesterday: the entries in log order, in their unit when the food knows it, else in grams', () => {
+    const ml = { label: 'ml', grams: 1.03 }
+    const logs = [
+      at(milk, '2026-11-04', '08:10', 250, ml, 'm'),
+      at(oats, '2026-11-04', '08:00', 80, GRAMS, 'o'),
+      at(pasta, '2026-11-04', '08:00', 90, GRAMS, 'not-in-meal'),
+      { ...at(oats, '2026-11-04', '08:00', 2, { label: 'scoop', grams: 30 }, 's') }, // unit the food does not know
+      { ...at(oats, '2026-11-04', '08:00', 80, GRAMS, 'ghost'), foodId: undefined, foodName: 'Ghost' }, // not in the catalog
+      quickAddEntry({ name: 'Coffee', calories: 5 }, '2026-11-04', '08:00', 'q'), // no food, no weight
+    ]
+    expect(usualItems(meal(['o', 's', 'ghost', 'q', 'm']), logs, catalog)).toEqual([
+      { food: milk, qty: 250, portion: ml },
+      { food: oats, qty: 80, portion: GRAMS },
+      { food: oats, qty: 60, portion: GRAMS },
+    ])
+  })
+
+  it('yesterday: the first catalog food with the same id or the same name wins', () => {
+    const twin = food('twin', 'Oats')
+    const logs = [at(oats, '2026-11-04', '08:00', 80, GRAMS, 'o')]
+    expect(usualItems(meal(['o']), logs, [twin, oats])[0].food).toBe(twin)
+  })
+
+  it('yesterday: an entry without amount counts as 100 g', () => {
+    const coffee = food('coffee', 'Coffee')
+    const logs = [quickAddEntry({ name: 'Coffee', calories: 5 }, '2026-11-04', '08:00', 'q')]
+    expect(usualItems(meal(['q']), logs, [coffee])).toEqual([{ food: coffee, qty: 100, portion: GRAMS }])
   })
 })

@@ -1,3 +1,4 @@
+import { KJ_PER_KCAL } from './format'
 import type { FoodItem, ISODate, Portion } from './types'
 
 /** Public Open Food Facts API — called directly from the browser, no backend involved. */
@@ -74,7 +75,7 @@ export function parseOffProduct(json: unknown, barcode: string, today: ISODate):
   // A kcal field out of range is often the kJ number typed into the wrong field → fall back to energy_100g (kJ).
   const kcalField = num(n['energy-kcal_100g'])
   const kj = num(n.energy_100g)
-  const fromKj = kj != null ? kj / 4.184 : null
+  const fromKj = kj != null ? kj / KJ_PER_KCAL : null
   const kcal = kcalInRange(kcalField) ? kcalField : kcalInRange(fromKj) ? fromKj : null
   if (kcal == null) return null
   const name = (p.product_name_de || p.product_name || p.product_name_en || p.generic_name || '').trim() || `Produkt ${barcode}`
