@@ -24,4 +24,9 @@ describe('goal plan', () => {
     expect(projectedEndDate(80, null, -0.5, '2026-11-06')).toBeNull()
     expect(projectedEndDate(80, 76, 0, '2026-11-06')).toBeNull()
   })
+
+  it('uses the overview rule: none when the goal is reached (within 0.05 kg) or more than 260 weeks away', () => {
+    expect(projectedEndDate(76.02, 76, -0.5, '2026-11-06')).toBeNull()
+    expect(projectedEndDate(80, 40, -0.1, '2026-11-06')).toBeNull() // 40 kg at 0.08 kg/week = 500 weeks
+  })
 })

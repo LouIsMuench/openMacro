@@ -1,3 +1,4 @@
+import { hasLoggedCalories } from './cleaning'
 import { addDays, daysBetween, weekdayIndex } from './dates'
 import type { ISODate } from './types'
 
@@ -52,7 +53,7 @@ export function weekSummary(
     const target = t ? { calories: t.kcal, protein: t.proteinG, fat: t.fatG, carbs: t.carbsG } : null
     const ratio = zero()
     for (const k of MACRO_KEYS) ratio[k] = target && target[k] > 0 ? eaten[k] / target[k] : 0
-    return { date, isToday: date === today, isFuture: date > today, hasData: eaten.calories > 0, eaten, target, ratio }
+    return { date, isToday: date === today, isFuture: date > today, hasData: hasLoggedCalories(eaten), eaten, target, ratio }
   })
 
   const eaten = zero()
