@@ -152,6 +152,8 @@ export interface SyncerDeps {
    */
   getBase?(): Promise<AppData | null> | AppData | null
   setBase?(data: AppData): Promise<void> | void
+  /** True while the stored state is blocked (unreadable or from a newer app): then nothing is pulled, pushed or saved. */
+  isBlocked?(): boolean
   onStatus?(status: SyncStatus): void
   fetchImpl?: typeof fetch
   debounceMs?: number
@@ -176,6 +178,7 @@ export function createSyncer({
   debounceMs = 1500,
   getBase,
   setBase,
+  isBlocked = () => false,
 }: SyncerDeps): Syncer {
   let timer: ReturnType<typeof setTimeout> | undefined
   /** `updatedAt` of the newest state known to be on the server. */
@@ -185,6 +188,7 @@ export function createSyncer({
   let memoryBase: AppData | null = null
   const loadBase = async () => (getBase ? await getBase() : memoryBase)
   const saveBase = async (d: AppData) => {
+    if (isBlocked()) return
     const portable = toPortable(d)
     if (setBase) await setBase(portable)
     else memoryBase = portable
@@ -220,6 +224,7 @@ export function createSyncer({
   }
 
   async function doFlush(): Promise<void> {
+    if (isBlocked()) return
     const cfg = getConfig()
     if (!isServerMode(cfg)) return report({ state: 'local' })
     report({ state: 'syncing', lastSyncedAt })
@@ -258,6 +263,8 @@ export function createSyncer({
 
   return {
     async pullOnBoot() {
+      // An uninitialized blocked store would otherwise adopt the server state (and look like a working app).
+      if (isBlocked()) return
       const cfg = getConfig()
       if (!isServerMode(cfg)) return report({ state: 'local' })
       report({ state: 'syncing', lastSyncedAt })
@@ -294,7 +301,7 @@ export function createSyncer({
       }
     },
     schedule() {
-      if (!isServerMode(getConfig())) return
+      if (isBlocked() || !isServerMode(getConfig())) return
       clearTimeout(timer)
       timer = setTimeout(() => void flush(), debounceMs)
     },

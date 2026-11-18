@@ -170,16 +170,15 @@ describe('toPortable key sets', () => {
 describe('backup round trip (lib functions behind the store actions exportBackup / restoreBackup)', () => {
   // The store actions cannot be called from a lib test; this mirrors them with the lib functions they wrap:
   //   exportBackup  = toPortable(selectData(get()))  (then JSON.stringify into a file)
-  //   restoreBackup = set({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() })
-  // zustand's set merges shallowly into the old state, hence `...local` first.
+  //   restoreBackup = set({ ...incoming, deleted: incoming.deleted, source: 'backup', updatedAt: Date.now() })
+  //                   with incoming = fromPortable(selectData(s), migrateAppData(payload))
+  // zustand's set merges shallowly into the old state, hence `...local` first; `deleted` is always set.
   const NOW = 1_800_000_000_000
   const exportBackup = (d: AppData) => JSON.stringify(toPortable(d))
-  const restoreBackup = (local: AppData, file: string): AppData => ({
-    ...local,
-    ...fromPortable(local, migrateAppData(JSON.parse(file)), NOW),
-    source: 'backup',
-    updatedAt: NOW,
-  })
+  const restoreBackup = (local: AppData, file: string): AppData => {
+    const incoming = fromPortable(local, migrateAppData(JSON.parse(file)), NOW)
+    return { ...local, ...incoming, deleted: incoming.deleted, source: 'backup', updatedAt: NOW }
+  }
   const pick = (s: Settings) => Object.fromEntries(DEVICE_LOCAL.map((k) => [k, s[k]]))
 
   it('restores all data and keeps the restoring device its own device-local settings', () => {
@@ -197,13 +196,14 @@ describe('backup round trip (lib functions behind the store actions exportBackup
     for (const k of DEVICE_LOCAL.filter((k) => !['syncMode', 'serverUrl', 'syncToken'].includes(k))) expect(restored.settings[k]).toBeUndefined()
   })
 
-  it('deletion marks of the restoring device survive a backup without marks', () => {
-    // heutiges Verhalten, siehe Befund Löschmarken nach Restore: fromPortable only copies keys the backup has and
-    // the store merges shallowly, so the old `deleted` stays. A later fix changes this expectation on purpose.
+  it('deletion marks of the restoring device do not survive a backup without marks', () => {
+    // Fixed (Befund Löschmarken nach Restore): a restore replaces the data, so `deleted` comes from the backup
+    // (none here), like reset and applyRemote. The device's old marks could otherwise make a later sync drop
+    // restored records.
     const { deleted: _d, ...noMarks } = fullState('phone')
     const tablet: AppData = { ...createEmptyData(), settings: fullSettings('tablet'), deleted: { foods: { old: 7 } } }
     const restored = restoreBackup(tablet, exportBackup(noMarks as AppData))
-    expect(restored.deleted).toEqual({ foods: { old: 7 } })
+    expect(restored.deleted).toBeUndefined()
   })
 
   it('export → restore → export gives the same file', () => {

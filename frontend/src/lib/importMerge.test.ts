@@ -118,6 +118,15 @@ describe('file import: merge instead of replace', () => {
     expect(m).toMatchObject({ initialized: true, source: 'file-import', startDate: '2026-10-30' })
     expect(m.foodLogs).toHaveLength(1)
   })
+
+  it('stores imported entry times as HH:MM or null (like a replacing import)', () => {
+    const odd = [
+      { ...ds.foodLogs[0], id: 'a', time: '8:05' },
+      { ...ds.foodLogs[0], id: 'b', time: '25:00' },
+    ]
+    const m = mergeDataset(local(), { ...ds, foodLogs: odd }, 9)
+    expect(m.foodLogs.filter((l) => l.date === '2026-11-02').map((l) => l.time)).toEqual(['08:05', null])
+  })
 })
 
 describe('day totals from imported food entries', () => {

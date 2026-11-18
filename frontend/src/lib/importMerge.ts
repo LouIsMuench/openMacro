@@ -1,4 +1,4 @@
-import { emptyDay, estimateInitialTdee, type AppData } from './appState'
+import { emptyDay, estimateInitialTdee, normalizeEntryTimes, type AppData } from './appState'
 import { fillMissingTotals, findFoodFor, recomputeDays } from './foodLog'
 import type { DayLog, FoodItem, ImportedDataset, ISODate } from './types'
 
@@ -75,7 +75,7 @@ export function mergeDataset(data: AppData, ds: ImportedDataset, now = Date.now(
   // Food log: the export replaces the dates it has entries for.
   const logDates = new Set(ds.foodLogs.map((l) => l.date))
   const kept = data.foodLogs.filter((l) => !logDates.has(l.date))
-  const imported = uniqueIds(ds.foodLogs, new Set(kept.map((l) => l.id)), 'i')
+  const imported = uniqueIds(normalizeEntryTimes(ds.foodLogs), new Set(kept.map((l) => l.id)), 'i')
 
   // Catalog: match by barcode/name, keep yours, add new ones.
   const foods = [...data.foods]

@@ -34,8 +34,9 @@ const METRIC_TARGETS = ['2,330', '176', '65', '260']
 const nutritionDay = (page: Page) => page.getByRole('button', { name: /^[\d,.]+ (kcal|kJ) · / }).first()
 
 /**
- * Seed with the clock fixed at noon of {@link MIDWEEK}: tests that use an hour row ("Log food at 18:00", 23:00) pass
- * at any time of day (later in the day earlier empty hours fold away, `lib/timeline.ts` `foldBefore`).
+ * Seed with the clock fixed at noon of {@link MIDWEEK}: every test that uses an hour row ("Log food at 18:00", 23:00)
+ * starts from it, so what it sees does not depend on the time of day it runs at ("today", the logger's time chip,
+ * the hour rows; the seed shows all hours, so `foldBefore` in `lib/timeline.ts` does not hide them).
  */
 async function seedAtNoon(page: Page) {
   await page.clock.setFixedTime(MIDWEEK)
@@ -154,7 +155,7 @@ test('+ opens the logger on today from any tab; long press offers scan, quick en
 })
 
 test('existing history: dashboard, details, data managers, nutrients, strategy', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
 
   await tab(page, 'Overview')
   await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
@@ -282,7 +283,7 @@ test('browser back button closes sheets and pages before leaving', async ({ page
 })
 
 test('food detail page: units, impact, add to plate and log', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
@@ -355,7 +356,7 @@ test('drag & drop with real touch events (long press, no scrolling)', async ({ p
 })
 
 test('recipe builder, recipe actions (favorite, explode, edit, delete)', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: 'New recipe' }).click()
@@ -488,7 +489,7 @@ test('week list: swipe pages through weeks, never past the current one; rows ope
 })
 
 test('offline: search stays local, no error', async ({ page, context }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await context.setOffline(true)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
@@ -503,7 +504,7 @@ test('offline: search stays local, no error', async ({ page, context }) => {
 })
 
 test('food drawer: back steps through its pages and an accidental close keeps the plate', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
@@ -546,7 +547,7 @@ test('deleting an entry can be undone from the toast', async ({ page }) => {
 })
 
 test('logging can be undone from the toast at the bottom', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: 'Quick entry' }).click()
@@ -586,7 +587,7 @@ test('check-in can be undone from the toast', async ({ page }) => {
 })
 
 test('quick entry joins the plate and is logged with it; a plate line can be changed on its own page', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
@@ -668,7 +669,7 @@ test('barcode: a hit opens the product page (plate stays empty); unknown and off
 })
 
 test('quick entry: calories come first', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: 'Quick entry' }).click()
@@ -678,7 +679,7 @@ test('quick entry: calories come first', async ({ page }) => {
 })
 
 test('English number input: "1,500" kcal in Quick Add means fifteen hundred', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: 'Quick entry' }).click()
@@ -700,7 +701,7 @@ test('uncaught errors land in the local error log (More → Device & Data)', asy
 })
 
 test('saved meals: save the plate or an hour, then log the meal with one tap', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   // 1) Plate → "Save as meal"
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
@@ -751,7 +752,7 @@ test('saved meals: save the plate or an hour, then log the meal with one tap', a
 })
 
 test('logger: chips filter the list, "+" turns into "✓" and back, the time chip changes day and hour', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
   // One header line: close, title, time chip
@@ -820,7 +821,7 @@ test('after logging the hour is in view and the new entry is highlighted', async
 })
 
 test('plate can be saved as a recipe', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
   for (const q of ['toast', 'haferflocken']) {
@@ -838,7 +839,7 @@ test('plate can be saved as a recipe', async ({ page }) => {
 })
 
 test('editor asks before discarding a draft; every field has a visible label', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
   await dlg.getByRole('button', { name: 'New food' }).click()
@@ -854,7 +855,7 @@ test('editor asks before discarding a draft; every field has a visible label', a
 })
 
 test('suggestions for the hour and "same as yesterday"', async ({ page }) => {
-  await seed(page) // oats + milk at 08:00 and toast at 12:00 on the last three days
+  await seedAtNoon(page) // oats + milk at 08:00 and toast at 12:00 on the last three days
   await page.getByLabel('Log food at 08:00').click()
   const dlg = page.getByRole('dialog')
   await expect(dlg.getByRole('heading', { name: 'Usually at 08:00' })).toBeVisible()
@@ -1171,7 +1172,7 @@ test('settings without data in the store still have "Undo": automatic backup off
 })
 
 test('own units, nutrition corrections with reset, and the food manager', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await dlg.locator('input[type=search]').fill('toast')
@@ -1215,7 +1216,7 @@ test('own units, nutrition corrections with reset, and the food manager', async 
 })
 
 test('logger and food pages: favorite, duplicate, unit, saved meal and its changes can be undone from the toast', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
   const search = dlg.locator('input[type=search]')
@@ -1300,7 +1301,7 @@ test('logger and food pages: favorite, duplicate, unit, saved meal and its chang
 })
 
 test('undo in the logger: meal to plate, new food, nutrition, To Custom; undo leaves another open food alone', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
   const search = dlg.locator('input[type=search]')
@@ -1571,6 +1572,34 @@ test('custom program: more calories on the weekend, same weekly total; diet brea
   await expect(page.getByTestId('diet-break')).toHaveCount(0)
 })
 
+test('check-in during a diet break: the preview uses 0 %/week and Apply sets exactly the calories it showed', async ({ page }) => {
+  await seedAtNoon(page)
+  await tab(page, 'Plan')
+  const basis = (sheet: ReturnType<Page['getByRole']>) => sheet.getByText(/^Based on: /)
+  // Before the break the preview uses the goal's rate (signed with a real minus).
+  await page.getByRole('button', { name: 'Start check-in' }).click()
+  const before = page.getByRole('dialog', { name: 'Check-in' })
+  await expect(basis(before)).toHaveText(/ · −0\.5 %\/week$/)
+  await closeSheet(page)
+
+  await page.getByRole('button', { name: 'Take a diet break …' }).click()
+  const brk = page.getByRole('dialog', { name: 'Diet break' })
+  await brk.getByRole('radio', { name: '2 wk' }).click()
+  await brk.getByRole('button', { name: 'Start break' }).click()
+  await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')
+
+  await page.getByRole('button', { name: 'Check in early' }).click()
+  const during = page.getByRole('dialog', { name: 'Check-in' })
+  await expect(basis(during)).toHaveText(/ · 0 %\/week$/)
+  const shown = await during
+    .getByTestId('checkin-changes')
+    .getByRole('row', { name: /^Calories/ })
+    .locator('td.font-semibold')
+    .textContent()
+  await during.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByTestId('daily-targets').locator('dd').first()).toHaveText((shown ?? '').replace(/\s*kcal$/, ''))
+})
+
 test.describe('German', () => {
   test.use({ locale: 'de-DE' })
   test('the app follows a German browser: texts, numbers and the language switch', async ({ page }) => {
@@ -1612,7 +1641,7 @@ test.describe('German', () => {
 })
 
 test('repo-analysis features: quick amounts, manual targets, water, Cronometer import, CSV export', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   // Quick amounts + day total on the food page
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
@@ -1702,7 +1731,7 @@ test('More: appearance tiles apply at once; algorithm reset; deleting everything
 })
 
 test('kJ: every energy number follows the unit', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Units/ }).click()
   await page.getByRole('radio', { name: 'kJ', exact: true }).click()
@@ -1765,10 +1794,10 @@ test('kJ: every energy number follows the unit', async ({ page }) => {
 })
 
 test('food log swipe between days, × / ÷ amounts, fat share minimum', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   // Swipe left across the hours (not on an entry) → next day; right → back
   const shown = page.getByTestId('week-strip').getByRole('button', { pressed: true })
-  const today = localIso()
+  const today = localIso(0, MIDWEEK)
   await expect(shown).toHaveAttribute('data-date', today)
   const swipeDay = async (dx: number) => {
     const { y } = await centre(page.locator('[data-hour="15"]'))
@@ -1913,6 +1942,8 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
   await open(/^Goal Progress/)
   await expect(page.getByTestId('goal-distance')).not.toHaveText(/–/)
   await expect(page.getByTestId('tile').filter({ hasText: 'Target Weight' })).toContainText('80')
+  // The ETA always comes from the trend weight, also while the chart shows the scale weight (the default view).
+  await expect(page.getByTestId('tile').filter({ hasText: 'Optimistic ETA' })).toContainText('based on trend weight.')
   await page.locator('svg[aria-label="Goal progress by week"]').click({ position: { x: 120, y: 200 } })
   await expect(page.getByTestId('waterfall-tip')).toContainText(/Week \d+/)
 })
@@ -2250,7 +2281,7 @@ async function switchOn(page: import('@playwright/test').Page, name: string) {
 }
 
 test('scan to plate setting: hits land on the plate, the scanner stays open', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/api/v2/product/**', (route) =>
     route.fulfill({
       contentType: 'application/json',
@@ -2282,7 +2313,7 @@ test('scan to plate setting: hits land on the plate, the scanner stays open', as
 })
 
 test('auto online search fires once per query, and not offline', async ({ page, context }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const queries: string[] = []
   await page.route('**/cgi/search.pl**', (route) => {
     queries.push(new URL(route.request().url()).searchParams.get('search_terms') ?? '')
@@ -2328,7 +2359,7 @@ test('auto online search fires once per query, and not offline', async ({ page, 
 })
 
 test('online search: "Load more" appends the next page, a product on both pages shows once', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const product = (code: string, name: string) => ({
     code,
     product_name: name,
@@ -2485,7 +2516,7 @@ test('fixed seed: the overview shows the expenditure and trend weight the engine
 })
 
 test('a quick entry can be saved as a food', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 20:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
   await dlg.getByRole('button', { name: 'Quick entry' }).click()

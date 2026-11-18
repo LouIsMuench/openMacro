@@ -272,6 +272,14 @@ export const de = {
   'Open Food Facts is busy – trying again …': 'Open Food Facts ist ausgelastet – neuer Versuch …',
   'The online search did not answer. Try again.': 'Die Online-Suche hat nicht geantwortet. Versuch es noch einmal.',
   'Try again': 'Noch einmal',
+  'Your data is from a newer version of openMacro. Please update the app – nothing has been changed.':
+    'Deine Daten stammen aus einer neueren Version von openMacro. Bitte aktualisiere die App – es wurde nichts verändert.',
+  'Your saved data could not be secured, so the app does not start to avoid losing anything.':
+    'Deine gespeicherten Daten konnten nicht gesichert werden. Damit nichts verloren geht, startet die App nicht.',
+  'Your saved data could not be read. Nothing has been changed – please try again.':
+    'Deine gespeicherten Daten konnten nicht gelesen werden. Es wurde nichts verändert – bitte versuche es noch einmal.',
+  'Export stored data': 'Gespeicherte Daten exportieren',
+  'The stored data could not be read.': 'Die gespeicherten Daten konnten nicht gelesen werden.',
   Details: 'Details',
   'That file could not be read. Check that it is an export from this app or a supported spreadsheet.':
     'Die Datei konnte nicht gelesen werden. Prüfe, ob es ein Export dieser App oder eine unterstützte Tabelle ist.',
@@ -880,8 +888,6 @@ export const de = {
   'The target you selected for this goal.': 'Das Ziel, das du für diese Phase gewählt hast.',
   'The number of days you have been pursuing your current goal.': 'So viele Tage verfolgst du dein aktuelles Ziel schon.',
   'Optimistic ETA': 'Optimistische Ankunft',
-  'When you would reach your goal if you achieve and keep your planned rate, based on scale weight.':
-    'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Waagengewichts.',
   'When you would reach your goal if you achieve and keep your planned rate, based on trend weight.':
     'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Trendgewichts.',
   'Set a goal weight to see your progress week by week.': 'Lege ein Zielgewicht fest, um deinen Fortschritt Woche für Woche zu sehen.',

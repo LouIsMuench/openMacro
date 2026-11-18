@@ -88,11 +88,7 @@ export function GoalDetail() {
               value={eta ? formatDate(eta, 'short') : '–'}
               unit={eta ? eta.slice(0, 4) : ''}
               title={t('Optimistic ETA')}
-              text={
-                mode === 'scale'
-                  ? t('When you would reach your goal if you achieve and keep your planned rate, based on scale weight.')
-                  : t('When you would reach your goal if you achieve and keep your planned rate, based on trend weight.')
-              }
+              text={t('When you would reach your goal if you achieve and keep your planned rate, based on trend weight.')}
             />
           </Card>
         </>
