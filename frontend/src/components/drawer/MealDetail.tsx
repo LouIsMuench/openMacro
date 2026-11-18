@@ -6,10 +6,11 @@ import type { SavedMeal } from '../../lib/types'
 import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { IconBack, IconHeart, IconList, IconPencil, IconTrash } from '../icons'
+import { IconHeart, IconList, IconPencil, IconTrash } from '../icons'
 import { MacroHeader } from './FoodDetail'
-import { t } from '../../i18n'
+import { t, tn } from '../../i18n'
 import { NumInput } from '../Numpad'
+import { IconButton } from '../ui/IconButton'
 import { NameForm } from '../ui/NameForm'
 
 const amountText = (qty: number, unit: string, unitGrams: number) =>
@@ -20,10 +21,10 @@ function QtyField({ qty, name, unit, onCommit }: { qty: number; name: string; un
   const [v, setV] = useState(String(qty))
   return (
     <NumInput
-      className="field !w-20 !py-1 text-right tabular-nums"
+      className="field min-h-11 !w-20 !py-1 text-right tabular-nums"
       value={v}
       onChange={setV}
-      aria-label={`Amount ${name}`}
+      aria-label={t('Amount {name}', { name })}
       label={name}
       unit={unit}
       onFocus={(e) => e.target.select()}
@@ -36,8 +37,11 @@ function QtyField({ qty, name, unit, onCommit }: { qty: number; name: string; un
   )
 }
 
-/** Page of a saved meal in the drawer: what's in it, totals, rename / favorite / delete, add or log. */
-export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; onBack(): void; onAdd(): void; onLog(): void }) {
+/**
+ * Page of a saved meal in the drawer: what's in it, totals, rename / favorite / delete, add or log. Its "‹" sits in the
+ * sheet header. Every change can be undone from the toast.
+ */
+export function MealDetail({ meal, onAdd, onLog, withPlate = false }: { meal: SavedMeal; onAdd(): void; onLog(): void; withPlate?: boolean }) {
   const catalog = useStore((s) => s.foods)
   const { saveMeal, deleteMeal } = useStore.getState()
   const [renaming, setRenaming] = useState(false)
@@ -47,13 +51,21 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
   const { parts, missing } = mealToParts(meal, catalog)
 
   const actions = [
-    { label: t('Rename'), Icon: IconPencil, pressed: renaming, run: () => setRenaming((r) => !r) },
+    {
+      label: t('Rename'),
+      Icon: IconPencil,
+      pressed: renaming,
+      run: () => {
+        setName(meal.name)
+        setRenaming((r) => !r)
+      },
+    },
     { label: t('Edit foods'), Icon: IconList, pressed: editing, run: () => setEditing((v) => !v) },
     {
       label: t('Favorite'),
       Icon: IconHeart,
       pressed: !!meal.favorite,
-      run: () => saveMeal({ ...meal, favorite: !meal.favorite }),
+      run: () => undoable(meal.favorite ? t('Removed from favorites') : t('Added to favorites'), () => saveMeal({ ...meal, favorite: !meal.favorite })),
     },
     {
       label: t('Delete'),
@@ -68,12 +80,7 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onBack} aria-label={t('Back to search')}>
-          <IconBack />
-        </button>
-        <h3 className="flex-1 truncate pr-8 text-center text-section font-semibold">{meal.name}</h3>
-      </div>
+      <h3 className="truncate px-4 pt-1 text-section font-semibold">{meal.name}</h3>
       <div className="px-5 pt-4">
         <MacroHeader core={totals} />
       </div>
@@ -96,32 +103,35 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
           value={name}
           onChange={setName}
           onSubmit={(n) => {
-            saveMeal({ ...meal, name: n })
+            undoable(t('Saved'), () => saveMeal({ ...meal, name: n }))
             setRenaming(false)
           }}
         />
       )}
 
       <section className="mt-5 px-5 pb-6">
-        <h4 className="mb-1 text-section font-semibold">
-          {meal.items.length} {meal.items.length === 1 ? 'food' : 'foods'}
-        </h4>
+        <h4 className="mb-1 text-section font-semibold">{tn(meal.items.length, '{n} food', '{n} foods')}</h4>
         <ul className="divide-y divide-line text-body">
           {parts.map((p) => (
-            <li key={p.food.id} className="flex items-center justify-between gap-3 py-2">
+            <li key={p.food.id} className="flex min-h-11 items-center justify-between gap-3 py-1">
               <span className="min-w-0 flex-1 truncate">{p.food.name}</span>
               {editing ? (
                 <>
                   <QtyField
+                    // Keyed on the amount, so an undone change shows the restored value.
+                    key={p.qty}
                     qty={p.qty}
                     name={p.food.name}
                     unit={p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}
-                    onCommit={(q) => saveMeal(withItemQty(meal, p.food.id, q))}
+                    onCommit={(q) => undoable(t('Saved'), () => saveMeal(withItemQty(meal, p.food.id, q)))}
                   />
                   <span className="w-14 shrink-0 truncate text-label text-muted">{p.portion.label === 'g' ? 'g' : portionLabel(p.portion.label)}</span>
-                  <button className="p-1 text-muted" aria-label={`Remove ${p.food.name}`} onClick={() => saveMeal(withItemQty(meal, p.food.id, 0))}>
-                    <IconTrash width={16} height={16} />
-                  </button>
+                  <IconButton
+                    label={t('Remove {name}', { name: p.food.name })}
+                    onClick={() => undoable(t('{name} removed', { name: p.food.name }), () => saveMeal(withItemQty(meal, p.food.id, 0)))}
+                  >
+                    <IconTrash width={20} height={20} />
+                  </IconButton>
                 </>
               ) : (
                 <span className="shrink-0 tabular-nums text-muted">{amountText(p.qty, p.portion.label, p.portion.grams)}</span>
@@ -131,22 +141,25 @@ export function MealDetail({ meal, onBack, onAdd, onLog }: { meal: SavedMeal; on
           {missing.map((n) => (
             <li key={n} className="flex justify-between gap-3 py-2 text-muted">
               <span className="truncate">{n}</span>
-              <span className="shrink-0 text-label">no longer in your foods</span>
+              <span className="shrink-0 text-label">{t('no longer in your foods')}</span>
             </li>
           ))}
         </ul>
         {meal.logCount > 0 && (
           <p className="mt-2 text-label text-muted">
-            Used {meal.logCount}× {meal.lastLogged ? `· last on ${formatDate(meal.lastLogged, 'medium')}` : ''}
+            {meal.lastLogged
+              ? t('Used {n}× · last on {date}', { n: meal.logCount, date: formatDate(meal.lastLogged, 'medium') })
+              : t('Used {n}×', { n: meal.logCount })}
           </p>
         )}
       </section>
 
+      {/* With a plate, its footer below holds the one primary button. */}
       <div className="pb-safe sticky bottom-0 mt-auto grid grid-cols-2 gap-2 border-t border-line bg-surface px-4 py-3">
         <button className="btn !rounded-control !py-3" disabled={!parts.length} onClick={onAdd}>
           {t('Add to Plate')}
         </button>
-        <button className="btn btn-primary !rounded-control !py-3" disabled={!parts.length} onClick={onLog}>
+        <button className={`btn ${withPlate ? '' : 'btn-primary'} !rounded-control !py-3`} disabled={!parts.length} onClick={onLog}>
           {t('Log')}
         </button>
       </div>

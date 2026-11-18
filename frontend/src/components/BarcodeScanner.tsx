@@ -24,7 +24,7 @@ const plausible = (code: string, format: string) => format === 'upc_e' || /upc_e
 type Status = 'starting' | 'scanning' | 'unsupported' | 'denied' | 'error'
 
 /** Android app: Google's ML Kit code scanner (own camera screen, works offline, no camera permission). */
-function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
+function NativeScanner({ onDetected, primary }: { onDetected(code: string): void; primary: boolean }) {
   const [state, setState] = useState<'idle' | 'scanning' | 'error'>('idle')
   const start = async () => {
     setState('scanning')
@@ -45,7 +45,7 @@ function NativeScanner({ onDetected }: { onDetected(code: string): void }) {
   }, [])
   return (
     <div className="space-y-3">
-      <button className="btn btn-primary w-full !py-4 text-body" onClick={() => void start()} disabled={state === 'scanning'}>
+      <button className={`btn ${primary ? 'btn-primary' : ''} w-full !py-4 text-body`} onClick={() => void start()} disabled={state === 'scanning'}>
         {state === 'scanning' ? t('Scanning…') : t('Scan barcode')}
       </button>
       {state === 'error' && <p className="text-label text-muted">{t('The scanner could not start. Enter the barcode below.')}</p>}
@@ -84,10 +84,11 @@ function ManualBarcode({ onDetected }: { onDetected(code: string): void }) {
 /**
  * Camera barcode scanner. Uses the native BarcodeDetector (Android Chrome) via
  * getUserMedia({ video: { facingMode: 'environment' } }) and falls back to @zxing/browser.
- * Calls `onDetected` once per mount; remount (change `key`) to scan again.
+ * Calls `onDetected` once per mount; remount (change `key`) to scan again. `primary: false` while another button on
+ * the screen (the plate footer) is the primary one.
  */
-export function BarcodeScanner({ onDetected }: { onDetected(code: string): void }) {
-  return isNative() ? <NativeScanner onDetected={onDetected} /> : <WebScanner onDetected={onDetected} />
+export function BarcodeScanner({ onDetected, primary = true }: { onDetected(code: string): void; primary?: boolean }) {
+  return isNative() ? <NativeScanner onDetected={onDetected} primary={primary} /> : <WebScanner onDetected={onDetected} />
 }
 
 function WebScanner({ onDetected }: { onDetected(code: string): void }) {
@@ -166,7 +167,7 @@ function WebScanner({ onDetected }: { onDetected(code: string): void }) {
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-black" data-engine={engine ?? undefined}>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-scrim" data-engine={engine ?? undefined}>
         <video ref={video} className="h-full w-full object-cover" playsInline muted />
         {status === 'scanning' && (
           <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-control border-2 border-accent/80" />

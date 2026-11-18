@@ -6,6 +6,7 @@ import { useDayTargets, useNutrientContext } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
 import { GROUP_COLOR } from '../nutrientColors'
 import { t } from '../../i18n'
+import { nutrientLabel } from '../../i18n/nutrients'
 import { eu, fmtAmount, toEnergy } from '../../lib/format'
 import { ProgressBar, targetShares } from '../ui/ProgressBar'
 
@@ -56,7 +57,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
   const micro = (key: string): Row => {
     const def = nutrientByKey(key)!
     const raw = key === 'fiber' || key === 'alcohol' ? core[key] : micros[key]
-    return { key, label: def.label, unit: def.unit, amount: raw ?? null, target: nutrientTarget(def, ctx), color: GROUP_COLOR[def.group] }
+    return { key, label: nutrientLabel(def), unit: def.unit, amount: raw ?? null, target: nutrientTarget(def, ctx), color: GROUP_COLOR[def.group] }
   }
   const coreRow = (key: 'calories' | 'protein' | 'fat' | 'carbs', label: string, unit: string, target: number | undefined, color: string): Row => ({
     key,

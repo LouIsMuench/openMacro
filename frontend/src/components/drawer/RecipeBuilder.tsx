@@ -10,6 +10,7 @@ import { useUI } from '../../store/useUI'
 import { IconChevron, IconPlus, IconTrash } from '../icons'
 import { FieldLabel } from '../ui/FieldLabel'
 import { IconButton } from '../ui/IconButton'
+import { MacroLine } from '../ui/MacroLine'
 import { ProgressBar, targetShares } from '../ui/ProgressBar'
 import { CatalogSearch } from './CatalogSearch'
 import { NutrientBreakdown } from './NutrientBreakdown'
@@ -180,7 +181,7 @@ export function RecipeBuilder({
                       {it.food.brand ? ` ${t('by {brand}', { brand: it.food.brand })}` : ''}
                     </div>
                     <div className="truncate text-label text-muted tabular-nums">
-                      {fmtE(m.calories)} {eu()} · {fmt0(m.protein)} {t('P')} · {fmt0(m.fat)} {t('F')} · {fmt0(m.carbs)} {t('C')} · {fmt0(g)} g
+                      <MacroLine values={m} /> · {fmt0(g)} g
                     </div>
                   </div>
                   <AmountField

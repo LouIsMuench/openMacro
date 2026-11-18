@@ -418,6 +418,10 @@ export const de = {
   'Your units stay when the product is loaded again from Open Food Facts.':
     'Deine Einheiten bleiben, wenn das Produkt erneut von Open Food Facts geladen wird.',
   'Edit nutrition': 'Nährwerte bearbeiten',
+  'per 100 g': 'pro 100 g',
+  'no longer in your foods': 'nicht mehr in deinen Lebensmitteln',
+  'Used {n}×': '{n}× verwendet',
+  'Used {n}× · last on {date}': '{n}× verwendet · zuletzt am {date}',
   'Nutrition saved': 'Nährwerte gespeichert',
   'Original nutrition restored': 'Original-Nährwerte wiederhergestellt',
   'Batch size': 'Menge',

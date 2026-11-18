@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { defaultAmount, formatEntryAmount, hourToTime, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
-import { eu, fmt0, fmtE } from '../../lib/format'
+import { eu, fmtE } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
 import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
@@ -10,6 +10,7 @@ import { useStore } from '../../store/useStore'
 import { IconBarcode, IconBolt, IconCheck, IconDescribe, IconPlus, IconSearch, IconStar } from '../icons'
 import { Chip } from '../ui/Chip'
 import { EmptyState } from '../ui/EmptyState'
+import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
 import { useOnline } from '../../store/online'
 import { t, tn, type TKey } from '../../i18n'
@@ -89,19 +90,7 @@ function FoodRow({
       </div>
       <div className="truncate text-label text-muted">
         {f.brand ? `${f.brand} · ` : ''}
-        {amountText} · {fmtE(n.calories)} {eu()} ·{' '}
-        <span className="text-protein">
-          {fmt0(n.protein)}
-          {t('P')}
-        </span>{' '}
-        <span className="text-fat">
-          {fmt0(n.fat)}
-          {t('F')}
-        </span>{' '}
-        <span className="text-carbs">
-          {fmt0(n.carbs)}
-          {t('C')}
-        </span>
+        {amountText} · <MacroLine values={n} />
         {f.logCount > 0 && ` · ${f.logCount}×`}
       </div>
     </div>
@@ -410,19 +399,7 @@ export function CatalogSearch({
                         {m.favorite && <IconStar width={16} height={16} className="mb-0.5 ml-1 inline text-muted" />}
                       </div>
                       <div className="truncate text-label text-muted">
-                        {tn(m.items.length, '{n} food', '{n} foods')} · {fmtE(mt.calories)} {eu()} ·{' '}
-                        <span className="text-protein">
-                          {fmt0(mt.protein)}
-                          {t('P')}
-                        </span>{' '}
-                        <span className="text-fat">
-                          {fmt0(mt.fat)}
-                          {t('F')}
-                        </span>{' '}
-                        <span className="text-carbs">
-                          {fmt0(mt.carbs)}
-                          {t('C')}
-                        </span>
+                        {tn(m.items.length, '{n} food', '{n} foods')} · <MacroLine values={mt} />
                       </div>
                     </div>
                   </button>
