@@ -1,11 +1,22 @@
 import { locale, t, type TKey } from '../../i18n'
 import type { ReactNode } from 'react'
+import type { Settings } from '../../lib/appState'
 import type { GoalType } from '../../lib/checkIn'
 import { addDays } from '../../lib/dates'
-import { eu, fmtE, formatDate, roundE } from '../../lib/format'
+import { eu, fmtE, formatDate, roundE, signed } from '../../lib/format'
 import type { MacroTargets } from '../../lib/coachedProgram'
 import { macroKcal } from '../../lib/metrics'
 import { type ProgramSettings, targetsForDate } from '../../lib/program'
+
+/**
+ * Program preferences on their way to the check-in ([P-06]): the check-in previews with them and writes them only with
+ * "Apply" or "Keep current targets". Dismissing the check-in drops them, so nothing is stored before a confirmation.
+ */
+let programDraft: Partial<Settings> | null = null
+export const pendingProgram = () => programDraft
+export const setPendingProgram = (draft: Partial<Settings> | null) => {
+  programDraft = draft
+}
 
 // One Monday-based week (2026-11-02 is a Monday): stands for the weekdays Mon … Sun.
 const WEEK = Array.from({ length: 7 }, (_, i) => addDays('2026-11-02', i))
@@ -14,7 +25,7 @@ export const weekdays = (style: 'dayLetter' | 'dayName' = 'dayLetter') => WEEK.m
 /** Daily targets Mon … Sun under a program (seven equal days without one). */
 export const programWeek = (base: MacroTargets, program: ProgramSettings | undefined) => WEEK.map((d) => targetsForDate(base, program, d))
 export const TYPE_LABEL: Record<GoalType, TKey> = { cut: 'Lose', maintain: 'Maintain', bulk: 'Gain' }
-export const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`
+export const pct = (v: number) => `${signed(v, (n) => n.toLocaleString(locale(), { maximumFractionDigits: 2 }))} %`
 
 export function ProgramBars({ days }: { days: MacroTargets[] }) {
   const energy = days.map((d) => macroKcal({ calories: null, protein: d.proteinG, fat: d.fatG, carbs: d.carbsG }))

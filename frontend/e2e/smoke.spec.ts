@@ -21,6 +21,7 @@ import {
   test,
   touch,
   typeOnPad,
+  writeState,
 } from './fixtures'
 
 /** Onboarding targets (kcal, protein g, fat g, carbs g) for 30 y / 180 cm / 80 kg / moderately active / lose. */
@@ -85,6 +86,12 @@ test('new user: onboarding and every tab', async ({ page }) => {
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await tab(page, 'Plan')
   await expect(page.getByTestId('daily-targets').locator('dd')).toHaveText(values)
+  // A loss rate carries a typographic minus, like every other signed number
+  await expect(page.getByText(/^−[\d.]+ %$/).first()).toBeVisible()
+  // Empty overview tiles name the next step instead of "–" or "0"
+  await tab(page, 'Overview')
+  await expect(page.getByRole('button', { name: /^Protein/ })).toContainText('Log food to see this')
+  await expect(page.getByRole('button', { name: /^Steps/ })).toContainText('Log steps to see this')
   await tab(page, 'Journal')
   // Changes within 300 ms of the last write are saved together a moment later (store/storage.ts);
   // a reload faster than any person cuts that write off.
@@ -1287,6 +1294,161 @@ test('undo in the logger: meal to plate, new food, nutrition, To Custom; undo le
   await expect(dlg.getByText(/^Used /)).toHaveCount(0)
 })
 
+test('overview, journal, data managers and plan: every change can be undone from the toast', async ({ page }) => {
+  await seed(page)
+  const state = async () =>
+    (await readState(page))!.state as { days: Record<string, { scaleWeight: number | null; calories: number | null }> } & {
+      meals?: unknown[]
+      settings: { program?: unknown; proteinGPerKg: number }
+    }
+  const undo = () => page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+
+  // Weekly report "Done"
+  await tab(page, 'Overview')
+  const report = page.getByRole('region', { name: 'Weekly report' })
+  await report.getByRole('button', { name: 'Done' }).click()
+  await expect(report).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Weekly report hidden')
+  await undo()
+  await expect(report).toBeVisible()
+
+  // Hour menu → "Save as meal"
+  await tab(page, 'Journal')
+  await page.getByRole('button', { name: 'Hour menu 08:00' }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Save as meal/ })
+    .click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Meal “Breakfast” saved')
+  await expect.poll(async () => (await state()).meals?.length ?? 0).toBe(1)
+  await undo()
+  await expect.poll(async () => (await state()).meals?.length ?? 0).toBe(0)
+
+  // Data manager: a new weigh-in on a day that has one replaces it; Undo brings the old value back
+  const yesterday = localIso(-1)
+  const old = (await state()).days[yesterday].scaleWeight
+  expect(old).not.toBeNull()
+  await tab(page, 'Overview')
+  await page
+    .getByRole('button', { name: /^Trend weight/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: /^Scale Weight.*Manage data/ }).click()
+  await page.getByRole('button', { name: 'Add weigh-in' }).click()
+  const weighIn = page.getByRole('dialog')
+  await weighIn.locator('input[type=date]').fill(yesterday)
+  await expect(weighIn.getByText(/There is already a weigh-in for this day/)).toBeVisible()
+  await typeOnPad(weighIn.getByLabel('Weight (kg)'), '77.7')
+  await weighIn.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(async () => (await state()).days[yesterday].scaleWeight).toBe(77.7)
+  await undo()
+  await expect.poll(async () => (await state()).days[yesterday].scaleWeight).toBe(old)
+  await back(page)
+  await back(page)
+
+  // Nutrition day: "For expenditure" and the daily total
+  await page
+    .getByRole('button', { name: /^Expenditure/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: /^Nutrition Data/ }).click()
+  await nutritionDay(page).click()
+  const day = page.getByRole('dialog')
+  await day.getByRole('radio', { name: 'Incomplete' }).click()
+  await expect(page.getByRole('status')).toContainText('For expenditure: Incomplete')
+  await undo()
+  await expect(day.getByRole('radio', { name: 'Automatic' })).toHaveAttribute('aria-checked', 'true')
+  await closeSheet(page)
+  await page
+    .getByRole('button', { name: /daily total only/ })
+    .first()
+    .click()
+  await typeOnPad(day.getByLabel('kcal', { exact: true }), '1800')
+  await day.getByRole('button', { name: 'Save daily total' }).click()
+  const at1800 = async () => Object.values((await state()).days).filter((d) => d.calories === 1800).length
+  await expect.poll(at1800).toBe(1)
+  await undo()
+  await expect.poll(at1800).toBe(0)
+  await back(page)
+  await back(page)
+
+  // Program → "Apply and review check-in" → dismissed: nothing is stored
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
+  const program = page.getByRole('dialog')
+  const sat = program.getByRole('region', { name: 'Calorie distribution' }).getByRole('button', { name: 'Sat' })
+  await sat.click()
+  await program.getByRole('button', { name: 'Apply and review check-in' }).click()
+  await expect(page.getByRole('dialog', { name: 'Check-in' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByTestId('program-bars')).toBeVisible() // the preview shows the new program
+  await closeSheet(page)
+  expect((await state()).settings.program).toBeUndefined()
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
+  await expect(sat).toHaveAttribute('aria-pressed', 'false')
+  // …and with "Apply" one Undo takes back the program and the check-in together
+  await sat.click()
+  await program.getByRole('button', { name: 'Apply and review check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
+  await expect.poll(async () => (await state()).settings.program).toBeTruthy()
+  await undo()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
+  await expect.poll(async () => (await state()).settings.program).toBeUndefined()
+})
+
+test('goal tile without a usable goal weight opens the goal sheet; program without a weigh-in is saved with undo', async ({ page }) => {
+  // A loss goal whose goal weight equals its start weight: no progress to show, the tile asks for a goal weight
+  const seeded = syntheticState()
+  seeded.state.goals = [{ ...seeded.state.goals[0], goalWeight: seeded.state.goals[0].startWeight }]
+  await page.goto('./')
+  await writeState(page, seeded)
+  await page.reload()
+  await tab(page, 'Overview')
+  const tile = page.getByRole('button', { name: /^Goal Progress/ })
+  await expect(tile).toContainText('Set goal weight')
+  await tile.click()
+  await expect(page.getByRole('dialog', { name: 'Edit Goal' })).toBeVisible()
+  await closeSheet(page)
+
+  // No weigh-in at all: the check-in has nothing to apply, so "Apply and review check-in" saves right away (with undo)
+  const noWeights = syntheticState()
+  for (const d of Object.values(noWeights.state.days) as { scaleWeight: number | null; fatPercent: number | null }[]) {
+    d.scaleWeight = null
+    d.fatPercent = null
+  }
+  await writeState(page, noWeights)
+  await page.reload()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
+  await page.getByRole('dialog').getByRole('region', { name: 'Calorie distribution' }).getByRole('button', { name: 'Sat' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply and review check-in' }).click()
+  await expect(page.getByRole('dialog').getByText('Log a weight first so trend and expenditure can be calculated.')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Saved')
+  const program = async () => ((await readState(page))!.state.settings as { program?: unknown }).program
+  await expect.poll(program).toBeTruthy()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(program).toBeUndefined()
+})
+
+test('up next: with weigh-in and check-in both due, only the first carries the primary button', async ({ page }) => {
+  const now = new Date(MIDWEEK)
+  await page.clock.setFixedTime(now)
+  await seed(page, now)
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Start check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
+  await page.waitForTimeout(400) // the store writes a moment later
+  await page.clock.setFixedTime(new Date(now.getTime() + 8 * 86_400_000))
+  await page.reload()
+  await tab(page, 'Overview')
+  const next = page.getByTestId('next-actions')
+  await expect(next.getByRole('button', { name: 'Log weight' })).toBeVisible()
+  await expect(next.getByRole('button', { name: 'Check in', exact: true })).toBeVisible()
+  await expect(next.locator('.btn-primary')).toHaveCount(1)
+})
+
 test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {
   await seed(page)
   await tab(page, 'Plan')
@@ -1567,7 +1729,7 @@ test('weight sheet starts today with a date picker; goal editor; program update'
   await tab(page, 'Plan')
   await page.getByRole('button', { name: 'Change goal' }).click()
   const goal = page.getByRole('dialog')
-  await goal.getByRole('button', { name: 'Lose', exact: true }).click()
+  await goal.getByRole('radio', { name: 'Lose', exact: true }).click()
   await goal.getByLabel('Goal weight').fill('70')
   await goal.getByLabel('Goal weight').press('Enter')
   await expect(goal.getByTestId('goal-end')).not.toHaveText('–')
@@ -1630,7 +1792,7 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
   await tab(page, 'Plan')
   await page.getByRole('button', { name: 'Change goal' }).click()
   const g = page.getByRole('dialog')
-  await g.getByRole('button', { name: 'Lose', exact: true }).click()
+  await g.getByRole('radio', { name: 'Lose', exact: true }).click()
   await g.getByLabel('Goal weight').fill('80')
   await g.getByLabel('Goal weight').press('Enter')
   await g.getByRole('button', { name: 'Save' }).click()
@@ -1728,6 +1890,9 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await expect(page.getByTestId('next-meal')).toHaveCount(0)
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(card).toBeVisible()
+  // Empty day with the usual meal: one primary button on the page ("Log food"), "Log all" is secondary
+  await expect(page.locator('main .btn-primary')).toHaveCount(1)
+  await expect(card.locator('.btn-primary')).toHaveCount(0)
   await card.getByRole('button', { name: 'Log all · 08:00' }).click()
   await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(1)
   await expect(page.getByTestId('next-meal')).toHaveCount(0) // the hour is used now

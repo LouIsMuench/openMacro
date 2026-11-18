@@ -111,6 +111,9 @@ export function NextActions() {
   if (!actions.length) return null
   const { openWeight, openSheet } = useUI.getState()
   const hide = (a: NextAction) => dismiss([actionKey(a)], today, t('Hidden for today'))
+  // One primary button on the screen: only the first line with a main action gets the accent fill.
+  const primary = actions.find((a) => a.kind === 'weigh' || (a.kind === 'checkin' && a.daysLeft === 0))?.kind
+  const btn = (kind: NextAction['kind']) => `btn min-h-11 !px-4 !py-2.5 text-body ${primary === kind ? 'btn-primary' : ''}`
   return (
     <>
       <div className="mx-1 mb-2 mt-6 flex items-center justify-between">
@@ -154,7 +157,7 @@ export function NextActions() {
                 title={t('Not weighed in today')}
                 sub={a.last ? t('Last {kg} {wu} · {day}', { kg: fmtW(a.last.kg), day: formatDayLabel(a.last.date, today) }) : ''}
                 action={
-                  <button className="btn btn-primary min-h-11 !px-4 !py-2.5 text-body" onClick={() => openWeight()}>
+                  <button className={btn('weigh')} onClick={() => openWeight()}>
                     {t('Log weight')}
                   </button>
                 }
@@ -190,7 +193,7 @@ export function NextActions() {
               sub={t('{n} of 7 days logged', { n: a.logged })}
               action={
                 a.daysLeft === 0 ? (
-                  <button className="btn btn-primary !px-4 !py-2.5 text-body" onClick={() => openSheet('checkin')}>
+                  <button className={btn('checkin')} onClick={() => openSheet('checkin')}>
                     {t('Check in')}
                   </button>
                 ) : undefined

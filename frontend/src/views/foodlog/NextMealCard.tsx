@@ -18,9 +18,10 @@ interface Snapshot {
 /**
  * "Now · usual at this time": the usual foods as one list, each with "+". "Log all" logs what is still open in one
  * go. The card is frozen when it appears and stays until everything is logged or it is hidden — logging one item
- * does not make it disappear (the live suggestion would, because the hour then has entries).
+ * does not make it disappear (the live suggestion would, because the hour then has entries). `primary: false` when the
+ * page already has its main button (the empty day's "Log food").
  */
-export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
+export function NextMealCard({ date, hour, primary = true }: { date: ISODate; hour: number; primary?: boolean }) {
   const meal = useUsualMeal(date, [hour])
   const dismissed = useUI((s) => s.nextMealDismissed === `${date}-${hour}`)
   const key = `${date}-${hour}`
@@ -69,7 +70,7 @@ export function NextMealCard({ date, hour }: { date: ISODate; hour: number }) {
         ))}
       </ul>
       <button
-        className="btn btn-primary mt-3 w-full"
+        className={`btn mt-3 w-full ${primary ? 'btn-primary' : ''}`}
         onClick={() => {
           logUsualItems(open, card.hour, () => unmark(open.map((i) => i.key)))
           mark(open.map((i) => i.key))

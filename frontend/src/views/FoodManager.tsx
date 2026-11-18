@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { IconStar, IconTrash } from '../components/icons'
 import { Segmented } from '../components/Segmented'
+import { IconButton } from '../components/ui/IconButton'
 import { findDuplicates, isEdited } from '../lib/foodEdits'
 import { searchFoods } from '../lib/foodLog'
 import { eu, fmtE } from '../lib/format'
@@ -91,7 +92,7 @@ export function FoodManager() {
                   </div>
                   <div className="text-label text-muted">{t('{n} items · {uses} used', { n: g.length, uses: g.map((f) => `${f.logCount}×`).join(' / ') })}</div>
                 </div>
-                <button className="btn !px-3 !py-1.5 text-body" onClick={() => mergeGroup(g)}>
+                <button className="btn min-h-11 !px-3 !py-1.5 text-body" onClick={() => mergeGroup(g)}>
                   {t('Merge')}
                 </button>
               </li>
@@ -111,13 +112,13 @@ export function FoodManager() {
                     {tn(m.items.length, '{n} food', '{n} foods')} · {t('logged {n}×', { n: m.logCount })}
                   </div>
                 </div>
-                <button
-                  className="p-2 text-muted"
-                  aria-label={t('Delete {name}', { name: m.name })}
+                <IconButton
+                  label={t('Delete {name}', { name: m.name })}
+                  className="!bg-transparent text-muted"
                   onClick={() => undoable(t('{name} deleted', { name: m.name }), () => deleteMeal(m.id))}
                 >
                   <IconTrash width={20} height={20} />
-                </button>
+                </IconButton>
               </div>
             ))
           ) : (
@@ -143,13 +144,13 @@ export function FoodManager() {
                   )}
                 </div>
               </div>
-              <button
-                className="p-2 text-muted"
-                aria-label={t('Delete {name}', { name: f.name })}
+              <IconButton
+                label={t('Delete {name}', { name: f.name })}
+                className="!bg-transparent text-muted"
                 onClick={() => undoable(t('{name} deleted', { name: f.name }), () => deleteFood(f.id))}
               >
                 <IconTrash width={20} height={20} />
-              </button>
+              </IconButton>
             </div>
           ))
         ) : (

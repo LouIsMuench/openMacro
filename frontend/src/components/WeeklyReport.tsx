@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { lastWeekStart, weekEndTarget, weeklyReport } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
-import { eu, fmt0, fmtE, formatDate, toW, wu } from '../lib/format'
+import { eu, fmt0, fmtE, formatDate, signed, toW, wu } from '../lib/format'
 import { useSeries, useTargets } from '../store/selectors'
+import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { locale, t } from '../i18n'
 
@@ -24,8 +25,7 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
   }, [s, week, checkIns, targets])
 
   if (!report || seen === week || report.loggedDays + report.weighIns === 0) return null
-  const kg = (v: number) =>
-    `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(toW(v)!).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const kg = (v: number) => signed(toW(v)!, (n) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), '±')
   const stats: [string, string, string?][] = [
     [t('Days logged'), t('{n} of 7', { n: report.loggedDays })],
     [
@@ -55,7 +55,10 @@ export function WeeklyReportCard({ className = '' }: { className?: string }) {
           </div>
         ))}
       </dl>
-      <button className="btn mt-4 w-full" onClick={() => useStore.getState().updateSettings({ weeklyReportSeen: week })}>
+      <button
+        className="btn mt-4 w-full"
+        onClick={() => undoable(t('Weekly report hidden'), () => useStore.getState().updateSettings({ weeklyReportSeen: week }))}
+      >
         {t('Done')}
       </button>
     </section>

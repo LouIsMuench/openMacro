@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { IconChevron, IconPlus } from '../components/icons'
+import { ListRow } from '../components/ui/ListRow'
 import { MonthList } from '../components/MonthList'
 import { Sheet } from '../components/Sheet'
 import { completionChoice, listNutritionDays, listWeighIns, nutritionStatus, type CompletionChoice, type NutritionStatus } from '../lib/dataManager'
@@ -13,19 +14,6 @@ import { Segmented } from '../components/Segmented'
 import { t, tn, type TKey } from '../i18n'
 import { NumInput } from '../components/Numpad'
 
-function Row({ title, sub, right, onClick }: { title: ReactNode; sub: ReactNode; right?: ReactNode; onClick(): void }) {
-  return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-body font-medium tabular-nums">{title}</div>
-        <div className="truncate text-label text-muted">{sub}</div>
-      </div>
-      {right}
-      <IconChevron width={16} height={16} className="shrink-0 text-muted" />
-    </button>
-  )
-}
-
 // ---------------------------------------------------------------- scale weight
 
 export function WeighInsManager() {
@@ -36,7 +24,7 @@ export function WeighInsManager() {
     <Screen title={t('Scale Weight')}>
       <div className="mx-4 mb-4 flex items-center justify-between">
         <span className="text-label text-muted">{tn(rows.length, '{n} weigh-in', '{n} weigh-ins')}</span>
-        <button className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-body" onClick={() => set({ editWeighIn: 'new' })}>
+        <button className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-body" onClick={() => set({ editWeighIn: 'new' })}>
           <IconPlus width={16} height={16} />
           {t('Add weigh-in')}
         </button>
@@ -45,12 +33,12 @@ export function WeighInsManager() {
         rows={rows}
         empty={t('No weigh-ins yet.')}
         render={(r) => (
-          <Row
+          <ListRow
             key={r.date}
             onClick={() => set({ editWeighIn: r.date })}
-            title={`${fmtW1(r.kg)} ${wu()}`}
-            sub={`${formatDate(r.date, 'weekdayYear')}${days[r.date]?.sources?.scaleWeight != null ? ` · ${t('imported')}` : ''}`}
-            right={r.fatPercent != null ? <span className="text-label text-muted tabular-nums">{fmt1(r.fatPercent)} % BF</span> : undefined}
+            title={<span className="tabular-nums">{`${fmtW1(r.kg)} ${wu()}`}</span>}
+            subtitle={`${formatDate(r.date, 'weekdayYear')}${days[r.date]?.sources?.scaleWeight != null ? ` · ${t('imported')}` : ''}`}
+            value={r.fatPercent != null ? t('{n} % body fat', { n: fmt1(r.fatPercent) }) : undefined}
           />
         )}
       />
@@ -62,7 +50,7 @@ export function WeighInSheet() {
   const target = useUI((s) => s.editWeighIn)
   const days = useStore((s) => s.days)
   const { setWeighIn } = useStore.getState()
-  const { set, showToast } = useUI.getState()
+  const { set } = useUI.getState()
   const isNew = target === 'new'
   const [date, setDate] = useState(todayISO())
   // The weight field is in the chosen unit (kg or lb); saved unchanged, the stored kg stays exact.
@@ -98,8 +86,8 @@ export function WeighInSheet() {
           e.preventDefault()
           if (!valid) return
           const f = parseNum(fat)
-          setWeighIn(date, Math.round(kgNum! * 100) / 100, f != null && f > 0 && f < 70 ? Math.round(f * 10) / 10 : null)
-          showToast(t('Weigh-in saved'))
+          // Undo brings back what was there before, also a weigh-in this one replaced.
+          undoable(t('Weigh-in saved'), () => setWeighIn(date, Math.round(kgNum! * 100) / 100, f != null && f > 0 && f < 70 ? Math.round(f * 10) / 10 : null))
           close()
         }}
       >
@@ -174,6 +162,8 @@ const STATUS: Record<NutritionStatus, { label: TKey; hint: TKey }> = {
   excluded: { label: 'Excluded', hint: 'Marked incomplete by you.' },
 }
 
+const CHOICE: Record<CompletionChoice, TKey> = { auto: 'Automatic', complete: 'Complete', incomplete: 'Incomplete' }
+
 type Filter = 'all' | 'counted' | 'ignored'
 
 export function NutritionManager() {
@@ -188,7 +178,7 @@ export function NutritionManager() {
   return (
     <Screen title={t('Nutrition Data')}>
       <p className="mx-5 mb-3 text-label text-muted">
-        {all.length} days with nutrition data, {counted} of them counted for expenditure. Tap a day to mark it complete or incomplete.
+        {t('{n} days with nutrition data, {counted} of them counted for expenditure. Tap a day to mark it complete or incomplete.', { n: all.length, counted })}
       </p>
       <div className="mx-4 mb-4">
         <Segmented
@@ -207,25 +197,30 @@ export function NutritionManager() {
         rows={rows}
         empty={t('No days in this selection.')}
         render={(r) => (
-          <Row
+          // Hand-made rather than ListRow: energy, three macros and the status badge must stay on one line (truncated).
+          <button
             key={r.date}
             onClick={() => set({ editNutritionDay: r.date })}
-            title={
-              <>
+            className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-body font-medium tabular-nums">
                 {fmtE(r.calories)} {eu()}{' '}
                 <span className="text-label font-normal text-muted">
                   · <span className="text-protein">{fmt0(r.protein)}P</span> <span className="text-fat">{fmt0(r.fat)}F</span>{' '}
                   <span className="text-carbs">{fmt0(r.carbs)}C</span>
                 </span>
-              </>
-            }
-            sub={`${formatDate(r.date, 'weekdayYear')}${r.entries ? ` · ${tn(r.entries, '{n} entry', '{n} entries')}` : ` · ${t('daily total only')}`}`}
-            right={
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-micro ${r.counted ? 'bg-surface-2 text-text' : 'border border-line text-muted'}`}>
-                {t(STATUS[r.status].label)}
-              </span>
-            }
-          />
+              </div>
+              <div className="truncate text-label text-muted">
+                {formatDate(r.date, 'weekdayYear')}
+                {r.entries ? ` · ${tn(r.entries, '{n} entry', '{n} entries')}` : ` · ${t('daily total only')}`}
+              </div>
+            </div>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-micro ${r.counted ? 'bg-surface-2 text-text' : 'border border-line text-muted'}`}>
+              {t(STATUS[r.status].label)}
+            </span>
+            <IconChevron width={16} height={16} className="shrink-0 text-muted" />
+          </button>
         )}
       />
     </Screen>
@@ -237,7 +232,7 @@ export function NutritionDaySheet() {
   const day = useStore((s) => (date ? s.days[date] : undefined))
   const entries = useStore((s) => (date ? s.foodLogs.filter((l) => l.date === date).length : 0))
   const { setCompletion, setDayTotals, clearNutrition } = useStore.getState()
-  const { set, setView, selectDate, showToast } = useUI.getState()
+  const { set, setView, selectDate } = useUI.getState()
   const [totals, setTotals] = useState({ calories: '', protein: '', fat: '', carbs: '' })
   const close = () => set({ editNutritionDay: null })
 
@@ -280,14 +275,10 @@ export function NutritionDaySheet() {
             label={t('For expenditure')}
             stretch
             value={choice}
-            onChange={(k) => setCompletion(date, k)}
-            options={[
-              ['auto', t('Automatic')],
-              ['complete', t('Complete')],
-              ['incomplete', t('Incomplete')],
-            ]}
+            onChange={(k) => undoable(t('For expenditure: {choice}', { choice: t(CHOICE[k]) }), () => setCompletion(date, k))}
+            options={(Object.keys(CHOICE) as CompletionChoice[]).map((k) => [k, t(CHOICE[k])] as const)}
           />
-          <p className="mt-1.5 text-label text-muted">“Incomplete” is for days with unlogged food – otherwise they skew the expenditure estimate.</p>
+          <p className="mt-1.5 text-label text-muted">{t('“Incomplete” is for days with unlogged food – otherwise they skew the expenditure estimate.')}</p>
         </div>
 
         {entries > 0 ? (
@@ -299,20 +290,21 @@ export function NutritionDaySheet() {
               setView('foodlog')
             }}
           >
-            Open in food log ({entries} entries)
+            {t('Open in food log ({items})', { items: tn(entries, '{n} entry', '{n} entries') })}
           </button>
         ) : (
           <form
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault()
-              setDayTotals(date, {
-                calories: parseNum(totals.calories) == null ? null : Math.round(fromEnergy(parseNum(totals.calories)!)),
-                protein: parseNum(totals.protein),
-                fat: parseNum(totals.fat),
-                carbs: parseNum(totals.carbs),
-              })
-              showToast(t('Daily total saved'))
+              undoable(t('Daily total saved'), () =>
+                setDayTotals(date, {
+                  calories: parseNum(totals.calories) == null ? null : Math.round(fromEnergy(parseNum(totals.calories)!)),
+                  protein: parseNum(totals.protein),
+                  fat: parseNum(totals.fat),
+                  carbs: parseNum(totals.carbs),
+                }),
+              )
               close()
             }}
           >

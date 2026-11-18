@@ -6,7 +6,7 @@ import { undoable } from '../store/undo'
 import { goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
-import { eu, fmtE, formatDate, fmtW1, toW, wu } from '../lib/format'
+import { eu, fmtE, formatDate, fmtW1, signed, toW, wu } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
@@ -114,7 +114,7 @@ export function Strategy() {
               </div>
               <div>
                 <div className="text-value font-semibold">
-                  {kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${toW(kgWeek)!.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}
+                  {kgWeek != null ? signed(Math.round(toW(kgWeek)! * 100) / 100, (n) => n.toLocaleString(locale(), { maximumFractionDigits: 2 })) : '–'}
                   <span className="text-body font-normal"> {wu()}</span>
                 </div>
                 <div className="text-label text-muted">{t('Rate / week')}</div>

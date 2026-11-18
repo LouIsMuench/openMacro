@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { t, type TKey } from '../../i18n'
 import { Segmented } from '../../components/Segmented'
 import { IconAxis, IconBack, IconBurger, IconChevron, IconScale } from '../../components/icons'
+import { ListRow } from '../../components/ui/ListRow'
 import { bucketDates, RANGES, rangeStart, type Buckets, type Granularity, type RangeKey } from '../../lib/analytics'
 import { formatDate } from '../../lib/format'
 import type { ISODate } from '../../lib/types'
@@ -32,6 +33,8 @@ export function Legend({ items }: { items: [ReactNode, string][] }) {
   )
 }
 export const swatch = (color: string, opacity = 1) => <span className="h-2.5 w-2.5 rounded-full" style={{ background: color, opacity }} aria-hidden />
+/** An open ring: the legend mark for single readings (weigh-ins) and calendar days. */
+export const ring = (color: string) => <span className="h-3 w-3 rounded-full" style={{ boxShadow: `inset 0 0 0 2px ${color}` }} aria-hidden />
 export const SourceBadge = ({ health }: { health: boolean }) => (
   <span className={`rounded-control px-1.5 py-0.5 text-micro font-semibold ${health ? 'bg-kcal/20 text-kcal' : 'bg-surface-2 text-muted'}`}>
     {health ? t('Health Connect') : t('Manual / import')}
@@ -164,16 +167,7 @@ export function DataSources({ sources }: { sources: ('nutrition' | 'weights')[] 
       <section className="mx-4 divide-y divide-line rounded-card bg-surface">
         {sources.map((k) => {
           const [Icon, label] = rows[k]
-          return (
-            <button key={k} onClick={() => openDetail(k)} className="flex w-full items-center gap-4 px-4 py-3.5 text-left active:bg-surface-2">
-              <Icon width={20} height={20} />
-              <span className="flex-1">
-                <span className="block text-body font-medium">{label}</span>
-                <span className="block text-label text-muted">{t('Manage data')}</span>
-              </span>
-              <IconChevron width={20} height={20} className="text-muted" />
-            </button>
-          )
+          return <ListRow key={k} Icon={Icon} title={label} subtitle={t('Manage data')} onClick={() => openDetail(k)} />
         })}
       </section>
     </div>

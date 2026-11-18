@@ -12,6 +12,7 @@ import { useUI } from '../../store/useUI'
 import { undoable } from '../../store/undo'
 import { Segmented } from '../../components/Segmented'
 import { IconInfo } from '../../components/icons'
+import { OptionTile } from '../../components/ui/OptionTile'
 import { pct, Slider, TYPE_LABEL } from './shared'
 import { DraftNumInput } from '../../components/Numpad'
 
@@ -150,11 +151,9 @@ export function GoalSheet() {
             ]}
           />
         )}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('Goal type')}>
           {(Object.keys(GOALS) as GoalType[]).map((g) => (
-            <button key={g} onClick={() => pickType(g)} className={`rounded-card py-3 text-body font-medium ${type === g ? 'chip-selected' : 'bg-surface-2'}`}>
-              {t(TYPE_LABEL[g])}
-            </button>
+            <OptionTile key={g} selected={type === g} onClick={() => pickType(g)} title={t(TYPE_LABEL[g])} />
           ))}
         </div>
 

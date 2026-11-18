@@ -30,7 +30,8 @@ export function DetailStack({ detail, renderDetail, main }: { detail: Detail; re
   const spring = useRef<SpringValue | null>(null)
   spring.current ??= new SpringValue(0, (x) => {
     if (layer.current) layer.current.style.transform = x < 0.5 ? '' : `translate3d(${x}px, 0, 0)`
-    if (scrim.current) scrim.current.style.opacity = String(0.3 * (1 - Math.min(1, x / widthOf(layer.current))))
+    // The scrim token carries its own alpha (as behind sheets); the slide only fades it in and out.
+    if (scrim.current) scrim.current.style.opacity = String(1 - Math.min(1, x / widthOf(layer.current)))
   })
   useEffect(() => () => spring.current?.stop(), [])
 
@@ -146,7 +147,7 @@ export function DetailStack({ detail, renderDetail, main }: { detail: Detail; re
       )}
       {shown && (
         <>
-          {under && <div ref={scrim} className="pointer-events-none fixed inset-0 z-[24] bg-black" style={{ opacity: 0 }} aria-hidden />}
+          {under && <div ref={scrim} className="pointer-events-none fixed inset-0 z-[24] bg-scrim" style={{ opacity: 0 }} aria-hidden />}
           <div ref={layer} className="fixed inset-0 z-[25] overflow-y-auto overscroll-contain bg-bg will-change-transform" data-testid="detail-layer">
             {renderDetail(shown)}
           </div>

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { t } from '../../i18n'
 import { Sheet } from '../../components/Sheet'
 import { Notice } from '../../components/ui/Notice'
@@ -10,20 +11,27 @@ import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { undoable } from '../../store/undo'
 import type { MacroTargets } from '../../lib/coachedProgram'
-import { pct, ProgramBars, programWeek } from './shared'
+import { pct, pendingProgram, ProgramBars, programWeek, setPendingProgram } from './shared'
 
 const average = (days: MacroTargets[], key: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') => days.reduce((a, d) => a + d[key], 0) / days.length
 
 /**
  * Check-in ([P-04], [P-05]): says first whether the targets change, then before → after as a table of four rows
- * (weekly averages), why, and the basis. "Apply" and "Keep current targets" both come with undo.
+ * (weekly averages), why, and the basis. "Apply" and "Keep current targets" both come with undo. Opened from the program
+ * sheet, it previews the new preferences and stores them only with one of these two buttons.
  */
 export function CheckInSheet() {
   const open = useUI((s) => s.sheet === 'checkin')
-  const settings = useStore((s) => s.settings)
+  const stored = useStore((s) => s.settings)
+  // Preferences from the program sheet: previewed here, written only together with "Apply" / "Keep current targets".
+  const draft = open ? pendingProgram() : null
+  const settings = draft ? { ...stored, ...draft } : stored
+  useEffect(() => {
+    if (!open) setPendingProgram(null)
+  }, [open])
   const targets = useStore((s) => s.targets)
   const basis = useBasis()
-  const { checkIn, declineCheckIn } = useStore.getState()
+  const { checkIn, declineCheckIn, updateSettings } = useStore.getState()
   const { openSheet } = useUI.getState()
   // The preview uses the configured rate as it is (also during a diet break).
   const next = basis && coachedTargetsFor(basis, settings, settings.goalRatePctPerWeek)
@@ -39,6 +47,15 @@ export function CheckInSheet() {
   const week = next ? programWeek(next, settings.program) : null
   const before = targets ? programWeek(targets, settings.program) : null
   const close = () => openSheet(null)
+  /** Writes the program draft (if any) and the decision in one step, so one Undo takes back both. */
+  const decide = (message: string, action: () => void) => {
+    undoable(message, () => {
+      if (draft) updateSettings(draft)
+      action()
+    })
+    setPendingProgram(null)
+    close()
+  }
 
   const rows = week
     ? (
@@ -66,22 +83,13 @@ export function CheckInSheet() {
         basis && next && week ? (
           <div className={`grid gap-2 px-4 py-3 ${targets ? 'grid-cols-[2fr_3fr]' : ''}`}>
             {targets && (
-              <button
-                className="btn"
-                onClick={() => {
-                  undoable(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))
-                  close()
-                }}
-              >
+              <button className="btn" onClick={() => decide(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))}>
                 {t('Keep current targets')}
               </button>
             )}
             <button
               className="btn btn-primary"
-              onClick={() => {
-                undoable(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => checkIn(todayISO()))
-                close()
-              }}
+              onClick={() => decide(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => checkIn(todayISO()))}
             >
               {t('Apply')}
             </button>
