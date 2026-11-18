@@ -291,7 +291,7 @@ export function initFromDataset(base: AppData, ds: ImportedDataset, source: Data
     initialTdee: first?.mfExpenditure ?? estimateInitialTdee(ds.days),
     initialTrendWeight: first?.mfTrendWeight ?? null,
     days: Object.fromEntries(ds.days.map((d) => [d.date, d])),
-    foodLogs: ds.foodLogs,
+    foodLogs: normalizeEntryTimes(ds.foodLogs),
     foods: ds.foods,
     updatedAt: now,
   }
@@ -393,10 +393,32 @@ export function fromPortable(local: AppData, incoming: AppData, now = Date.now()
     {
       ...createEmptyData(),
       ...known,
+      ...(known.foodLogs ? { foodLogs: normalizeEntryTimes(known.foodLogs) } : {}),
       settings: { ...DEFAULT_SETTINGS, ...incoming.settings, ...deviceSettings },
     },
     now,
   )
+}
+
+/**
+ * An entry time from outside (backup, sync, seed, import) as stored: 'HH:MM' (00:00–23:59) or null. An unambiguous
+ * 'H:MM' gets its leading zero; anything else (empty, out of range, seconds, not a string) becomes null.
+ */
+export function normalizeEntryTime(time: unknown): string | null {
+  const m = typeof time === 'string' ? /^(\d{1,2}):([0-5]\d)$/.exec(time) : null
+  return m && Number(m[1]) < 24 ? `${m[1].padStart(2, '0')}:${m[2]}` : null
+}
+
+/** Entries with a time other than 'HH:MM' or null get a normalised copy; the rest (and the list) stay as they are. */
+export function normalizeEntryTimes(logs: FoodLogEntry[]): FoodLogEntry[] {
+  let changed = false
+  const out = logs.map((l) => {
+    const time = normalizeEntryTime(l.time)
+    if (time === l.time) return l
+    changed = true
+    return { ...l, time }
+  })
+  return changed ? out : logs
 }
 
 /** Tolerance for an `updatedAt` from outside (backup, server) ahead of this clock (clock skew between devices). */

@@ -18,6 +18,7 @@ import {
 } from './appState'
 import type { ImportedDataset } from './types'
 import { mergeStates } from './syncMerge'
+import { hourOf } from './foodLog'
 
 const onboarding = {
   sex: 'male' as const,
@@ -232,5 +233,77 @@ describe('hasAppDataShape', () => {
       { updatedAt: '1' },
     ]
     for (const patch of bad) expect(hasAppDataShape({ ...ok(), ...patch }), JSON.stringify(patch)).toBe(false)
+  })
+})
+
+describe('entry times at the data boundary (time is HH:MM or null)', () => {
+  // Raw value → stored value. Valid times stay; "7:05" is unambiguous and gets its leading zero.
+  const cases: [unknown, string | null][] = [
+    ['', null],
+    ['   ', null],
+    ['7:05', '07:05'],
+    ['07:05', '07:05'],
+    ['00:00', '00:00'],
+    ['23:59', '23:59'],
+    ['24:00', null],
+    ['12:60', null],
+    ['ab:cd', null],
+    ['07:05:30', null],
+    ['1205', null],
+    ['7:5', null],
+    [' 07:05', null],
+    [705, null],
+    [null, null],
+    [undefined, null],
+  ]
+  const entry = (time: unknown, id = 'e') => ({
+    id,
+    date: '2026-11-01',
+    time,
+    foodName: 'X',
+    servingSize: null,
+    servingQty: 1,
+    servingWeightG: 100,
+    calories: 100,
+    protein: 1,
+    fat: 1,
+    carbs: 1,
+  })
+  const withLogs = (logs: unknown[]) => ({ ...createEmptyData(), updatedAt: 5, foodLogs: logs }) as unknown as AppData
+
+  it('fromPortable (backup restore, sync pull, undo checkpoint) stores only HH:MM or null', () => {
+    const out = fromPortable(createEmptyData(), withLogs(cases.map(([t], i) => entry(t, `e${i}`))))
+    expect(out.foodLogs.map((l) => l.time)).toEqual(cases.map(([, want]) => want))
+  })
+
+  it('a missing time key becomes null', () => {
+    const { time: _t, ...noTime } = entry('12:00')
+    expect(fromPortable(createEmptyData(), withLogs([noTime])).foodLogs[0].time).toBeNull()
+  })
+
+  it('every stored time reads the same hour in the timeline and in the entry actions', () => {
+    const out = fromPortable(createEmptyData(), withLogs(cases.map(([t], i) => entry(t, `e${i}`))))
+    for (const { time } of out.foodLogs) {
+      // Journal timeline (lib/foodLog hourOf) vs. the copies in edit / "Where to?" / duplicate / hour sheet.
+      expect(hourOf(time), String(time)).toBe(Number((time ?? '12:00').slice(0, 2)))
+    }
+  })
+
+  it('dataset import and dev seed normalise entry times', () => {
+    const ds = {
+      version: 1,
+      meta: { startDate: '2026-11-01' },
+      days: [],
+      foodLogs: [entry('', 'a'), entry('7:05', 'b'), entry('18:30', 'c')],
+      foods: [],
+    } as unknown as ImportedDataset
+    expect(initFromDataset(createEmptyData(), ds, 'dev-seed').foodLogs.map((l) => l.time)).toEqual([null, '07:05', '18:30'])
+  })
+
+  it('leaves valid entries untouched (same objects)', () => {
+    const logs = [entry('08:15', 'a'), entry(null, 'b')]
+    const out = fromPortable(createEmptyData(), withLogs(logs))
+    expect(out.foodLogs[0]).toBe(logs[0])
+    expect(out.foodLogs[1]).toBe(logs[1])
   })
 })
