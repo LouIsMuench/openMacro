@@ -176,6 +176,25 @@ describe('syncer in server mode', () => {
     expect(srv.posts.length).toBe(1)
   })
 
+  // Second line of defence behind boot.ts: a blocked store (stored data unreadable or from a newer app) never syncs.
+  it('while the stored state is blocked: no request, no push, no base written, nothing applied', async () => {
+    const srv = fakeServer(data(50))
+    const apply = vi.fn()
+    const setBase = vi.fn()
+    let blocked = true
+    const s = createSyncer({ getConfig: () => SERVER, getData: () => data(10), applyRemote: apply, setBase, isBlocked: () => blocked, fetchImpl: srv.f })
+    await s.pullOnBoot()
+    s.schedule()
+    await vi.advanceTimersByTimeAsync(5000)
+    await s.flush()
+    expect(srv.f).not.toHaveBeenCalled()
+    expect(apply).not.toHaveBeenCalled()
+    expect(setBase).not.toHaveBeenCalled()
+    blocked = false // the same syncer works once nothing blocks it
+    await s.flush()
+    expect(srv.f).toHaveBeenCalled()
+  })
+
   it('pullOnBoot adopts the server state when nothing changed locally since the last sync', async () => {
     const srv = fakeServer(data(50))
     const apply = vi.fn()

@@ -680,7 +680,9 @@ describe('malformed backups and stored states', () => {
       { ...entryFromFood(food, 100, '2026-11-04', '08:00', 'a'), time: '8:05' },
       { ...entryFromFood(food, 50, '2026-11-04', '08:00', 'b'), time: '25:00' },
     ]
-    const days = { '2026-11-04': { date: '2026-11-04', scaleWeight: null, steps: null, calories: 570, protein: null, carbs: null, fat: null, isPartial: false } }
+    const days = {
+      '2026-11-04': { date: '2026-11-04', scaleWeight: null, steps: null, calories: 570, protein: null, carbs: null, fat: null, isPartial: false },
+    }
     await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foodLogs, days }) }))
     const s = await freshStore()
     expect(s.getState().foodLogs.map((l) => l.time)).toEqual(['08:05', null])

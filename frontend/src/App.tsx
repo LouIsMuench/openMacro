@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { BlockedScreen } from './components/BlockedScreen'
 import { FoodDrawer } from './components/FoodDrawer'
 import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
@@ -180,6 +181,7 @@ export function App() {
   const aiConsent = useUI((s) => s.aiConsent)
   const labelPhoto = useUI((s) => s.labelPhoto)
   const initialized = useStore((s) => s.initialized)
+  const storageBlocked = useStore((s) => s.storageBlocked)
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
   const chosen = useStore((s) => s.settings.language)
@@ -207,6 +209,8 @@ export function App() {
   }, [hydrated, initialized])
 
   if (!hydrated || !langReady) return <Loading />
+  // Stored data that cannot be used: before onboarding, so nothing (import, restore, sync settings) can replace it.
+  if (storageBlocked) return <BlockedScreen reason={storageBlocked} />
   if (!initialized)
     return (
       <Suspense key={`${lang}-${unit}-${units}`} fallback={<Loading />}>

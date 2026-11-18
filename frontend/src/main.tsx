@@ -22,6 +22,8 @@ void installNativeBackButton(() => backButton.back())
 if (isNative()) document.documentElement.classList.add('native')
 // Health Connect import at start and on every return to the app (no-op in the browser / when off).
 void whenHydrated(useStore).then(() => {
+  // Stored data that cannot be used (blocking screen): nothing may read or write it, so none of this starts.
+  if (useStore.getState().storageBlocked) return
   // App-only features (Health Connect, reminders, nutrition write, widget) do nothing in the browser:
   // they load only in the app, which keeps the start bundle of the web version small.
   if (isNative()) {

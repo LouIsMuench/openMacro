@@ -5,12 +5,19 @@ import { fileURLToPath } from 'node:url'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { StateStorage } from 'zustand/middleware'
+import { runAutoBackup } from './autoBackup'
 import { bootApp, probeDevSeed } from './boot'
+import { STORAGE_KEY } from './storage'
 import { createAppStore, whenHydrated } from './useStore'
 import { useUI } from './useUI'
 
-const memoryStorage = (): StateStorage => {
-  const m = new Map<string, string>()
+vi.mock('./autoBackup', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('./autoBackup')>()
+  return { ...orig, runAutoBackup: vi.fn(orig.runAutoBackup) }
+})
+
+const memoryStorage = (initial: Record<string, string> = {}): StateStorage => {
+  const m = new Map<string, string>(Object.entries(initial))
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }
 }
 
@@ -50,6 +57,30 @@ describe('bootApp in local mode (default)', () => {
     const app2 = await bootApp({ store: createAppStore(memoryStorage()), fetchImpl: g, isDev: false })
     expect(g).not.toHaveBeenCalled()
     app2.dispose()
+  })
+
+  // A blocked store (stored data from a newer app, or a broken state that could not be kept aside) shows the
+  // blocking screen: no sync, no dev-seed probe, no automatic backup — even with server mode in memory.
+  it('a blocked store starts nothing: no sync, no seed probe, no automatic backup', async () => {
+    vi.useFakeTimers()
+    vi.mocked(runAutoBackup).mockClear()
+    const newer = JSON.stringify({ version: 999, state: { schemaVersion: 999, updatedAt: 1, days: {} } })
+    const store = createAppStore(memoryStorage({ [STORAGE_KEY]: newer }))
+    await whenHydrated(store)
+    expect(store.getState().storageBlocked).toBe('newer-version')
+    store.setState({ settings: { ...store.getState().settings, syncMode: 'server', serverUrl: 'http://pi/api' } })
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}'))
+    const syncBase = { get: vi.fn(async () => null), set: vi.fn(async () => {}) }
+    const app = await bootApp({ store, fetchImpl: f, isDev: true, syncBase })
+    expect(useUI.getState().hydrated).toBe(true)
+    store.getState().logDay('2026-11-05', { steps: 9000 })
+    await app.syncer.flush()
+    await vi.runAllTimersAsync()
+    expect(f).not.toHaveBeenCalled()
+    expect(syncBase.set).not.toHaveBeenCalled()
+    expect(runAutoBackup).not.toHaveBeenCalled()
+    app.dispose()
+    vi.useRealTimers()
   })
 
   it('probeDevSeed rejects HTML fallbacks and network errors', async () => {

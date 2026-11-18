@@ -272,6 +272,12 @@ export const de = {
   'Open Food Facts is busy – trying again …': 'Open Food Facts ist ausgelastet – neuer Versuch …',
   'The online search did not answer. Try again.': 'Die Online-Suche hat nicht geantwortet. Versuch es noch einmal.',
   'Try again': 'Noch einmal',
+  'Your data is from a newer version of openMacro. Please update the app – nothing has been changed.':
+    'Deine Daten stammen aus einer neueren Version von openMacro. Bitte aktualisiere die App – es wurde nichts verändert.',
+  'Your saved data could not be secured, so the app does not start to avoid losing anything.':
+    'Deine gespeicherten Daten konnten nicht gesichert werden. Damit nichts verloren geht, startet die App nicht.',
+  'Export stored data': 'Gespeicherte Daten exportieren',
+  'The stored data could not be read.': 'Die gespeicherten Daten konnten nicht gelesen werden.',
   Details: 'Details',
   'That file could not be read. Check that it is an export from this app or a supported spreadsheet.':
     'Die Datei konnte nicht gelesen werden. Prüfe, ob es ein Export dieser App oder eine unterstützte Tabelle ist.',
