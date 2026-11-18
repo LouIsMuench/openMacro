@@ -218,7 +218,32 @@ describe('check-in preview', () => {
     expect(withDraft.targets.proteinG).not.toBe(p.targets.proteinG)
   })
 
-  it('returns null without a basis', () => {
+  it('a program draft together with an active and with a just-ended diet break', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 }) // rate -0.5
+    d = startDietBreakOn(d, 1, '2026-11-08', 2) // until 2026-11-15
+    const draft = { proteinGPerKg: 1.6, fatCalorieShare: 0.3, program: { highDays: [5, 6], extraKcal: 200 } }
+    const saved = { ...d, settings: { ...d.settings, ...draft } }
+
+    const during = previewCheckIn(d, '2026-11-10', draft)!
+    expect(during.goalRate).toBe(0)
+    expect(during.targets.deltaKcal).toBe(0)
+    expect(during.settings).toMatchObject({ ...draft, dietBreak: d.settings.dietBreak })
+    expect(during.targets).toEqual(stored(saved, '2026-11-10').targets)
+
+    const ended = previewCheckIn(d, '2026-11-15', draft)!
+    const { c, targets } = stored(saved, '2026-11-15')
+    expect(ended.goalRate).toBe(-0.5)
+    expect(ended.targets.deltaKcal).toBeLessThan(0)
+    expect(ended.settings.dietBreak).toBeUndefined()
+    expect(ended.settings).toEqual(c.settings)
+    expect(ended.targets).toEqual(targets)
+  })
+
+  it('uses a given basis instead of computing it; null without a basis', () => {
+    const d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    const basis = { tdee: 2500, trendWeight: 70 }
+    expect(previewCheckIn(d, '2026-11-08', null, basis)!.targets).toEqual(coachedTargetsFor(basis, d.settings, -0.5))
+    expect(previewCheckIn(d, '2026-11-08', null, null)).toBeNull()
     expect(previewCheckIn(createEmptyData(), '2026-11-01')).toBeNull()
   })
 })

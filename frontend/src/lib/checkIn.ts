@@ -97,9 +97,14 @@ const macros = (x: MacroTargets) => ({ kcal: x.kcal, proteinG: x.proteinG, fatG:
 /**
  * What the check-in would store, without storing it. `draft` = settings not saved yet (the program sheet), previewed
  * as if saved first. During a diet break the rate is 0 (maintenance); from its end date on, the resume rate.
+ * `basis`: an already computed `checkInBasis(data, today)` (saves the series computation); omitted, it is computed here.
  */
-export function previewCheckIn(data: AppData, today: ISODate, draft?: Partial<Settings> | null): CheckInPreview | null {
-  const basis = checkInBasis(data, today)
+export function previewCheckIn(
+  data: AppData,
+  today: ISODate,
+  draft?: Partial<Settings> | null,
+  basis: CheckInPreview['basis'] | null = checkInBasis(data, today),
+): CheckInPreview | null {
   if (!basis) return null
   const merged = draft ? { ...data.settings, ...draft } : data.settings
   const over = endDietBreakIfOver(merged.dietBreak, today)

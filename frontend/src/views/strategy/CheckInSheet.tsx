@@ -25,28 +25,25 @@ export function CheckInSheet() {
   const stored = useStore((s) => s.settings)
   // Preferences from the program sheet: previewed here, written only together with "Apply" / "Keep current targets".
   const draft = open ? pendingProgram() : null
-  const settings = draft ? { ...stored, ...draft } : stored
   useEffect(() => {
     if (!open) setPendingProgram(null)
   }, [open])
   const targets = useStore((s) => s.targets)
-  // Re-render when trend or expenditure change; the preview itself is what "Apply" stores (diet break included).
-  useBasis()
+  const memoBasis = useBasis()
   const { checkIn, declineCheckIn, updateSettings } = useStore.getState()
   const { openSheet } = useUI.getState()
-  const preview = previewCheckIn(selectData(useStore.getState()), todayISO(), draft)
-  const basis = preview?.basis ?? null
-  const next = preview?.targets ?? null
-  const why =
-    preview && next && basis
-      ? describeCheckIn(
-          explainCheckIn(
-            targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
-            { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: preview.goalRate },
-          ),
-        )
-      : null
-  const week = next ? programWeek(next, settings.program) : null
+  // Exactly what "Apply" stores (draft and diet break included); the basis comes from the cached series.
+  const preview = previewCheckIn(selectData(useStore.getState()), todayISO(), draft, memoBasis)
+  const settings = preview?.settings ?? (draft ? { ...stored, ...draft } : stored)
+  const why = preview
+    ? describeCheckIn(
+        explainCheckIn(
+          targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
+          { kcal: preview.targets.kcal, tdee: preview.basis.tdee, trendWeight: preview.basis.trendWeight, goalRate: preview.goalRate },
+        ),
+      )
+    : null
+  const week = preview ? programWeek(preview.targets, settings.program) : null
   const before = targets ? programWeek(targets, settings.program) : null
   const close = () => openSheet(null)
   /** Writes the program draft (if any) and the decision in one step, so one Undo takes back both. */
@@ -82,7 +79,7 @@ export function CheckInSheet() {
       onClose={close}
       title={t('Check-in')}
       footer={
-        basis && next && week ? (
+        preview && week ? (
           <div className={`grid gap-2 px-4 py-3 ${targets ? 'grid-cols-[2fr_3fr]' : ''}`}>
             {targets && (
               <button className="btn" onClick={() => decide(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))}>
@@ -105,7 +102,7 @@ export function CheckInSheet() {
             {t('You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.')}
           </p>
         )}
-        {basis && next && week ? (
+        {preview && week ? (
           <>
             <h3 className="text-section font-semibold">{same ? t('Your targets stay the same') : t('New daily targets')}</h3>
             {/* Before → after: one row per value; the difference is neutral text, never a colour. */}
@@ -148,9 +145,9 @@ export function CheckInSheet() {
             )}
             <p className="text-label text-muted">
               {t('Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week', {
-                tdee: fmtE(basis.tdee),
-                kg: fmtW1(basis.trendWeight),
-                rate: pct(preview?.goalRate ?? settings.goalRatePctPerWeek),
+                tdee: fmtE(preview.basis.tdee),
+                kg: fmtW1(preview.basis.trendWeight),
+                rate: pct(preview.goalRate),
               })}
             </p>
             <p className="text-body">{t('Next check-in in 7 days.')}</p>
