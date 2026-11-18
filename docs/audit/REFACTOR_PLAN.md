@@ -86,6 +86,15 @@ Branch `refactor/main`, nicht gepusht.
 | 30 Logger und Lebensmittelseiten | erledigt; Undo, ein Primärbutton, 44 px, `MacroLine`, `Segmented`, Nährwert-Raster | `54697a8` |
 | 31 Übersicht, Journal, Plan, Details | erledigt; Programm erst nach Check-in geschrieben, leere Kacheln, Minuszeichen | `710c7ab` |
 | 32 Mehr, Einstellungen, KI, Aufräumen | erledigt; `Settings.tsx` gelöscht, 37 ungenutzte Texte und Ausnahmeliste entfernt | `bc58965` |
+| W4-G Import-Grenzen (F5, 20/400 kg) | erledigt | `be8d71b` |
+| W4-C Leere Uhrzeit beim Laden normalisieren | erledigt | `9103040` |
+| W4-H1 Ziel-Datum (Regel der Übersicht), geloggte Tage = jeder Tag mit Kalorien (F9, F10) | erledigt | `a003f37` |
+| W4-E KI: Abbrechen, Einwilligung beim Wiederholen, alte Modell-ID, „Beschreiben" entschlackt (F2, F7) | erledigt | `fb2c686` |
+| W4-D Check-in-Vorschau mit Diätpause (F3) | erledigt | `d7b8c95` |
+| W4-F Open-Food-Facts-Suche: Abbruch, Zeitgrenze, Meldung, späte/Offline-Antworten (F8) | erledigt | `ed77561` |
+| W4-H2 Katalog-Zuordnung (F12) | erledigt | `735b9c6` |
+| W4-A+N Start hängt nicht (F1), Löschmarken bei Restore und Import, Sperrbildschirm, Speicherschutz beim Laden | erledigt | `45f513b` |
+| Nicht ausgewählt | F4, F6, F11, F13 und die übrigen Befunde unten | – |
 
 ### Auflagen für Welle 2 (aus der Gegenprüfung)
 
@@ -132,6 +141,16 @@ Branch `refactor/main`, nicht gepusht.
 - **„Später" an der Backup-Zeile:** Undo stellt `backupReminderSnoozedUntil` nicht wieder her (siehe F4).
 - **Duplizieren/neues Lebensmittel:** Das Numpad öffnet sich auf der neuen Seite und verdeckt den Undo-Toast.
 - **`OptionTile`-Radiogruppen:** keine Pfeiltasten, jede Kachel ist ein eigener Tab-Stopp.
+
+### Nach Welle 4 offen
+
+- **Ohne feste Uhr:** `e2e/a11y.spec.ts` (3 Tests) und `e2e/ai.spec.ts` (13 Tests) klicken „Log food at 18:00" ohne
+  feste Uhr; in `smoke.spec.ts` sind alle umgestellt.
+- **`.corrupt.<Zeit>`-Kopien** werden nie aufgeräumt; bei dauerhaft scheiterndem Schreiben könnten sie sich häufen.
+- **`editEntry.ts` `entryFood`** sucht noch per exaktem Namen; `lib/ai/match.ts` hat einen eigenen Normalisierer.
+- **Numpad verdeckt** auf der Lebensmittelseite „Auf den Teller" (ein Tipp auf „Fertig" nötig).
+- **Ziel erreicht:** Ziel-Sheet und Ziel-Detail zeigen „–" statt „erreicht".
+- **Linux-Referenzbilder** (veraltet) müssen im CI-Container neu erzeugt werden.
 
 ### Offen ohne Paket
 
