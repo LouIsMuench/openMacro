@@ -3,9 +3,6 @@ import type { FoodItem, Portion } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import { type QuickValues, useUI } from '../../store/useUI'
 
-// The plate's arithmetic lives in lib/foodLog; these names stay importable from here until Paket 32.
-export { itemNutrients, itemValid, plateEntry, plateGrams, plateNutrients } from '../../lib/foodLog'
-
 /** Puts a food on the plate — with its usual amount and unit ("2 servings", "250 ml") unless one is chosen. */
 export function addToPlate(food: FoodItem, chosen?: { amount: number; portion: Portion }): string {
   const { amount, portion } = chosen ?? defaultAmount(food)

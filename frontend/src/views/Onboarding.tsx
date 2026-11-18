@@ -9,14 +9,15 @@ import { eu, fmtE, parseNum, kg1, signed } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconArchive, IconBack, IconInfo, IconPlus, IconUpload } from '../components/icons'
-import { I18N_READY, LANGS, t, type TKey } from '../i18n'
+import { t, type TKey } from '../i18n'
 import { NumInput, NumpadHost, useNumpad } from '../components/Numpad'
 import { Notice } from '../components/ui/Notice'
 import { IconButton } from '../components/ui/IconButton'
 import { ListRow } from '../components/ui/ListRow'
 import { OptionTile } from '../components/ui/OptionTile'
 import { Segmented } from '../components/Segmented'
-import { TrackerImport } from './Settings'
+import { TrackerImport } from './settings/ImportSettings'
+import { LanguageSelect } from './settings/shared'
 import { pct, Slider, TargetsGrid } from './strategy/shared'
 import { kgPerWeek } from '../lib/goalPlan'
 
@@ -66,7 +67,6 @@ export function Onboarding() {
   const loadDevSeed = useStore((s) => s.loadDevSeed)
   const restoreBackup = useStore((s) => s.restoreBackup)
   const devSeedAvailable = useUI((s) => s.devSeedAvailable)
-  const language = useStore((s) => s.settings.language)
   // The app numpad is mounted by App only after the start; here it has to be mounted too, or number fields do nothing.
   const padOpen = useNumpad((s) => s.target != null)
 
@@ -170,22 +170,6 @@ export function Onboarding() {
         : t('Check the values: age 14–100, height {height}, weight {weight}.', { height: heightRange, weight: weightRange })
       : null
 
-  const language_ = I18N_READY && (
-    <select
-      className="field !w-auto"
-      aria-label={t('Language')}
-      value={language ?? ''}
-      onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
-    >
-      <option value="">{t('Automatic')}</option>
-      {LANGS.map((l) => (
-        <option key={l.id} value={l.id}>
-          {l.label}
-        </option>
-      ))}
-    </select>
-  )
-
   const errorNotice = error && (
     <Notice>
       <p>{t('That file could not be read. Check that it is an export from this app or a supported spreadsheet.')}</p>
@@ -217,7 +201,7 @@ export function Onboarding() {
             <h1 className="text-title font-semibold">openMacro</h1>
             <p className="text-body text-muted">{t('Your data stays on this device.')}</p>
           </div>
-          {language_}
+          <LanguageSelect />
         </header>
         {errorNotice}
         <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">

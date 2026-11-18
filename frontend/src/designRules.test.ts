@@ -25,16 +25,6 @@ const RULES: { name: string; pattern: RegExp }[] = [
   { name: 'data colour as focus ring', pattern: /\bfocus(?:-visible|-within)?:(?:ring|outline)-(?:protein|carbs|fat|kcal|trend|tdee)\b/g },
 ]
 
-/**
- * Known offenders, keyed on file and matched text (never line numbers), each with the number of occurrences found
- * today: a further occurrence fails, a removed one does not. Paket 32 entfernt das.
- */
-const ALLOWED: { file: string; match: string; count: number }[] = [
-  { file: './components/BarcodeScanner.tsx', match: 'bg-black', count: 1 }, // Paket 32 entfernt das
-  { file: './components/DetailStack.tsx', match: 'bg-black', count: 1 }, // Paket 32 entfernt das
-  { file: './components/WeightRuler.tsx', match: 'focus-visible:ring-carbs', count: 1 }, // Paket 32 entfernt das
-]
-
 /** Blanks block comments (keeping newlines, so line numbers stay right); `//` is left alone because of URLs. */
 const stripBlockComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
 
@@ -42,15 +32,9 @@ type Violation = { file: string; line: number; rule: string; match: string }
 
 function violations(file: string, src: string): Violation[] {
   const code = stripBlockComments(src)
-  const allowed = new Map(ALLOWED.filter((a) => a.file === file).map((a) => [a.match, a.count]))
   const found: Violation[] = []
   for (const { name, pattern } of RULES) {
     for (const m of code.matchAll(pattern)) {
-      const left = allowed.get(m[0]) ?? 0
-      if (left > 0) {
-        allowed.set(m[0], left - 1)
-        continue
-      }
       found.push({ file, line: code.slice(0, m.index).split('\n').length, rule: name, match: m[0] })
     }
   }
@@ -91,11 +75,9 @@ describe('design rules in components and views', () => {
     }
   })
 
-  it('keeps the allow-list narrow', () => {
-    expect(violations('./components/Probe.tsx', 'className="bg-black"')).toHaveLength(1)
-    expect(violations('./components/BarcodeScanner.tsx', 'className="bg-black"')).toEqual([])
-    expect(violations('./components/BarcodeScanner.tsx', 'className="bg-black bg-black/40"')).toHaveLength(1)
-    expect(violations('./components/BarcodeScanner.tsx', 'className="bg-white"')).toHaveLength(1)
+  it('has no exceptions: the same match fails in every file, comments are skipped', () => {
+    expect(violations('./components/BarcodeScanner.tsx', 'className="bg-black"')).toHaveLength(1)
+    expect(violations('./components/WeightRuler.tsx', 'className="focus-visible:ring-carbs"')).toHaveLength(1)
     expect(violations('./components/Probe.tsx', '/* never red */ className="bg-surface text-text ring-focus"')).toEqual([])
   })
 })

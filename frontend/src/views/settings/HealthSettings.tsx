@@ -16,14 +16,16 @@ import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { locale, t, type TKey } from '../../i18n'
 import { disableNutritionWrite, enableNutritionWrite } from '../../store/healthWrite'
+import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
 import { errorText } from '../../lib/format'
+import type { HealthChanges } from '../../lib/healthImport'
 import { Section } from './shared'
 
 /** Runs one Health Connect action at a time: `busy` while it runs, its message (or the error) to `report`. */
-function useBusy(report: (msg: string) => void) {
+function useBusy(report: (msg: string | null) => void) {
   const [busy, setBusy] = useState(false)
-  const run = async (fn: () => Promise<string>) => {
+  const run = async (fn: () => Promise<string | null>) => {
     setBusy(true)
     try {
       report(await fn())
@@ -68,10 +70,10 @@ function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
   }, [])
   if (allowed !== false) return null
   return (
-    <div className="mt-3 rounded-control bg-surface-2 p-3 text-body">
+    <Notice className="mt-3">
       <p>{t('Workouts are not imported yet – for example your openGym trainings.')}</p>
       <button
-        className="btn hit-44 mt-2 w-full"
+        className="btn on-bg hit-44 mt-2 w-full"
         onClick={() =>
           void allowWorkouts()
             .then((ok) => {
@@ -83,13 +85,16 @@ function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
       >
         {t('Import workouts too')}
       </button>
-    </div>
+    </Notice>
   )
 }
 
+/** The import changed something (only then is there anything to undo). */
+const changedAny = (c: HealthChanges) => c.weights + c.steps + c.bodyFat + (c.workouts ?? 0) > 0
+
 /**
- * Health Connect (Android app): read steps, weight and body fat. In the browser: CSV import as fallback.
- * Nothing is written to Health Connect, and your own values are never overwritten.
+ * Health Connect (Android app): read steps, weight, body fat and workouts; optionally write daily nutrition totals
+ * (`NutritionWriteToggle`). In the browser: CSV import as fallback. Your own values are never overwritten.
  */
 export function HealthSettings() {
   const enabled = useStore((s) => s.settings.healthEnabled)
@@ -145,8 +150,13 @@ export function HealthSettings() {
               <button
                 className="btn"
                 onClick={() => {
+                  // Device-local settings: the store checkpoint does not cover them, so the toast puts them back itself.
+                  const prev = useStore.getState().settings.healthLastSyncAt
                   disconnectHealth()
-                  showToast(t('Health Connect disconnected'))
+                  showToast(t('Health Connect disconnected'), {
+                    label: t('Undo'),
+                    run: () => useStore.getState().updateSettings({ healthEnabled: true, healthLastSyncAt: prev }),
+                  })
                 }}
               >
                 {t('Disconnect')}
@@ -193,7 +203,14 @@ export function HealthSettings() {
             onChange={(e) => {
               const file = e.target.files?.[0]
               e.target.value = ''
-              if (file) void run(async () => describeChanges(await importHealthCsv(file)))
+              if (!file) return
+              void run(async () => {
+                const undo = useStore.getState().checkpoint()
+                const c = await importHealthCsv(file)
+                if (!changedAny(c)) return describeChanges(c)
+                showToast(describeChanges(c), { label: t('Undo'), run: undo })
+                return null
+              })
             }}
           />
         </label>

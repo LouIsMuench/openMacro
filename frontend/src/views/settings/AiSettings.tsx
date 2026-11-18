@@ -492,7 +492,8 @@ function AddModel({ onDone }: { onDone(): void }) {
         />
       </label>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn btn-primary" disabled={!manual.trim()} onClick={() => add(manual.trim(), manual.trim())}>
+        {/* Plain: the key's "Save" is the page's one primary button. */}
+        <button type="button" className="btn" disabled={!manual.trim()} onClick={() => add(manual.trim(), manual.trim())}>
           {t('Add by ID')}
         </button>
         <button type="button" className="btn" onClick={onDone}>

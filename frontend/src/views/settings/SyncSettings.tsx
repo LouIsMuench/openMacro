@@ -1,13 +1,24 @@
 import { useState } from 'react'
 import { IconInfo } from '../../components/icons'
-import { checkServer, isInsecureSyncUrl, type HealthResult } from '../../lib/api'
+import { Notice } from '../../components/ui/Notice'
+import { OptionTile } from '../../components/ui/OptionTile'
+import { checkServer, isInsecureSyncUrl, type HealthResult, type SyncStatus } from '../../lib/api'
 import { aiRoute } from '../../platform/ai'
 import type { Settings as AppSettings } from '../../lib/appState'
 import { syncNow } from '../../store/boot'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { locale, t } from '../../i18n'
+import { locale, t, type TKey } from '../../i18n'
 import { Section } from './shared'
+
+/** The sync state in words ("Status: synced"). */
+const SYNC_STATE: Record<SyncStatus['state'], TKey> = {
+  local: 'local',
+  idle: 'waiting',
+  syncing: 'syncing …',
+  synced: 'synced',
+  error: 'error',
+}
 
 /** Where AI requests go: direct, or the sync server at its address ("Via my server" counts only while syncing). */
 const aiRecipient = (s: Pick<AppSettings, 'ai' | 'syncMode' | 'serverUrl'>) => (aiRoute(s) === 'server' ? `server:${s.serverUrl}` : 'direct')
@@ -29,23 +40,20 @@ export function SyncSettings() {
 
   return (
     <Section title={t('Storage & Sync')}>
-      <div className="mb-3 grid gap-2">
+      <div className="mb-3 grid gap-2" role="radiogroup" aria-label={t('Storage & Sync')}>
         {(
           [
             ['local', t('Standalone Local Mode'), t('No server. Everything stays in this browser (IndexedDB).')],
             ['server', t('Self-Hosted Pi Sync'), t('Syncs with your own openMacro server.')],
           ] as const
         ).map(([mode, title, desc]) => (
-          <button
+          <OptionTile
             key={mode}
-            role="radio"
-            aria-checked={settings.syncMode === mode}
+            selected={settings.syncMode === mode}
             onClick={() => updateSettings(mode === 'server' ? { syncMode: 'server', serverUrl: url, syncToken: token } : { syncMode: 'local' })}
-            className={`rounded-control border p-3 text-left ${settings.syncMode === mode ? 'chip-selected border-transparent' : 'border-line'}`}
-          >
-            <div className={`text-body font-medium ${settings.syncMode === mode ? 'text-accent' : ''}`}>{title}</div>
-            <div className="text-label text-muted">{desc}</div>
-          </button>
+            title={title}
+            hint={desc}
+          />
         ))}
       </div>
       <div className="space-y-2">
@@ -53,7 +61,7 @@ export function SyncSettings() {
           <span className="text-label text-muted">{t('Server URL')}</span>
           <input
             className="field"
-            placeholder="/api or https://pi.tailnet.ts.net/api"
+            placeholder={t('/api or https://pi.tailnet.ts.net/api')}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             onBlur={() => url !== settings.serverUrl && updateSettings({ serverUrl: url })}
@@ -101,17 +109,18 @@ export function SyncSettings() {
           </p>
         )}
         <p className="text-label text-muted">
-          {t('Status:')} {sync.state === 'local' ? t('local') : sync.state}
+          {t('Status:')} {t(SYNC_STATE[sync.state])}
           {'lastSyncedAt' in sync && sync.lastSyncedAt ? ` · ${t('last {date}', { date: new Date(sync.lastSyncedAt).toLocaleTimeString(locale()) })}` : ''}
           {sync.state === 'error' ? ` · ${sync.error}` : ''}
         </p>
         {isInsecureSyncUrl(url) && (
-          <p className="flex items-start gap-1.5 rounded-control bg-surface-2 p-2 text-label" role="alert">
-            <IconInfo width={16} height={16} className="mt-px shrink-0" />
-            {t(
-              'This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.',
-            )}
-          </p>
+          <Notice>
+            <p role="alert">
+              {t(
+                'This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.',
+              )}
+            </p>
+          </Notice>
         )}
         <p className="text-micro text-muted">
           {t(

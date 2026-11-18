@@ -22,6 +22,7 @@ import { addToPlate } from '../drawer/plateActions'
 import { IconInfo } from '../icons'
 import { Sheet } from '../Sheet'
 import { Chip } from '../ui/Chip'
+import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
 import { OptionTile } from '../ui/OptionTile'
 import { AiError } from './AiError'
@@ -274,19 +275,17 @@ export function WhatFitsSheet() {
                             {res?.source === 'off' && (
                               <span className="block text-muted">
                                 {t('Open Food Facts')} · {t('{kcal} {unit} per 100 g', { kcal: fmtE(p.food.per100g?.calories ?? 0), unit: eu() })}
-                                {res.alternatives.length > 0 && (
-                                  <>
-                                    {' · '}
-                                    <button
-                                      type="button"
-                                      className="btn-text !min-h-0 !p-0 underline"
-                                      onClick={() => setMatches(matches === p.newKey ? null : (p.newKey ?? null))}
-                                    >
-                                      {t('Other matches')}
-                                    </button>
-                                  </>
-                                )}
                               </span>
+                            )}
+                            {res?.source === 'off' && res.alternatives.length > 0 && (
+                              <button
+                                type="button"
+                                className="btn-text -ml-3 underline"
+                                aria-expanded={matches === p.newKey}
+                                onClick={() => setMatches(matches === p.newKey ? null : (p.newKey ?? null))}
+                              >
+                                {t('Other matches')}
+                              </button>
                             )}
                             {res?.source === 'estimate' && (
                               <span className="flex items-start gap-1.5 text-muted">
@@ -315,7 +314,7 @@ export function WhatFitsSheet() {
                       })}
                     </ul>
                     <p className="mt-2 text-body tabular-nums" data-testid="whatfits-sum">
-                      {fmtE(r.sum.calories)} {eu()} · {fmt0(r.sum.protein)} {t('P')} · {fmt0(r.sum.fat)} {t('F')} · {fmt0(r.sum.carbs)} {t('C')}
+                      <MacroLine values={r.sum} />
                     </p>
                     {!card.meal && (
                       <p className="text-label tabular-nums">
@@ -383,16 +382,7 @@ function PlanTotal({
   )
   return (
     <p className="text-body tabular-nums" data-testid="whatfits-plan-total">
-      {t('Plan: {kcal} {unit} · {p} {pl} · {f} {fl} · {c} {cl}', {
-        kcal: fmtE(r.sum.calories),
-        unit: eu(),
-        p: fmt0(r.sum.protein),
-        pl: t('P'),
-        f: fmt0(r.sum.fat),
-        fl: t('F'),
-        c: fmt0(r.sum.carbs),
-        cl: t('C'),
-      })}
+      {t('Plan:')} <MacroLine values={r.sum} />
     </p>
   )
 }
