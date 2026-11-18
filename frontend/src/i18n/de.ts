@@ -476,7 +476,7 @@ export const de = {
   'Status:': 'Status:',
   local: 'lokal',
   waiting: 'wartet',
-  'syncing …': 'synchronisiert …',
+  'syncing …': 'wird synchronisiert …',
   synced: 'synchronisiert',
   error: 'Fehler',
   '/api or https://pi.tailnet.ts.net/api': '/api oder https://pi.tailnet.ts.net/api',

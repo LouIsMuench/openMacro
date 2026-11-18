@@ -1594,7 +1594,7 @@ test.describe('German', () => {
     await page.getByRole('button', { name: /^Speicher & Sync/ }).click()
     await expect(page.getByText('Status: lokal')).toBeVisible()
     await page.getByRole('radio', { name: /^Eigener Sync-Server/ }).click()
-    await expect(page.getByText(/^Status: (wartet|synchronisiert|Fehler)/)).toBeVisible()
+    await expect(page.getByText(/^Status: (wartet|wird synchronisiert|synchronisiert|Fehler)/)).toBeVisible()
   })
 })
 

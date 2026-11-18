@@ -26,7 +26,7 @@ function dateOf(ms: unknown): string | null {
 /** Weekly backups into a folder of your choice — desktop Chrome/Edge only (File System Access API). */
 function AutoBackupSettings() {
   const folder = useStore((s) => s.settings.autoBackupFolder)
-  const lastAt = useStore((s) => s.settings.autoBackupLastAt)
+  const lastDate = dateOf(useStore((s) => s.settings.autoBackupLastAt))
   const status = useUI((s) => s.autoBackupStatus)
   const { showToast } = useUI.getState()
   const report = (r: string) =>
@@ -53,7 +53,7 @@ function AutoBackupSettings() {
         <>
           <p className="text-label text-muted">
             {t('Weekly into “{folder}” (newest 8 are kept)', { folder })}
-            {dateOf(lastAt) ? ` · ${t('last {date}', { date: dateOf(lastAt)! })}` : ''}
+            {lastDate ? ` · ${t('last {date}', { date: lastDate })}` : ''}
           </p>
           {status === 'needs-permission' && <p className="mt-1 text-label">{t('The browser needs your permission again to write into the folder.')}</p>}
           {status === 'error' && <p className="mt-1 text-label">{t('The last automatic backup failed. Choose the folder again.')}</p>}

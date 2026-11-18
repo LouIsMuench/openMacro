@@ -1,6 +1,6 @@
 import { set } from 'idb-keyval'
 import { useState } from 'react'
-import { type ErrorEntry, formatErrorLog } from '../../lib/errorLog'
+import { type ErrorEntry, formatErrorLog, MAX_ERRORS } from '../../lib/errorLog'
 import { clearAiKey } from '../../platform/secrets'
 import { saveBackupLocally } from '../../store/backup'
 import { useStore } from '../../store/useStore'
@@ -64,8 +64,10 @@ export function DeviceSettings() {
 
 /** "Undo" after clearing: the log lives outside the app state (own IndexedDB key), so it is put back here. */
 function restoreErrorLog(entries: ErrorEntry[]) {
-  useErrorLog.setState({ entries })
-  void set(ERROR_LOG_KEY, entries).catch(() => {})
+  // Errors recorded after "Clear" stay, after the restored ones (as loadErrorLog merges).
+  const merged = [...entries, ...useErrorLog.getState().entries].slice(-MAX_ERRORS)
+  useErrorLog.setState({ entries: merged })
+  void set(ERROR_LOG_KEY, merged).catch(() => {})
 }
 
 /** Local error log: last uncaught errors on this device, for bug reports. Nothing is sent anywhere. */

@@ -6,7 +6,7 @@ import type { de } from './de'
  * `de.ts` maps every key to German. `t()` only accepts keys that exist in the German dictionary, and
  * i18n.test.ts scans the source so no `t('…')` call can miss a translation.
  *
- * Placeholders: `t('{n} days left', { n: 3 })`. Plurals: `tn(n, '{n} day', '{n} days')`.
+ * Placeholders: `t('{n} days left', { n: 3 })`. Plurals: `tn(n, '{n} entry', '{n} entries')`.
  * The language is a device-local setting (default: the browser language); App loads the dictionary, then
  * re-mounts on change.
  */

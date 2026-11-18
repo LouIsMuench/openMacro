@@ -82,6 +82,7 @@ export async function chooseBackupFolder(): Promise<AutoBackupResult | 'cancelle
  */
 export async function disableAutoBackup(): Promise<() => Promise<void>> {
   const { autoBackupFolder, autoBackupLastAt } = useStore.getState().settings
+  const status = useUI.getState().autoBackupStatus
   const handle = await get<FolderHandle>(FOLDER_KEY).catch(() => undefined)
   await del(FOLDER_KEY).catch(() => {})
   useStore.getState().updateSettings({ autoBackupFolder: undefined, autoBackupLastAt: undefined })
@@ -89,5 +90,6 @@ export async function disableAutoBackup(): Promise<() => Promise<void>> {
   return async () => {
     if (handle) await set(FOLDER_KEY, handle).catch(() => {})
     useStore.getState().updateSettings({ autoBackupFolder, autoBackupLastAt })
+    useUI.getState().set({ autoBackupStatus: status })
   }
 }
