@@ -1,9 +1,10 @@
+import { set } from 'idb-keyval'
 import { useState } from 'react'
-import { formatErrorLog } from '../../lib/errorLog'
+import { type ErrorEntry, formatErrorLog } from '../../lib/errorLog'
 import { clearAiKey } from '../../platform/secrets'
 import { saveBackupLocally } from '../../store/backup'
 import { useStore } from '../../store/useStore'
-import { clearErrorLog, useErrorLog } from '../../store/errorLog'
+import { clearErrorLog, ERROR_LOG_KEY, useErrorLog } from '../../store/errorLog'
 import { useUI } from '../../store/useUI'
 import { locale, t } from '../../i18n'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
@@ -61,6 +62,12 @@ export function DeviceSettings() {
   )
 }
 
+/** "Undo" after clearing: the log lives outside the app state (own IndexedDB key), so it is put back here. */
+function restoreErrorLog(entries: ErrorEntry[]) {
+  useErrorLog.setState({ entries })
+  void set(ERROR_LOG_KEY, entries).catch(() => {})
+}
+
 /** Local error log: last uncaught errors on this device, for bug reports. Nothing is sent anywhere. */
 export function ErrorLogSettings() {
   const entries = useErrorLog((s) => s.entries)
@@ -97,7 +104,13 @@ export function ErrorLogSettings() {
             >
               {t('Copy')}
             </button>
-            <button className="btn" onClick={() => void clearErrorLog()}>
+            <button
+              className="btn"
+              onClick={() => {
+                const cleared = clearErrorLog()
+                showToast(t('Error log cleared'), { label: t('Undo'), run: () => void cleared.then(() => restoreErrorLog(entries)) })
+              }}
+            >
               {t('Clear')}
             </button>
           </div>

@@ -28,10 +28,10 @@ import { ListRow } from '../components/ui/ListRow'
 import { OptionTile } from '../components/ui/OptionTile'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/ui/Switch'
-import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
+import { LANGS, locale, t, type TKey } from '../i18n'
 import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
 import { todayISO } from '../lib/dates'
-import { formatDate } from '../lib/format'
+import { fmt0, formatDate } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
@@ -45,6 +45,7 @@ import { ReminderSettingsPage } from './settings/ReminderSettings'
 import { Algorithm } from './settings/AlgorithmSettings'
 import { SyncSettings } from './settings/SyncSettings'
 import { DeviceSettings, ErrorLogSettings } from './settings/DeviceSettings'
+import { LanguageSelect } from './settings/shared'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -154,7 +155,7 @@ export function More() {
             <HealthStatusRow />
             <Group title={t('App')}>
               {row('appearance', t(THEME_NAME[settings.theme ?? 'system']))}
-              {I18N_READY && <LanguageRow value={langLabel} />}
+              <LanguageRow value={langLabel} />
               {row('units', `${settings.energyUnit ?? 'kcal'} · ${settings.unitSystem === 'imperial' ? 'lb' : 'kg'}`)}
               <KeyboardRow />
               {row('logging')}
@@ -214,7 +215,7 @@ function HealthStatusRow() {
       onClick={() => useUI.getState().set({ morePage: 'health' })}
       className="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left active:bg-surface-2"
     >
-      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-protein' : 'border-2 border-muted'}`} />
+      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-accent' : 'border-2 border-muted'}`} />
       <span className="min-w-0 flex-1">
         <span className="block text-body">{t('Health Connect')}</span>
         <span className="block truncate text-label text-muted">
@@ -226,31 +227,8 @@ function HealthStatusRow() {
   )
 }
 
-/** Language (device-local; a long, rarely changed list → the one place for a select). */
 function LanguageRow({ value }: { value: string }) {
-  const current = useStore((s) => s.settings.language)
-  return (
-    <ListRow
-      Icon={IconGlobe}
-      title={t('Language')}
-      subtitle={value}
-      control={
-        <select
-          className="field !w-auto"
-          aria-label={t('Language')}
-          value={current ?? ''}
-          onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
-        >
-          <option value="">{t('Automatic')}</option>
-          {LANGS.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-      }
-    />
-  )
+  return <ListRow Icon={IconGlobe} title={t('Language')} subtitle={value} control={<LanguageSelect />} />
 }
 
 /** Appearance ([M-02]): automatic choices, then four preview tiles in their own colours; a tap applies at once. */
@@ -394,7 +372,7 @@ function WaterSettingsRow() {
                   updateSettings({ waterGoalMl: v })
                   note.saved()
                 }
-              } else note.invalid(t('Between {min} and {max}', { min: '250', max: '10,000 ml' }))
+              } else note.invalid(t('Between {min} and {max}', { min: fmt0(250), max: `${fmt0(10000)} ml` }))
             }}
           />
         </label>

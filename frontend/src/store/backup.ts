@@ -28,10 +28,9 @@ export async function exportBackupFile(): Promise<'shared' | 'downloaded' | 'can
 }
 
 /** Saves a full JSON backup on this device (no share sheet); see platform/saveFileLocally for where it goes. */
-export async function saveBackupLocally(): Promise<string | null> {
+export async function saveBackupLocally(): Promise<string> {
   const { saveFileLocally } = await import('../platform/localFiles')
   const where = await saveFileLocally(backupFileName(todayISO()), backupJson())
-  if (where == null) return null
   markBackedUp()
   useUI.getState().showToast(t('Saved: {path}', { path: where }))
   return where

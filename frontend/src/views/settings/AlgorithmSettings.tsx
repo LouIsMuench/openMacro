@@ -61,11 +61,11 @@ export function Algorithm() {
   const algorithm = useStore((s) => s.settings.algorithm)
   const updateSettings = useStore((s) => s.updateSettings)
   const series = useSeries()
-  const save = (key: keyof ExpenditureParams, v: number | null) => {
+  const save = (p: (typeof PARAMS)[number], v: number | null) => {
     const next = { ...useStore.getState().settings.algorithm }
-    if (v == null || v === DEFAULT_EXPENDITURE_PARAMS[key]) delete next[key]
-    else next[key] = v
-    updateSettings({ algorithm: next })
+    if (v == null || v === DEFAULT_EXPENDITURE_PARAMS[p.key]) delete next[p.key]
+    else next[p.key] = v
+    undoable(t('{name} saved', { name: t(p.label) }), () => updateSettings({ algorithm: next }))
   }
   return (
     <Section
@@ -75,7 +75,7 @@ export function Algorithm() {
       <Notice className="mb-3">{t('These values steer how your expenditure is estimated. The defaults are tested; change them only if you know why.')}</Notice>
       <div className="grid grid-cols-2 gap-3">
         {PARAMS.map((p) => (
-          <ParamField key={p.key} p={p} value={algorithm[p.key]} onSave={(v) => save(p.key, v)} />
+          <ParamField key={p.key} p={p} value={algorithm[p.key]} onSave={(v) => save(p, v)} />
         ))}
       </div>
       <button

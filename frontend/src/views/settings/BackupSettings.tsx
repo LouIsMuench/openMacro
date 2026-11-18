@@ -12,8 +12,16 @@ import { useUI } from '../../store/useUI'
 import { locale, t } from '../../i18n'
 import { daysCsv, foodLogCsv } from '../../lib/csvExport'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
-import { errorText } from '../../lib/format'
+import { ListRow } from '../../components/ui/ListRow'
+import { errorText, formatDate } from '../../lib/format'
 import { Section } from './shared'
+
+/** A time stamp (from a backup file or the settings) as "Sep 18, 2026"; null when it is no valid time. */
+function dateOf(ms: unknown): string | null {
+  if (typeof ms !== 'number') return null
+  const d = new Date(ms)
+  return Number.isFinite(d.getTime()) && d.getFullYear() <= 9999 ? formatDate(todayISO(d), 'medium') : null
+}
 
 /** Weekly backups into a folder of your choice — desktop Chrome/Edge only (File System Access API). */
 function AutoBackupSettings() {
@@ -45,7 +53,7 @@ function AutoBackupSettings() {
         <>
           <p className="text-label text-muted">
             {t('Weekly into “{folder}” (newest 8 are kept)', { folder })}
-            {lastAt ? ` · ${t('last {date}', { date: new Date(lastAt).toLocaleDateString(locale()) })}` : ''}
+            {dateOf(lastAt) ? ` · ${t('last {date}', { date: dateOf(lastAt)! })}` : ''}
           </p>
           {status === 'needs-permission' && <p className="mt-1 text-label">{t('The browser needs your permission again to write into the folder.')}</p>}
           {status === 'error' && <p className="mt-1 text-label">{t('The last automatic backup failed. Choose the folder again.')}</p>}
@@ -53,7 +61,13 @@ function AutoBackupSettings() {
             <button className="btn !py-1.5 text-body" onClick={async () => report(await runAutoBackup({ interactive: true, force: true }))}>
               {status === 'needs-permission' ? t('Allow access') : t('Back up now')}
             </button>
-            <button className="btn !py-1.5 text-body" onClick={() => void disableAutoBackup()}>
+            <button
+              className="btn !py-1.5 text-body"
+              onClick={async () => {
+                const undo = await disableAutoBackup()
+                showToast(t('Automatic backup turned off'), { label: t('Undo'), run: () => void undo() })
+              }}
+            >
               {t('Turn off')}
             </button>
           </div>
@@ -63,7 +77,8 @@ function AutoBackupSettings() {
           <p className="text-label text-muted">
             {isNative()
               ? t(
-                  'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled. On older Android versions, other apps can read this folder.',
+                  'openMacro saves a backup every week to Documents/{dir} on this phone – it stays there even if the app is uninstalled. On older Android versions, other apps can read this folder.',
+                  { dir: NATIVE_BACKUP_DIR },
                 )
               : t('Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.')}
           </p>
@@ -95,29 +110,26 @@ function LocalBackupList({ onPick, onError }: { onPick(data: unknown): void; onE
   if (!files.length) return null
   const shown = all ? files : files.slice(0, 3)
   return (
-    <div className="mt-3 rounded-control bg-surface-2 p-3 text-body">
-      <p className="mb-2 text-label text-muted">{t('On this device (Documents/{dir})', { dir: NATIVE_BACKUP_DIR })}</p>
-      <ul className="divide-y divide-line">
+    <div className="mt-3 overflow-hidden rounded-control bg-surface-2">
+      <p className="px-4 pt-3 text-label text-muted">{t('On this device (Documents/{dir})', { dir: NATIVE_BACKUP_DIR })}</p>
+      <div className="divide-y divide-line">
         {shown.map((f) => (
-          <li key={f.name}>
-            <button
-              className="flex w-full items-center justify-between gap-2 py-2 text-left"
-              onClick={async () => {
-                try {
-                  onPick(JSON.parse(await readLocalBackup(f.name)))
-                } catch (err) {
-                  onError(errorText(err))
-                }
-              }}
-            >
-              <span className="min-w-0 truncate">{f.name}</span>
-              <span className="shrink-0 text-label text-accent">{t('Restore')}</span>
-            </button>
-          </li>
+          <ListRow
+            key={f.name}
+            title={f.name}
+            value={t('Restore')}
+            onClick={async () => {
+              try {
+                onPick(JSON.parse(await readLocalBackup(f.name)))
+              } catch (err) {
+                onError(errorText(err))
+              }
+            }}
+          />
         ))}
-      </ul>
+      </div>
       {files.length > 3 && (
-        <button className="mt-1 text-label text-muted" onClick={() => setAll((a) => !a)}>
+        <button className="btn-text ml-1" onClick={() => setAll((a) => !a)}>
           {all ? t('Show fewer') : t('Show all ({n})', { n: files.length })}
         </button>
       )}
@@ -132,10 +144,10 @@ export function Backup() {
   const hasData = useStore((s) => s.initialized && (s.foodLogs.length > 0 || Object.keys(s.days).length > 0))
   // What the chosen backup holds ([IM-02]): read from the file as it is, without applying anything.
   const info = (() => {
-    const b = pending as { updatedAt?: number; days?: Record<string, unknown>; foodLogs?: unknown[] } | null
+    const b = pending as { updatedAt?: unknown; days?: Record<string, unknown>; foodLogs?: unknown[] } | null
     if (!b || typeof b !== 'object') return null
     return {
-      date: b.updatedAt ? new Date(b.updatedAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '–',
+      date: dateOf(b.updatedAt) ?? '–',
       days: b.days && typeof b.days === 'object' ? Object.keys(b.days).length : 0,
       entries: Array.isArray(b.foodLogs) ? b.foodLogs.length : 0,
     }
@@ -154,7 +166,8 @@ export function Backup() {
   return (
     <>
       <Section title={t('JSON Backup')} subtitle={t('Full backup of all data. Sync URL and token are not exported.')}>
-        <button className="btn btn-primary mb-2 w-full" onClick={() => void saveBackupLocally()}>
+        {/* One primary button: while a chosen backup waits, "Restore" is it. */}
+        <button className={`btn mb-2 w-full ${pending == null ? 'btn-primary' : ''}`} onClick={() => void saveBackupLocally()}>
           {t('Save on this device')}
         </button>
         <div className="grid grid-cols-2 gap-2">
@@ -247,8 +260,7 @@ function CsvExportSection() {
   const foodLogs = useStore((s) => s.foodLogs)
   const { showToast } = useUI.getState()
   const save = async (name: string, contents: string) => {
-    const where = await saveFileLocally(name, contents, 'text/csv')
-    if (where != null) showToast(t('Saved: {path}', { path: where }))
+    showToast(t('Saved: {path}', { path: await saveFileLocally(name, contents, 'text/csv') }))
   }
   return (
     <Section title={t('CSV export')} subtitle={t('For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.')}>

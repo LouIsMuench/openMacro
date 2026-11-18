@@ -27,7 +27,10 @@ import {
 /** Onboarding targets (kcal, protein g, fat g, carbs g) for 30 y / 180 cm / 80 kg / moderately active / lose. */
 const METRIC_TARGETS = ['2,330', '176', '65', '260']
 
-/** First day in the nutrition data list (More → Nutrition Data): rows are named "2,260 kcal · 165P …". */
+/**
+ * First day in the nutrition data list (More → Nutrition Data). A row's name is its text: energy first, then macros,
+ * date, entries and status ("2,260 kcal · 165P 70F 250C Fri, Sep 18, 2026 · 3 entries Counted"); kJ when set.
+ */
 const nutritionDay = (page: Page) => page.getByRole('button', { name: /^[\d,.]+ (kcal|kJ) · / }).first()
 
 /**
@@ -1016,6 +1019,25 @@ test('backup reminder: shows when never backed up, "Later" hides it, export reme
   expect((await download).suggestedFilename()).toMatch(/^openmacro-backup-\d{4}-\d{2}-\d{2}\.json$/)
   await expect(page.getByText(/Last backup from this device:/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Share…' })).toBeVisible()
+
+  // A chosen file: its date only when it is a real time; "Restore" is then the one primary button
+  const main = page.locator('main')
+  await expect(main.locator('.btn-primary')).toHaveCount(1)
+  const choose = (updatedAt: unknown) =>
+    page.locator('input[type=file][accept="application/json,.json"]').setInputFiles({
+      name: 'openmacro-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ ...syntheticState().state, updatedAt })),
+    })
+  await choose('yesterday')
+  await expect(page.getByText(/^Backup from –: \d+ days, \d+ entries\.$/)).toBeVisible()
+  await expect(main.locator('.btn-primary')).toHaveCount(1)
+  await expect(main.locator('.btn-primary')).toHaveText('Restore')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await choose(8.64e15 + 1) // beyond the largest valid Date
+  await expect(page.getByText(/^Backup from –:/)).toBeVisible()
+  await choose(new Date(2026, 8, 18, 12).getTime())
+  await expect(page.getByText(/^Backup from Sep 18, 2026:/)).toBeVisible()
 })
 
 test('spreadsheet import: preview, then merge keeps your other days', async ({ page }) => {
@@ -1070,11 +1092,67 @@ test('health data CSV import (browser fallback for Health Connect) keeps manual 
   await expect(page.getByText('Health Connect is available in the Android app.')).toBeVisible()
   await page.locator('input[type=file][accept=".csv,text/csv"]').setInputFiles({ name: 'health.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   // Yesterday already has your own weigh-in and steps in the seed → kept; the old day is new → imported.
-  await expect(page.getByText('Imported 1 weigh-in, 1 step day · 2 of your own values kept')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText(/Imported 1 weigh-in, 1 step day · 2 of your own values kept/)
   await back(page)
   await page.getByRole('button', { name: /^Scale Weight/ }).click()
   await page.getByRole('button', { name: /^Show more/ }).click() // the old weigh-in is beyond the first 60
   await expect(page.getByText(/· imported/)).toHaveCount(1)
+
+  // "Undo" takes the import back
+  await back(page)
+  await page.getByRole('button', { name: /^Health Connect/ }).click()
+  await page.locator('input[type=file][accept=".csv,text/csv"]').setInputFiles({ name: 'health.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+  await expect(page.getByText('Already up to date · 2 of your own values kept')).toBeVisible() // nothing new: shown at the field
+  const fresh = ['date,weight', `${day(-201)},91.0`].join('\n')
+  await page.locator('input[type=file][accept=".csv,text/csv"]').setInputFiles({ name: 'health.csv', mimeType: 'text/csv', buffer: Buffer.from(fresh) })
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await back(page)
+  await page.getByRole('button', { name: /^Scale Weight/ }).click()
+  await page.getByRole('button', { name: /^Show more/ }).click()
+  await expect(page.getByText(/· imported/)).toHaveCount(1)
+})
+
+test('settings without data in the store still have "Undo": automatic backup off, error log cleared', async ({ page }) => {
+  await page.goto('./')
+  const state = syntheticState()
+  ;(state.state.settings as Record<string, unknown>).autoBackupFolder = 'Backups'
+  await writeState(page, state)
+  await page.evaluate(async () => {
+    const entry = { at: Date.now(), kind: 'error', message: 'Boom in a test', count: 1 }
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('keyval-store')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const tx = open.result.transaction('keyval', 'readwrite')
+        tx.objectStore('keyval').put([entry], 'openmacro_errors_v1')
+        tx.oncomplete = () => {
+          open.result.close()
+          resolve()
+        }
+      }
+    })
+  })
+  await page.reload()
+  await tab(page, 'More')
+
+  await page.getByRole('button', { name: /^Backup/ }).click()
+  await expect(page.getByText('Weekly into “Backups”', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Turn off' }).click()
+  await expect(page.getByRole('button', { name: 'Choose folder' })).toBeVisible()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Weekly into “Backups”', { exact: false })).toBeVisible()
+  await back(page)
+
+  await page.getByRole('button', { name: /^Device & Data/ }).click()
+  await expect(page.getByText('Boom in a test')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(page.getByText('No errors recorded.')).toBeVisible()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Boom in a test')).toBeVisible()
+  await page.reload() // the log is back on the device, not only on screen
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Device & Data/ }).click()
+  await expect(page.getByText('Boom in a test')).toBeVisible()
 })
 
 test('own units, nutrition corrections with reset, and the food manager', async ({ page }) => {
@@ -1501,6 +1579,20 @@ test.describe('German', () => {
     await expect(page.getByRole('heading', { name: 'More', exact: true })).toBeVisible()
     await page.getByLabel('Language').selectOption('')
     await expect(page.getByRole('heading', { name: 'Mehr', exact: true })).toBeVisible()
+
+    // Numbers in a hint with the German thousands separator
+    await page.getByRole('switch', { name: 'Wasser erfassen' }).click()
+    const pad = page.getByTestId('numpad')
+    await page.getByLabel('Tagesziel Wasser (ml)').click()
+    for (const k of '20000') await pad.getByRole('button', { name: k, exact: true }).click()
+    await pad.getByRole('button', { name: 'Fertig', exact: true }).click()
+    await expect(page.getByText('Zwischen 250 und 10.000 ml')).toBeVisible()
+
+    // The sync state in words, not as the internal value
+    await page.getByRole('button', { name: /^Speicher & Sync/ }).click()
+    await expect(page.getByText('Status: lokal')).toBeVisible()
+    await page.getByRole('radio', { name: /^Eigener Sync-Server/ }).click()
+    await expect(page.getByText(/^Status: (wartet|synchronisiert|Fehler)/)).toBeVisible()
   })
 })
 
@@ -1576,6 +1668,12 @@ test('More: appearance tiles apply at once; algorithm reset; deleting everything
   await expect(page.getByText('Between 7 and 28')).toBeVisible()
   await typeOnPad(window, '21')
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  // One value has its own "Undo"
+  await expect(page.getByRole('status').filter({ hasText: 'Window in days saved' })).toBeVisible()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(window).toHaveValue('')
+  await typeOnPad(window, '21')
+  await expect(window).toHaveValue('21')
   await page.getByRole('button', { name: 'Reset to defaults' }).click()
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByLabel('Window in days')).toHaveValue('21')
