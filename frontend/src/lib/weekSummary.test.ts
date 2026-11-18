@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from './dates'
-import { hasLoggedCalories, isoWeekNumber, weekSummary } from './weekSummary'
+import { isoWeekNumber, weekSummary } from './weekSummary'
 
 const MON = '2026-11-09'
 const week = Array.from({ length: 7 }, (_, i) => addDays(MON, i))
@@ -76,16 +76,6 @@ describe('weekSummary', () => {
     const s = weekSummary(week, { '2026-11-09': { calories: 600 }, '2026-11-10': { calories: 2000 } }, flat, '2026-11-15')
     expect(s.loggedDays).toBe(2)
     expect(s.average?.calories).toBe(1300)
-  })
-})
-
-describe('hasLoggedCalories', () => {
-  it('counts every day with calories, partial or not', () => {
-    expect(hasLoggedCalories({ calories: 600 })).toBe(true)
-    expect(hasLoggedCalories({ calories: 1 })).toBe(true)
-    expect(hasLoggedCalories({ calories: 0 })).toBe(false)
-    expect(hasLoggedCalories({ calories: null })).toBe(false)
-    expect(hasLoggedCalories({})).toBe(false)
   })
 })
 

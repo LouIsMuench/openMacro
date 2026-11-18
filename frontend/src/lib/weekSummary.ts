@@ -1,3 +1,4 @@
+import { hasLoggedCalories } from './cleaning'
 import { addDays, daysBetween, weekdayIndex } from './dates'
 import type { ISODate } from './types'
 
@@ -38,12 +39,6 @@ type DayValues = { calories?: number | null; protein?: number | null; fat?: numb
 type Targets = { kcal: number; proteinG: number; fatG: number; carbsG: number }
 
 const zero = (): Record<MacroKey, number> => ({ calories: 0, protein: 0, fat: 0, carbs: 0 })
-
-/**
- * A day counts as logged for the week list and the weekly report when it has any calories – partial days
- * included. The expenditure engine and the check-in use the stricter `hasValidCalories` (lib/cleaning.ts).
- */
-export const hasLoggedCalories = (d: { calories?: number | null }): boolean => (d.calories ?? 0) > 0
 
 export function weekSummary(
   week: ISODate[],

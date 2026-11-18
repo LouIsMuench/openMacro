@@ -1,4 +1,4 @@
-import { projectGoalDate } from './coaching'
+import { addDays } from './dates'
 import type { ISODate } from './types'
 
 /** Pure helpers for the goal editor: rates in kg and % body weight, the pace label and the projected end date. */
@@ -19,6 +19,29 @@ export function paceOf(ratePct: number): Pace {
   const r = Math.abs(ratePct)
   const [a, b, c] = ratePct < 0 ? [0.4, 0.8, 1.0] : [0.15, 0.35, 0.6]
   return r < a ? 'slower' : r <= b ? 'moderate' : r <= c ? 'fast' : 'caution'
+}
+
+export type GoalProjection =
+  | { status: 'on-track'; date: ISODate; weeks: number; kgPerWeek: number }
+  | { status: 'reached' | 'no-goal' | 'no-rate' | 'wrong-direction' }
+
+/** Weeks beyond which a projection is not shown (it would be meaningless). */
+export const MAX_PROJECTION_WEEKS = 260
+
+/**
+ * When the trend weight reaches the goal weight at the planned rate (% of the current trend weight per
+ * week, applied linearly – the same simplification the coached targets use).
+ */
+export function projectGoalDate(trendWeight: number, ratePctPerWeek: number, goalWeight: number | null, today: ISODate): GoalProjection {
+  if (goalWeight == null) return { status: 'no-goal' }
+  const remaining = goalWeight - trendWeight
+  if (Math.abs(remaining) < 0.05) return { status: 'reached' }
+  if (ratePctPerWeek === 0) return { status: 'no-rate' }
+  const perWeek = kgPerWeek(ratePctPerWeek, trendWeight)
+  if (Math.sign(perWeek) !== Math.sign(remaining)) return { status: 'wrong-direction' }
+  const weeks = remaining / perWeek
+  if (weeks > MAX_PROJECTION_WEEKS) return { status: 'no-rate' }
+  return { status: 'on-track', date: addDays(today, Math.ceil(weeks * 7)), weeks, kgPerWeek: perWeek }
 }
 
 /**

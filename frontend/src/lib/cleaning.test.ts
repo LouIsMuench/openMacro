@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectTrackingStart, hasValidCalories, isPartialDay, sanitizeSteps } from './cleaning'
+import { detectTrackingStart, hasLoggedCalories, hasValidCalories, isPartialDay, sanitizeSteps } from './cleaning'
 
 describe('cleaning', () => {
   it('detects the start of continuous tracking after a >180-day gap', () => {
@@ -22,5 +22,15 @@ describe('cleaning', () => {
     expect(isPartialDay(0)).toBe(false)
     expect(hasValidCalories({ calories: 500, isPartial: true })).toBe(false)
     expect(hasValidCalories({ calories: 500, isPartial: true, markedComplete: true })).toBe(true)
+  })
+})
+
+describe('hasLoggedCalories', () => {
+  it('counts every day with calories, partial or not', () => {
+    expect(hasLoggedCalories({ calories: 600 })).toBe(true)
+    expect(hasLoggedCalories({ calories: 1 })).toBe(true)
+    expect(hasLoggedCalories({ calories: 0 })).toBe(false)
+    expect(hasLoggedCalories({ calories: null })).toBe(false)
+    expect(hasLoggedCalories({})).toBe(false)
   })
 })
