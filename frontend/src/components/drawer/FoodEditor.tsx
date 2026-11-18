@@ -1,45 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { caloriesFromInput, defaultServingFor, editorPortions, kcalFromMacros } from '../../lib/foodLog'
-import { eu, parseNum, roundE } from '../../lib/format'
+import { parseNum, roundE } from '../../lib/format'
 import type { FoodItem } from '../../lib/types'
 import { newId } from '../../store/useStore'
 import type { FoodPrefill } from '../../store/useUI'
-import { IconCamera, IconChevron, IconInfo, IconPlus, IconTrash } from '../icons'
+import { IconCamera, IconChevron, IconPlus, IconTrash } from '../icons'
+import { FieldFlag, NutrientFields, type NutrientValues } from './NutrientFields'
 import { Notice } from '../ui/Notice'
 import { FieldLabel } from '../ui/FieldLabel'
 import { IconButton } from '../ui/IconButton'
 import { Switch } from '../ui/Switch'
 import { t } from '../../i18n'
 import { NumInput } from '../Numpad'
-
-/** "Check this value" under a field (4.4: text with an info icon, no colour). */
-function FieldFlag({ id, text }: { id: string; text?: string }) {
-  if (!text) return null
-  return (
-    <span id={id} className="mt-1 flex gap-1 text-label text-text">
-      <IconInfo width={16} height={16} className="mt-0.5 shrink-0" aria-hidden />
-      {text}
-    </span>
-  )
-}
-
-const numField = (label: string, value: string, set: (v: string) => void, color = '', placeholder = '0', flag?: string, flagId = '') => (
-  <div className="min-w-0">
-    <label className="block">
-      <FieldLabel text={label} className={color} />
-      <NumInput
-        className="field text-right tabular-nums"
-        label={label}
-        value={value}
-        onChange={(v) => set(v)}
-        placeholder={placeholder}
-        aria-describedby={flag ? flagId : undefined}
-      />
-    </label>
-    <FieldFlag id={flagId} text={flag} />
-  </div>
-)
 
 /**
  * Own food, as a page of the logger ([R-01]–[R-03]): name, nutrition per 100 g (energy, protein, fat, carbs), then —
@@ -77,10 +50,13 @@ export function CustomFoodEditor({
   const [brand, setBrand] = useState(initial?.brand ?? prefill?.brand ?? '')
   const [code, setCode] = useState(initial?.barcode ?? prefill?.barcode ?? barcode)
   // Energy is typed in the chosen unit (kcal / kJ) and stored in kcal.
-  const [kcal, setKcal] = useState(s(per100?.calories == null ? null : roundE(per100.calories)))
-  const [p, setP] = useState(s(per100?.protein))
-  const [c, setC] = useState(s(per100?.carbs))
-  const [f, setF] = useState(s(per100?.fat))
+  const [nut, setNut] = useState<NutrientValues>({
+    kcal: s(per100?.calories == null ? null : roundE(per100.calories)),
+    protein: s(per100?.protein),
+    fat: s(per100?.fat),
+    carbs: s(per100?.carbs),
+  })
+  const { kcal, protein: p, carbs: c, fat: f } = nut
   const [units, setUnits] = useState<{ label: string; grams: string }[]>(
     startPortions
       ? startPortions.filter((u) => u.label !== 'ml').map((u) => ({ label: u.label, grams: String(u.grams) }))
@@ -172,12 +148,7 @@ export function CustomFoodEditor({
 
         <section className="space-y-2">
           <h4 className="text-body font-semibold">{t('Nutrition per 100 g')}</h4>
-          <div className="grid grid-cols-4 gap-2">
-            {numField(eu(), kcal, setKcal, '', String(roundE(macrosKcal)), flags.kcal, `${fid}-kcal`)}
-            {numField(t('Protein'), p, setP, '!text-protein', '0', flags.protein, `${fid}-p`)}
-            {numField(t('Fat'), f, setF, '!text-fat', '0', flags.fat, `${fid}-f`)}
-            {numField(t('Carbs'), c, setC, '!text-carbs', '0', flags.carbs, `${fid}-c`)}
-          </div>
+          <NutrientFields values={nut} onChange={setNut} kcalPlaceholder={String(roundE(macrosKcal))} flags={flags} flagId={fid} />
         </section>
 
         <section>

@@ -166,7 +166,7 @@ function WebScanner({ onDetected }: { onDetected(code: string): void }) {
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-black" data-engine={engine ?? undefined}>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-scrim" data-engine={engine ?? undefined}>
         <video ref={video} className="h-full w-full object-cover" playsInline muted />
         {status === 'scanning' && (
           <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-control border-2 border-accent/80" />
