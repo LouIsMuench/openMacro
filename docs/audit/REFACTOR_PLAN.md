@@ -83,6 +83,9 @@ Branch `refactor/main`, nicht gepusht.
 | 25 Mehr und Einstellungen | erledigt; `Settings.tsx` in 8 Dateien; Hinweiskästen und Backup-Zeile → Welle 3 | `5d3f490` |
 | 26 KI-Oberfläche | erledigt; Abbrechen-Test nur für „Beschreiben" (siehe Welle 4) | `9714890` |
 | 27 Nachpaket Welle 2 (Rechenreste nach lib, NutrientsPage verzögert geladen) | erledigt | `2aec81a` |
+| 30 Logger und Lebensmittelseiten | erledigt; Undo, ein Primärbutton, 44 px, `MacroLine`, `Segmented`, Nährwert-Raster | `54697a8` |
+| 31 Übersicht, Journal, Plan, Details | erledigt; Programm erst nach Check-in geschrieben, leere Kacheln, Minuszeichen | `710c7ab` |
+| 32 Mehr, Einstellungen, KI, Aufräumen | erledigt; `Settings.tsx` gelöscht, 37 ungenutzte Texte und Ausnahmeliste entfernt | `bc58965` |
 
 ### Auflagen für Welle 2 (aus der Gegenprüfung)
 
@@ -119,6 +122,16 @@ Branch `refactor/main`, nicht gepusht.
   als 0:00. Beim Laden prüft niemand `time`.
 - **`DraftNumInput`:** behält eine abgelehnte Eingabe, bis sich `initial` ändert (betrifft die Einstellungsfelder).
 - **KI-Schalter:** ist nach „Alles auf diesem Gerät löschen" plus Seed aus.
+- **Undo „Mahlzeit auf den Teller":** stellt den Teller von vorher her und verwirft damit auch Zeilen, die danach
+  hinzukamen.
+- **Undo nach asynchronem Import** (Health-CSV): der Checkpoint liegt vor dem `await`; Änderungen währenddessen
+  (z. B. Sync) gehen beim Undo mit verloren.
+- **Fehlerprotokoll-Undo** schreibt aus der Ansicht in IndexedDB; sauberer wäre `restoreErrorLog` in
+  `store/errorLog.ts`.
+- **Backup lokal speichern:** Ein Fehler beim nativen Schreiben ist eine unbehandelte Ablehnung ohne Hinweis.
+- **„Später" an der Backup-Zeile:** Undo stellt `backupReminderSnoozedUntil` nicht wieder her (siehe F4).
+- **Duplizieren/neues Lebensmittel:** Das Numpad öffnet sich auf der neuen Seite und verdeckt den Undo-Toast.
+- **`OptionTile`-Radiogruppen:** keine Pfeiltasten, jede Kachel ist ein eigener Tab-Stopp.
 
 ### Offen ohne Paket
 
