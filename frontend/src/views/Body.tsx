@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { interpolateGaps } from '../lib/analytics'
 import { dateRange } from '../lib/dates'
 import { DetailChart } from '../components/charts'
-import { IconChevron, IconPlus } from '../components/icons'
+import { IconPlus } from '../components/icons'
+import { ListRow } from '../components/ui/ListRow'
 import { fmt1, formatDate, kg1, fmtW, wu } from '../lib/format'
 import { bodyComposition } from '../lib/insights'
 import { useStore } from '../store/useStore'
@@ -91,31 +92,30 @@ export function BodyPage() {
 
       <div className="mx-4 mb-3 mt-6 flex items-center justify-between">
         <h2 className="text-section font-semibold">{t('Measurements')}</h2>
-        <button className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-body" onClick={() => set({ editWeighIn: 'new' })}>
+        <button className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-body" onClick={() => set({ editWeighIn: 'new' })}>
           <IconPlus width={16} height={16} />
           {t('Measurement')}
         </button>
       </div>
       <div className="mx-4 divide-y divide-line rounded-card bg-surface">
         {[...rows].reverse().map((r) => (
-          <button key={r.date} onClick={() => set({ editWeighIn: r.date })} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2">
-            <div className="min-w-0 flex-1">
-              <div className="text-body font-medium tabular-nums">
+          <ListRow
+            key={r.date}
+            onClick={() => set({ editWeighIn: r.date })}
+            title={
+              <span className="tabular-nums">
                 {kg1(r.pct)} %
-                {r.weight != null ? (
-                  <span className="text-label font-normal text-muted">
+                {r.weight != null && (
+                  <span className="text-label text-muted">
                     {' '}
                     · {fmtW(r.weight)} {wu()}
                   </span>
-                ) : (
-                  ''
                 )}
-              </div>
-              <div className="text-label text-muted">{formatDate(r.date, 'weekdayYear')}</div>
-            </div>
-            {r.leanMass != null && <span className="text-label text-muted tabular-nums">{t('{n} {wu} lean', { n: fmtW(r.leanMass) })}</span>}
-            <IconChevron width={16} height={16} className="text-muted" />
-          </button>
+              </span>
+            }
+            subtitle={formatDate(r.date, 'weekdayYear')}
+            value={r.leanMass != null ? t('{n} {wu} lean', { n: fmtW(r.leanMass) }) : undefined}
+          />
         ))}
       </div>
     </Screen>

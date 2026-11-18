@@ -7,7 +7,7 @@ import { eu, fmtE, formatDate, fmtW, wu } from '../../lib/format'
 import { currentStreak, monthGrid, yearGrid } from '../../lib/metrics'
 import type { DayLog, ISODate } from '../../lib/types'
 import { useStore } from '../../store/useStore'
-import { Legend, Screen } from './shared'
+import { Legend, ring, Screen } from './shared'
 
 const HABITS = {
   weighins: { title: 'Weigh-In', color: 'var(--color-muted)', has: (d?: DayLog) => d?.scaleWeight != null },
@@ -114,8 +114,8 @@ function HabitDetail({ kind }: { kind: keyof typeof HABITS }) {
       </div>
       <Legend
         items={[
-          [<span key="t" className="h-3.5 w-3.5 rounded-full" style={{ boxShadow: `inset 0 0 0 2px ${h.color}` }} />, t('Tracked')],
-          [<span key="u" className="h-3.5 w-3.5 rounded-full" style={{ boxShadow: 'inset 0 0 0 2px var(--color-surface-3)' }} />, t('Untracked')],
+          [ring(h.color), t('Tracked')],
+          [ring('var(--color-surface-3)'), t('Untracked')],
         ]}
       />
       <div className="mt-6 space-y-6">

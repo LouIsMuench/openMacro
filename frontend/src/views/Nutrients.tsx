@@ -27,9 +27,6 @@ import { GROUP_COLOR } from '../components/nutrientColors'
 import { nutrientGroupLabel, nutrientLabel } from '../i18n/nutrients'
 import { t, tn } from '../i18n'
 
-// GROUP_COLOR lives in components/nutrientColors, fmtAmount in lib/format; both re-exported here for Dashboard.
-export { fmtAmount, GROUP_COLOR }
-
 /** Bar with a marker at the reference value; going over a target is shown neutrally (no red). */
 export function TargetBar({ amount, target, color }: { amount: number; target: ResolvedTarget | null; color: string }) {
   // Without a reference value a bar would suggest "almost reached" — show a hint instead.
@@ -56,7 +53,7 @@ function NutrientRow({
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className={`text-body ${none ? 'text-muted' : ''}`}>{nutrientLabel(def)}</span>
         <span className="text-body tabular-nums">
-          {none ? <span className="text-muted">no data</span> : fmtAmount(amount, def.unit)}
+          {none ? <span className="text-muted">{t('no data')}</span> : fmtAmount(amount, def.unit)}
           {target && (
             <span className="text-muted">
               {' '}
@@ -89,13 +86,18 @@ export function NutrientsPage() {
   return (
     <Screen title={t('Nutrients')}>
       <div className="segmented mx-4 mb-3 flex items-center justify-between rounded-control bg-surface-2 p-0.5">
-        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}>
+        <button className="grid h-11 w-11 place-items-center rounded-full" onClick={() => setDate(addDays(date, -1))} aria-label={t('Previous day')}>
           <IconChevronLeft />
         </button>
         <span className="text-body font-medium">
           {formatDayLabel(date, today)} · {tn(logs.length, '{n} entry', '{n} entries')}
         </span>
-        <button className="rounded-full p-2" onClick={() => setDate(addDays(date, 1))} aria-label={t('Next day')} disabled={date >= today}>
+        <button
+          className="grid h-11 w-11 place-items-center rounded-full"
+          onClick={() => setDate(addDays(date, 1))}
+          aria-label={t('Next day')}
+          disabled={date >= today}
+        >
           <IconChevronRight />
         </button>
       </div>

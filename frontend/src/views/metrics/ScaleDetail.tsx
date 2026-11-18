@@ -3,20 +3,13 @@ import { t } from '../../i18n'
 import { DetailChart } from '../../components/charts'
 import { IconPencil, IconPlus } from '../../components/icons'
 import { MonthList } from '../../components/MonthList'
+import { IconButton } from '../../components/ui/IconButton'
 import { aggregateMean, interpolateGaps } from '../../lib/analytics'
 import { fmt1, formatDate, kg1, signed, fmtW, toW, wu, readingsText } from '../../lib/format'
 import { rangeSummary } from '../../lib/insights'
 import { useSeries } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
-import { AxisButton, bucketLabel, ChartControls, DataSources, Header, Legend, range, Screen, SourceBadge, useBuckets, useChartControls } from './shared'
-
-function EditButton({ label, onClick }: { label: string; onClick(): void }) {
-  return (
-    <button className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2" aria-label={label} onClick={onClick}>
-      <IconPencil width={16} height={16} />
-    </button>
-  )
-}
+import { AxisButton, bucketLabel, ChartControls, DataSources, Header, Legend, range, ring, Screen, SourceBadge, useBuckets, useChartControls } from './shared'
 
 /** Weigh-ins (not the trend): line through the weigh-ins, average and change, and every weigh-in to edit. */
 export function ScaleDetail() {
@@ -38,9 +31,9 @@ export function ScaleDetail() {
     <Screen
       title={t('Scale Weight')}
       action={
-        <button className="rounded-full p-2" onClick={() => openWeight()} aria-label={t('Add weigh-in')}>
+        <IconButton label={t('Add weigh-in')} onClick={() => openWeight()} className="!bg-transparent">
           <IconPlus width={24} height={24} />
-        </button>
+        </IconButton>
       }
     >
       {hover != null && b.dates[hover] ? (
@@ -72,7 +65,7 @@ export function ScaleDetail() {
         main={{ values: interpolateGaps(scale), color: 'var(--color-muted)', marker: (i) => (scale[i] != null ? 'hollow' : null), width: 2 }}
       />
       <ChartControls c={c} />
-      <Legend items={[[<span key="m" className="h-2.5 w-2.5 rounded-full border-2 border-muted" />, t('Scale weight')]]} />
+      <Legend items={[[ring('var(--color-muted)'), t('Scale weight')]]} />
       <div className="mt-8 space-y-4">
         <DataSources sources={['weights']} />
         <MonthList
@@ -94,7 +87,9 @@ export function ScaleDetail() {
                   {d.sources?.scaleWeight === 'health' && <SourceBadge health />}
                 </div>
               </div>
-              <EditButton label={t('Edit weigh-in {date}', { date: formatDate(d.date, 'medium') })} onClick={() => openWeight(d.date)} />
+              <IconButton label={t('Edit weigh-in {date}', { date: formatDate(d.date, 'medium') })} onClick={() => openWeight(d.date)}>
+                <IconPencil width={16} height={16} />
+              </IconButton>
             </div>
           )}
         />
