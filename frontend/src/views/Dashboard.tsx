@@ -8,7 +8,7 @@ import { MiniBars, Sparkline } from '../components/charts'
 import { hasValidCalories } from '../lib/cleaning'
 import { todayISO } from '../lib/dates'
 import { sumNutrients } from '../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, formatDate, fmtW1, wu } from '../lib/format'
+import { eu, fmt0, fmt1, fmtAmount, fmtE, formatDate, fmtW1, wu } from '../lib/format'
 import { avgOf, bodyComposition, countThisWeek, energyBalance, goalProgress, habitDays } from '../lib/insights'
 import { macroKcal } from '../lib/metrics'
 import { ProgressBar } from '../components/ui/ProgressBar'
@@ -17,10 +17,16 @@ import { projectionText, useBasis, useDayLogs, useDayTargets, useGoalProjection,
 import { nutrientByKey, nutrientTarget, sumNutrient } from '../lib/nutrients'
 import { nutrientLabel } from '../i18n/nutrients'
 import type { FoodLogEntry } from '../lib/types'
-import { fmtAmount, GROUP_COLOR, TargetBar } from './Nutrients'
+import { GROUP_COLOR } from '../components/nutrientColors'
+import { TargetBar } from './Nutrients'
 import { useStore } from '../store/useStore'
 import { useUI, type Detail } from '../store/useUI'
 import { t, tn } from '../i18n'
+
+/** What an empty tile shows instead of "–" or "0": the next step, in muted text ([O-03]). */
+function Hint({ children }: { children: ReactNode }) {
+  return <span className="text-body font-normal text-muted">{children}</span>
+}
 
 function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
@@ -100,7 +106,12 @@ function NutrientCard({ nutrientKey, logs, onClick }: { nutrientKey: string; log
   const def = nutrientByKey(nutrientKey)!
   const total = sumNutrient(logs, def.key)
   return (
-    <MetricTile title={nutrientLabel(def)} subtitle={t('Today')} value={total.coverage > 0 ? fmtAmount(total.amount, def.unit) : '–'} onClick={onClick}>
+    <MetricTile
+      title={nutrientLabel(def)}
+      subtitle={t('Today')}
+      value={total.coverage > 0 ? fmtAmount(total.amount, def.unit) : <Hint>{logs.length ? t('no data') : t('Log food to see this')}</Hint>}
+      onClick={onClick}
+    >
       <div className="flex h-11 items-center">
         <div className="w-full">
           <TargetBar amount={total.amount} target={nutrientTarget(def, ctx)} color={GROUP_COLOR[def.group]} />
@@ -169,9 +180,7 @@ export function Dashboard() {
           <MetricTile
             title={t('Trend weight')}
             subtitle={t('Last 7 days')}
-            value={
-              trendNow != null ? `${fmtW1(trendNow)} ${wu()}` : <span className="text-body font-normal text-muted">{t('Weigh in to start your trend')}</span>
-            }
+            value={trendNow != null ? `${fmtW1(trendNow)} ${wu()}` : <Hint>{t('Weigh in to start your trend')}</Hint>}
             onClick={() => openDetail('weight')}
           >
             <Sparkline values={last7(s.trendWeight)} color="var(--color-trend)" />
@@ -190,7 +199,7 @@ export function Dashboard() {
             value={
               avgBalance == null ? (
                 // An empty tile says what is missing ([O-03]): days with food logged in the last 14.
-                <span className="text-body font-normal text-muted">{t('Log {n} more days to see this', { n: Math.max(1, 5 - loggedRecent) })}</span>
+                <Hint>{t('Log {n} more days to see this', { n: Math.max(1, 5 - loggedRecent) })}</Hint>
               ) : (
                 t(avgBalance < 0 ? '{n} {unit}/day deficit' : '{n} {unit}/day surplus', { n: fmtE(Math.abs(avgBalance)) })
               )
@@ -208,7 +217,17 @@ export function Dashboard() {
                   ? t('Started today')
                   : tn(daysBetween(goal.start, today), 'Since {n} day', 'Since {n} days')
             }
-            value={progress != null ? `${Math.round(progress * 100)} %` : needsGoalWeight ? t('Set goal weight') : '–'}
+            value={
+              progress != null ? (
+                `${Math.round(progress * 100)} %`
+              ) : needsGoalWeight ? (
+                t('Set goal weight')
+              ) : trendNow == null ? (
+                <Hint>{t('Weigh in to start your trend')}</Hint>
+              ) : (
+                t('Maintain')
+              )
+            }
             // Without a goal weight the card leads straight to setting one; otherwise to the progress page.
             onClick={() => (needsGoalWeight ? useUI.getState().openSheet('goal') : openDetail('goal'))}
           >
@@ -272,7 +291,12 @@ export function Dashboard() {
 
         <SectionTitle right={<SeeAll onClick={() => openDetail('nutrients')} />}>{t('Nutrients')}</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <MetricTile title={t('Protein')} subtitle={t('Today')} value={`${fmt1(totals.protein)} g`} onClick={() => openDetail('nutrient', 'protein')}>
+          <MetricTile
+            title={t('Protein')}
+            subtitle={t('Today')}
+            value={logsToday.length ? `${fmt1(totals.protein)} g` : <Hint>{t('Log food to see this')}</Hint>}
+            onClick={() => openDetail('nutrient', 'protein')}
+          >
             <div className="flex h-11 items-center">
               <div className="w-full">
                 <ProgressBar fraction={targets ? totals.protein / targets.proteinG : 0} color="var(--color-protein)" />
@@ -284,7 +308,7 @@ export function Dashboard() {
           <MetricTile
             title={t('Macros')}
             subtitle={t('Last 7 days')}
-            value={`${fmtE(macros7.at(-1)?.calories ?? 0)} ${eu()}`}
+            value={macros7.at(-1)?.calories != null ? `${fmtE(macros7.at(-1)?.calories)} ${eu()}` : <Hint>{t('Log food to see this')}</Hint>}
             onClick={() => openDetail('macros')}
           >
             <div className="flex h-11 items-end gap-1">
@@ -304,7 +328,7 @@ export function Dashboard() {
           <MetricTile
             title={t('Scale Weight')}
             subtitle={t('Last 7 entries')}
-            value={lastScale.length ? `${fmtW1(lastScale.at(-1))} ${wu()}` : '–'}
+            value={lastScale.length ? `${fmtW1(lastScale.at(-1))} ${wu()}` : <Hint>{t('Weigh in to see this')}</Hint>}
             onClick={() => openDetail('scale')}
           >
             <Sparkline values={lastScale} color="var(--color-muted)" />
@@ -312,16 +336,17 @@ export function Dashboard() {
           <MetricTile
             title={t('Body Fat')}
             subtitle={t('Last 7 entries')}
-            value={lastFat.length ? `${fmt1(lastFat.at(-1))} %` : '–'}
+            value={lastFat.length ? `${fmt1(lastFat.at(-1))} %` : <Hint>{t('Add it when you weigh in')}</Hint>}
             onClick={() => openDetail('body')}
           >
-            {lastFat.length ? (
-              <Sparkline values={lastFat} color="var(--color-muted)" />
-            ) : (
-              <div className="flex h-11 items-center text-label text-muted">{t('Add it when you weigh in')}</div>
-            )}
+            {lastFat.length > 0 && <Sparkline values={lastFat} color="var(--color-muted)" />}
           </MetricTile>
-          <MetricTile title={t('Steps')} subtitle={t('Last 7 days')} value={`${fmt0(steps.at(-1) ?? 0)} ${t('steps')}`} onClick={() => openDetail('steps')}>
+          <MetricTile
+            title={t('Steps')}
+            subtitle={t('Last 7 days')}
+            value={steps.at(-1) != null ? `${fmt0(steps.at(-1))} ${t('steps')}` : <Hint>{t('Log steps to see this')}</Hint>}
+            onClick={() => openDetail('steps')}
+          >
             <MiniBars values={steps} color="var(--color-muted)" />
           </MetricTile>
         </div>

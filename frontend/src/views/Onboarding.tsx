@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from '../lib/appState'
 import { coachedTargetsFor, GOALS } from '../lib/checkIn'
 import type { GoalType } from '../lib/checkIn'
 import { todayISO } from '../lib/dates'
-import { eu, fmtE, parseNum, kg1 } from '../lib/format'
+import { eu, fmtE, parseNum, kg1, signed } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconArchive, IconBack, IconInfo, IconPlus, IconUpload } from '../components/icons'
@@ -390,8 +390,7 @@ export function Onboarding() {
                         {kgWeek != null && (
                           <span className="font-normal text-muted">
                             {' '}
-                            · {kgWeek > 0 ? '+' : ''}
-                            {kg1(imperial ? kgToLb(kgWeek) : kgWeek)} {imperial ? 'lb' : 'kg'} {t('per week')}
+                            · {signed(imperial ? kgToLb(kgWeek) : kgWeek, kg1)} {imperial ? 'lb' : 'kg'} {t('per week')}
                           </span>
                         )}
                       </>

@@ -102,7 +102,7 @@ export function WeightRuler({
           gliding.current = null
         }}
         onKeyDown={onKeyDown}
-        className="no-scrollbar flex overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-carbs"
+        className="no-scrollbar flex overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-focus"
         style={{ maskImage: 'linear-gradient(to right, transparent, var(--color-text) 15%, var(--color-text) 85%, transparent)' }}
       >
         <div className="shrink-0 basis-1/2" />
