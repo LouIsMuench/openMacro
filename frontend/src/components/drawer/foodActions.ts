@@ -31,6 +31,19 @@ export function undoableInDrawer(message: string, action: () => void, restoreUI:
 }
 
 /**
+ * After "Undo" removed the new food `id` again: only a logger page that still shows it moves (to `backTo`, null =
+ * search), an editor on it closes and plate lines with it go. Whatever else the user opened in the meantime stays.
+ */
+export function leaveRemovedFood(id: string, backTo: string | null) {
+  const s = useUI.getState()
+  s.set({
+    ...(s.drawerDetailId === id ? { drawerDetailId: backTo } : {}),
+    ...(s.drawerEditor?.foodId === id ? { drawerEditor: null } : {}),
+    ...(s.plate.some((i) => i.food?.id === id) ? { plate: s.plate.filter((i) => i.food?.id !== id) } : {}),
+  })
+}
+
+/**
  * Actions of a food's detail page in the drawer. Edit / Explode / To Custom only where they apply;
  * deleting is undoable instead of asking first.
  */
@@ -39,7 +52,7 @@ export function foodActions(food: FoodItem): FoodAction[] {
   const ui = useUI.getState()
   const isRecipe = food.source === 'recipe'
   const open = (f: FoodItem) => ui.set({ drawerDetailId: f.id })
-  /** Saves a new food made from this one and opens it; "Undo" removes it and returns here. */
+  /** Saves a new food made from this one and opens it; "Undo" removes it and, if its page is still open, returns here. */
   const saveCopy = (copy: FoodItem, message: string) =>
     undoableInDrawer(
       message,
@@ -47,7 +60,7 @@ export function foodActions(food: FoodItem): FoodAction[] {
         saveFood(copy)
         open(copy)
       },
-      () => useUI.getState().set({ drawerDetailId: food.id }),
+      () => leaveRemovedFood(copy.id, food.id),
     )
   const list: FoodAction[] = []
 

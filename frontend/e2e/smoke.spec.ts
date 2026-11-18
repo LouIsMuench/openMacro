@@ -629,6 +629,8 @@ test('barcode: a hit opens the product page (plate stays empty); unknown and off
   await scanBarcode(dlg, '4000000000002')
   await expect(dlg.getByText('No product found for 4000000000002.')).toBeVisible()
   await expect(dlg.getByRole('status').getByRole('button')).toHaveText(['Scan again', 'Create as a food'])
+  // With a plate, its "Log" is the one primary (accent) button on the page
+  await expect(dlg.locator('.btn-primary')).toHaveText(['Log 1 · 18:00'])
   await dlg.getByRole('button', { name: 'Scan again' }).click()
 
   // Offline: the app still tries Open Food Facts; the request fails as it would without a network
@@ -1195,6 +1197,94 @@ test('logger and food pages: favorite, duplicate, unit, saved meal and its chang
   await expect(dlg.getByRole('button', { name: 'Remove Toast' })).toBeVisible()
   await dlg.getByRole('button', { name: 'Back to search' }).click()
   await expect(search).toBeVisible()
+})
+
+test('undo in the logger: meal to plate, new food, nutrition, To Custom; undo leaves another open food alone', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  const search = dlg.locator('input[type=search]')
+  const undo = (text: string) => page.getByRole('status').filter({ hasText: text }).getByRole('button', { name: 'Undo' }).click()
+  const closePad = () => page.getByTestId('numpad').getByRole('button', { name: 'Done', exact: true }).click()
+  const openFood = async (q: string) => {
+    await search.clear()
+    await search.pressSequentially(q)
+    await dlg
+      .getByRole('button', { name: new RegExp(`^${q}`, 'i') })
+      .first()
+      .click()
+    await closePad()
+  }
+
+  // Duplicate, then open another food: Undo removes the copy but leaves the other food's page open
+  await openFood('toast')
+  await foodMenu(page, 'Duplicate')
+  await expect(dlg.getByRole('heading', { name: /^Toast \(copy\)/ })).toBeVisible()
+  await closePad()
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+  await openFood('haferflocken')
+  await undo('Duplicated')
+  await expect(dlg.getByRole('heading', { name: /^Haferflocken/ })).toBeVisible()
+
+  // Nutrition saved, then undone
+  await foodMenu(page, 'Edit Nutrition')
+  await typeOnPad(dlg.getByRole('region', { name: 'Edit nutrition' }).getByLabel('kcal', { exact: true }), '500')
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dlg.getByTestId('edited-note')).toBeVisible()
+  await undo('Nutrition saved')
+  await expect(dlg.getByTestId('edited-note')).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+
+  // New food: Undo removes it and returns to the search
+  await search.clear()
+  await dlg.getByRole('button', { name: 'New food' }).click()
+  await dlg.getByRole('textbox', { name: /^Name/ }).pressSequentially('Undo Bread')
+  await typeOnPad(dlg.getByLabel('kcal', { exact: true }), '240')
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dlg.getByRole('heading', { name: /^Undo Bread/ })).toBeVisible()
+  await closePad()
+  await undo('Saved')
+  await expect(search).toBeVisible()
+  await search.pressSequentially('undo bread')
+  await expect(dlg.getByRole('button', { name: /^Undo Bread/ })).toHaveCount(0)
+
+  // A meal and a recipe from the plate
+  await search.clear()
+  await search.pressSequentially('toast')
+  await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+  await dlg.getByRole('button', { name: /^Plate · 1/ }).click()
+  await dlg.getByRole('button', { name: 'Save as meal' }).click()
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Save as recipe' }).click()
+  await dlg.getByPlaceholder('Enter recipe name').pressSequentially('Toast Bowl')
+  await dlg.getByRole('button', { name: 'Create Recipe' }).click()
+  await closePad()
+
+  // To Custom: Undo removes the custom food and returns to the recipe
+  await foodMenu(page, 'To Custom')
+  await closePad()
+  await undo('Saved as custom food')
+  await expect(dlg.getByRole('heading', { name: /^Toast Bowl/ })).toBeVisible()
+  await expect(dlg.getByText('Ingredients', { exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+  await search.clear()
+  await search.pressSequentially('toast bowl')
+  await expect(dlg.getByRole('button', { name: /^Toast Bowl.*kcal/ })).toHaveCount(1)
+
+  // Meal onto the plate: Undo restores the plate and the meal's use count
+  await search.clear()
+  await search.pressSequentially('dinner')
+  await dlg.getByRole('button', { name: /^Dinner/ }).click()
+  await expect(dlg.getByText(/^Used /)).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Add to Plate' }).click()
+  await expect(dlg.getByText('Plate · 2', { exact: true })).toBeVisible()
+  await undo('Dinner added to plate')
+  await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
+  await search.clear()
+  await search.pressSequentially('dinner')
+  await dlg.getByRole('button', { name: /^Dinner/ }).click()
+  await expect(dlg.getByRole('heading', { name: 'Dinner', exact: true })).toBeVisible()
+  await expect(dlg.getByText(/^Used /)).toHaveCount(0)
 })
 
 test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {

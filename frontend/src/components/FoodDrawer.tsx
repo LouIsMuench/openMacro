@@ -20,7 +20,7 @@ import { useDayTargets } from '../store/selectors'
 import { useAiAvailable } from '../platform/ai'
 import { IconCamera } from './icons'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
-import { foodActions, toggleFavorite, undoableInDrawer } from './drawer/foodActions'
+import { foodActions, leaveRemovedFood, toggleFavorite, undoableInDrawer } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
 import { MealDetail } from './drawer/MealDetail'
 import { CustomFoodEditor } from './drawer/FoodEditor'
@@ -204,7 +204,7 @@ export function FoodDrawer() {
   /** The plate is the only thing that logs several foods at once ([E-05]). */
   const logPlate = () => logItems(plate, { clearPlate: true })
 
-  /** New food / recipe: save it and open its page, ready to log. "Undo" removes it again (back to search). */
+  /** New food / recipe: save it and open its page, ready to log. "Undo" removes it again (its page goes back to search). */
   const saveNew = (food: FoodItem) => {
     undoableInDrawer(
       t('Saved'),
@@ -212,7 +212,7 @@ export function FoodDrawer() {
         saveFood(food)
         setUI({ drawerEditor: null, drawerDetailId: food.id, drawerDetailInitial: null })
       },
-      () => useUI.getState().set({ drawerDetailId: null }),
+      () => leaveRemovedFood(food.id, null),
     )
     setMode('search')
   }
@@ -499,7 +499,8 @@ export function FoodDrawer() {
               <SubHeader title={t('Scan barcode')} />
               <div className="space-y-3 p-4">
                 {scan.state === 'scanning' ? (
-                  <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} />
+                  // With a plate, its footer holds the one primary button (here and in the two ways on below).
+                  <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} primary={!plate.length} />
                 ) : (
                   // Unknown or not reachable ([B-02], [B-03]): plain words and the same two ways on, announced politely.
                   <div className="space-y-3" role="status">
@@ -515,7 +516,7 @@ export function FoodDrawer() {
                               : t('Offline. Your catalog does not know this barcode.')}
                         </Notice>
                         {aiOn && (
-                          <button className="btn btn-primary w-full" onClick={() => setUI({ labelPhoto: { barcode: scan.code } })}>
+                          <button className={`btn ${plate.length ? '' : 'btn-primary'} w-full`} onClick={() => setUI({ labelPhoto: { barcode: scan.code } })}>
                             <IconCamera width={20} height={20} aria-hidden />
                             {t('Photograph the nutrition table')}
                           </button>
@@ -524,7 +525,10 @@ export function FoodDrawer() {
                           <button className="btn" onClick={rescan}>
                             {t('Scan again')}
                           </button>
-                          <button className={`btn ${aiOn ? '' : 'btn-primary'}`} onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}>
+                          <button
+                            className={`btn ${aiOn || plate.length ? '' : 'btn-primary'}`}
+                            onClick={() => setUI({ drawerEditor: { kind: 'food', barcode: scan.code } })}
+                          >
                             {t('Create as a food')}
                           </button>
                         </div>
