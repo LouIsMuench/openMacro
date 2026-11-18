@@ -133,15 +133,28 @@ describe('usualItems', () => {
     ])
   })
 
-  it('yesterday: the first catalog food with the same id or the same name wins', () => {
+  it('yesterday: the food with the entry id wins over an earlier food with the same name', () => {
     const twin = food('twin', 'Oats')
     const logs = [at(oats, '2026-11-04', '08:00', 80, GRAMS, 'o')]
-    expect(usualItems(meal(['o']), logs, [twin, oats])[0].food).toBe(twin)
+    expect(usualItems(meal(['o']), logs, [twin, oats])[0].food).toBe(oats)
+  })
+
+  it('yesterday: without a food id the name matches regardless of case, accents and spaces', () => {
+    const logs = [{ ...at(oats, '2026-11-04', '08:00', 80, GRAMS, 'o'), foodId: undefined, foodName: '  ÖATS ' }]
+    expect(usualItems(meal(['o']), logs, catalog)[0].food).toBe(oats)
   })
 
   it('yesterday: an entry without amount counts as 100 g', () => {
     const coffee = food('coffee', 'Coffee')
     const logs = [quickAddEntry({ name: 'Coffee', calories: 5 }, '2026-11-04', '08:00', 'q')]
     expect(usualItems(meal(['q']), logs, [coffee])).toEqual([{ food: coffee, qty: 100, portion: GRAMS }])
+  })
+})
+
+describe('suggestions match imported entries by normalised name', () => {
+  it('counts entries whose name differs only in case, accents or spaces', () => {
+    const imported = (name: string, date: string) => ({ ...at(oats, date, '08:00'), foodId: undefined, foodName: name })
+    const s = suggestFoods([imported(' oats', '2026-11-04'), imported('ÖATS  ', '2026-11-03')], catalog, 8, '2026-11-05')
+    expect(s.map((x) => [x.food.id, x.days])).toEqual([['oats', 2]])
   })
 })

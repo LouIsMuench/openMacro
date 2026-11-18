@@ -270,7 +270,7 @@ export function fillMissingTotals(data: AppData): AppData {
 function bumpUsage(foods: FoodItem[], entries: FoodLogEntry[]): FoodItem[] {
   const byId = new Map<string, number>()
   for (const e of entries) {
-    const key = e.foodId ?? foods.find((f) => f.name === e.foodName)?.id
+    const key = findFoodFor(e, foods)?.id
     if (key) byId.set(key, (byId.get(key) ?? 0) + 1)
   }
   if (!byId.size) return foods
@@ -337,16 +337,44 @@ export function upsertFood(data: AppData, food: FoodItem, now = Date.now(), { re
 
 // ---------------------------------------------------------------- catalog
 
-const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+/** The one name key for matching foods: lowercase, accents removed, inner spaces collapsed, trimmed. */
+export function normName(s: string | null | undefined): string {
+  return (s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
+}
+
+type FoodRef = { foodId?: string | null; foodName: string }
+
+/**
+ * The catalog food of a log entry (or anything with a food id and a name): the food with its id, else the first
+ * food (quick-add pseudo items excluded) whose normalised name matches.
+ */
+export function findFoodFor(entry: FoodRef, catalog: FoodItem[]): FoodItem | undefined {
+  const byId = entry.foodId ? catalog.find((f) => f.id === entry.foodId) : undefined
+  if (byId) return byId
+  const key = normName(entry.foodName)
+  return catalog.find((f) => !f.isQuickAdd && normName(f.name) === key)
+}
+
+/** `findFoodFor` for many entries against one catalog that does not change meanwhile (indexes it once). */
+export function foodMatcher(catalog: FoodItem[]): (entry: FoodRef) => FoodItem | undefined {
+  const byId = new Map<string, FoodItem>()
+  const byName = new Map<string, FoodItem>()
+  for (const f of catalog) {
+    if (!byId.has(f.id)) byId.set(f.id, f)
+    const key = normName(f.name)
+    if (!f.isQuickAdd && !byName.has(key)) byName.set(key, f)
+  }
+  return (e) => (e.foodId ? byId.get(e.foodId) : undefined) ?? byName.get(normName(e.foodName))
+}
 
 /** Token search over name/brand/barcode; most-used foods first. Quick-add pseudo items are hidden. */
 export function searchFoods(foods: FoodItem[], query: string, limit = 50): FoodItem[] {
-  const tokens = norm(query).split(/\s+/).filter(Boolean)
+  const tokens = normName(query).split(' ').filter(Boolean)
   return foods
     .filter((f) => !f.isQuickAdd && f.per100g)
     .filter((f) => {
       if (!tokens.length) return true
-      const hay = norm(`${f.name} ${f.brand ?? ''} ${f.barcode ?? ''}`)
+      const hay = normName(`${f.name} ${f.brand ?? ''} ${f.barcode ?? ''}`)
       return tokens.every((t) => hay.includes(t))
     })
     .sort(

@@ -191,3 +191,18 @@ describe('mergeRefreshedFood', () => {
     expect(m.originalNutrition).toEqual({ per100g: { calories: 250, protein: 8, carbs: 45, fat: 3 } })
   })
 })
+
+describe('duplicate detection with the shared name normalisation', () => {
+  it('ignores inner spaces, case and accents in name and brand', () => {
+    const f = (id: string, name: string, brand?: string): FoodItem => ({
+      id,
+      name,
+      brand,
+      logCount: 0,
+      lastLogged: '2026-11-01',
+      per100g: { calories: 1, protein: 0, carbs: 0, fat: 0 },
+    })
+    const groups = findDuplicates([f('1', 'Skyr  Natur', 'Arla'), f('2', 'skyr natür ', ' ARLA'), f('3', 'Skyr', 'Arla')])
+    expect(groups.map((g) => g.map((x) => x.id).sort())).toEqual([['1', '2']])
+  })
+})

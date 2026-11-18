@@ -1,5 +1,5 @@
 import type { AppData } from './appState'
-import { GRAMS, nutrientsForGrams, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { findFoodFor, GRAMS, normName, nutrientsForGrams, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
 import type { FoodItem, FoodLogEntry, ISODate, MealItem, Portion, SavedMeal } from './types'
 
 /** A food with its chosen amount, as on the plate. */
@@ -8,8 +8,6 @@ export interface MealPart {
   qty: number
   portion: Portion
 }
-
-const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').trim()
 
 /** Builds a saved meal from plate items (amounts ≤ 0 are left out). */
 export function mealFromParts(id: string, name: string, parts: MealPart[]): SavedMeal {
@@ -32,7 +30,7 @@ export function mealFromEntries(id: string, name: string, entries: FoodLogEntry[
   const parts: MealPart[] = []
   const skipped: string[] = []
   for (const e of entries) {
-    const food = (e.foodId && catalog.find((f) => f.id === e.foodId)) || catalog.find((f) => !f.isQuickAdd && norm(f.name) === norm(e.foodName))
+    const food = findFoodFor(e, catalog)
     const unitGrams = e.servingWeightG ?? 1
     const qty = e.servingQty ?? (e.servingWeightG == null ? null : 1)
     if (!food?.per100g || food.isQuickAdd || qty == null) {
@@ -70,10 +68,10 @@ export function mealTotals(meal: SavedMeal, catalog: FoodItem[]): MacroTotals {
 
 /** Name search; favorites first, then (with `hour`) meals usually eaten around that time, then most used. */
 export function searchMeals(meals: SavedMeal[], query: string, hour?: number): SavedMeal[] {
-  const tokens = norm(query).split(/\s+/).filter(Boolean)
+  const tokens = normName(query).split(' ').filter(Boolean)
   const nearHour = (m: SavedMeal) => (hour != null && m.lastHour != null && Math.abs(m.lastHour - hour) <= 1 ? 1 : 0)
   return meals
-    .filter((m) => tokens.every((t) => norm(m.name).includes(t) || m.items.some((i) => norm(i.name).includes(t))))
+    .filter((m) => tokens.every((t) => normName(m.name).includes(t) || m.items.some((i) => normName(i.name).includes(t))))
     .sort(
       (a, b) =>
         Number(!!b.favorite) - Number(!!a.favorite) ||

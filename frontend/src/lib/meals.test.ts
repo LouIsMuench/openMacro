@@ -81,6 +81,14 @@ describe('saved meals', () => {
     expect(skipped).toEqual(['Coffee'])
   })
 
+  it('matches imported entries by name regardless of case, accents and spaces', () => {
+    const named = (foodName: string, id: string) => ({ ...entryFromFood(oats, 80, '2026-11-05', '08:00', id), foodId: undefined, foodName })
+    const spaced = { ...oats, id: 'spaced', name: 'Hafer Flocken' }
+    const { meal, skipped } = mealFromEntries('m3', 'B', [named(' HÄFERFLOCKEN', 'e1'), named('hafer   flocken', 'e2')], [oats, spaced])
+    expect(meal.items.map((i) => i.foodId)).toEqual(['oats', 'spaced'])
+    expect(skipped).toEqual([])
+  })
+
   it('searches by meal or ingredient name, favorites and frequent meals first', () => {
     const a = { ...mealFromParts('a', 'Breakfast', [{ food: oats, qty: 80, portion: GRAMS }]), logCount: 1 }
     const b = { ...mealFromParts('b', 'Toast plate', [{ food: toast, qty: 2, portion: GRAMS }]), logCount: 9 }
