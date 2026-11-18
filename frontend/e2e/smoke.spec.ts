@@ -1913,6 +1913,8 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
   await open(/^Goal Progress/)
   await expect(page.getByTestId('goal-distance')).not.toHaveText(/–/)
   await expect(page.getByTestId('tile').filter({ hasText: 'Target Weight' })).toContainText('80')
+  // The ETA always comes from the trend weight, also while the chart shows the scale weight (the default view).
+  await expect(page.getByTestId('tile').filter({ hasText: 'Optimistic ETA' })).toContainText('based on trend weight.')
   await page.locator('svg[aria-label="Goal progress by week"]').click({ position: { x: 120, y: 200 } })
   await expect(page.getByTestId('waterfall-tip')).toContainText(/Week \d+/)
 })

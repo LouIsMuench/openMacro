@@ -886,8 +886,6 @@ export const de = {
   'The target you selected for this goal.': 'Das Ziel, das du für diese Phase gewählt hast.',
   'The number of days you have been pursuing your current goal.': 'So viele Tage verfolgst du dein aktuelles Ziel schon.',
   'Optimistic ETA': 'Optimistische Ankunft',
-  'When you would reach your goal if you achieve and keep your planned rate, based on scale weight.':
-    'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Waagengewichts.',
   'When you would reach your goal if you achieve and keep your planned rate, based on trend weight.':
     'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Trendgewichts.',
   'Set a goal weight to see your progress week by week.': 'Lege ein Zielgewicht fest, um deinen Fortschritt Woche für Woche zu sehen.',
