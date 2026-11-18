@@ -301,12 +301,13 @@ export function FoodDetail({
             className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:!px-1 [&>button>span:first-child]:block [&>button>span:first-child]:truncate"
             options={byOptions.map((o) => [o.key, o.text, { name: o.name, disabled: o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0) }] as const)}
           />
-          {by !== 'amount' && (
-            <span className="shrink-0 text-label text-muted tabular-nums" data-testid="amount-from-target">
-              = {fmt1(qty)} {unitText(portion.label)}
-            </span>
-          )}
         </div>
+        {/* The resulting amount on its own line, so the segments keep their width. */}
+        {by !== 'amount' && (
+          <p className="-mt-1 text-right text-label text-muted tabular-nums" data-testid="amount-from-target">
+            = {fmt1(qty)} {unitText(portion.label)}
+          </p>
+        )}
 
         {/* Result for this amount: four numbers; under each macro a thin bar with its share of the energy. */}
         <dl className="grid grid-cols-4 gap-2 pt-1" data-testid="food-result">
