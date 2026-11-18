@@ -34,6 +34,15 @@ const METRIC_TARGETS = ['2,330', '176', '65', '260']
 const nutritionDay = (page: Page) => page.getByRole('button', { name: /^[\d,.]+ (kcal|kJ) · / }).first()
 
 /**
+ * Seed with the clock fixed at noon of {@link MIDWEEK}: tests that use an hour row ("Log food at 18:00", 23:00) pass
+ * at any time of day (later in the day earlier empty hours fold away, `lib/timeline.ts` `foldBefore`).
+ */
+async function seedAtNoon(page: Page) {
+  await page.clock.setFixedTime(MIDWEEK)
+  await seed(page, MIDWEEK)
+}
+
+/**
  * Smoke tests in a real browser: every screen must render without a JavaScript error.
  * Uses only synthetic data (no private exports in CI).
  */
@@ -606,7 +615,7 @@ test('quick entry joins the plate and is logged with it; a plate line can be cha
 })
 
 test('barcode: a hit opens the product page (plate stays empty); unknown and offline offer two ways on', async ({ page, context }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/api/v2/product/**', (route) => {
     const known = route.request().url().includes('4000000000001')
     return route.fulfill({
@@ -631,7 +640,8 @@ test('barcode: a hit opens the product page (plate stays empty); unknown and off
   await scanBarcode(dlg, '4000000000001')
   await expect(dlg.getByRole('heading', { name: /Scan Yoghurt/ })).toBeVisible()
   await expect(dlg.getByText(/^Plate ·/)).toHaveCount(0)
-  // "Add to plate" returns to the scanner
+  // The product page opens with the numpad on the amount; "Done" closes it, "Add to plate" returns to the scanner
+  await page.getByTestId('numpad').getByRole('button', { name: 'Done', exact: true }).click()
   await dlg.getByRole('button', { name: 'Add to Plate' }).click()
   await expect(dlg.getByLabel('Barcode', { exact: true })).toBeVisible()
   await expect(dlg.getByText('Plate · 1', { exact: true })).toBeVisible()
@@ -643,12 +653,15 @@ test('barcode: a hit opens the product page (plate stays empty); unknown and off
   await expect(dlg.locator('.btn-primary')).toHaveText(['Log 1 · 18:00'])
   await dlg.getByRole('button', { name: 'Scan again' }).click()
 
-  // Offline: the app still tries Open Food Facts; the request fails as it would without a network
-  await page.unroute('**/api/v2/product/**')
-  await page.route('**/api/v2/product/**', (route) => route.abort('internetdisconnected'))
+  // Offline: no request goes to Open Food Facts, the page says why
+  const sent: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/api/v2/product/')) sent.push(r.url())
+  })
   await context.setOffline(true)
   await scanBarcode(dlg, '4000000000003')
   await expect(dlg.getByText('Offline. Your catalog does not know this barcode.')).toBeVisible()
+  expect(sent).toEqual([])
   await dlg.getByRole('button', { name: 'Create as a food' }).click()
   await expect(dlg.getByPlaceholder('Barcode (optional)')).toHaveValue('4000000000003')
   await context.setOffline(false)
@@ -788,7 +801,7 @@ test('logger: chips filter the list, "+" turns into "✓" and back, the time chi
 })
 
 test('after logging the hour is in view and the new entry is highlighted', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.evaluate(() => window.scrollTo(0, 0))
   await plusButton(page).click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
@@ -2343,6 +2356,121 @@ test('online search: "Load more" appends the next page, a product on both pages 
   for (const name of [/^Pager One/, /^Pager Two/]) await expect(dlg.getByRole('button', { name })).toHaveCount(1)
   await expect(dlg.getByRole('button', { name: 'Load more' })).toHaveCount(0) // last page
   expect(pages).toEqual(['1', '2'])
+})
+
+/** An Open Food Facts product as search.pl / the product API returns it. */
+const offProduct = (code: string, name: string) => ({
+  code,
+  product_name: name,
+  nutriments: { 'energy-kcal_100g': 100, proteins_100g: 5, carbohydrates_100g: 10, fat_100g: 3 },
+})
+/** A gate a route waits at until the test opens it. */
+function gate() {
+  let open = () => {}
+  const passed = new Promise<void>((r) => {
+    open = r
+  })
+  return { open, passed }
+}
+
+test('online search: a new query cancels the running one and its late answer is not shown; Enter on Favorites sends nothing', async ({ page }) => {
+  await seedAtNoon(page)
+  const queries: string[] = []
+  const failed: string[] = []
+  page.on('requestfailed', (r) => {
+    if (r.url().includes('search.pl')) failed.push(new URL(r.url()).searchParams.get('search_terms') ?? '')
+  })
+  const old = gate()
+  await page.route('**/cgi/search.pl**', async (route) => {
+    const q = new URL(route.request().url()).searchParams.get('search_terms') ?? ''
+    queries.push(q)
+    if (q === 'grain') await old.passed
+    const product = q === 'grain' ? offProduct('4000000000051', 'Late Grain') : offProduct('4000000000052', 'Fresh Grainbar')
+    // The app may have cancelled the request meanwhile
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 1, products: [product] }) }).catch(() => {})
+  })
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  const field = dlg.locator('input[type=search]')
+  await field.pressSequentially('grain')
+  await field.press('Enter')
+  await expect.poll(() => queries).toEqual(['grain'])
+  await field.pressSequentially('bar')
+  await field.press('Enter')
+  await expect(dlg.getByRole('button', { name: /^Fresh Grainbar/ })).toBeVisible()
+  old.open() // the old answer arrives late
+  await page.waitForTimeout(600)
+  await expect(dlg.getByRole('button', { name: /^Fresh Grainbar/ })).toBeVisible()
+  await expect(dlg.getByRole('button', { name: /^Late Grain/ })).toHaveCount(0)
+  await expect.poll(() => failed).toEqual(['grain']) // cancelled, not just ignored
+  expect(queries).toEqual(['grain', 'grainbar'])
+
+  // Favorites: Enter stays in the own list
+  await dlg.getByRole('radio', { name: 'Favorites' }).click()
+  await field.pressSequentially('s')
+  await field.press('Enter')
+  await page.waitForTimeout(600)
+  expect(queries).toEqual(['grain', 'grainbar'])
+})
+
+test('online search: while Open Food Facts is busy the logger says it tries again', async ({ page }) => {
+  await seedAtNoon(page)
+  const retry = gate()
+  let calls = 0
+  await page.route('**/cgi/search.pl**', async (route) => {
+    calls++
+    if (calls === 1) return route.fulfill({ status: 503, body: '' })
+    await retry.passed
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 1, products: [offProduct('4000000000053', 'Busy Bar')] }) })
+  })
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.locator('input[type=search]').pressSequentially('busybar')
+  await dlg.getByRole('button', { name: 'Search “busybar” online' }).click()
+  await expect(dlg.getByText('Open Food Facts is busy – trying again …')).toBeVisible()
+  retry.open()
+  await expect(dlg.getByRole('button', { name: /^Busy Bar/ })).toBeVisible()
+  await expect(dlg.getByText('Open Food Facts is busy – trying again …')).toHaveCount(0)
+  expect(calls).toBe(2)
+})
+
+test('barcode: a late answer after leaving the scan page or closing the logger does nothing', async ({ page }) => {
+  await seedAtNoon(page)
+  const gates = [gate(), gate()]
+  let n = 0
+  await page.route('**/api/v2/product/**', async (route) => {
+    const g = gates[n++]
+    await g.passed
+    const code = route
+      .request()
+      .url()
+      .match(/product\/(\d+)/)![1]
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: 1, product: offProduct(code, 'Late Yoghurt') }) }).catch(() => {})
+  })
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+  await scanBarcode(dlg, '4000000000061')
+  await expect(dlg.getByText('Searching 4000000000061 …')).toBeVisible()
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+  gates[0].open()
+  await page.waitForTimeout(600)
+  await expect(dlg.getByRole('heading', { name: /Late Yoghurt/ })).toHaveCount(0)
+  await expect(dlg.locator('input[type=search]')).toBeVisible()
+  // Back on the scan page: the scanner again, not the old lookup
+  await dlg.getByRole('button', { name: 'Scan barcode' }).click()
+  await expect(dlg.getByLabel('Barcode', { exact: true })).toBeVisible()
+
+  await scanBarcode(dlg, '4000000000062')
+  await expect(dlg.getByText('Searching 4000000000062 …')).toBeVisible()
+  await closeSheet(page)
+  await expect(dlg).toHaveCount(0)
+  gates[1].open()
+  await page.waitForTimeout(600)
+  await page.getByLabel('Log food at 18:00').click()
+  await expect(dlg.locator('input[type=search]')).toBeVisible()
+  await expect(dlg.getByRole('heading', { name: /Late Yoghurt/ })).toHaveCount(0)
+  await expect(dlg.getByText(/^Plate ·/)).toHaveCount(0)
 })
 
 test('fixed seed: the overview shows the expenditure and trend weight the engine computes', async ({ page }) => {
