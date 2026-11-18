@@ -111,3 +111,18 @@ describe('v3 → v4: neutral source names', () => {
     expect(out.source).toBe('backup')
   })
 })
+
+describe('entry times', () => {
+  it('a backup or sync payload with an empty or malformed time stores null (current and older versions)', () => {
+    const foodLogs = [
+      { id: 'a', date: '2026-11-01', time: '', foodName: 'A' },
+      { id: 'b', date: '2026-11-01', time: '7:05', foodName: 'B' },
+      { id: 'c', date: '2026-11-01', time: '25:00', foodName: 'C' },
+      { id: 'd', date: '2026-11-01', time: '19:45', foodName: 'D' },
+    ]
+    for (const schemaVersion of [1, SCHEMA_VERSION]) {
+      const out = migrateAppData(JSON.parse(JSON.stringify({ ...current(), schemaVersion, foodLogs })))
+      expect(out.foodLogs.map((l) => l.time)).toEqual([null, '07:05', null, '19:45'])
+    }
+  })
+})

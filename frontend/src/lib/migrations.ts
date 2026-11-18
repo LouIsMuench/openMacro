@@ -1,4 +1,5 @@
-import { hasAppDataShape, SCHEMA_VERSION, type AppData } from './appState'
+import { hasAppDataShape, normalizeEntryTimes, SCHEMA_VERSION, type AppData } from './appState'
+import type { FoodLogEntry } from './types'
 
 /**
  * Data-model migrations. Every stored or transferred state (IndexedDB, JSON backups, sync payloads)
@@ -66,5 +67,10 @@ export function migrateAppData(
     state = { ...step(state), schemaVersion: v + 1 }
   }
   if (!hasAppDataShape(state)) throw new SchemaError('Not an openMacro data file', 'invalid')
+  // Not a versioned step: every payload (also one already at the current version) stores entry times as 'HH:MM' or null.
+  if (Array.isArray(state.foodLogs)) {
+    const foodLogs = normalizeEntryTimes(state.foodLogs as FoodLogEntry[])
+    if (foodLogs !== state.foodLogs) state = { ...state, foodLogs }
+  }
   return state as unknown as AppData
 }
