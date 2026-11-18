@@ -103,7 +103,14 @@ export interface StoreActions {
   reset(): void
 }
 
-export type StoreState = AppData & StoreActions
+/**
+ * Why the stored state could not be loaded and is left untouched (nothing is written while set):
+ * 'newer-version' = data from a newer app (after a downgrade), 'aside-failed' = a broken state could not be
+ * kept aside first. Not persisted. The UI should show this instead of the normal app.
+ */
+export type StorageBlocked = 'newer-version' | 'aside-failed'
+
+export type StoreState = AppData & StoreActions & { storageBlocked?: StorageBlocked }
 
 /** Extracts the persisted data part of the store (drops action functions). */
 export const selectData: (s: StoreState) => AppData = pickData
@@ -111,7 +118,14 @@ export const selectData: (s: StoreState) => AppData = pickData
 export function createAppStore(storage: StateStorage = idbStorage) {
   // Bursts of everyday changes are written in batches; whole-data replacements (onboarding, imports, restores)
   // are written at once so a closed tab right afterwards cannot lose them.
-  const persistStorage = batchedJSONStorage<AppData>(() => storage)
+  const batched = batchedJSONStorage<AppData>(() => storage)
+  // While the stored state is blocked, nothing may overwrite it.
+  let blocked: StorageBlocked | undefined
+  const persistStorage: typeof batched = {
+    ...batched,
+    setItem: (name, value) => (blocked ? Promise.resolve() : batched.setItem(name, value)),
+    removeItem: (name) => (blocked ? Promise.resolve() : batched.removeItem(name)),
+  }
   const writeNow = () => void persistStorage.flush().catch((e) => console.error('Saving to IndexedDB failed', e))
   const store = create<StoreState>()(
     persist(
@@ -207,8 +221,13 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             return r.changes
           },
 
+          // A restore replaces the data: deletion marks come from the backup too (none when it has none, like
+          // reset / applyRemote), so the device's old marks cannot make a later sync drop restored records.
           restoreBackup: (payload) => {
-            set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))
+            set((s) => {
+              const incoming = fromPortable(selectData(s), migrateAppData(payload))
+              return { ...incoming, deleted: incoming.deleted, source: 'backup', updatedAt: Date.now() }
+            })
             writeNow()
           },
           mergeBackup: (payload) => {
@@ -232,11 +251,36 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         name: STORAGE_KEY,
         // The persist envelope version follows the data schema; older stored states are migrated on load.
         version: SCHEMA_VERSION,
-        migrate: (persisted) => migrateAppData(persisted),
+        // A throwing migrate would leave hydration unfinished ("Loading" forever), so it never throws:
+        // - data from a newer app (after a downgrade) is never loaded and never overwritten (blocked);
+        // - a broken older state is kept aside under its own key, and only once that write succeeded may the
+        //   empty start replace it (zustand writes the migrated state right after hydration). If keeping it
+        //   aside fails, the stored state stays untouched (blocked).
+        migrate: async (persisted, version) => {
+          if (version > SCHEMA_VERSION || isNewerState(persisted)) {
+            blocked = 'newer-version'
+            return UNLOADABLE
+          }
+          try {
+            return migrateAppData(persisted)
+          } catch (error) {
+            console.error('Stored state could not be migrated', error)
+            try {
+              if (persisted != null) await storage.setItem(`${STORAGE_KEY}.corrupt.${Date.now()}`, JSON.stringify(persisted))
+            } catch (e) {
+              console.error('Keeping the corrupt state aside failed', e)
+              blocked = 'aside-failed'
+            }
+            return UNLOADABLE
+          }
+        },
         // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
         // A corrupt stored state must not stop hydration (the app would stay on "Loading" forever): start empty.
         merge: (persisted, current) => {
           if (!persisted) return current
+          if (persisted !== UNLOADABLE && isNewerState(persisted)) blocked = 'newer-version'
+          if (blocked) return { ...current, storageBlocked: blocked }
+          if (persisted === UNLOADABLE) return current // the original is already kept aside (migrate)
           try {
             const data = { ...selectData(current), ...(persisted as object) }
             if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
@@ -261,6 +305,15 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   )
   /** Writes pending changes to IndexedDB now (normally batched, see batchedJSONStorage). */
   return Object.assign(store, { flushPersist: persistStorage.flush })
+}
+
+/** What migrate hands to merge when a stored state cannot be loaded (merge then starts empty or blocked). */
+const UNLOADABLE = Object.freeze({}) as AppData
+
+/** A stored state written by a newer app (schema version above this app's). */
+const isNewerState = (x: unknown) => {
+  const v = (x as { schemaVersion?: unknown } | null)?.schemaVersion
+  return typeof v === 'number' && v > SCHEMA_VERSION
 }
 
 const pickSync = ({ syncMode, serverUrl, syncToken }: Settings) => ({ syncMode, serverUrl, syncToken })

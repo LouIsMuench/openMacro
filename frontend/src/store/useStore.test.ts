@@ -7,7 +7,7 @@ import { entryFromFood } from '../lib/foodLog'
 import { SchemaError } from '../lib/migrations'
 import type { ImportedDataset } from '../lib/types'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
-import { requestPersistentStorage, STORAGE_KEY } from './storage'
+import { idbStorage, requestPersistentStorage, STORAGE_KEY } from './storage'
 import { createAppStore, selectData, whenHydrated, type StoreState } from './useStore'
 
 const onboarding = {
@@ -441,6 +441,43 @@ describe('deletion marks in the store', () => {
     s.getState().reset()
     expect(s.getState().deleted).toBeUndefined() // a reset is not a deletion to sync
   })
+
+  it("restoreBackup takes the marks from the backup; the device's old marks do not survive", async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const food = { id: 'f1', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+    s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'x1')])
+    const backup = JSON.parse(JSON.stringify(s.getState().exportBackup())) // no marks yet
+    // After the backup: one entry deleted on this device, one added that the backup does not have.
+    s.getState().addFoodLogs([entryFromFood(food, 50, '2026-11-04', '09:00', 'y1'), entryFromFood(food, 20, '2026-11-04', '10:00', 'z1')])
+    s.getState().deleteFoodLogs(['y1'])
+    expect(Object.keys(s.getState().deleted?.foodLogs ?? {})).toEqual(['y1'])
+
+    s.getState().restoreBackup(backup)
+    expect(s.getState().foodLogs.map((l) => l.id)).toEqual(['x1'])
+    // Neither the old mark (y1) nor a mark for the replaced z1: the backup has none, so the state has none.
+    expect(s.getState().deleted).toBeUndefined()
+
+    s.getState().deleteFoodLogs(['x1'])
+    const withMarks = JSON.parse(JSON.stringify(s.getState().exportBackup()))
+    s.getState().restoreBackup(backup)
+    s.getState().restoreBackup(withMarks)
+    expect(Object.keys(s.getState().deleted?.foodLogs ?? {})).toEqual(['x1']) // marks in the backup are kept
+    await persisted((p) => !!(p.state.deleted as { foodLogs?: object } | undefined)?.foodLogs)
+  })
+
+  it("mergeBackup keeps the device's marks (merge, not replace)", async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const food = { id: 'f1', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+    s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'x1')])
+    const backup = JSON.parse(JSON.stringify(s.getState().exportBackup()))
+    s.getState().deleteFoodLogs(['x1'])
+    s.getState().mergeBackup(backup)
+    expect(s.getState().deleted?.foodLogs).toHaveProperty('x1')
+    expect(s.getState().foodLogs).toEqual([])
+    await persisted((p) => !!(p.state.deleted as { foodLogs?: object } | undefined)?.foodLogs)
+  })
 })
 
 describe('malformed backups and stored states', () => {
@@ -478,6 +515,77 @@ describe('malformed backups and stored states', () => {
     expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} }))
     expect((await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt`))).toEqual([aside])
     errors.mockRestore()
+  })
+
+  // F1: a throwing persist `migrate` used to leave hasHydrated false, so the app stayed on "Loading" forever.
+  describe('a stored state whose migration fails or that comes from a newer app', () => {
+    const oldBroken = { ...payload({ foodLogs: {} }), schemaVersion: 3 }
+    /** Hydrates a new store; fails instead of hanging when hydration never finishes. */
+    async function hydrate(storage?: Parameters<typeof createAppStore>[0]) {
+      const store = createAppStore(storage)
+      stores.push(store)
+      const timeout = new Promise<'hangs'>((r) => setTimeout(() => r('hangs'), 1000))
+      expect(await Promise.race([whenHydrated(store).then(() => 'hydrated'), timeout])).toBe('hydrated')
+      return store
+    }
+    /** Values kept aside under `<key>.corrupt…`. */
+    async function asideCopies() {
+      const ks = (await keys()).map(String).filter((k) => k.startsWith(`${STORAGE_KEY}.corrupt`))
+      return Promise.all(ks.map(async (k) => JSON.parse((await get<string>(k))!)))
+    }
+    let errors: ReturnType<typeof vi.spyOn>
+    beforeEach(() => {
+      errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => errors.mockRestore())
+
+    it('older data with a bad shape: original kept aside before the empty start is written', async () => {
+      await set(STORAGE_KEY, JSON.stringify({ version: 3, state: oldBroken }))
+      const store = await hydrate()
+      expect(store.getState()).toMatchObject({ initialized: false, foodLogs: [], days: {} })
+      expect(store.getState().storageBlocked).toBeUndefined()
+      expect(await asideCopies()).toEqual([oldBroken]) // already there when hydration finishes
+      await store.flushPersist()
+      expect(JSON.parse((await get<string>(STORAGE_KEY))!).version).toBe(SCHEMA_VERSION)
+    })
+
+    it('an earlier copy aside does not stop the original from being kept', async () => {
+      const earlier = { earlier: true }
+      await set(`${STORAGE_KEY}.corrupt`, JSON.stringify(earlier))
+      await set(STORAGE_KEY, JSON.stringify({ version: 3, state: oldBroken }))
+      await hydrate()
+      expect(await asideCopies()).toEqual(expect.arrayContaining([earlier, oldBroken]))
+    })
+
+    it('when keeping the original aside fails, the stored state stays untouched (blocked, no writes)', async () => {
+      const stored = JSON.stringify({ version: 3, state: oldBroken })
+      await set(STORAGE_KEY, stored)
+      const failingAside = {
+        ...idbStorage,
+        setItem: (name: string, value: string) => (name.includes('.corrupt') ? Promise.reject(new Error('quota')) : idbStorage.setItem(name, value)),
+      }
+      const store = await hydrate(failingAside)
+      expect(store.getState().storageBlocked).toBe('aside-failed')
+      store.getState().updateSettings({ proteinGPerKg: 2 })
+      await store.flushPersist()
+      expect(await get<string>(STORAGE_KEY)).toBe(stored)
+    })
+
+    it.each([
+      ['a newer envelope and schema', SCHEMA_VERSION + 1, { ...payload({}), schemaVersion: SCHEMA_VERSION + 1 }],
+      ['a newer envelope around a current-looking state', SCHEMA_VERSION + 1, payload({})],
+      ['a current envelope around a newer state', SCHEMA_VERSION, { ...payload({}), schemaVersion: SCHEMA_VERSION + 1 }],
+      ['an older envelope around a newer state', 3, { ...payload({}), schemaVersion: SCHEMA_VERSION + 1 }],
+    ])('%s (after a downgrade): blocked, never loaded, stored state untouched', async (_name, version, state) => {
+      const stored = JSON.stringify({ version, state })
+      await set(STORAGE_KEY, stored)
+      const store = await hydrate()
+      expect(store.getState()).toMatchObject({ storageBlocked: 'newer-version', initialized: false })
+      store.getState().updateSettings({ proteinGPerKg: 2 })
+      await store.flushPersist()
+      expect(await get<string>(STORAGE_KEY)).toBe(stored)
+      expect(await asideCopies()).toEqual([])
+    })
   })
 
   it('a stored state with the removed settings introSeen / dashboardPage still hydrates', async () => {
