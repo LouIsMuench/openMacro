@@ -39,6 +39,12 @@ type Targets = { kcal: number; proteinG: number; fatG: number; carbsG: number }
 
 const zero = (): Record<MacroKey, number> => ({ calories: 0, protein: 0, fat: 0, carbs: 0 })
 
+/**
+ * A day counts as logged for the week list and the weekly report when it has any calories – partial days
+ * included. The expenditure engine and the check-in use the stricter `hasValidCalories` (lib/cleaning.ts).
+ */
+export const hasLoggedCalories = (d: { calories?: number | null }): boolean => (d.calories ?? 0) > 0
+
 export function weekSummary(
   week: ISODate[],
   days: Record<ISODate, DayValues | undefined>,
@@ -52,7 +58,7 @@ export function weekSummary(
     const target = t ? { calories: t.kcal, protein: t.proteinG, fat: t.fatG, carbs: t.carbsG } : null
     const ratio = zero()
     for (const k of MACRO_KEYS) ratio[k] = target && target[k] > 0 ? eaten[k] / target[k] : 0
-    return { date, isToday: date === today, isFuture: date > today, hasData: eaten.calories > 0, eaten, target, ratio }
+    return { date, isToday: date === today, isFuture: date > today, hasData: hasLoggedCalories(eaten), eaten, target, ratio }
   })
 
   const eaten = zero()

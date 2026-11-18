@@ -1,11 +1,12 @@
 import { roundE } from './format'
 import { locale, t } from '../i18n'
-import { hasValidCalories, sanitizeSteps } from './cleaning'
+import { sanitizeSteps } from './cleaning'
 import { KCAL_PER_KG } from './coachedProgram'
 import { addDays, daysBetween } from './dates'
 import { kgPerWeek as kgPerWeekOf } from './goalPlan'
 import { weekOf } from './insights'
 import type { DayLog, ISODate } from './types'
+import { hasLoggedCalories } from './weekSummary'
 
 /**
  * Coaching insights (Phase 5): why the targets changed at a check-in, when the goal weight will be
@@ -142,7 +143,7 @@ export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart
   const idx = (d: ISODate) => daysBetween(first, d)
   const days = grid.filter((d) => d.date >= start && d.date <= end)
   if (!days.length) return null
-  const logged = days.filter(hasValidCalories)
+  const logged = days.filter(hasLoggedCalories)
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null)
   const at = (d: ISODate) => {
     const i = Math.min(idx(d), trend.length - 1)

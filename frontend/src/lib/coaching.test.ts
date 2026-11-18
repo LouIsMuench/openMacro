@@ -68,7 +68,7 @@ describe('target at the end of a week', () => {
 describe('weekly report', () => {
   const grid: DayLog[] = Array.from({ length: 21 }, (_, i) => ({ ...emptyDay(addDays('2026-10-19', i)) }))
   const trend = grid.map((_, i) => 80 - i * 0.05)
-  // week of 2026-10-26 (index 7..13): 4 logged days, 1 partial, 2 weigh-ins
+  // week of 2026-10-26 (index 7..13): 5 logged days (one partial, it counts too), 2 weigh-ins
   grid[7] = { ...grid[7], calories: 2000, protein: 150, steps: 8000, scaleWeight: 79.8 }
   grid[8] = { ...grid[8], calories: 2200, protein: 170, steps: 600 }
   grid[9] = { ...grid[9], calories: 500, isPartial: true }
@@ -80,9 +80,9 @@ describe('weekly report', () => {
     expect(weeklyReport(grid, trend, '2026-10-26', 2100)).toEqual({
       start: '2026-10-26',
       end: '2026-11-01',
-      loggedDays: 4,
-      avgKcal: 2150,
-      avgProtein: 155,
+      loggedDays: 5,
+      avgKcal: 1820, // (2000 + 2200 + 500 + 2100 + 2300) / 5
+      avgProtein: 124, // (150 + 170 + 0 + 160 + 140) / 5
       targetKcal: 2100,
       weighIns: 2,
       trendStart: 79.7,

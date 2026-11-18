@@ -1,4 +1,4 @@
-import { addDays } from './dates'
+import { projectGoalDate } from './coaching'
 import type { ISODate } from './types'
 
 /** Pure helpers for the goal editor: rates in kg and % body weight, the pace label and the projected end date. */
@@ -22,13 +22,11 @@ export function paceOf(ratePct: number): Pace {
 }
 
 /**
- * When the goal weight would be reached at this rate (linear, from the current trend weight), or null when it
- * never will be (no rate, or the goal lies in the other direction).
+ * When the goal weight would be reached at this rate, or null when there is no such date. Same rule as the
+ * overview (`projectGoalDate`): null when the goal is already reached, has no rate, lies in the other
+ * direction or is more than `MAX_PROJECTION_WEEKS` away.
  */
 export function projectedEndDate(trendWeight: number, goalWeight: number | null, ratePct: number, today: ISODate): ISODate | null {
-  if (goalWeight == null || !ratePct) return null
-  const perWeek = kgPerWeek(ratePct, trendWeight)
-  const weeks = (goalWeight - trendWeight) / perWeek
-  if (!Number.isFinite(weeks) || weeks <= 0) return null
-  return addDays(today, Math.ceil(weeks * 7))
+  const p = projectGoalDate(trendWeight, ratePct, goalWeight, today)
+  return p.status === 'on-track' ? p.date : null
 }
