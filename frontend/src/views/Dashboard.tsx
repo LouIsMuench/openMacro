@@ -141,7 +141,8 @@ export function Dashboard() {
   const trendNow = useBasis()?.trendWeight
   const goal = goals.at(-1)
   const progress = goal && trendNow != null ? goalProgress(goal.startWeight, goal.goalWeight, trendNow) : null
-  const needsGoalWeight = !goal || (goal.goalWeight == null && goal.rate !== 0)
+  // A gain/loss goal without a goal weight (or one equal to the start weight) has no progress to show: set one first.
+  const needsGoalWeight = !goal || (goal.rate !== 0 && (goal.goalWeight == null || goal.goalWeight === goal.startWeight))
   const projection = useGoalProjection()
   const goalEta = projection ? projectionText(projection.projection) : null
   const loggedRecent = s.grid.slice(-14).filter(hasValidCalories).length
@@ -224,11 +225,9 @@ export function Dashboard() {
                 t('Set goal weight')
               ) : trendNow == null ? (
                 <Hint>{t('Weigh in to start your trend')}</Hint>
-              ) : goal?.rate === 0 ? (
-                t('Maintain')
               ) : (
-                // A goal weight equal to the start weight: nothing to measure progress against yet.
-                t('Set goal weight')
+                // Only a maintenance goal is left here (a gain/loss goal without a usable goal weight is caught above).
+                t('Maintain')
               )
             }
             // Without a goal weight the card leads straight to setting one; otherwise to the progress page.

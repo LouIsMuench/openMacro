@@ -21,6 +21,7 @@ import {
   test,
   touch,
   typeOnPad,
+  writeState,
 } from './fixtures'
 
 /** Onboarding targets (kcal, protein g, fat g, carbs g) for 30 y / 180 cm / 80 kg / moderately active / lose. */
@@ -1394,6 +1395,40 @@ test('overview, journal, data managers and plan: every change can be undone from
   await undo()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
   await expect.poll(async () => (await state()).settings.program).toBeUndefined()
+})
+
+test('goal tile without a usable goal weight opens the goal sheet; program without a weigh-in is saved with undo', async ({ page }) => {
+  // A loss goal whose goal weight equals its start weight: no progress to show, the tile asks for a goal weight
+  const seeded = syntheticState()
+  seeded.state.goals = [{ ...seeded.state.goals[0], goalWeight: seeded.state.goals[0].startWeight }]
+  await page.goto('./')
+  await writeState(page, seeded)
+  await page.reload()
+  await tab(page, 'Overview')
+  const tile = page.getByRole('button', { name: /^Goal Progress/ })
+  await expect(tile).toContainText('Set goal weight')
+  await tile.click()
+  await expect(page.getByRole('dialog', { name: 'Edit Goal' })).toBeVisible()
+  await closeSheet(page)
+
+  // No weigh-in at all: the check-in has nothing to apply, so "Apply and review check-in" saves right away (with undo)
+  const noWeights = syntheticState()
+  for (const d of Object.values(noWeights.state.days) as { scaleWeight: number | null; fatPercent: number | null }[]) {
+    d.scaleWeight = null
+    d.fatPercent = null
+  }
+  await writeState(page, noWeights)
+  await page.reload()
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Adjust', exact: true }).click()
+  await page.getByRole('dialog').getByRole('region', { name: 'Calorie distribution' }).getByRole('button', { name: 'Sat' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply and review check-in' }).click()
+  await expect(page.getByRole('dialog').getByText('Log a weight first so trend and expenditure can be calculated.')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Saved')
+  const program = async () => ((await readState(page))!.state.settings as { program?: unknown }).program
+  await expect.poll(program).toBeTruthy()
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(program).toBeUndefined()
 })
 
 test('up next: with weigh-in and check-in both due, only the first carries the primary button', async ({ page }) => {

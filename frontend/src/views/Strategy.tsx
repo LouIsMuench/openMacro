@@ -114,7 +114,7 @@ export function Strategy() {
               </div>
               <div>
                 <div className="text-value font-semibold">
-                  {kgWeek != null ? signed(toW(kgWeek)!, (n) => n.toLocaleString(locale(), { maximumFractionDigits: 2 })) : '–'}
+                  {kgWeek != null ? signed(Math.round(toW(kgWeek)! * 100) / 100, (n) => n.toLocaleString(locale(), { maximumFractionDigits: 2 })) : '–'}
                   <span className="text-body font-normal"> {wu()}</span>
                 </div>
                 <div className="text-label text-muted">{t('Rate / week')}</div>
