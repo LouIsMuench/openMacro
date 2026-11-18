@@ -18,7 +18,7 @@ import { Section } from './shared'
 
 /** A time stamp (from a backup file or the settings) as "Sep 18, 2026"; null when it is no valid time. */
 function dateOf(ms: unknown): string | null {
-  if (typeof ms !== 'number') return null
+  if (typeof ms !== 'number' || !(ms > 0)) return null
   const d = new Date(ms)
   return Number.isFinite(d.getTime()) && d.getFullYear() <= 9999 ? formatDate(todayISO(d), 'medium') : null
 }

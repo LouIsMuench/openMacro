@@ -1036,6 +1036,8 @@ test('backup reminder: shows when never backed up, "Later" hides it, export reme
   await page.getByRole('button', { name: 'Cancel' }).click()
   await choose(8.64e15 + 1) // beyond the largest valid Date
   await expect(page.getByText(/^Backup from –:/)).toBeVisible()
+  await choose(-1e15) // before year 0
+  await expect(page.getByText(/^Backup from –:/)).toBeVisible()
   await choose(new Date(2026, 8, 18, 12).getTime())
   await expect(page.getByText(/^Backup from Sep 18, 2026:/)).toBeVisible()
 })
