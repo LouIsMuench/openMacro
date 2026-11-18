@@ -56,7 +56,9 @@ export function LabelPhotoSheet() {
       if (e instanceof CameraDeniedError) setState({ s: 'denied' })
     }
   }
-  const read = async () => {
+  // "Read values" and "Try again" ask for consent first: a provider change clears it.
+  const read = () => withAiConsent(() => void send())
+  const send = async () => {
     if (!table) return
     setState({ s: 'reading' })
     await request.run(
@@ -73,6 +75,8 @@ export function LabelPhotoSheet() {
         useUI.getState().set({ drawerEditor: { kind: 'food', barcode, prefill: labelToPrefill(r.value, barcode), stamp: Date.now() } })
       },
       (error) => setState({ s: 'error', error }),
+      // "Cancel" ends the flow without an answer: back to the start.
+      () => setState((s) => (s.s === 'reading' ? { s: 'idle' } : s)),
     )
   }
 
@@ -87,7 +91,7 @@ export function LabelPhotoSheet() {
         <div className="px-4 py-3">
           <AiFooter busy={reading} status={t('Reading label …')} onCancel={request.cancel}>
             {!table && <p className="pb-2 text-label text-muted">{t('Take a photo of the nutrition table first.')}</p>}
-            <button type="button" className="btn btn-primary w-full" disabled={!table} onClick={() => withAiConsent(() => void read())}>
+            <button type="button" className="btn btn-primary w-full" disabled={!table} onClick={read}>
               {t('Read values')}
             </button>
           </AiFooter>
@@ -97,7 +101,7 @@ export function LabelPhotoSheet() {
       <div className="space-y-3 px-4 pb-4 pt-1">
         <PhotoField title={t('Nutrition table')} photo={table} onShoot={() => void shoot(setTable)} disabled={reading} />
         <PhotoField title={t('Front with the name (optional)')} photo={front} onShoot={() => void shoot(setFront)} disabled={reading} />
-        {state.s === 'error' && <AiError error={state.error} onRetry={() => void read()} manualLabel={t('Fill in by hand')} onManual={byHand} />}
+        {state.s === 'error' && <AiError error={state.error} onRetry={read} manualLabel={t('Fill in by hand')} onManual={byHand} />}
         {state.s === 'noTable' && (
           <AiError
             text={t('No nutrition table found in the photo.')}

@@ -1153,3 +1153,151 @@ test('label photo: "Try again" after an error sends again and fills in the edito
   await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('Skyr Natur')
   expect(provider.calls()).toBe(before + 1)
 })
+
+/** Answers chat/completions with `json`, except the first call, which never answers (only "Cancel" ends it). */
+async function hangFirst(page: Page, json: unknown) {
+  let calls = 0
+  await page.route('**/chat/completions', (route) => {
+    calls++
+    if (calls > 1) return answer(json)(route)
+  })
+  return () => calls
+}
+
+test('what fits: "Cancel" returns to the start and a new request works', async ({ page }) => {
+  await seedFoods(page)
+  const calls = await hangFirst(page, suggestions)
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').pressSequentially('Something with oats')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  await expect(sheet.getByText('Looking for combinations …')).toBeVisible()
+  await expect.poll(calls).toBe(1)
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(sheet.getByText('Looking for combinations …')).toHaveCount(0)
+  await expect(sheet.getByLabel('Or ask in your own words')).toBeEnabled()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  expect(calls()).toBe(2)
+})
+
+test('label photo: "Cancel" returns to the start and a new request works', async ({ page }) => {
+  await seed(page)
+  const calls = await hangFirst(page, label())
+  await enableAi(page)
+  const dlg = await unknownBarcode(page, '4000000000081')
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  const sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await consent(page)
+  await expect(sheet.getByText('Reading label …')).toBeVisible()
+  await expect.poll(calls).toBe(1)
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(sheet.getByText('Reading label …')).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Retake' })).toBeEnabled()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('Skyr Natur')
+  expect(calls()).toBe(2)
+})
+
+test('what fits: after a provider change "Other suggestions" asks for consent again first', async ({ page }) => {
+  await seedFoods(page)
+  let calls = 0
+  await page.route('**/chat/completions', (route) => {
+    calls++
+    return answer(suggestions)(route)
+  })
+  await enableAi(page)
+  let sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').pressSequentially('Something with oats')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  await closeSheet(page)
+  await expect(sheet).toHaveCount(0)
+  // Another provider: the consent is gone
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  await page.getByRole('radio', { name: 'OpenAI' }).click()
+  await enterKey(page, 'sk-openai-test-9876')
+  // The sheet still shows the old suggestions; asking for others first asks again what leaves the device
+  sheet = await openWhatFits(page)
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  await sheet.getByRole('button', { name: 'Other suggestions' }).click()
+  await expect(page.getByRole('dialog', { name: 'What leaves this device' })).toBeVisible()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  expect(calls).toBe(1)
+})
+
+/** A device from before several models: one legacy `settings.ai.model`, no `models`; opens More → AI assistant. */
+async function legacyModel(page: Page) {
+  await page.goto('./')
+  const s = syntheticState()
+  ;(s.state.settings as Record<string, unknown>).ai = { enabled: true, model: 'legacy/one' }
+  await writeState(page, s)
+  await page.reload()
+  await expect(page.locator('nav')).toBeVisible()
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  await expect(page.getByLabel('Name of legacy/one')).toHaveValue('legacy/one')
+}
+
+test('models: on a device with the old single model the first rename, assignment and removal take effect', async ({ page }) => {
+  // Rename as the first change
+  await legacyModel(page)
+  const name = page.getByLabel('Name of legacy/one')
+  await name.clear()
+  await name.pressSequentially('Old one')
+  await name.press('Enter')
+  await expect(page.getByTestId('ai-assign-label').locator('option', { hasText: 'Old one' })).toHaveCount(1)
+  await expect(page.getByTestId('ai-assign-label')).not.toHaveValue('')
+  // Assignment as the first change
+  await legacyModel(page)
+  await page.getByTestId('ai-assign-speech').selectOption({ label: 'legacy/one' })
+  await expect(page.getByTestId('ai-assign-speech')).not.toHaveValue('')
+  await expect(page.getByTestId('ai-assign-label')).not.toHaveValue('')
+  // Removal as the first change
+  await legacyModel(page)
+  await page.getByRole('button', { name: 'Remove legacy/one' }).click()
+  await expect(page.getByLabel('Name of legacy/one')).toHaveCount(0)
+})
+
+test('describe: online look-ups ask for five results, at most two at a time, and keep the order', async ({ page }) => {
+  await seedFoods(page)
+  const names = ['Quarkus', 'Wolkenbrot', 'Mondkuchen', 'Sternfrucht', 'Nebelsaft', 'Regensuppe']
+  await page.route('**/chat/completions', (route) =>
+    answer({ hourHint: null, items: names.map((name) => ({ name, quantity: 100, unit: 'g', alternatives: [] })) })(route),
+  )
+  const sizes: string[] = []
+  let inFlight = 0
+  let most = 0
+  await page.route('**/cgi/search.pl**', async (route) => {
+    const url = new URL(route.request().url())
+    sizes.push(url.searchParams.get('page_size') ?? '')
+    inFlight++
+    most = Math.max(most, inFlight)
+    await new Promise((r) => setTimeout(r, 400))
+    inFlight--
+    const q = url.searchParams.get('search_terms') ?? ''
+    const products = [offProduct(`9${sizes.length}`, `${q} Online`, 100, 5, 10, 3)]
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 1, products }) })
+  })
+  await enableAi(page)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').pressSequentially(names.join(', '))
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await consent(page)
+  const lines = dlg.getByTestId('describe-review').locator(':scope > li')
+  await expect(lines).toHaveCount(6)
+  // The first five lines offer their online hit, in the order of the text; the sixth was not looked up
+  for (const [i, n] of names.slice(0, 5).entries()) await expect(lines.nth(i)).toContainText(`${n} Online`)
+  await expect(lines.nth(5)).toContainText('Not found: Regensuppe')
+  expect(sizes).toEqual(['5', '5', '5', '5', '5'])
+  expect(most).toBe(2)
+})

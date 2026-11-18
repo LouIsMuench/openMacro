@@ -78,14 +78,16 @@ export const autoAssignFeatures = (input?: AiInput[]): AiFeature[] => AI_FEATURE
 /**
  * Old settings (one `model`) → one entry assigned to every feature except "Speech" (before, speech used the
  * recognition of the device). Without a model nothing is created (the provider default applies). Settings that
- * already have `models` are returned unchanged.
+ * already have `models` are returned unchanged. The entry's id is fixed (`LEGACY_MODEL_ID`), so the settings page
+ * renders the same id it later writes (new entries get random ids, so it never clashes).
  */
-export function migrateAiModels<T extends AiModelSettings>(ai: T, makeId: () => string = () => 'm1'): T {
+export const LEGACY_MODEL_ID = 'm1'
+export function migrateAiModels<T extends AiModelSettings>(ai: T): T {
   if (ai.models) return ai
   const { model, ...rest } = ai
   const modelId = model?.trim()
   if (!modelId) return { ...rest, models: [] } as unknown as T
-  const id = makeId()
+  const id = LEGACY_MODEL_ID
   const assign = Object.fromEntries(autoAssignFeatures().map((f) => [f, id])) as Partial<Record<AiFeature, string>>
   return { ...rest, models: [{ id, modelId, name: modelId }], assign } as unknown as T
 }

@@ -36,8 +36,9 @@ const UNIT_WORD = {
   de: { g: 'g', ml: 'ml', piece: '', slice: 'Scheibe', cup: 'Tasse', tbsp: 'EL', tsp: 'TL', serving: 'Portion' },
 } as const
 
-/** Online look-ups for lines not in the catalog: at most this many, one after the other (Open Food Facts rate limit). */
+/** Online look-ups for lines not in the catalog: at most this many, at most `ONLINE_AT_ONCE` at a time (Open Food Facts rate limit). */
 const MAX_ONLINE = 5
+const ONLINE_AT_ONCE = 2
 
 /** Why the microphone gave nothing. */
 const micNote = (why: string) => (why === 'denied' ? t('The microphone is not allowed. Type instead.') : t('Nothing understood. Try again or type.'))
@@ -212,15 +213,19 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
           if (m.kind === 'ambiguous') return { ...base, status: 'ambiguous', candidates: m.candidates }
           return base
         })
-        // Not in the catalog: one Open Food Facts search per line (at most five); the first hit is offered, not chosen.
-        let looked = 0
-        for (const l of lines) {
-          if (l.status !== 'missing' || looked >= MAX_ONLINE || !navigator.onLine) continue
-          looked++
-          const res = await searchOffProducts(l.name, todayISO())
-          if (signal.aborted) return
-          if (res.status === 'ok' && res.foods[0]) Object.assign(l, { status: 'ambiguous', candidates: [res.foods[0]] })
+        // Not in the catalog: one Open Food Facts search per line (at most five, two at a time, one attempt, a few
+        // results); the first hit is offered, not chosen. Each search fills its own line, so the order stays.
+        const missing = navigator.onLine ? lines.filter((l) => l.status === 'missing').slice(0, MAX_ONLINE) : []
+        let next = 0
+        const lookUp = async () => {
+          while (next < missing.length && !signal.aborted) {
+            const l = missing[next++]
+            const res = await searchOffProducts(l.name, todayISO(), { pageSize: 5, attempts: 1 })
+            if (res.status === 'ok' && res.foods[0]) Object.assign(l, { status: 'ambiguous', candidates: [res.foods[0]] })
+          }
         }
+        await Promise.all(Array.from({ length: ONLINE_AT_ONCE }, lookUp))
+        if (signal.aborted) return
         setDescribe({ page: 'review', lines, hourHint: r.value.hourHint })
       },
       setError,
@@ -280,7 +285,11 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
           ) : (
             <AiError
               error={error}
-              onRetry={() => void create(lastAudio.current && !state.text.trim() ? lastAudio.current : undefined)}
+              onRetry={() => {
+                const audio = lastAudio.current && !state.text.trim() ? lastAudio.current : undefined
+                // A provider change clears the consent: ask again before sending.
+                withAiConsent(() => void create(audio))
+              }}
               manualLabel={t('To the search')}
               onManual={onSearch}
             />
