@@ -55,6 +55,14 @@ describe('import from other trackers', () => {
     expect(kg.weights.get('2026-10-01')).toBe(80.1)
   })
 
+  it('keeps weigh-ins from 20 to 400 kg including both bounds', () => {
+    const w = parseTrackerRows(rows('Date,Weight (kg)\n2026-10-01,19.9\n2026-10-02,20\n2026-10-03,400\n2026-10-04,400.1\n'))
+    expect([...w.weights]).toEqual([
+      ['2026-10-02', 20],
+      ['2026-10-03', 400],
+    ])
+  })
+
   it('Lose It food log with grams, then builds a dataset with day totals', () => {
     const l = rows(LOSEIT_LOG)
     expect(detectFormat(Object.keys(l[0]))).toBe('loseit')

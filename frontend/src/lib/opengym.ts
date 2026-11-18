@@ -1,5 +1,6 @@
+import { isPlausibleDate } from './dates'
 import type { ISODate } from './types'
-import { KG_PER_LB, MAX_KG, MIN_KG } from './units'
+import { isPlausibleKg, KG_PER_LB } from './units'
 
 /**
  * openGym backup → weigh-ins and workout sessions. Pure and offline: the file is read in the browser,
@@ -93,11 +94,6 @@ function unitFactor(unit: unknown): number | null {
 
 const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-function validCalendarDate(y: number, m: number, d: number): boolean {
-  const dt = new Date(Date.UTC(y, m - 1, d))
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d && y >= 1900 && y <= 2200
-}
-
 /** Calendar day of an instant in a time zone ('en-CA' formats as YYYY-MM-DD). */
 function dayInZone(ms: number, timeZone?: string): ISODate | null {
   try {
@@ -107,8 +103,16 @@ function dayInZone(ms: number, timeZone?: string): ISODate | null {
   }
 }
 
-/** Calendar day and (for timestamps) the instant, or null when the value is not a usable date. */
+/**
+ * Calendar day and (for timestamps) the instant, or null when the value is not a usable date. Like every
+ * import, only days from 2000 to tomorrow count (lib/dates isPlausibleDate).
+ */
 export function toDay(value: unknown, timeZone?: string): { date: ISODate; at: number | null } | null {
+  const day = readDay(value, timeZone)
+  return day && isPlausibleDate(day.date) ? day : null
+}
+
+function readDay(value: unknown, timeZone?: string): { date: ISODate; at: number | null } | null {
   if (typeof value === 'number') {
     if (!Number.isFinite(value) || value <= 0) return null
     const ms = value < 1e11 ? value * 1000 : value // seconds or milliseconds since 1970
@@ -117,11 +121,10 @@ export function toDay(value: unknown, timeZone?: string): { date: ISODate; at: n
   }
   if (typeof value !== 'string') return null
   const s = value.trim()
-  const plain = PLAIN_DATE.exec(s)
-  if (plain) return validCalendarDate(+plain[1], +plain[2], +plain[3]) ? { date: s as ISODate, at: null } : null
+  if (PLAIN_DATE.test(s)) return { date: s as ISODate, at: null } // range and calendar checked by toDay
   // Timestamp: must start with a valid calendar date and contain a time.
   const head = /^(\d{4})-(\d{2})-(\d{2})[T ]\d{2}:\d{2}/.exec(s)
-  if (!head || !validCalendarDate(+head[1], +head[2], +head[3])) return null
+  if (!head || !isPlausibleDate(`${head[1]}-${head[2]}-${head[3]}`)) return null
   const ms = Date.parse(s.replace(' ', 'T'))
   if (Number.isNaN(ms)) return null
   // Without zone designator the time is local wall-clock time: its calendar day is the one written.
@@ -198,7 +201,7 @@ export function parseOpenGymExport(raw: string | object | null | undefined, { ti
     let value = num(pick(item, ['w', 'weight', 'kg', 'weightKg', 'value']))
     if (value == null && Array.isArray(item.ins)) value = num(item.ins.find(isObj)?.w)
     const kg = value == null ? null : round(value * factor, 2)
-    if (kg == null || kg < MIN_KG || kg > MAX_KG) {
+    if (kg == null || !isPlausibleKg(kg)) {
       skipped.invalidValue++
       continue
     }

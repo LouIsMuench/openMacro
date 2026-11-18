@@ -2,7 +2,7 @@ import { sumNutrients } from './foodLog'
 import type { CsvRow, WorkbookData } from './importer'
 import { toISODate, toNum } from './importer'
 import type { ISODate } from './types'
-import { lbToKg, MAX_KG, MIN_KG } from './units'
+import { isPlausibleKg, lbToKg } from './units'
 
 /**
  * Imports from other trackers (Cronometer, MyFitnessPal, Lose It, or any similar CSV) by translating their
@@ -88,7 +88,7 @@ export function parseTrackerRows(rows: CsvRow[]): TrackerData {
       const v = toNum(r[cWeight])
       if (v != null) kg = weightInLbs(cWeight) ? lbToKg(v) : v
     }
-    if (kg != null && kg > MIN_KG && kg < MAX_KG && !out.weights.has(date)) out.weights.set(date, Math.round(kg * 100) / 100)
+    if (kg != null && isPlausibleKg(kg) && !out.weights.has(date)) out.weights.set(date, Math.round(kg * 100) / 100)
   }
   // Weight files without a unit: values that only make sense in pounds are converted.
   if (cWeight && !cKcal && !/kg|lb/i.test(cWeight)) {

@@ -3,7 +3,7 @@ import { emptyDay, type AppData } from './appState'
 import { MIN_VALID_STEPS } from './cleaning'
 import { isPlausibleDate, todayISO } from './dates'
 import type { DayLog, HealthField, ISODate } from './types'
-import { MAX_KG, MIN_KG } from './units'
+import { isPlausibleKg } from './units'
 
 /** Largest file any import reads (health CSV, spreadsheet exports). */
 export const MAX_IMPORT_BYTES = 50 * 1024 * 1024
@@ -90,7 +90,7 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
   const mode = data.settings?.weightDaily
   const perDay = new Map<ISODate, WeighIn[]>()
   for (const w of [...(input.weights ?? [])].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))) {
-    if (!(w.kg > MIN_KG && w.kg < MAX_KG) || Number.isNaN(Date.parse(w.time))) continue
+    if (!isPlausibleKg(w.kg) || Number.isNaN(Date.parse(w.time))) continue
     const date = localDate(w.time)
     if (!isPlausibleDate(date, today)) continue
     const list = perDay.get(date) ?? []
