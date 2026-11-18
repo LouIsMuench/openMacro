@@ -10,7 +10,7 @@ import { entryFood } from '../store/editEntry'
 import { DiscardSheet } from './ConfirmSheet'
 import { entryMenu } from './entryMenu'
 import { newId, useStore } from '../store/useStore'
-import { undoableLog } from '../store/undo'
+import { undoable, undoableLog } from '../store/undo'
 import { type QuickValues, type ReviewLine, useUI, type PlateItem } from '../store/useUI'
 import { BarcodeScanner } from './BarcodeScanner'
 import { haptic } from './motion'
@@ -20,7 +20,7 @@ import { useDayTargets } from '../store/selectors'
 import { useAiAvailable } from '../platform/ai'
 import { IconCamera } from './icons'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
-import { foodActions, toggleFavorite } from './drawer/foodActions'
+import { foodActions, toggleFavorite, undoableInDrawer } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
 import { MealDetail } from './drawer/MealDetail'
 import { CustomFoodEditor } from './drawer/FoodEditor'
@@ -204,27 +204,38 @@ export function FoodDrawer() {
   /** The plate is the only thing that logs several foods at once ([E-05]). */
   const logPlate = () => logItems(plate, { clearPlate: true })
 
-  /** New food / recipe: save it and open its page, ready to log. */
+  /** New food / recipe: save it and open its page, ready to log. "Undo" removes it again (back to search). */
   const saveNew = (food: FoodItem) => {
-    saveFood(food)
-    setUI({ drawerEditor: null, drawerDetailId: food.id, drawerDetailInitial: null })
+    undoableInDrawer(
+      t('Saved'),
+      () => {
+        saveFood(food)
+        setUI({ drawerEditor: null, drawerDetailId: food.id, drawerDetailInitial: null })
+      },
+      () => useUI.getState().set({ drawerDetailId: null }),
+    )
     setMode('search')
   }
 
   /** Edited food / recipe: save it and return to its page. */
   const saveEdited = (food: FoodItem) => {
-    saveFood(food)
+    undoable(t('Saved'), () => saveFood(food))
     setUI({ drawerEditor: null, drawerDetailId: food.id })
-    showToast(t('Saved'))
   }
 
-  /** All foods of a saved meal onto the plate (deleted foods are reported). */
+  /** All foods of a saved meal onto the plate (deleted foods are reported). "Undo" restores the plate as well. */
   const addMeal = (m: SavedMeal) => {
     const { parts, missing } = mealToParts(m, useStore.getState().foods)
-    for (const p of parts) addToPlate(p.food, { amount: p.qty, portion: p.portion })
-    markMealLogged(m.id, date, hour ?? undefined)
+    const before = useUI.getState().plate
+    undoableInDrawer(
+      `${t('{name} added to plate', { name: m.name })}${missing.length ? ` (${t('{n} no longer in your foods', { n: missing.length })})` : ''}`,
+      () => {
+        for (const p of parts) addToPlate(p.food, { amount: p.qty, portion: p.portion })
+        markMealLogged(m.id, date, hour ?? undefined)
+      },
+      () => useUI.getState().set({ plate: before }),
+    )
     setUI({ drawerMealId: null })
-    showToast(`${t('{name} added to plate', { name: m.name })}${missing.length ? ` (${t('{n} no longer in your foods', { n: missing.length })})` : ''}`)
   }
 
   const logMeal = (m: SavedMeal) => {
@@ -238,8 +249,7 @@ export function FoodDrawer() {
   const savePlateAsMeal = (name: string) => {
     // Quick entries have no food, so they can't be part of a saved meal.
     const parts = plate.flatMap((i) => (i.food ? [{ food: i.food, qty: parseNum(i.amount) ?? 0, portion: i.portion }] : []))
-    saveMeal(mealFromParts(newId(), name, parts))
-    showToast(t('Meal “{name}” saved', { name }))
+    undoable(t('Meal “{name}” saved', { name }), () => saveMeal(mealFromParts(newId(), name, parts)))
   }
 
   const closeEditor = () => {
@@ -284,7 +294,7 @@ export function FoodDrawer() {
     plateFood: { back: backFromPlateLine },
     plate: { back: { label: t('Back'), onClick: () => setUI({ drawerPlateOpen: false }) }, footer: 'log' },
     detail: { back: { label: t('Back to search'), onClick: backToSearch }, footer: 'bar' },
-    meal: { footer: 'bar' },
+    meal: { back: { label: t('Back to search'), onClick: () => setUI({ drawerMealId: null }) }, footer: 'bar' },
     recipe: { back: picking ? { label: t('Back to recipe'), onClick: () => setUI({ drawerPicking: false }) } : backFromEditor },
     food: { back: backFromEditor },
     describe: { back: backFromDescribe },
@@ -429,9 +439,7 @@ export function FoodDrawer() {
         </>
       )}
 
-      {page === 'meal' && meal && (
-        <MealDetail key={meal.id} meal={meal} onBack={() => setUI({ drawerMealId: null })} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} />
-      )}
+      {page === 'meal' && meal && <MealDetail key={meal.id} meal={meal} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} withPlate={plate.length > 0} />}
 
       {page === 'recipe' && editor?.kind === 'recipe' && (
         <Suspense fallback={null}>
@@ -536,6 +544,8 @@ export function FoodDrawer() {
                 key={describe?.replacing ?? 'quick'}
                 initial={replacingLine ? { name: replacingLine.name, calories: 0, protein: 0, carbs: 0, fat: 0 } : undefined}
                 submitLabel={replacingLine ? t('Apply') : plate.length ? t('Add to plate ({n})', { n: plate.length + 1 }) : t('Log · {time}', { time })}
+                // With a plate, its footer holds the one primary button.
+                primary={!plate.length}
                 onSubmit={(v) => {
                   if (replaceWithQuick(v)) return
                   if (plate.length) {

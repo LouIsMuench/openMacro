@@ -3,17 +3,19 @@ import { useEffect, useState } from 'react'
 import { useBackLayer } from '../useBackLayer'
 import { addUserPortion, correctNutrition, removeUserPortion, resetNutrition, scaledYield, scaleIngredients } from '../../lib/foodEdits'
 import { caloriesFromInput, kcalFromMacros } from '../../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, parseNum, roundE } from '../../lib/format'
+import { fmt0, fmt1, parseNum, roundE } from '../../lib/format'
 import type { FoodItem } from '../../lib/types'
+import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
-import { useUI } from '../../store/useUI'
 import { IconBack, IconTrash } from '../icons'
 import { NumInput } from '../Numpad'
+import { Chip } from '../ui/Chip'
+import { IconButton } from '../ui/IconButton'
+import { MacroLine } from '../ui/MacroLine'
+import { NutrientFields, type NutrientValues } from './NutrientFields'
 
-const save = (food: FoodItem, toast: string) => {
-  useStore.getState().saveFood(food)
-  useUI.getState().showToast(toast)
-}
+/** Saves a changed food; the toast offers "Undo". */
+const save = (food: FoodItem, toast: string) => undoable(toast, () => useStore.getState().saveFood(food))
 
 /** "Add unit": your own unit for any food ("1 slice = 30 g"), plus the list of your units to remove. */
 export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) {
@@ -36,7 +38,7 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
       >
         <span className="text-label text-muted">1</span>
         <input
-          className="field !py-1.5"
+          className="field min-h-11"
           placeholder={t('e.g. slice')}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
@@ -45,37 +47,37 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
         />
         <span className="text-label text-muted">=</span>
         <NumInput
-          className="field !w-20 !py-1.5 text-right tabular-nums"
+          className="field min-h-11 !w-20 text-right tabular-nums"
           placeholder="30"
           value={grams}
           onChange={(v) => setGrams(v)}
           aria-label={t('Grams per unit')}
         />
         <span className="text-label text-muted">g</span>
-        <button type="submit" className="btn btn-primary !px-3 !py-1.5" disabled={!valid}>
+        {/* Not the accent: the page's footer keeps the one primary button. */}
+        <button type="submit" className="btn on-bg min-h-11 !px-3" disabled={!valid}>
           {t('Add')}
         </button>
       </form>
       {(food.userPortions?.length ?? 0) > 0 && (
         <ul className="divide-y divide-line text-body">
           {food.userPortions!.map((p) => (
-            <li key={p.label} className="flex items-center justify-between py-1.5">
+            <li key={p.label} className="flex items-center justify-between py-1">
               <span>
                 1 {p.label} = {fmt1(p.grams)} g
               </span>
-              <button
-                className="p-1 text-muted"
-                aria-label={t('Remove unit {name}', { name: p.label })}
+              <IconButton
+                label={t('Remove unit {name}', { name: p.label })}
                 onClick={() => save(removeUserPortion(food, p.label), t('Unit “{name}” removed', { name: p.label }))}
               >
-                <IconTrash width={16} height={16} />
-              </button>
+                <IconTrash width={20} height={20} />
+              </IconButton>
             </li>
           ))}
         </ul>
       )}
       <p className="text-label text-muted">{t('Your units stay when the product is loaded again from Open Food Facts.')}</p>
-      <button className="btn w-full" onClick={onDone}>
+      <button className="btn on-bg w-full" onClick={onDone}>
         {t('Done')}
       </button>
     </section>
@@ -86,50 +88,37 @@ export function UnitPanel({ food, onDone }: { food: FoodItem; onDone(): void }) 
 export function NutritionPanel({ food, onDone }: { food: FoodItem; onDone(): void }) {
   const n = food.per100g ?? { calories: null, protein: null, carbs: null, fat: null }
   const s = (v: number | null | undefined) => (v == null ? '' : String(v))
-  const [v, setV] = useState({ calories: s(n.calories == null ? null : roundE(n.calories)), protein: s(n.protein), carbs: s(n.carbs), fat: s(n.fat) })
-  const num = (k: keyof typeof v) => parseNum(v[k]) ?? 0
+  const [v, setV] = useState<NutrientValues>({
+    kcal: s(n.calories == null ? null : roundE(n.calories)),
+    protein: s(n.protein),
+    fat: s(n.fat),
+    carbs: s(n.carbs),
+  })
+  const num = (k: keyof NutrientValues) => parseNum(v[k]) ?? 0
   const macroKcal = kcalFromMacros(num('protein'), num('carbs'), num('fat'))
-  const fields = [
-    ['protein', t('Protein'), '!text-protein'],
-    ['carbs', t('Carbs'), '!text-carbs'],
-    ['fat', t('Fat'), '!text-fat'],
-    ['calories', eu(), ''],
-  ] as const
   const orig = food.originalNutrition?.per100g
   return (
     <section className="mx-4 mt-4 space-y-3 rounded-card bg-surface-2 p-4" aria-label={t('Edit nutrition')}>
       <h4 className="font-semibold">
-        Edit nutrition <span className="text-label font-normal text-muted">per 100 g</span>
+        {t('Edit nutrition')} <span className="text-label font-normal text-muted">{t('per 100 g')}</span>
       </h4>
-      <div className="grid grid-cols-4 gap-2">
-        {fields.map(([k, label, cls]) => (
-          <label key={k} className="block">
-            <span className={`mb-1 block text-label text-muted ${cls}`}>{label}</span>
-            <NumInput
-              className="field text-right tabular-nums"
-              value={v[k]}
-              aria-label={t('{name} per 100 g', { name: label })}
-              placeholder={k === 'calories' ? String(roundE(macroKcal)) : '0'}
-              onChange={(x) => setV({ ...v, [k]: x })}
-            />
-          </label>
-        ))}
-      </div>
+      <NutrientFields values={v} onChange={setV} kcalPlaceholder={String(roundE(macroKcal))} />
       {orig && (
         <p className="text-label text-muted">
-          {t('Original:')} {fmtE(orig.calories)} {eu()} · {fmt1(orig.protein)} {t('P')} · {fmt1(orig.carbs)} {t('C')} · {fmt1(orig.fat)} {t('F')}
+          {t('Original:')} <MacroLine values={orig} format={fmt1} />
         </p>
       )}
+      {/* Not the accent: the page's footer keeps the one primary button. */}
       <div className="grid grid-cols-2 gap-2">
-        <button className="btn" onClick={onDone}>
+        <button className="btn on-bg" onClick={onDone}>
           {t('Cancel')}
         </button>
         <button
-          className="btn btn-primary"
+          className="btn on-bg"
           onClick={() => {
             save(
               correctNutrition(food, {
-                calories: caloriesFromInput(parseNum(v.calories), num('protein'), num('carbs'), num('fat')),
+                calories: caloriesFromInput(parseNum(v.kcal), num('protein'), num('carbs'), num('fat')),
                 protein: num('protein'),
                 carbs: num('carbs'),
                 fat: num('fat'),
@@ -152,7 +141,7 @@ export function EditedNote({ food }: { food: FoodItem }) {
   return (
     <p className="mt-1 text-center text-label text-muted" data-testid="edited-note">
       {t('Nutrition edited by you')} ·{' '}
-      <button className="underline underline-offset-2" onClick={() => save(resetNutrition(food), t('Original nutrition restored'))}>
+      <button className="hit-44 underline underline-offset-2" onClick={() => save(resetNutrition(food), t('Original nutrition restored'))}>
         {t('Reset')}
       </button>
     </p>
@@ -177,21 +166,22 @@ export function RecipeSection({ food }: { food: FoodItem }) {
         <h4 className="text-section font-semibold">{t('Ingredients')}</h4>
         <div className="flex items-center gap-1" role="radiogroup" aria-label={t('Batch size')}>
           {FACTORS.map((f) => (
-            <button
+            <Chip
               key={f}
-              role="radio"
-              aria-checked={factor === f && !custom}
+              kind="value"
+              radio
+              selected={factor === f && !custom}
               onClick={() => {
                 setFactor(f)
                 setCustom('')
               }}
-              className={`rounded-full px-2.5 py-1 text-label tabular-nums ${factor === f && !custom ? 'chip-selected' : 'bg-surface-2'}`}
+              className="!px-2.5 text-label"
             >
               ×{f.toLocaleString(locale())}
-            </button>
+            </Chip>
           ))}
           <NumInput
-            className="field !w-14 !px-2 !py-1 text-center text-label"
+            className="field min-h-11 !w-14 !px-2 text-center text-label"
             placeholder="×"
             aria-label={t('Custom batch size')}
             value={custom}
@@ -283,10 +273,10 @@ function PrepareMode({ name, ingredients, steps, onClose }: { name: string; ingr
   return (
     <div className="pt-safe pb-safe fixed inset-0 z-50 flex flex-col bg-bg" role="dialog" aria-label={t('Prepare {name}', { name })}>
       <div className="flex items-center gap-2 px-2 pt-2">
-        <button className="rounded-full p-2" onClick={onClose} aria-label={t('Close prepare mode')}>
+        <IconButton label={t('Close prepare mode')} onClick={onClose}>
           <IconBack />
-        </button>
-        <h3 className="flex-1 truncate pr-10 text-center text-section font-semibold">{name}</h3>
+        </IconButton>
+        <h3 className="flex-1 truncate pr-12 text-center text-section font-semibold">{name}</h3>
       </div>
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <div className="mb-3 text-label text-muted">{page.title}</div>

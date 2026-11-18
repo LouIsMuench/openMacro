@@ -1091,7 +1091,8 @@ test('own units, nutrition corrections with reset, and the food manager', async 
 
   // 6.2 correct nutrition, then reset
   await foodMenu(page, 'Edit Nutrition')
-  await dlg.getByLabel('kcal per 100 g').fill('250')
+  // The panel shares the food editor's fields (kcal, Protein, Fat, Carbs per 100 g).
+  await typeOnPad(dlg.getByRole('region', { name: 'Edit nutrition' }).getByLabel('kcal', { exact: true }), '250')
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dlg.getByTestId('edited-note')).toBeVisible()
   await expect(dlg.getByText('150', { exact: true })).toBeVisible()
@@ -1109,6 +1110,91 @@ test('own units, nutrition corrections with reset, and the food manager', async 
   await expect(page.getByText('Nothing found.')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('button', { name: 'Delete Milch 1,5 %' })).toBeVisible()
+})
+
+test('logger and food pages: favorite, duplicate, unit, saved meal and its changes can be undone from the toast', async ({ page }) => {
+  await seed(page)
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  const search = dlg.locator('input[type=search]')
+  const undo = (text: string) => page.getByRole('status').filter({ hasText: text }).getByRole('button', { name: 'Undo' }).click()
+  await search.pressSequentially('toast')
+  await dlg
+    .getByRole('button', { name: /^Toast/ })
+    .first()
+    .click()
+
+  // Favorite
+  const heart = dlg.getByRole('button', { name: 'Favorite' })
+  await heart.click()
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+  await undo('Added to favorites')
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+
+  // Own unit
+  await foodMenu(page, 'Add Unit')
+  await dlg.getByLabel('Unit name').pressSequentially('slice')
+  await typeOnPad(dlg.getByLabel('Grams per unit'), '30')
+  await dlg.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(dlg.getByRole('button', { name: 'Remove unit slice' })).toBeVisible()
+  await undo('Unit “slice” added')
+  await expect(dlg.getByRole('button', { name: 'Remove unit slice' })).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Done' }).click()
+
+  // Duplicate: undo removes the copy and returns to the original
+  await foodMenu(page, 'Duplicate')
+  await expect(dlg.getByRole('heading', { name: /^Toast \(copy\)/ })).toBeVisible()
+  // The copy's page opens with the numpad, which covers the toast: close it first, as a person would.
+  await page.getByTestId('numpad').getByRole('button', { name: 'Done', exact: true }).click()
+  await undo('Duplicated')
+  await expect(dlg.getByRole('heading', { name: /^Toast \(copy\)/ })).toHaveCount(0)
+  await expect(dlg.getByRole('heading', { name: /^Toast/ })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+  await search.clear()
+  await search.pressSequentially('toast')
+  await expect(dlg.getByRole('button', { name: /^Toast \(copy\)/ })).toHaveCount(0)
+
+  // Plate saved as a meal: undo, then save it for good
+  await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+  await search.clear()
+  await search.pressSequentially('milch')
+  await dlg.getByRole('button', { name: /Milch.*to plate/ }).click()
+  await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
+  await dlg.getByRole('button', { name: 'Save as meal' }).click()
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await undo('Meal “Dinner” saved')
+  await dlg.getByRole('button', { name: 'Back', exact: true }).click()
+  await search.clear()
+  await search.pressSequentially('dinner')
+  await expect(dlg.getByRole('button', { name: /^Dinner/ })).toHaveCount(0)
+  await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
+  await dlg.getByRole('button', { name: 'Save as meal' }).click()
+  await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Meal “Dinner” saved' })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Back', exact: true }).click()
+
+  // The meal's page: one "‹" (in the sheet header), rename and remove a food, each undone
+  await search.clear()
+  await search.pressSequentially('dinner')
+  await dlg.getByRole('button', { name: /^Dinner/ }).click()
+  await expect(dlg.getByRole('heading', { name: 'Dinner', exact: true })).toBeVisible()
+  await expect(dlg.getByRole('button', { name: /^Back/ })).toHaveCount(1)
+  await dlg.getByRole('button', { name: 'Rename' }).click()
+  const mealName = dlg.getByLabel('Meal name')
+  await mealName.press('ControlOrMeta+a')
+  await mealName.pressSequentially('Supper')
+  await mealName.press('Enter')
+  await expect(dlg.getByRole('heading', { name: 'Supper', exact: true })).toBeVisible()
+  await undo('Saved')
+  await expect(dlg.getByRole('heading', { name: 'Dinner', exact: true })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Edit foods' }).click()
+  await dlg.getByRole('button', { name: 'Remove Toast' }).click()
+  await expect(dlg.getByRole('heading', { name: '1 food', exact: true })).toBeVisible()
+  await undo('Toast removed')
+  await expect(dlg.getByRole('heading', { name: '2 foods', exact: true })).toBeVisible()
+  await expect(dlg.getByRole('button', { name: 'Remove Toast' })).toBeVisible()
+  await dlg.getByRole('button', { name: 'Back to search' }).click()
+  await expect(search).toBeVisible()
 })
 
 test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {

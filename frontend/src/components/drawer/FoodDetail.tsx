@@ -16,6 +16,7 @@ import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
 import { resolveExpression } from '../../lib/numpad'
 import { AmountField } from '../AmountField'
+import { Segmented } from '../Segmented'
 
 type DayAfter = NonNullable<ReturnType<typeof dayAfter>>
 
@@ -290,25 +291,15 @@ export function FoodDetail({
         {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour). */}
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-label text-muted">{t('Enter in')}</span>
-          <div className="segmented hit-44 flex h-9 min-w-0 flex-1 rounded-control bg-surface-2 p-0.5" role="radiogroup" aria-label={t('Enter by')}>
-            {byOptions.map((o) => {
-              const none = o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0)
-              return (
-                <button
-                  key={o.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={by === o.key}
-                  disabled={none}
-                  onClick={() => chooseBy(o.key)}
-                  className={`hit-44 min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] text-body disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text' : 'text-muted'}`}
-                >
-                  <span aria-hidden>{o.text}</span>
-                  <span className="sr-only">{o.name}</span>
-                </button>
-              )
-            })}
-          </div>
+          <Segmented
+            value={by}
+            label={t('Enter by')}
+            onChange={chooseBy}
+            stretch
+            // A long unit ("serving") is cut off with "…" instead of running into the next segment.
+            className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:text-ellipsis"
+            options={byOptions.map((o) => [o.key, o.text, { name: o.name, disabled: o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0) }] as const)}
+          />
           {by !== 'amount' && (
             <span className="shrink-0 text-label text-muted tabular-nums" data-testid="amount-from-target">
               = {fmt1(qty)} {unitText(portion.label)}
@@ -352,7 +343,8 @@ export function FoodDetail({
             {mode === 'edit' ? t('Save') : t('Apply')}
           </button>
         ) : plate?.count ? (
-          <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onAdd?.(qty, portion)}>
+          // The plate footer below holds the one primary button.
+          <button className="btn w-full" disabled={!valid} onClick={() => onAdd?.(qty, portion)}>
             {t('Add to plate ({n})', { n: plate.count + 1 })}
           </button>
         ) : (
