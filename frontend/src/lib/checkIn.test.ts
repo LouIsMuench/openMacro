@@ -10,6 +10,7 @@ import {
   endDietBreak,
   goalTypeOf,
   performCheckIn,
+  previewCheckIn,
   startDietBreakOn,
   startGoal,
 } from './checkIn'
@@ -167,6 +168,83 @@ describe('diet break', () => {
     expect(after.targets!.deltaKcal).toBeLessThan(0)
 
     expect(endDietBreak(d, 5).settings.dietBreak).toBeUndefined()
+  })
+})
+
+describe('check-in preview', () => {
+  const stored = (d: ReturnType<typeof base>, today: string) => {
+    const c = performCheckIn(d, today, 9)
+    const { setOn: _s, basisTdee: _t, basisTrendWeight: _w, basisGoalRate: _g, ...targets } = c.targets!
+    return { c, targets }
+  }
+
+  it('during a diet break previews maintenance, exactly what Apply stores', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 }) // rate -0.5
+    d = startDietBreakOn(d, 1, '2026-11-08', 2)
+    const p = previewCheckIn(d, '2026-11-10')!
+    const { c, targets } = stored(d, '2026-11-10')
+    expect(p.goalRate).toBe(0)
+    expect(p.targets.deltaKcal).toBe(0)
+    expect(p.targets).toEqual(targets)
+    expect(p.basis).toEqual({ tdee: c.targets!.basisTdee, trendWeight: c.targets!.basisTrendWeight })
+    expect(p.settings.dietBreak).toEqual(d.settings.dietBreak)
+    expect(p.before).toEqual(c.checkIns.at(-1)!.before)
+  })
+
+  it('on the end date uses the resume rate and ends the break', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    d = startDietBreakOn({ ...d, settings: { ...d.settings, goalRatePctPerWeek: 0 } }, 1, '2026-11-08', 2)
+    d = { ...d, settings: { ...d.settings, dietBreak: { until: '2026-11-15', resumeRate: -0.75 } } }
+    const p = previewCheckIn(d, '2026-11-15')!
+    const { c, targets } = stored(d, '2026-11-15')
+    expect(p.goalRate).toBe(-0.75)
+    expect(p.settings.dietBreak).toBeUndefined()
+    expect(p.settings.goalRatePctPerWeek).toBe(-0.75)
+    expect(p.targets).toEqual(targets)
+    expect(c.settings).toEqual(p.settings)
+  })
+
+  it('without a break uses the configured rate; a draft is previewed as if saved first', () => {
+    const d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    const p = previewCheckIn(d, '2026-11-08')!
+    expect(p.goalRate).toBe(-0.5)
+    expect(p.settings).toBe(d.settings)
+    expect(p.targets).toEqual(stored(d, '2026-11-08').targets)
+
+    const draft = { proteinGPerKg: 1.6 }
+    const withDraft = previewCheckIn(d, '2026-11-08', draft)!
+    const saved = { ...d, settings: { ...d.settings, ...draft } }
+    expect(withDraft.targets).toEqual(stored(saved, '2026-11-08').targets)
+    expect(withDraft.targets.proteinG).not.toBe(p.targets.proteinG)
+  })
+
+  it('a program draft together with an active and with a just-ended diet break', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 }) // rate -0.5
+    d = startDietBreakOn(d, 1, '2026-11-08', 2) // until 2026-11-15
+    const draft = { proteinGPerKg: 1.6, fatCalorieShare: 0.3, program: { highDays: [5, 6], extraKcal: 200 } }
+    const saved = { ...d, settings: { ...d.settings, ...draft } }
+
+    const during = previewCheckIn(d, '2026-11-10', draft)!
+    expect(during.goalRate).toBe(0)
+    expect(during.targets.deltaKcal).toBe(0)
+    expect(during.settings).toMatchObject({ ...draft, dietBreak: d.settings.dietBreak })
+    expect(during.targets).toEqual(stored(saved, '2026-11-10').targets)
+
+    const ended = previewCheckIn(d, '2026-11-15', draft)!
+    const { c, targets } = stored(saved, '2026-11-15')
+    expect(ended.goalRate).toBe(-0.5)
+    expect(ended.targets.deltaKcal).toBeLessThan(0)
+    expect(ended.settings.dietBreak).toBeUndefined()
+    expect(ended.settings).toEqual(c.settings)
+    expect(ended.targets).toEqual(targets)
+  })
+
+  it('uses a given basis instead of computing it; null without a basis', () => {
+    const d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    const basis = { tdee: 2500, trendWeight: 70 }
+    expect(previewCheckIn(d, '2026-11-08', null, basis)!.targets).toEqual(coachedTargetsFor(basis, d.settings, -0.5))
+    expect(previewCheckIn(d, '2026-11-08', null, null)).toBeNull()
+    expect(previewCheckIn(createEmptyData(), '2026-11-01')).toBeNull()
   })
 })
 
