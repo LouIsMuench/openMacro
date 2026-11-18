@@ -100,7 +100,9 @@ export function WhatFitsSheet() {
   const question = chip ? chipQuestion(chip) : custom?.trim() || 'What fits the rest of the day?'
   const resolved = useMemo(() => new Map(Object.entries(news).map(([k, v]) => [k, v.food])), [news])
 
-  const ask = async (avoid: string[]) => {
+  // Every way in (first ask, "Try again", "Other suggestions") asks for consent first: a provider change clears it.
+  const ask = (avoid: string[]) => withAiConsent(() => void send(avoid))
+  const send = async (avoid: string[]) => {
     if (!rest || !targets) return
     const { meals, foodLogs } = useStore.getState()
     const candidates = buildCandidates(foods, meals, foodLogs, today)
@@ -147,6 +149,8 @@ export function WhatFitsSheet() {
         setState(cards.length ? { s: 'done', mode, cards } : { s: 'none' })
       },
       (error) => setState({ s: 'error', error }),
+      // "Cancel" ends the flow without an answer: back to the start.
+      () => setState((s) => (s.s === 'busy' ? { s: 'idle' } : s)),
     )
   }
 
@@ -177,7 +181,7 @@ export function WhatFitsSheet() {
       footer={
         <div className="px-4 py-3">
           <AiFooter busy={busy} status={t('Looking for combinations …')} onCancel={request.cancel}>
-            <button type="button" className="btn btn-primary w-full" disabled={!question.trim() || !rest} onClick={() => withAiConsent(() => void ask([]))}>
+            <button type="button" className="btn btn-primary w-full" disabled={!question.trim() || !rest} onClick={() => ask([])}>
               {t('Show suggestions')}
             </button>
           </AiFooter>
@@ -234,7 +238,7 @@ export function WhatFitsSheet() {
         {state.s === 'none' && (
           <Notice>
             <p role="alert">{t('No fitting combination found.')}</p>
-            <button type="button" className="btn on-bg mt-3 w-full" onClick={() => void ask(shown)}>
+            <button type="button" className="btn on-bg mt-3 w-full" onClick={() => ask(shown)}>
               {t('Try again')}
             </button>
           </Notice>
@@ -242,7 +246,7 @@ export function WhatFitsSheet() {
         {state.s === 'error' && (
           <AiError
             error={state.error}
-            onRetry={() => void ask([])}
+            onRetry={() => ask([])}
             manualLabel={t('To the search')}
             onManual={() => {
               close()
@@ -349,7 +353,7 @@ export function WhatFitsSheet() {
                 <p>{t('Estimated foods are saved to your catalog when you add them.')}</p>
               </Notice>
             )}
-            <button type="button" className="btn-text -ml-3" onClick={() => void ask(shown)}>
+            <button type="button" className="btn-text -ml-3" onClick={() => ask(shown)}>
               {t('Other suggestions')}
             </button>
           </>

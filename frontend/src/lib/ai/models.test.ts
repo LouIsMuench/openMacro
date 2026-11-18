@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { AI_PROVIDERS, DEFAULT_AI_MODEL } from './defaults'
-import { autoAssignFeatures, entryForFeature, filterModels, migrateAiModels, missingInput, modelForFeature, parseModelsResponse, removeModel } from './models'
+import {
+  type AiModelSettings,
+  autoAssignFeatures,
+  entryForFeature,
+  filterModels,
+  LEGACY_MODEL_ID,
+  migrateAiModels,
+  missingInput,
+  modelForFeature,
+  parseModelsResponse,
+  removeModel,
+} from './models'
 
 const listed = parseModelsResponse({
   data: [
@@ -37,11 +48,11 @@ describe('filterModels', () => {
 
 describe('migration and choice per feature', () => {
   it('turns the old model into one entry assigned to every feature but Speech (that stays with the device)', () => {
-    const m = migrateAiModels({ baseUrl: 'x', model: ' foo/bar ' }, () => 'id1')
+    const m = migrateAiModels({ baseUrl: 'x', model: ' foo/bar ' })
     expect(m).toEqual({
       baseUrl: 'x',
-      models: [{ id: 'id1', modelId: 'foo/bar', name: 'foo/bar' }],
-      assign: { label: 'id1', describe: 'id1', suggest: 'id1' },
+      models: [{ id: LEGACY_MODEL_ID, modelId: 'foo/bar', name: 'foo/bar' }],
+      assign: { label: LEGACY_MODEL_ID, describe: LEGACY_MODEL_ID, suggest: LEGACY_MODEL_ID },
     })
     expect(migrateAiModels(m)).toBe(m)
   })
@@ -67,6 +78,19 @@ describe('migration and choice per feature', () => {
     expect(modelForFeature(ai, 'speech')).toBe('x/b')
     expect(modelForFeature(ai, 'describe')).toBe(DEFAULT_AI_MODEL)
     expect(modelForFeature({ model: 'old/one' }, 'suggest')).toBe('old/one')
+  })
+  it('migrates the same way on every call: rename, remove and assign by the rendered id reach the stored entry', () => {
+    const legacy: AiModelSettings = { model: 'old/one' }
+    const rendered = migrateAiModels(legacy).models![0]
+    // Each change starts from the migration of the stored (still legacy) settings, as the settings page does
+    const written = migrateAiModels(legacy)
+    expect(written).toEqual(migrateAiModels(legacy))
+    const renamed = written.models!.map((x) => (x.id === rendered.id ? { ...x, name: 'Old' } : x))
+    expect(renamed[0].name).toBe('Old')
+    const assigned = { ...written, assign: { ...written.assign, speech: rendered.id } }
+    expect(entryForFeature(assigned, 'speech')?.modelId).toBe('old/one')
+    expect(removeModel(legacy, rendered.id).models).toEqual([])
+    expect(entryForFeature(removeModel(legacy, rendered.id), 'label')).toBeUndefined()
   })
   it('removing a model clears its assignments', () => {
     const ai = { models: [{ id: 'a', modelId: 'x/a', name: 'A' }], assign: { label: 'a', describe: 'a' } }

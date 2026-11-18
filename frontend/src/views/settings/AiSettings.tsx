@@ -314,7 +314,7 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
 
 /** Writes `settings.ai` after the old single model was migrated (once). */
 function mutateAi(fn: (ai: AiSettingsValue) => AiSettingsValue) {
-  const cur = migrateAiModels({ enabled: false, ...useStore.getState().settings.ai }, newId)
+  const cur = migrateAiModels({ enabled: false, ...useStore.getState().settings.ai })
   useStore.getState().updateSettings({ ai: fn(cur) })
 }
 
