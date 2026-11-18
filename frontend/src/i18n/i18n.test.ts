@@ -23,6 +23,9 @@ function usedKeys(): { key: string; file: string }[] {
   return out
 }
 
+/** Keys the code builds at run time (never written out as one literal); none today. */
+const DYNAMIC_KEYS: string[] = []
+
 beforeAll(() => loadLang('de'))
 
 describe('i18n', () => {
@@ -34,6 +37,16 @@ describe('i18n', () => {
     expect(used.some((u) => u.key === '{n} entries')).toBe(true) // plural forms are found too
     const missing = used.filter(({ key }) => !(key in de)).map(({ key, file }) => `${file}: ${key}`)
     expect(missing).toEqual([])
+  })
+
+  it('every German text is still used in the code', () => {
+    // Used = the key appears as a quoted literal somewhere in the sources: in a t() / tn() call or in a table of
+    // keys (TKey records, label lists) that is passed to t() later.
+    const all = Object.values(sources).join('\n')
+    const quoted = (k: string) => ["'", '"', '`'].some((q) => all.includes(q + k + q) || all.includes(q + k.replaceAll("'", "\\'") + q))
+    const unused = Object.keys(de).filter((k) => !DYNAMIC_KEYS.includes(k) && !quoted(k))
+    expect(unused).toEqual([])
+    expect(DYNAMIC_KEYS.filter((k) => !(k in de))).toEqual([])
   })
 
   it('translations keep the placeholders', () => {
@@ -49,8 +62,8 @@ describe('i18n', () => {
     setLang('de')
     expect(t('Today')).toBe('Heute')
     expect(t('Reading file {i} of {n} …', { i: 2, n: 3 })).toBe('Lese Datei 2 von 3 …')
-    expect(tn(1, '{n} day', '{n} days')).toBe('1 Tag')
-    expect(tn(1500, '{n} day', '{n} days')).toBe('1.500 Tage')
+    expect(tn(1, '{n} entry', '{n} entries')).toBe('1 Eintrag')
+    expect(tn(1500, '{n} entry', '{n} entries')).toBe('1.500 Einträge')
   })
 
   it('detects the language from the browser preferences', () => {

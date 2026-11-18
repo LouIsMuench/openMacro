@@ -13,9 +13,6 @@ import type { de } from './de'
 export type Lang = 'en' | 'de'
 export type TKey = keyof typeof de
 
-/** All views use t() (Planung.md 7.1); false would pin the app to English and hide the switch. */
-export const I18N_READY = true
-
 let dictDe: Record<string, string> | null = null
 /** True when the dictionary for `lang` is available (English needs none). */
 export const isLangLoaded = (lang: Lang) => lang === 'en' || dictDe != null

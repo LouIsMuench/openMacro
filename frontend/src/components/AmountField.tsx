@@ -10,9 +10,6 @@ import { NumInput, useAppNumpad } from './Numpad'
 import { Sheet } from './Sheet'
 import { OptionTile } from './ui/OptionTile'
 
-/** Re-exported for callers that still import them from here (lib/foodLog is their home). */
-export { convertAmount, unitText }
-
 const whole = (p: Pick<Portion, 'label'>) => p.label === 'g' || p.label === 'ml'
 
 /**

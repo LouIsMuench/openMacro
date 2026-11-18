@@ -12,9 +12,6 @@ import { projectionText, useGoalProjection, useSeries } from '../store/selectors
 import { useStore } from '../store/useStore'
 import { AxisButton, bucketLabel, Card, ChartControls, DataSources, Header, range, Screen, Tile, useBuckets, useChartControls } from './metrics/shared'
 
-// The shared scaffolding lives in ./metrics/shared; re-exported here until the importers are moved (Paket 32).
-export { AxisButton, bucketLabel, Card, ChartControls, DataSources, Header, Screen, Tile, useBuckets, useChartControls } from './metrics/shared'
-
 function Direction({ v, threshold, color }: { v: number | null; threshold: number; color: string }) {
   if (v == null) return <span className="text-muted">–</span>
   const [Icon, text] = Math.abs(v) < threshold ? [IconArrowRight, t('No change')] : v < 0 ? [IconArrowDown, t('Decrease')] : [IconArrowUp, t('Increase')]

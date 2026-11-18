@@ -123,9 +123,6 @@ export function toggleFavorite(food: FoodItem) {
   undoable(food.favorite ? t('Removed from favorites') : t('Added to favorites'), () => useStore.getState().saveFood({ ...food, favorite: !food.favorite }))
 }
 
-// Lives in lib/foodLog; the name stays importable from here until Paket 32.
-export { prefillFromEntry }
-
 /** Opens the logger's food editor, filled from a journal entry. */
 export function saveEntryAsFood(e: FoodLogEntry) {
   const ui = useUI.getState()

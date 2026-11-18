@@ -4,7 +4,7 @@ import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
 import { TargetSheet } from './components/TargetSheet'
 import { TabBar } from './components/TabBar'
-import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
+import { detectLang, isLangLoaded, loadLang, setLang, t } from './i18n'
 import { DetailStack } from './components/DetailStack'
 import type { Detail, SheetKind } from './store/useUI'
 import { setSystemBarsTheme } from './platform'
@@ -104,7 +104,7 @@ function Loading() {
     const id = setTimeout(() => setVisible(true), 400)
     return () => clearTimeout(id)
   }, [])
-  return <div className="grid min-h-dvh place-items-center text-muted">{visible ? (I18N_READY && isLangLoaded(detectLang()) ? t('Loading…') : '…') : null}</div>
+  return <div className="grid min-h-dvh place-items-center text-muted">{visible ? (isLangLoaded(detectLang()) ? t('Loading…') : '…') : null}</div>
 }
 
 /**
@@ -183,7 +183,7 @@ export function App() {
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
   const chosen = useStore((s) => s.settings.language)
-  const lang = I18N_READY ? (chosen ?? detectLang()) : 'en'
+  const lang = chosen ?? detectLang()
   const [, langLoaded] = useState(0)
   const langReady = isLangLoaded(lang)
   useEffect(() => {
