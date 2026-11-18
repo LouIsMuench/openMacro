@@ -138,3 +138,15 @@ describe('day totals from imported food entries', () => {
     expect(merged.days['2026-11-05'].calories).toBe(744)
   })
 })
+
+describe('catalog matching on import', () => {
+  it('a food whose name differs only in case, accents or spaces is not new', () => {
+    const d = { ...local(), foods: [oats, { ...oats, id: 'my-oats-2', name: 'Hafer Flocken' }] }
+    const variants: FoodItem[] = [
+      { ...oats, id: 'imp-1', name: '  haferflöcken' },
+      { ...oats, id: 'imp-2', name: 'HAFER  FLOCKEN' },
+    ]
+    expect(previewMerge(d, { ...ds, foods: variants }).newFoods).toBe(0)
+    expect(mergeDataset(d, { ...ds, foods: variants }).foods.map((f) => f.id)).toEqual(['my-oats', 'my-oats-2'])
+  })
+})

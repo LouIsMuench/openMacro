@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from './dates'
-import { entryFromFood, GRAMS, hourOf, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { entryFromFood, findFoodFor, foodMatcher, GRAMS, hourOf, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { normName } from './text'
 import type { FoodItem, FoodLogEntry, ISODate, Portion } from './types'
 
 /** A food you often eat around this time, with the amount you usually take. */
@@ -15,8 +16,6 @@ export interface Suggestion {
 /** History window of the suggestions (days before the date). */
 export const SUGGEST_DAYS = 28
 
-const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').trim()
-
 /**
  * Foods eaten around `hour` (± `window` hours) on the `days` days before `date`. Each day counts once
  * per food, more recent days weigh more. The amount is the one used most recently at that time.
@@ -30,14 +29,13 @@ export function suggestFoods(
   { days = SUGGEST_DAYS, window = 1, limit = 6, exclude = new Set<string>() }: { days?: number; window?: number; limit?: number; exclude?: Set<string> } = {},
 ): Suggestion[] {
   const from = addDays(date, -days)
-  const byId = new Map(catalog.map((f) => [f.id, f]))
-  const byName = new Map(catalog.filter((f) => !f.isQuickAdd).map((f) => [norm(f.name), f]))
+  const foodFor = foodMatcher(catalog)
   const acc = new Map<string, { food: FoodItem; dates: Set<ISODate>; score: number; last: FoodLogEntry }>()
 
   for (const e of logs) {
     if (e.date < from || e.date >= date) continue
     if (Math.abs(hourOf(e.time) - hour) > window) continue
-    const food = (e.foodId && byId.get(e.foodId)) || byName.get(norm(e.foodName))
+    const food = foodFor(e)
     if (!food?.per100g || food.isQuickAdd || exclude.has(food.id)) continue
     const a = acc.get(food.id) ?? { food, dates: new Set<ISODate>(), score: 0, last: e }
     if (!a.dates.has(e.date)) {
@@ -105,7 +103,7 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
     const names = [...new Set(yesterday.map((e) => e.foodName))]
     // Imported entries have no food id: compare names as well.
     const ids = new Set(yesterday.map((e) => e.foodId).filter(Boolean))
-    const inMeal = new Set(names.map(norm))
+    const inMeal = new Set(names.map(normName))
     return {
       hour,
       source: 'yesterday',
@@ -115,7 +113,7 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
       totals: sumNutrients(yesterday),
       days: week.size,
       window: 7,
-      alternatives: suggestions.filter((s) => !ids.has(s.food.id) && !inMeal.has(norm(s.food.name))).slice(0, 2),
+      alternatives: suggestions.filter((s) => !ids.has(s.food.id) && !inMeal.has(normName(s.food.name))).slice(0, 2),
     }
   }
   const top = suggestions[0]
@@ -136,7 +134,7 @@ export function usualMealAt(logs: FoodLogEntry[], catalog: FoodItem[], date: ISO
 
 /**
  * The usual meal as catalog foods with their usual amounts (entries whose food is not in the catalog are left out).
- * Yesterday's entries are found in `logs` by id and matched to the first catalog food with their food id or name.
+ * Yesterday's entries are found in `logs` by id and matched to their catalog food (`findFoodFor`: id, then name).
  */
 export function usualItems(meal: UsualMeal, logs: FoodLogEntry[], catalog: FoodItem[]): { food: FoodItem; qty: number; portion: Portion }[] {
   if (meal.source === 'foods') return meal.foods.map((f) => ({ food: f.food, qty: f.qty, portion: f.portion }))
@@ -144,7 +142,7 @@ export function usualItems(meal: UsualMeal, logs: FoodLogEntry[], catalog: FoodI
   const out: { food: FoodItem; qty: number; portion: Portion }[] = []
   for (const e of logs) {
     if (!ids.has(e.id)) continue
-    const food = catalog.find((f) => (e.foodId && f.id === e.foodId) || f.name === e.foodName)
+    const food = findFoodFor(e, catalog)
     if (!food) continue
     const portion = portionsFor(food).find((p) => p.label === (e.servingSize ?? 'g'))
     if (portion && e.servingQty) out.push({ food, qty: e.servingQty, portion })

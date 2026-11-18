@@ -3,6 +3,8 @@ import { createEmptyData, initFromOnboarding, type AppData } from './appState'
 import { setEnergyUnit } from './format'
 import {
   addLogs,
+  findFoodFor,
+  foodMatcher,
   caloriesFromInput,
   convertAmount,
   hourOf,
@@ -603,5 +605,37 @@ describe('food editor units', () => {
     expect(defaultServingFor([{ label: 'slice', grams: 30 }])).toEqual({ label: 'slice', qty: 1, grams: 30 })
     expect(defaultServingFor([{ label: 'ml', grams: 1.03 }])).toEqual({ label: 'ml', qty: 250, grams: 257.5 })
     expect(defaultServingFor([])).toEqual({ label: 'g', qty: 100, grams: 100 })
+  })
+})
+
+describe('usage counts match the catalog food by id, then by normalised name', () => {
+  // Imported entries carry only a name.
+  const imported = (foodName: string) => ({ ...entryFromFood(oats, 60, '2026-11-04', '08:00', id()), foodId: undefined, foodName })
+
+  it('counts an entry whose name differs only in case, accents or spaces', () => {
+    const d = addLogs(base(), [imported('haferflocken '), imported('  SKYR   natur'), imported('Hâferflocken')], 1)
+    expect(d.foods.find((f) => f.id === 'f-oats')!.logCount).toBe(12)
+    expect(d.foods.find((f) => f.id === 'f-skyr')!.logCount).toBe(31)
+  })
+
+  it('a quick add is never counted on the quick-add pseudo food by name', () => {
+    const d = addLogs(base(), [imported('quick add'), quickAddEntry({ calories: 100 }, '2026-11-04', '08:00', id())], 1)
+    expect(d.foods.find((f) => f.id === 'f-q')!.logCount).toBe(99)
+  })
+})
+
+describe('findFoodFor and foodMatcher', () => {
+  it('id first, then the first non-quick-add food with the same name; both lookups agree', () => {
+    const twin = { ...oats, id: 'twin' }
+    const catalog = [{ ...quick, name: 'Haferflocken' }, twin, oats, skyr]
+    const cases = [
+      { foodId: 'f-oats', foodName: 'Skyr Natur' },
+      { foodId: 'gone', foodName: ' haferflocken' },
+      { foodName: 'skyr  natur' },
+      { foodName: 'Unknown' },
+    ]
+    const match = foodMatcher(catalog)
+    expect(cases.map((e) => findFoodFor(e, catalog)?.id)).toEqual(['f-oats', 'twin', 'f-skyr', undefined])
+    expect(cases.map((e) => match(e)?.id)).toEqual(['f-oats', 'twin', 'f-skyr', undefined])
   })
 })
