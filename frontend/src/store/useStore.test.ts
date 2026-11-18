@@ -10,6 +10,19 @@ import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
 import { idbStorage, requestPersistentStorage, STORAGE_KEY } from './storage'
 import { createAppStore, selectData, whenHydrated, type StoreState } from './useStore'
 
+/** Switch for a load step that throws after a successful migration (no real input reaches that path). */
+const throwInFillTotals = vi.hoisted(() => ({ on: false }))
+vi.mock('../lib/foodLog', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../lib/foodLog')>()
+  return {
+    ...orig,
+    fillMissingTotals: (d: Parameters<typeof orig.fillMissingTotals>[0]) => {
+      if (throwInFillTotals.on) throw new Error('fillMissingTotals failed')
+      return orig.fillMissingTotals(d)
+    },
+  }
+})
+
 const onboarding = {
   sex: 'male' as const,
   ageYears: 30,
@@ -498,28 +511,11 @@ describe('malformed backups and stored states', () => {
     expect(typeof s.getState().checkIn).toBe('function')
   })
 
-  it('a corrupt stored state still finishes hydration (empty start)', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foodLogs: {} }) }))
-    const s = await freshStore()
-    expect(s.getState()).toMatchObject({ initialized: false, foodLogs: [] })
-    expect(typeof s.getState().restoreBackup).toBe('function')
-    // The original is kept aside under one side key.
-    const aside = `${STORAGE_KEY}.corrupt`
-    await vi.waitFor(async () => expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} })))
-
-    // Another boot with a (different) still-corrupt state keeps the first copy and adds none.
-    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foods: null }) }))
-    await freshStore()
-    await new Promise((r) => setTimeout(r, 20))
-    expect(JSON.parse((await get<string>(aside))!)).toEqual(payload({ foodLogs: {} }))
-    expect((await keys()).filter((k) => String(k).startsWith(`${STORAGE_KEY}.corrupt`))).toEqual([aside])
-    errors.mockRestore()
-  })
-
   // F1: a throwing persist `migrate` used to leave hasHydrated false, so the app stayed on "Loading" forever.
-  describe('a stored state whose migration fails or that comes from a newer app', () => {
+  // A stored state that cannot be loaded is copied aside (raw, under its own key) before anything overwrites it.
+  describe('a stored state that cannot be loaded or comes from a newer app', () => {
     const oldBroken = { ...payload({ foodLogs: {} }), schemaVersion: 3 }
+    const envelope = (version: number, state: unknown) => JSON.stringify({ version, state })
     /** Hydrates a new store; fails instead of hanging when hydration never finishes. */
     async function hydrate(storage?: Parameters<typeof createAppStore>[0]) {
       const store = createAppStore(storage)
@@ -528,37 +524,103 @@ describe('malformed backups and stored states', () => {
       expect(await Promise.race([whenHydrated(store).then(() => 'hydrated'), timeout])).toBe('hydrated')
       return store
     }
-    /** Values kept aside under `<key>.corrupt…`. */
+    /** Raw values kept aside under `<key>.corrupt.<time>`. */
     async function asideCopies() {
       const ks = (await keys()).map(String).filter((k) => k.startsWith(`${STORAGE_KEY}.corrupt`))
-      return Promise.all(ks.map(async (k) => JSON.parse((await get<string>(k))!)))
+      expect(ks.every((k) => /\.corrupt\.\d+$/.test(k))).toBe(true)
+      return Promise.all(ks.map((k) => get<string>(k)))
+    }
+    /** Storage that logs every write and holds the `.corrupt` write until `release()`. */
+    function spyStorage() {
+      const log: string[] = []
+      let release!: () => void
+      const held = new Promise<void>((r) => (release = r))
+      const storage = {
+        ...idbStorage,
+        setItem: async (name: string, value: string) => {
+          const aside = name.includes('.corrupt')
+          log.push(`${aside ? 'aside' : 'main'} start`)
+          if (aside) await held
+          await idbStorage.setItem(name, value)
+          log.push(`${aside ? 'aside' : 'main'} done`)
+        },
+        removeItem: async (name: string) => {
+          log.push('remove')
+          await idbStorage.removeItem(name)
+        },
+      }
+      return { storage, log, release }
     }
     let errors: ReturnType<typeof vi.spyOn>
     beforeEach(() => {
       errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      throwInFillTotals.on = false
     })
     afterEach(() => errors.mockRestore())
 
-    it('older data with a bad shape: original kept aside before the empty start is written', async () => {
-      await set(STORAGE_KEY, JSON.stringify({ version: 3, state: oldBroken }))
+    it.each([
+      ['a current-version state with a bad shape', () => envelope(SCHEMA_VERSION, payload({ foodLogs: {} }))],
+      ['an older state with a bad shape (migration fails)', () => envelope(3, oldBroken)],
+      ['a value that is not JSON', () => '{"version":'],
+    ])('%s: the raw value is kept aside before the empty start replaces it', async (_name, raw) => {
+      const stored = raw()
+      await set(STORAGE_KEY, stored)
       const store = await hydrate()
       expect(store.getState()).toMatchObject({ initialized: false, foodLogs: [], days: {} })
       expect(store.getState().storageBlocked).toBeUndefined()
-      expect(await asideCopies()).toEqual([oldBroken]) // already there when hydration finishes
+      expect(typeof store.getState().restoreBackup).toBe('function')
+      expect(await asideCopies()).toEqual([stored]) // raw string with its envelope, already there when hydration finishes
       await store.flushPersist()
-      expect(JSON.parse((await get<string>(STORAGE_KEY))!).version).toBe(SCHEMA_VERSION)
-    })
-
-    it('an earlier copy aside does not stop the original from being kept', async () => {
-      const earlier = { earlier: true }
-      await set(`${STORAGE_KEY}.corrupt`, JSON.stringify(earlier))
-      await set(STORAGE_KEY, JSON.stringify({ version: 3, state: oldBroken }))
+      expect(JSON.parse((await get<string>(STORAGE_KEY))!)).toMatchObject({ version: SCHEMA_VERSION, state: { initialized: false } })
+      // The next start finds the empty state: no second copy.
       await hydrate()
-      expect(await asideCopies()).toEqual(expect.arrayContaining([earlier, oldBroken]))
+      expect(await asideCopies()).toEqual([stored])
     })
 
-    it('when keeping the original aside fails, the stored state stays untouched (blocked, no writes)', async () => {
-      const stored = JSON.stringify({ version: 3, state: oldBroken })
+    it('an older state that migrates but fails while loading (day totals) takes the same path', async () => {
+      const stored = envelope(3, { ...payload({}), schemaVersion: 3 })
+      await set(STORAGE_KEY, stored)
+      throwInFillTotals.on = true
+      const store = await hydrate()
+      expect(store.getState()).toMatchObject({ initialized: false })
+      expect(store.getState().storageBlocked).toBeUndefined()
+      expect(await asideCopies()).toEqual([stored])
+    })
+
+    it('an earlier copy aside does not stop the original from being kept (unique keys)', async () => {
+      await set(`${STORAGE_KEY}.corrupt`, 'earlier fixed key')
+      await set(`${STORAGE_KEY}.corrupt.1`, 'earlier')
+      const stored = envelope(SCHEMA_VERSION, payload({ foodLogs: {} }))
+      await set(STORAGE_KEY, stored)
+      await hydrate()
+      const ks = (await keys()).map(String).filter((k) => /\.corrupt\.\d+$/.test(k) && k !== `${STORAGE_KEY}.corrupt.1`)
+      expect(await Promise.all(ks.map((k) => get<string>(k)))).toEqual([stored])
+    })
+
+    it.each([
+      ['a current-version state with a bad shape', () => envelope(SCHEMA_VERSION, payload({ foodLogs: {} }))],
+      ['an older state with a bad shape', () => envelope(3, oldBroken)],
+      ['an older state that fails after migrating', () => envelope(3, { ...payload({}), schemaVersion: 3 })],
+    ])('%s: no main-key write starts before the copy aside is written', async (name, raw) => {
+      throwInFillTotals.on = name.includes('after migrating')
+      await set(STORAGE_KEY, raw())
+      const { storage, log, release } = spyStorage()
+      const store = createAppStore(storage)
+      stores.push(store)
+      store.getState().updateSettings({ proteinGPerKg: 2 }) // a change before hydration finished
+      await new Promise((r) => setTimeout(r, 30))
+      expect(log).toEqual(['aside start'])
+      release()
+      await whenHydrated(store)
+      await store.flushPersist()
+      expect(log.slice(0, 3)).toEqual(['aside start', 'aside done', 'main start'])
+    })
+
+    it.each([
+      ['a current-version state', () => envelope(SCHEMA_VERSION, payload({ foodLogs: {} }))],
+      ['an older state', () => envelope(3, oldBroken)],
+    ])('%s: when keeping it aside fails, the stored state stays untouched (blocked, no writes)', async (_name, raw) => {
+      const stored = raw()
       await set(STORAGE_KEY, stored)
       const failingAside = {
         ...idbStorage,
@@ -567,6 +629,7 @@ describe('malformed backups and stored states', () => {
       const store = await hydrate(failingAside)
       expect(store.getState().storageBlocked).toBe('aside-failed')
       store.getState().updateSettings({ proteinGPerKg: 2 })
+      store.getState().reset()
       await store.flushPersist()
       expect(await get<string>(STORAGE_KEY)).toBe(stored)
     })
@@ -577,7 +640,7 @@ describe('malformed backups and stored states', () => {
       ['a current envelope around a newer state', SCHEMA_VERSION, { ...payload({}), schemaVersion: SCHEMA_VERSION + 1 }],
       ['an older envelope around a newer state', 3, { ...payload({}), schemaVersion: SCHEMA_VERSION + 1 }],
     ])('%s (after a downgrade): blocked, never loaded, stored state untouched', async (_name, version, state) => {
-      const stored = JSON.stringify({ version, state })
+      const stored = envelope(version, state)
       await set(STORAGE_KEY, stored)
       const store = await hydrate()
       expect(store.getState()).toMatchObject({ storageBlocked: 'newer-version', initialized: false })
@@ -586,6 +649,19 @@ describe('malformed backups and stored states', () => {
       expect(await get<string>(STORAGE_KEY)).toBe(stored)
       expect(await asideCopies()).toEqual([])
     })
+  })
+
+  // A state already at the current schema version used to skip migrate, so its entry times were never normalised.
+  it('entry times of a current-version stored state are normalised on load', async () => {
+    const food = { id: 'f1', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+    const foodLogs = [
+      { ...entryFromFood(food, 100, '2026-11-04', '08:00', 'a'), time: '8:05' },
+      { ...entryFromFood(food, 50, '2026-11-04', '08:00', 'b'), time: '25:00' },
+    ]
+    const days = { '2026-11-04': { date: '2026-11-04', scaleWeight: null, steps: null, calories: 570, protein: null, carbs: null, fat: null, isPartial: false } }
+    await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foodLogs, days }) }))
+    const s = await freshStore()
+    expect(s.getState().foodLogs.map((l) => l.time)).toEqual(['08:05', null])
   })
 
   it('a stored state with the removed settings introSeen / dashboardPage still hydrates', async () => {

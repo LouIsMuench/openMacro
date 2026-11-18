@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist, type StateStorage } from 'zustand/middleware'
+import { persist, type StateStorage, type StorageValue } from 'zustand/middleware'
 import {
   applySettings,
   createEmptyData,
@@ -7,6 +7,7 @@ import {
   hasAppDataShape,
   initFromDataset,
   initFromOnboarding,
+  normalizeEntryTimes,
   pickData,
   SCHEMA_VERSION,
   toPortable,
@@ -119,12 +120,25 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   // Bursts of everyday changes are written in batches; whole-data replacements (onboarding, imports, restores)
   // are written at once so a closed tab right afterwards cannot lose them.
   const batched = batchedJSONStorage<AppData>(() => storage)
-  // While the stored state is blocked, nothing may overwrite it.
+  // Nothing is written before the stored state has been read (and, if it cannot be loaded, kept aside), and
+  // nothing at all while it is blocked.
   let blocked: StorageBlocked | undefined
+  let loaded!: () => void
+  const ready = new Promise<void>((r) => (loaded = r))
+  const whenWritable = <T>(write: () => Promise<T>) => ready.then(() => (blocked ? undefined : write()))
   const persistStorage: typeof batched = {
     ...batched,
-    setItem: (name, value) => (blocked ? Promise.resolve() : batched.setItem(name, value)),
-    removeItem: (name) => (blocked ? Promise.resolve() : batched.removeItem(name)),
+    // The whole load happens here: the one step that runs for every stored version, sees the raw value and may wait.
+    getItem: async (name) => {
+      try {
+        return await loadStored(storage, name, (b) => (blocked = b))
+      } finally {
+        loaded()
+      }
+    },
+    setItem: (name, value) => whenWritable(() => batched.setItem(name, value)),
+    removeItem: (name) => whenWritable(() => batched.removeItem(name)),
+    flush: () => whenWritable(() => batched.flush()),
   }
   const writeNow = () => void persistStorage.flush().catch((e) => console.error('Saving to IndexedDB failed', e))
   const store = create<StoreState>()(
@@ -249,54 +263,14 @@ export function createAppStore(storage: StateStorage = idbStorage) {
       },
       {
         name: STORAGE_KEY,
-        // The persist envelope version follows the data schema; older stored states are migrated on load.
+        // The persist envelope version follows the data schema. The stored state is already loaded (migrated,
+        // checked, repaired) in getItem (loadStored); an older envelope only makes zustand write the result back.
         version: SCHEMA_VERSION,
-        // A throwing migrate would leave hydration unfinished ("Loading" forever), so it never throws:
-        // - data from a newer app (after a downgrade) is never loaded and never overwritten (blocked);
-        // - a broken older state is kept aside under its own key, and only once that write succeeded may the
-        //   empty start replace it (zustand writes the migrated state right after hydration). If keeping it
-        //   aside fails, the stored state stays untouched (blocked).
-        migrate: async (persisted, version) => {
-          if (version > SCHEMA_VERSION || isNewerState(persisted)) {
-            blocked = 'newer-version'
-            return UNLOADABLE
-          }
-          try {
-            return migrateAppData(persisted)
-          } catch (error) {
-            console.error('Stored state could not be migrated', error)
-            try {
-              if (persisted != null) await storage.setItem(`${STORAGE_KEY}.corrupt.${Date.now()}`, JSON.stringify(persisted))
-            } catch (e) {
-              console.error('Keeping the corrupt state aside failed', e)
-              blocked = 'aside-failed'
-            }
-            return UNLOADABLE
-          }
-        },
-        // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
-        // A corrupt stored state must not stop hydration (the app would stay on "Loading" forever): start empty.
+        migrate: (loadedState) => loadedState as AppData,
         merge: (persisted, current) => {
-          if (!persisted) return current
-          if (persisted !== UNLOADABLE && isNewerState(persisted)) blocked = 'newer-version'
           if (blocked) return { ...current, storageBlocked: blocked }
-          if (persisted === UNLOADABLE) return current // the original is already kept aside (migrate)
-          try {
-            const data = { ...selectData(current), ...(persisted as object) }
-            if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
-            return { ...current, ...fillMissingTotals(data as AppData) }
-          } catch (e) {
-            console.error('Stored state could not be loaded', e)
-            // Keep the original aside (like the server's .corrupt-* file) before the empty state overwrites it;
-            // one copy only (the first), so repeated boots of a still-corrupt state do not pile up copies.
-            const aside = `${STORAGE_KEY}.corrupt`
-            Promise.resolve()
-              .then(async () => {
-                if ((await storage.getItem(aside)) == null) await storage.setItem(aside, JSON.stringify(persisted))
-              })
-              .catch((err) => console.error('Keeping the corrupt state aside failed', err))
-            return current
-          }
+          if (!persisted || persisted === UNLOADABLE) return current
+          return { ...current, ...(persisted as AppData) }
         },
         storage: persistStorage,
         partialize: selectData,
@@ -307,8 +281,44 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   return Object.assign(store, { flushPersist: persistStorage.flush })
 }
 
-/** What migrate hands to merge when a stored state cannot be loaded (merge then starts empty or blocked). */
+/** What loadStored hands on for a state that could not be loaded and is kept aside: merge starts empty. */
 const UNLOADABLE = Object.freeze({}) as AppData
+
+/**
+ * Reads and loads the stored state (persist getItem). Never throws, so hydration always finishes (a throw used to
+ * leave the app on "Loading" forever):
+ * - data from a newer app (after a downgrade) is never loaded and never overwritten (blocked);
+ * - a state that cannot be loaded (not JSON, bad shape, failed migration or repair) is first copied aside as it is
+ *   stored (envelope included) under its own key; only once that write succeeded may the empty start replace it.
+ *   If keeping it aside fails, the stored state stays untouched (blocked).
+ */
+async function loadStored(storage: StateStorage, name: string, block: (b: StorageBlocked) => void): Promise<StorageValue<AppData> | null> {
+  const raw = await storage.getItem(name)
+  if (raw == null) return null
+  try {
+    const { state, version } = JSON.parse(raw) as StorageValue<unknown>
+    if ((typeof version === 'number' && version > SCHEMA_VERSION) || isNewerState(state)) {
+      block('newer-version')
+      return null
+    }
+    const data = { ...createEmptyData(), ...((version === SCHEMA_VERSION ? state : migrateAppData(state)) as object) } as AppData
+    if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
+    // Repairs data imported before day totals were filled from food entries; entry times as 'HH:MM' or null, also
+    // for a state already at the current version (which skips the migration).
+    return { state: fillMissingTotals({ ...data, foodLogs: normalizeEntryTimes(data.foodLogs) }), version }
+  } catch (error) {
+    console.error('Stored state could not be loaded', error)
+    try {
+      await storage.setItem(`${name}.corrupt.${Date.now()}`, raw)
+    } catch (e) {
+      console.error('Keeping the stored state aside failed', e)
+      block('aside-failed')
+      return null
+    }
+    // Any version but the current one: zustand then writes the empty start over the original (kept aside now).
+    return { state: UNLOADABLE, version: -1 }
+  }
+}
 
 /** A stored state written by a newer app (schema version above this app's). */
 const isNewerState = (x: unknown) => {
