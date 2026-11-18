@@ -92,6 +92,8 @@ export function FoodDrawer() {
   const [filter, setFilter] = useState<CatalogFilter>('all')
   const [scan, setScan] = useState<ScanState>({ state: 'scanning' })
   const [scanKey, setScanKey] = useState(0)
+  /** The running barcode lookup at Open Food Facts. */
+  const lookup = useRef<AbortController | null>(null)
   const isOnline = useOnline()
   const aiOn = useAiAvailable()
   const describe = useUI((s) => s.drawerDescribe)
@@ -177,16 +179,34 @@ export function FoodDrawer() {
       }
       const local = findByBarcode(useStore.getState().foods, code)
       if (local) return show(local)
+      // Offline: no request; the error page says the catalog does not know the code.
+      if (!isOnline) return setScan({ state: 'error', code })
       setScan({ state: 'looking', code })
-      const r = await fetchOffProduct(code, todayISO())
+      lookup.current?.abort()
+      const ctrl = new AbortController()
+      lookup.current = ctrl
+      const r = await fetchOffProduct(code, todayISO(), undefined, { signal: ctrl.signal })
+      // Left the scan page or closed the logger meanwhile: the answer is dropped.
+      if (ctrl.signal.aborted || r.status === 'aborted') return
+      lookup.current = null
       if (r.status === 'found') {
         saveFood(r.food, { refresh: true }) // cache in IndexedDB for offline re-scans (keeps your units & corrections)
         show(findByBarcode(useStore.getState().foods, code) ?? r.food)
       } else if (r.status === 'not_found') setScan({ state: 'not_found', code })
       else setScan({ state: 'error', code })
     },
-    [saveFood],
+    [saveFood, isOnline],
   )
+  // Leaving the scan page or closing the logger cancels a running lookup; the scanner starts fresh next time.
+  useEffect(() => {
+    if (open && mode === 'scan') return
+    if (lookup.current) {
+      lookup.current.abort()
+      lookup.current = null
+      setScan({ state: 'scanning' })
+    }
+  }, [open, mode])
+  useEffect(() => () => lookup.current?.abort(), [])
 
   if (!open) return null
   const time = hourToTime(hour)

@@ -269,6 +269,7 @@ export const de = {
   'Load more': 'Mehr laden',
   'Offline – your catalog only': 'Offline – nur dein Katalog',
   'Searching …': 'Suche läuft …',
+  'Open Food Facts is busy – trying again …': 'Open Food Facts ist ausgelastet – neuer Versuch …',
   'The online search did not answer. Try again.': 'Die Online-Suche hat nicht geantwortet. Versuch es noch einmal.',
   'Try again': 'Noch einmal',
   Details: 'Details',

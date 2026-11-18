@@ -6,6 +6,7 @@ import {
   isValidGtin,
   OFF_PRODUCT_URL,
   OFF_SEARCH_URL,
+  OFF_TIMEOUT_MS,
   parseOffProduct,
   searchOffProducts,
 } from './openFoodFacts'
@@ -229,5 +230,105 @@ describe('Open Food Facts units', () => {
       { label: 'serving', grams: 250 },
       { label: 'ml', grams: 1 },
     ])
+  })
+})
+
+describe('Open Food Facts requests: abort, time limit, retries', () => {
+  const okBody = () => new Response(JSON.stringify({ products: [offJson.product] }))
+  /** A fetch that never answers on its own; it rejects like the browser once its signal aborts. */
+  const hanging = () =>
+    vi.fn<typeof fetch>().mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+        }),
+    )
+
+  it('passes the signal to fetch; an aborted search says so and sends nothing more', async () => {
+    const f = hanging()
+    const ctrl = new AbortController()
+    const p = searchOffProducts('abort me', '2026-11-04', { signal: ctrl.signal }, f)
+    await Promise.resolve()
+    expect(f.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+    ctrl.abort()
+    expect(await p).toEqual({ status: 'aborted' })
+    expect(f).toHaveBeenCalledTimes(1)
+    // Already aborted: no request at all
+    expect(await searchOffProducts('abort me', '2026-11-04', { signal: ctrl.signal }, f)).toEqual({ status: 'aborted' })
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it('an answer arriving after the abort is not cached', async () => {
+    let answer: (r: Response) => void = () => {}
+    const late = vi.fn<typeof fetch>().mockImplementation(
+      () =>
+        new Promise<Response>((r) => {
+          answer = r
+        }),
+    ) // ignores the signal
+    const ctrl = new AbortController()
+    const p = searchOffProducts('late term', '2026-11-04', { signal: ctrl.signal }, late)
+    await Promise.resolve()
+    ctrl.abort()
+    answer(okBody())
+    expect(await p).toEqual({ status: 'aborted' })
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => okBody())
+    expect((await searchOffProducts('late term', '2026-11-04', {}, f)).status).toBe('ok')
+    expect(f).toHaveBeenCalledTimes(1) // asked again: nothing was cached
+  })
+
+  it('aborting while a retry waits ends the search without another request', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response('', { status: 503 }))
+      const ctrl = new AbortController()
+      const p = searchOffProducts('wait abort', '2026-11-04', { signal: ctrl.signal }, f)
+      await vi.advanceTimersByTimeAsync(100)
+      ctrl.abort()
+      expect(await p).toEqual({ status: 'aborted' })
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(f).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('each request gives up after the time limit; retries report their progress, the first after 0.8 s', async () => {
+    vi.useFakeTimers()
+    try {
+      const f = hanging()
+      const retries: number[] = []
+      const p = searchOffProducts('slow', '2026-11-04', { onRetry: (n) => retries.push(n) }, f)
+      await vi.advanceTimersByTimeAsync(OFF_TIMEOUT_MS - 1)
+      expect(retries).toEqual([])
+      await vi.advanceTimersByTimeAsync(1) // first request timed out → retry announced
+      expect(retries).toEqual([1])
+      await vi.advanceTimersByTimeAsync(799)
+      expect(f).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(f).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(await p).toMatchObject({ status: 'error' })
+      expect(f).toHaveBeenCalledTimes(3) // still three attempts in total
+      expect(retries).toEqual([1, 2])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a barcode lookup takes a signal and has the same time limit', async () => {
+    const ctrl = new AbortController()
+    const p = fetchOffProduct('3017620422003', '2026-11-04', hanging(), { signal: ctrl.signal })
+    await Promise.resolve()
+    ctrl.abort()
+    expect(await p).toEqual({ status: 'aborted' })
+    vi.useFakeTimers()
+    try {
+      const q = fetchOffProduct('3017620422003', '2026-11-04', hanging())
+      await vi.advanceTimersByTimeAsync(OFF_TIMEOUT_MS)
+      expect(await q).toMatchObject({ status: 'error' })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
