@@ -28,7 +28,7 @@ import { mergeOpenGymDataset } from '../lib/opengymMerge'
 import { mergeStates, recordDeletions } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
-import { migrateAppData } from '../lib/migrations'
+import { migrateAppData, SchemaError } from '../lib/migrations'
 import { batchedJSONStorage, idbStorage, STORAGE_KEY } from './storage'
 
 export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
@@ -207,8 +207,13 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             return r.changes
           },
 
+          // A restore replaces the data: deletion marks come from the backup too (none when it has none, like
+          // reset / applyRemote), so the device's old marks cannot make a later sync drop restored records.
           restoreBackup: (payload) => {
-            set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))
+            set((s) => {
+              const incoming = fromPortable(selectData(s), migrateAppData(payload))
+              return { ...incoming, deleted: incoming.deleted, source: 'backup', updatedAt: Date.now() }
+            })
             writeNow()
           },
           mergeBackup: (payload) => {
@@ -232,12 +237,23 @@ export function createAppStore(storage: StateStorage = idbStorage) {
         name: STORAGE_KEY,
         // The persist envelope version follows the data schema; older stored states are migrated on load.
         version: SCHEMA_VERSION,
-        migrate: (persisted) => migrateAppData(persisted),
+        // A throwing migrate would leave hydration unfinished ("Loading" forever); hand the failure to merge instead.
+        // A state from a newer app (after a downgrade) is never loaded into this one.
+        migrate: (persisted, version) => {
+          try {
+            if (version > SCHEMA_VERSION) throw new SchemaError(`Stored state comes from a newer app version (${version})`, 'too-new')
+            return migrateAppData(persisted)
+          } catch (error) {
+            return new Unloadable(persisted, error) as unknown as AppData
+          }
+        },
         // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
         // A corrupt stored state must not stop hydration (the app would stay on "Loading" forever): start empty.
         merge: (persisted, current) => {
           if (!persisted) return current
+          const original = persisted instanceof Unloadable ? persisted.original : persisted
           try {
+            if (persisted instanceof Unloadable) throw persisted.error
             const data = { ...selectData(current), ...(persisted as object) }
             if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
             return { ...current, ...fillMissingTotals(data as AppData) }
@@ -248,7 +264,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             const aside = `${STORAGE_KEY}.corrupt`
             Promise.resolve()
               .then(async () => {
-                if ((await storage.getItem(aside)) == null) await storage.setItem(aside, JSON.stringify(persisted))
+                if (original != null && (await storage.getItem(aside)) == null) await storage.setItem(aside, JSON.stringify(original))
               })
               .catch((err) => console.error('Keeping the corrupt state aside failed', err))
             return current
@@ -261,6 +277,14 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   )
   /** Writes pending changes to IndexedDB now (normally batched, see batchedJSONStorage). */
   return Object.assign(store, { flushPersist: persistStorage.flush })
+}
+
+/** What migrate hands to merge when a stored state cannot be migrated: the original, kept aside there. */
+class Unloadable {
+  constructor(
+    readonly original: unknown,
+    readonly error: unknown,
+  ) {}
 }
 
 const pickSync = ({ syncMode, serverUrl, syncToken }: Settings) => ({ syncMode, serverUrl, syncToken })
