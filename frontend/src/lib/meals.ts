@@ -1,5 +1,6 @@
 import type { AppData } from './appState'
-import { findFoodFor, GRAMS, normName, nutrientsForGrams, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { findFoodFor, GRAMS, nutrientsForGrams, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { normName } from './text'
 import type { FoodItem, FoodLogEntry, ISODate, MealItem, Portion, SavedMeal } from './types'
 
 /** A food with its chosen amount, as on the plate. */

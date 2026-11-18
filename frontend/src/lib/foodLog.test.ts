@@ -5,7 +5,6 @@ import {
   addLogs,
   findFoodFor,
   foodMatcher,
-  normName,
   caloriesFromInput,
   convertAmount,
   hourOf,
@@ -625,12 +624,7 @@ describe('usage counts match the catalog food by id, then by normalised name', (
   })
 })
 
-describe('normName, findFoodFor and foodMatcher', () => {
-  it('normalises case, accents and spaces', () => {
-    expect(normName('  Hâfer \t FLÖCKEN ')).toBe('hafer flocken')
-    expect(normName(undefined)).toBe('')
-  })
-
+describe('findFoodFor and foodMatcher', () => {
   it('id first, then the first non-quick-add food with the same name; both lookups agree', () => {
     const twin = { ...oats, id: 'twin' }
     const catalog = [{ ...quick, name: 'Haferflocken' }, twin, oats, skyr]

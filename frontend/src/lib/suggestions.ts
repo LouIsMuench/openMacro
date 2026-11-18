@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from './dates'
-import { entryFromFood, findFoodFor, foodMatcher, GRAMS, hourOf, normName, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { entryFromFood, findFoodFor, foodMatcher, GRAMS, hourOf, hourToTime, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { normName } from './text'
 import type { FoodItem, FoodLogEntry, ISODate, Portion } from './types'
 
 /** A food you often eat around this time, with the amount you usually take. */

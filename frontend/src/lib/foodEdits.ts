@@ -1,5 +1,5 @@
 import type { AppData } from './appState'
-import { normName } from './foodLog'
+import { normName } from './text'
 import type { FoodItem, Nutrients, Portion } from './types'
 
 /**

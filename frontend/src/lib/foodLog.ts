@@ -5,6 +5,7 @@ import { emptyDay } from './appState'
 import type { FoodItem, FoodLogEntry, ISODate, Nutrients, Portion } from './types'
 import { locale, t } from '../i18n'
 import { fromEnergy, parseNum } from './format'
+import { normName } from './text'
 
 /** Pure food-log operations. Every mutation re-derives the affected days' calorie/macro totals. */
 
@@ -336,11 +337,6 @@ export function upsertFood(data: AppData, food: FoodItem, now = Date.now(), { re
 }
 
 // ---------------------------------------------------------------- catalog
-
-/** The one name key for matching foods: lowercase, accents removed, inner spaces collapsed, trimmed. */
-export function normName(s: string | null | undefined): string {
-  return (s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
-}
 
 type FoodRef = { foodId?: string | null; foodName: string }
 

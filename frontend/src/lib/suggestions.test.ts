@@ -153,8 +153,10 @@ describe('usualItems', () => {
 
 describe('suggestions match imported entries by normalised name', () => {
   it('counts entries whose name differs only in case, accents or spaces', () => {
-    const imported = (name: string, date: string) => ({ ...at(oats, date, '08:00'), foodId: undefined, foodName: name })
-    const s = suggestFoods([imported(' oats', '2026-11-04'), imported('ÖATS  ', '2026-11-03')], catalog, 8, '2026-11-05')
-    expect(s.map((x) => [x.food.id, x.days])).toEqual([['oats', 2]])
+    const rolled = food('rolled', 'Rolled Oats')
+    const imported = (name: string, date: string) => ({ ...at(rolled, date, '08:00'), foodId: undefined, foodName: name })
+    const logs = [imported(' rolled  oats', '2026-11-04'), imported('RÖLLED  OATS ', '2026-11-03')]
+    const s = suggestFoods(logs, [...catalog, rolled], 8, '2026-11-05')
+    expect(s.map((x) => [x.food.id, x.days])).toEqual([['rolled', 2]])
   })
 })
