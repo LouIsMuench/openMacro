@@ -599,7 +599,17 @@ describe('malformed backups and stored states', () => {
       expect(await asideCopies()).toEqual([stored])
     })
 
-    it('an older state that migrates but fails while loading (day totals) takes the same path', async () => {
+    it('an older state that migrates is loaded and written back at the current version (control)', async () => {
+      await set(STORAGE_KEY, envelope(3, { ...payload({}), schemaVersion: 3 }))
+      const store = await hydrate()
+      expect(store.getState()).toMatchObject({ initialized: true })
+      expect(store.getState().storageBlocked).toBeUndefined()
+      await store.flushPersist()
+      expect(JSON.parse((await get<string>(STORAGE_KEY))!)).toMatchObject({ version: SCHEMA_VERSION, state: { initialized: true } })
+      expect(await asideCopies()).toEqual([])
+    })
+
+    it('the same older state, failing while loading after the migration (day totals), takes the same path', async () => {
       const stored = envelope(3, { ...payload({}), schemaVersion: 3 })
       await set(STORAGE_KEY, stored)
       throwInFillTotals.on = true
@@ -630,7 +640,8 @@ describe('malformed backups and stored states', () => {
       const store = createAppStore(storage)
       stores.push(store)
       store.getState().updateSettings({ proteinGPerKg: 2 }) // a change before hydration finished
-      await new Promise((r) => setTimeout(r, 30))
+      await vi.waitFor(() => expect(log).toEqual(['aside start']))
+      await new Promise((r) => setTimeout(r, 30)) // the held copy keeps every main-key write waiting
       expect(log).toEqual(['aside start'])
       release()
       await whenHydrated(store)

@@ -35,8 +35,8 @@ const nutritionDay = (page: Page) => page.getByRole('button', { name: /^[\d,.]+ 
 
 /**
  * Seed with the clock fixed at noon of {@link MIDWEEK}: every test that uses an hour row ("Log food at 18:00", 23:00)
- * starts from it, so it passes at any time of day (empty hours before now can fold away, `lib/timeline.ts`
- * `foldBefore`, and "today" cannot change during a test that runs around midnight).
+ * starts from it, so what it sees does not depend on the time of day it runs at ("today", the logger's time chip,
+ * the hour rows; the seed shows all hours, so `foldBefore` in `lib/timeline.ts` does not hide them).
  */
 async function seedAtNoon(page: Page) {
   await page.clock.setFixedTime(MIDWEEK)
@@ -1591,9 +1591,13 @@ test('check-in during a diet break: the preview uses 0 %/week and Apply sets exa
   await page.getByRole('button', { name: 'Check in early' }).click()
   const during = page.getByRole('dialog', { name: 'Check-in' })
   await expect(basis(during)).toHaveText(/ · 0 %\/week$/)
-  const shown = await during.getByTestId('checkin-changes').getByRole('row', { name: /^Calories/ }).locator('td.font-semibold').innerText()
+  const shown = await during
+    .getByTestId('checkin-changes')
+    .getByRole('row', { name: /^Calories/ })
+    .locator('td.font-semibold')
+    .textContent()
   await during.getByRole('button', { name: 'Apply', exact: true }).click()
-  await expect(page.getByTestId('daily-targets').locator('dd').first()).toHaveText(shown.replace(/\s*kcal$/, ''))
+  await expect(page.getByTestId('daily-targets').locator('dd').first()).toHaveText((shown ?? '').replace(/\s*kcal$/, ''))
 })
 
 test.describe('German', () => {
