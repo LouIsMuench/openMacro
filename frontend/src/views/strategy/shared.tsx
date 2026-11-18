@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Settings } from '../../lib/appState'
 import type { GoalType } from '../../lib/checkIn'
 import { addDays } from '../../lib/dates'
-import { eu, fmtE, formatDate, roundE } from '../../lib/format'
+import { eu, fmtE, formatDate, roundE, signed } from '../../lib/format'
 import type { MacroTargets } from '../../lib/coachedProgram'
 import { macroKcal } from '../../lib/metrics'
 import { type ProgramSettings, targetsForDate } from '../../lib/program'
@@ -25,7 +25,7 @@ export const weekdays = (style: 'dayLetter' | 'dayName' = 'dayLetter') => WEEK.m
 /** Daily targets Mon … Sun under a program (seven equal days without one). */
 export const programWeek = (base: MacroTargets, program: ProgramSettings | undefined) => WEEK.map((d) => targetsForDate(base, program, d))
 export const TYPE_LABEL: Record<GoalType, TKey> = { cut: 'Lose', maintain: 'Maintain', bulk: 'Gain' }
-export const pct = (v: number) => `${v > 0 ? '+' : ''}${v.toLocaleString(locale(), { maximumFractionDigits: 2 })} %`
+export const pct = (v: number) => `${signed(v, (n) => n.toLocaleString(locale(), { maximumFractionDigits: 2 }))} %`
 
 export function ProgramBars({ days }: { days: MacroTargets[] }) {
   const energy = days.map((d) => macroKcal({ calories: null, protein: d.proteinG, fat: d.fatG, carbs: d.carbsG }))

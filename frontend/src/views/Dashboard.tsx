@@ -224,8 +224,11 @@ export function Dashboard() {
                 t('Set goal weight')
               ) : trendNow == null ? (
                 <Hint>{t('Weigh in to start your trend')}</Hint>
-              ) : (
+              ) : goal?.rate === 0 ? (
                 t('Maintain')
+              ) : (
+                // A goal weight equal to the start weight: nothing to measure progress against yet.
+                t('Set goal weight')
               )
             }
             // Without a goal weight the card leads straight to setting one; otherwise to the progress page.

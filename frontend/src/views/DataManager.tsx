@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
-import { IconPlus } from '../components/icons'
+import { IconChevron, IconPlus } from '../components/icons'
 import { ListRow } from '../components/ui/ListRow'
-import { MacroLine } from '../components/ui/MacroLine'
 import { MonthList } from '../components/MonthList'
 import { Sheet } from '../components/Sheet'
 import { completionChoice, listNutritionDays, listWeighIns, nutritionStatus, type CompletionChoice, type NutritionStatus } from '../lib/dataManager'
 import { todayISO } from '../lib/dates'
-import { eu, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, fmtW1, fromW, isImperial, kg1, toW, wu } from '../lib/format'
+import { eu, fmt0, fmt1, fmtE, formatDate, fromEnergy, parseNum, roundE, fmtW1, fromW, isImperial, kg1, toW, wu } from '../lib/format'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
@@ -198,17 +197,30 @@ export function NutritionManager() {
         rows={rows}
         empty={t('No days in this selection.')}
         render={(r) => (
-          <ListRow
+          // Hand-made rather than ListRow: energy, three macros and the status badge must stay on one line (truncated).
+          <button
             key={r.date}
             onClick={() => set({ editNutritionDay: r.date })}
-            title={<MacroLine className="tabular-nums" values={r} />}
-            subtitle={`${formatDate(r.date, 'weekdayYear')}${r.entries ? ` · ${tn(r.entries, '{n} entry', '{n} entries')}` : ` · ${t('daily total only')}`}`}
-            value={
-              <span className={`rounded-full px-2 py-0.5 text-micro ${r.counted ? 'bg-surface-2 text-text' : 'border border-line text-muted'}`}>
-                {t(STATUS[r.status].label)}
-              </span>
-            }
-          />
+            className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface-2"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-body font-medium tabular-nums">
+                {fmtE(r.calories)} {eu()}{' '}
+                <span className="text-label font-normal text-muted">
+                  · <span className="text-protein">{fmt0(r.protein)}P</span> <span className="text-fat">{fmt0(r.fat)}F</span>{' '}
+                  <span className="text-carbs">{fmt0(r.carbs)}C</span>
+                </span>
+              </div>
+              <div className="truncate text-label text-muted">
+                {formatDate(r.date, 'weekdayYear')}
+                {r.entries ? ` · ${tn(r.entries, '{n} entry', '{n} entries')}` : ` · ${t('daily total only')}`}
+              </div>
+            </div>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-micro ${r.counted ? 'bg-surface-2 text-text' : 'border border-line text-muted'}`}>
+              {t(STATUS[r.status].label)}
+            </span>
+            <IconChevron width={16} height={16} className="shrink-0 text-muted" />
+          </button>
         )}
       />
     </Screen>

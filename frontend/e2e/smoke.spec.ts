@@ -85,6 +85,12 @@ test('new user: onboarding and every tab', async ({ page }) => {
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await tab(page, 'Plan')
   await expect(page.getByTestId('daily-targets').locator('dd')).toHaveText(values)
+  // A loss rate carries a typographic minus, like every other signed number
+  await expect(page.getByText(/^−[\d.]+ %$/).first()).toBeVisible()
+  // Empty overview tiles name the next step instead of "–" or "0"
+  await tab(page, 'Overview')
+  await expect(page.getByRole('button', { name: /^Protein/ })).toContainText('Log food to see this')
+  await expect(page.getByRole('button', { name: /^Steps/ })).toContainText('Log steps to see this')
   await tab(page, 'Journal')
   // Changes within 300 ms of the last write are saved together a moment later (store/storage.ts);
   // a reload faster than any person cuts that write off.
@@ -1390,6 +1396,24 @@ test('overview, journal, data managers and plan: every change can be undone from
   await expect.poll(async () => (await state()).settings.program).toBeUndefined()
 })
 
+test('up next: with weigh-in and check-in both due, only the first carries the primary button', async ({ page }) => {
+  const now = new Date(MIDWEEK)
+  await page.clock.setFixedTime(now)
+  await seed(page, now)
+  await tab(page, 'Plan')
+  await page.getByRole('button', { name: 'Start check-in' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Check-In History' })).toBeVisible()
+  await page.waitForTimeout(400) // the store writes a moment later
+  await page.clock.setFixedTime(new Date(now.getTime() + 8 * 86_400_000))
+  await page.reload()
+  await tab(page, 'Overview')
+  const next = page.getByTestId('next-actions')
+  await expect(next.getByRole('button', { name: 'Log weight' })).toBeVisible()
+  await expect(next.getByRole('button', { name: 'Check in', exact: true })).toBeVisible()
+  await expect(next.locator('.btn-primary')).toHaveCount(1)
+})
+
 test('custom program: more calories on the weekend, same weekly total; diet break', async ({ page }) => {
   await seed(page)
   await tab(page, 'Plan')
@@ -1831,6 +1855,9 @@ test('phase 10: usual meal, today card, up next, day afterwards, weight stepper,
   await expect(page.getByTestId('next-meal')).toHaveCount(0)
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(card).toBeVisible()
+  // Empty day with the usual meal: one primary button on the page ("Log food"), "Log all" is secondary
+  await expect(page.locator('main .btn-primary')).toHaveCount(1)
+  await expect(card.locator('.btn-primary')).toHaveCount(0)
   await card.getByRole('button', { name: 'Log all · 08:00' }).click()
   await expect(page.locator('[data-hour="8"]').getByText('Haferflocken')).toHaveCount(1)
   await expect(page.getByTestId('next-meal')).toHaveCount(0) // the hour is used now
