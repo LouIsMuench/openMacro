@@ -169,8 +169,10 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             return ds.meta
           },
 
+          // A full replace (also the dev seed) is not a deletion: no marks, like reset / applyRemote, so a later sync
+          // cannot delete the replaced records on other devices.
           importDataset: (ds, source) => {
-            set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source)))
+            set((s) => ({ ...fillMissingTotals(initFromDataset(selectData(s), ds, source)), deleted: undefined }))
             writeNow()
           },
           parseTrackerFiles: async (files) => {

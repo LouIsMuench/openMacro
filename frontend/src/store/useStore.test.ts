@@ -491,6 +491,28 @@ describe('deletion marks in the store', () => {
     expect(s.getState().foodLogs).toEqual([])
     await persisted((p) => !!(p.state.deleted as { foodLogs?: object } | undefined)?.foodLogs)
   })
+
+  // A full replace is not a deletion: marks for the replaced records would make a later sync delete them elsewhere.
+  it.each(['importDataset', 'loadDevSeed'] as const)('%s replaces the data without deletion marks (none before, none after)', async (action) => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const food = { id: 'f1', name: 'Oats', logCount: 0, lastLogged: '2026-11-04', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
+    s.getState().saveFood(food)
+    s.getState().saveMeal({ id: 'm1', name: 'Breakfast', items: [] } as unknown as Parameters<StoreState['saveMeal']>[0])
+    s.getState().addFoodLogs([entryFromFood(food, 100, '2026-11-04', '08:00', 'x1'), entryFromFood(food, 50, '2026-11-04', '09:00', 'y1')])
+    s.getState().deleteFoodLogs(['y1']) // an old mark of this device
+    const ds: ImportedDataset = {
+      version: 1,
+      meta: { sources: [], cutoffDate: null, startDate: '2025-01-01', endDate: '2025-01-01', dayCount: 0, foodLogCount: 0, foodCount: 0 },
+      days: [],
+      foodLogs: [],
+      foods: [],
+    }
+    if (action === 'importDataset') s.getState().importDataset(ds, 'file-import')
+    else await s.getState().loadDevSeed(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(ds))))
+    expect(s.getState().foodLogs).toEqual([])
+    expect(s.getState().deleted).toBeUndefined()
+  })
 })
 
 describe('malformed backups and stored states', () => {
