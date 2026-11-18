@@ -546,8 +546,12 @@ test('describe: ambiguous and missing items', async ({ page }) => {
   await dlg.locator('input[type=search]').fill('milch')
   await dlg.getByRole('button', { name: 'Add Milch 1,5 % to plate' }).click()
   await expect(review.locator('li').nth(3)).toContainText('Milch 1,5 %')
+  // The preview's sum is the plate's sum, rounded the same way
+  const preview = await dlg.getByTestId('describe-sum').textContent()
+  expect(preview).toMatch(/^[\d,]+ kcal · \d+ P · \d+ F · \d+ C$/)
   await toPlate.click()
   await expect(dlg.getByText('Plate · 4 foods')).toBeVisible()
+  await expect(dlg.getByText(preview!, { exact: true })).toBeVisible()
   // Only the text and the language were sent
   const user = (sent[0].messages as { role: string; content: { type: string; text?: string }[] }[])[1].content
   expect(user).toEqual([{ type: 'text', text: `App language: en. Text: ${text}` }])
@@ -995,7 +999,9 @@ test('new foods: own catalog → Open Food Facts (selectable) → estimate; save
   await expect(card.getByText('Estimated – check this value', { exact: false })).toHaveCount(0)
   // Open Food Facts: the best hit, 120 g · 90 kcal/100 g = 108 kcal; the other hit can be picked
   await expect(card).toContainText('Banane Bio · 120 g')
-  await card.getByRole('button', { name: 'Other matches' }).click()
+  const others = card.getByRole('button', { name: 'Other matches' })
+  expect((await others.boundingBox())!.height).toBeGreaterThanOrEqual(44) // a full-size target, not a link in the text
+  await others.click()
   await card.getByRole('radio', { name: /Banane Chips/ }).click()
   await expect(card).toContainText('Banane Chips · 120 g')
   await card.getByRole('radio', { name: /Banane Bio/ }).click()

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { getLang, locale, t, tn } from '../../i18n'
 import { todayISO } from '../../lib/dates'
-import { hourToTime, nutrientsForGrams } from '../../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE } from '../../lib/format'
+import { hourToTime, nutrientsForGrams, sumNutrients, unitText } from '../../lib/foodLog'
+import { eu, fmt1, fmtE } from '../../lib/format'
 import { matchItem, resolveAmount } from '../../lib/ai/match'
 import { entryForFeature, missingInput } from '../../lib/ai/models'
 import { buildParsePrompt, buildSpeechPrompt } from '../../lib/ai/prompts'
@@ -18,11 +18,11 @@ import { useOnline } from '../../store/online'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { newId, useStore } from '../../store/useStore'
 import { type DescribeState, type ReviewLine, useUI } from '../../store/useUI'
-import { unitText } from '../AmountField'
 import { DayAfterStrip } from '../drawer/FoodDetail'
 import { cacheOnlineFood } from '../drawer/onlineFood'
 import { IconMic, IconTrash } from '../icons'
 import { IconButton } from '../ui/IconButton'
+import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
 import { OptionTile } from '../ui/OptionTile'
 import { AiError } from './AiError'
@@ -317,13 +317,8 @@ function ReviewPage({
   const found = lines.filter((l) => l.status === 'found')
   const open = lines.filter((l) => l.status === 'ambiguous').length
   const skipped = lines.filter((l) => l.status === 'missing').length
-  const sum = found.reduce(
-    (a, l) => {
-      const n = lineNutrients(l)
-      return { calories: a.calories + (n.calories ?? 0), protein: a.protein + (n.protein ?? 0), fat: a.fat + (n.fat ?? 0), carbs: a.carbs + (n.carbs ?? 0) }
-    },
-    { calories: 0, protein: 0, fat: 0, carbs: 0 },
-  )
+  // Summed and rounded like the plate (plateNutrients), so this preview and the plate show the same numbers.
+  const sum = sumNutrients(found.map(lineNutrients))
   const after = targets && found.length ? dayAfter(eaten, sum, targets) : null
   const showHint = hintOpen && state.hourHint != null && state.hourHint !== hour
 
@@ -413,8 +408,8 @@ function ReviewPage({
       </ul>
       {found.length > 0 && (
         <div className="space-y-2 px-4 pt-3">
-          <p className="text-body tabular-nums">
-            {fmtE(sum.calories)} {eu()} · {fmt0(sum.protein)} {t('P')} · {fmt0(sum.fat)} {t('F')} · {fmt0(sum.carbs)} {t('C')}
+          <p className="text-body tabular-nums" data-testid="describe-sum">
+            <MacroLine values={sum} />
           </p>
           {after && <DayAfterStrip after={after} added={sum.calories} />}
         </div>
