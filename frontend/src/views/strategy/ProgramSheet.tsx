@@ -12,7 +12,7 @@ import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { Segmented } from '../../components/Segmented'
 import { highDayOffsets } from '../../lib/program'
-import { Slider, weekdays } from './shared'
+import { setPendingProgram, Slider, weekdays } from './shared'
 import { NumInput } from '../../components/Numpad'
 
 type Program = Settings['program']
@@ -27,8 +27,8 @@ interface Draft {
 
 /**
  * Program sheet ([P-06]): protein and fat preferences, higher-calorie days, or own (manual) targets. Everything is a
- * draft until confirmed: "Apply and review check-in" writes the coached preferences and opens the check-in; manual
- * targets have "Save" (with undo). Closing with changes asks first.
+ * draft until confirmed: "Apply and review check-in" hands the coached preferences to the check-in, which writes them
+ * with its own confirmation; manual targets have "Save" (with undo). Closing with changes asks first.
  */
 export function ProgramSheet() {
   const open = useUI((s) => s.sheet === 'program')
@@ -72,12 +72,15 @@ export function ProgramSheet() {
   })()
 
   const applyCoached = () => {
-    useStore.getState().updateSettings({
+    const prefs: Partial<Settings> = {
       proteinGPerKg: draft.proteinGPerKg,
       fatCalorieShare: Math.max(fatMin, draft.fatCalorieShare),
       program: draft.program,
       manualTargets: undefined,
-    })
+    }
+    // Without a basis the check-in has nothing to apply (it asks for a weight first): save the preferences right away.
+    if (basis) setPendingProgram(prefs)
+    else undoable(t('Saved'), () => useStore.getState().updateSettings(prefs))
     openSheet('checkin')
   }
   const saveManual = () => {

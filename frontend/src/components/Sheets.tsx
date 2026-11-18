@@ -9,7 +9,7 @@ import { TimeChip } from './drawer/TimeChip'
 import { entryMenu } from './entryMenu'
 import { saveEntryAsFood } from './drawer/foodActions'
 import { Menu } from './ui/Menu'
-import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
+import { eu, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
 import { previewTrend } from '../lib/preview'
 import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
@@ -18,7 +18,9 @@ import { newId, useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconBarcode, IconBolt, IconBox, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
+import { IconButton } from './ui/IconButton'
 import { ListRow } from './ui/ListRow'
+import { MacroLine } from './ui/MacroLine'
 import { NameForm } from './ui/NameForm'
 import { Notice } from './ui/Notice'
 import { t, tn } from '../i18n'
@@ -194,14 +196,10 @@ export function WeightSheet() {
         </div>
         <div className="rounded-card bg-surface-2 p-4">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-value"
-              aria-label={t('0.1 {wu} less')}
-              onClick={() => nudge(-0.1)}
-            >
+            {/* On the surface-2 card the step buttons take the next surface, so they stay visible. */}
+            <IconButton label={t('0.1 {wu} less')} onClick={() => nudge(-0.1)} className="!bg-surface-3 text-value">
               −
-            </button>
+            </IconButton>
             <label className="flex min-w-0 flex-1 flex-col items-center">
               <span className="text-label text-muted">{t('Scale weight')}</span>
               <span className="flex items-baseline gap-1">
@@ -218,14 +216,9 @@ export function WeightSheet() {
                 <span className="text-body text-muted">{wu()}</span>
               </span>
             </label>
-            <button
-              type="button"
-              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-value"
-              aria-label={t('0.1 {wu} more')}
-              onClick={() => nudge(0.1)}
-            >
+            <IconButton label={t('0.1 {wu} more')} onClick={() => nudge(0.1)} className="!bg-surface-3 text-value">
               +
-            </button>
+            </IconButton>
           </div>
           {prefilled && last && w === shown.current.text && (
             <p className="mt-2 text-center text-label text-muted" data-testid="weight-last">
@@ -319,9 +312,9 @@ export function HourSheet() {
       showToast(t('Nothing to save – quick adds can’t be part of a meal'))
       return
     }
-    saveMeal(meal)
-    showToast(
+    undoable(
       `${t('Meal “{name}” saved', { name: meal.name })}${skipped.length ? ` (${tn(skipped.length, '{n} quick add left out', '{n} quick adds left out')})` : ''}`,
+      () => saveMeal(meal),
     )
     close()
   }
@@ -492,9 +485,7 @@ export function EntrySheet() {
       <div className="flex items-center gap-2 px-4 pb-4 pt-1">
         <div className="min-w-0 flex-1">
           <div className="truncate text-section font-semibold">{entry.foodName}</div>
-          <div className="text-label text-muted tabular-nums">
-            {fmtE(entry.calories)} {eu()} · {fmt0(entry.protein)} {t('P')} · {fmt0(entry.fat)} {t('F')} · {fmt0(entry.carbs)} {t('C')}
-          </div>
+          <MacroLine className="block text-label text-muted tabular-nums" values={entry} />
         </div>
         <Menu
           label={t('More actions')}

@@ -1460,4 +1460,18 @@ export const de = {
   'No fitting combination found.': 'Keine passende Kombination gefunden.',
   'afterwards: {kcal} / {target} {unit} · P {p}/{pt} · F {f}/{ft} · C {c}/{ct}': 'danach: {kcal} / {target} {unit} · P {p}/{pt} · F {f}/{ft} · K {c}/{ct}',
   'Other suggestions': 'Andere Vorschläge',
+  // Paket 31: Übersicht, Journal, Plan, Detail-Screens
+  'no data': 'keine Daten',
+  '{n} % body fat': '{n} % Körperfett',
+  '{n} days with nutrition data, {counted} of them counted for expenditure. Tap a day to mark it complete or incomplete.':
+    '{n} Tage mit Ernährungsdaten, davon {counted} für den Verbrauch gezählt. Tippe auf einen Tag, um ihn als vollständig oder unvollständig zu markieren.',
+  'For expenditure: {choice}': 'Für den Verbrauch: {choice}',
+  '“Incomplete” is for days with unlogged food – otherwise they skew the expenditure estimate.':
+    '„Unvollständig“ ist für Tage mit nicht eingetragenem Essen – sonst verzerren sie die Verbrauchsschätzung.',
+  'Open in food log ({items})': 'Im Tagebuch öffnen ({items})',
+  'Weekly report hidden': 'Wochenbericht ausgeblendet',
+  'Log food to see this': 'Trag Essen ein, dann erscheint das hier',
+  'Weigh in to see this': 'Wiege dich, dann erscheint das hier',
+  'Log steps to see this': 'Trag Schritte ein, dann erscheint das hier',
+  'Goal type': 'Zielart',
 } as const satisfies Record<string, string>
