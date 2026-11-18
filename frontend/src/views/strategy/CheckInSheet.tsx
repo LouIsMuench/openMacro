@@ -3,11 +3,11 @@ import { t } from '../../i18n'
 import { Sheet } from '../../components/Sheet'
 import { Notice } from '../../components/ui/Notice'
 import { describeCheckIn, explainCheckIn } from '../../lib/coaching'
-import { coachedTargetsFor } from '../../lib/checkIn'
+import { previewCheckIn } from '../../lib/checkIn'
 import { todayISO } from '../../lib/dates'
 import { eu, fmt0, fmtE, roundE, fmtW1, signed } from '../../lib/format'
 import { useBasis } from '../../store/selectors'
-import { useStore } from '../../store/useStore'
+import { selectData, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { undoable } from '../../store/undo'
 import type { MacroTargets } from '../../lib/coachedProgram'
@@ -30,17 +30,19 @@ export function CheckInSheet() {
     if (!open) setPendingProgram(null)
   }, [open])
   const targets = useStore((s) => s.targets)
-  const basis = useBasis()
+  // Re-render when trend or expenditure change; the preview itself is what "Apply" stores (diet break included).
+  useBasis()
   const { checkIn, declineCheckIn, updateSettings } = useStore.getState()
   const { openSheet } = useUI.getState()
-  // The preview uses the configured rate as it is (also during a diet break).
-  const next = basis && coachedTargetsFor(basis, settings, settings.goalRatePctPerWeek)
+  const preview = previewCheckIn(selectData(useStore.getState()), todayISO(), draft)
+  const basis = preview?.basis ?? null
+  const next = preview?.targets ?? null
   const why =
-    next && basis
+    preview && next && basis
       ? describeCheckIn(
           explainCheckIn(
             targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
-            { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: settings.goalRatePctPerWeek },
+            { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: preview.goalRate },
           ),
         )
       : null
@@ -148,7 +150,7 @@ export function CheckInSheet() {
               {t('Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week', {
                 tdee: fmtE(basis.tdee),
                 kg: fmtW1(basis.trendWeight),
-                rate: pct(settings.goalRatePctPerWeek),
+                rate: pct(preview?.goalRate ?? settings.goalRatePctPerWeek),
               })}
             </p>
             <p className="text-body">{t('Next check-in in 7 days.')}</p>
