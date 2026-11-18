@@ -1571,6 +1571,30 @@ test('custom program: more calories on the weekend, same weekly total; diet brea
   await expect(page.getByTestId('diet-break')).toHaveCount(0)
 })
 
+test('check-in during a diet break: the preview uses 0 %/week and Apply sets exactly the calories it showed', async ({ page }) => {
+  await seedAtNoon(page)
+  await tab(page, 'Plan')
+  const basis = (sheet: ReturnType<Page['getByRole']>) => sheet.getByText(/^Based on: /)
+  // Before the break the preview uses the goal's rate (signed with a real minus).
+  await page.getByRole('button', { name: 'Start check-in' }).click()
+  const before = page.getByRole('dialog', { name: 'Check-in' })
+  await expect(basis(before)).toHaveText(/ · −0\.5 %\/week$/)
+  await closeSheet(page)
+
+  await page.getByRole('button', { name: 'Take a diet break …' }).click()
+  const brk = page.getByRole('dialog', { name: 'Diet break' })
+  await brk.getByRole('radio', { name: '2 wk' }).click()
+  await brk.getByRole('button', { name: 'Start break' }).click()
+  await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')
+
+  await page.getByRole('button', { name: 'Check in early' }).click()
+  const during = page.getByRole('dialog', { name: 'Check-in' })
+  await expect(basis(during)).toHaveText(/ · 0 %\/week$/)
+  const shown = await during.getByTestId('checkin-changes').getByRole('row', { name: /^Calories/ }).locator('td.font-semibold').innerText()
+  await during.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(page.getByTestId('daily-targets').locator('dd').first()).toHaveText(shown.replace(/\s*kcal$/, ''))
+})
+
 test.describe('German', () => {
   test.use({ locale: 'de-DE' })
   test('the app follows a German browser: texts, numbers and the language switch', async ({ page }) => {
