@@ -667,6 +667,19 @@ describe('malformed backups and stored states', () => {
       expect(await get<string>(STORAGE_KEY)).toBe(stored)
     })
 
+    it('when reading the stored state fails: blocked (read-failed), hydration finishes, nothing is written', async () => {
+      const stored = envelope(SCHEMA_VERSION, payload({}))
+      await set(STORAGE_KEY, stored)
+      const failingRead = { ...idbStorage, getItem: () => Promise.reject(new Error('IndexedDB unavailable')) }
+      const store = await hydrate(failingRead)
+      expect(store.getState().storageBlocked).toBe('read-failed')
+      store.getState().updateSettings({ proteinGPerKg: 2 })
+      store.getState().reset()
+      await store.flushPersist()
+      expect(await get<string>(STORAGE_KEY)).toBe(stored)
+      expect(await asideCopies()).toEqual([])
+    })
+
     it.each([
       ['a newer envelope and schema', SCHEMA_VERSION + 1, { ...payload({}), schemaVersion: SCHEMA_VERSION + 1 }],
       ['a newer envelope around a current-looking state', SCHEMA_VERSION + 1, payload({})],
@@ -697,6 +710,22 @@ describe('malformed backups and stored states', () => {
     await set(STORAGE_KEY, JSON.stringify({ version: SCHEMA_VERSION, state: payload({ foodLogs, days }) }))
     const s = await freshStore()
     expect(s.getState().foodLogs.map((l) => l.time)).toEqual(['08:05', null])
+  })
+
+  // A write queued before hydration finished would carry the empty start (plus the change) over the real data.
+  it('a change before hydration finishes never overwrites the stored data', async () => {
+    const a = await freshStore()
+    a.getState().completeOnboarding(onboarding)
+    await a.flushPersist()
+    const b = createAppStore()
+    stores.push(b)
+    b.getState().updateSettings({ proteinGPerKg: 1.6 }) // before hydration
+    await b.flushPersist()
+    await whenHydrated(b)
+    await b.flushPersist()
+    expect(b.getState()).toMatchObject({ initialized: true, source: 'onboarding' })
+    await new Promise((r) => setTimeout(r, 400)) // past the write batching
+    expect(JSON.parse((await get<string>(STORAGE_KEY))!).state).toMatchObject({ initialized: true, source: 'onboarding' })
   })
 
   it('a stored state with the removed settings introSeen / dashboardPage still hydrates', async () => {

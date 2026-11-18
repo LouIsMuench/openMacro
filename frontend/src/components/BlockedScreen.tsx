@@ -29,7 +29,9 @@ export function BlockedScreen({ reason }: { reason: StorageBlocked }) {
       <Notice>
         {reason === 'newer-version'
           ? t('Your data is from a newer version of openMacro. Please update the app – nothing has been changed.')
-          : t('Your saved data could not be secured, so the app does not start to avoid losing anything.')}
+          : reason === 'read-failed'
+            ? t('Your saved data could not be read. Nothing has been changed – please try again.')
+            : t('Your saved data could not be secured, so the app does not start to avoid losing anything.')}
       </Notice>
       <div className="grid gap-2">
         <button type="button" className="btn btn-primary min-h-11" onClick={() => window.location.reload()}>

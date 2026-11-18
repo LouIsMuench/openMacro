@@ -276,6 +276,8 @@ export const de = {
     'Deine Daten stammen aus einer neueren Version von openMacro. Bitte aktualisiere die App – es wurde nichts verändert.',
   'Your saved data could not be secured, so the app does not start to avoid losing anything.':
     'Deine gespeicherten Daten konnten nicht gesichert werden. Damit nichts verloren geht, startet die App nicht.',
+  'Your saved data could not be read. Nothing has been changed – please try again.':
+    'Deine gespeicherten Daten konnten nicht gelesen werden. Es wurde nichts verändert – bitte versuche es noch einmal.',
   'Export stored data': 'Gespeicherte Daten exportieren',
   'The stored data could not be read.': 'Die gespeicherten Daten konnten nicht gelesen werden.',
   Details: 'Details',

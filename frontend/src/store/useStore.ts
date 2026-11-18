@@ -107,9 +107,9 @@ export interface StoreActions {
 /**
  * Why the stored state could not be loaded and is left untouched (nothing is written while set):
  * 'newer-version' = data from a newer app (after a downgrade), 'aside-failed' = a broken state could not be
- * kept aside first. Not persisted. The UI should show this instead of the normal app.
+ * kept aside first, 'read-failed' = the stored state could not be read at all. Not persisted. The UI should show this instead of the normal app.
  */
-export type StorageBlocked = 'newer-version' | 'aside-failed'
+export type StorageBlocked = 'newer-version' | 'aside-failed' | 'read-failed'
 
 export type StoreState = AppData & StoreActions & { storageBlocked?: StorageBlocked }
 
@@ -121,11 +121,11 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   // are written at once so a closed tab right afterwards cannot lose them.
   const batched = batchedJSONStorage<AppData>(() => storage)
   // Nothing is written before the stored state has been read (and, if it cannot be loaded, kept aside), and
-  // nothing at all while it is blocked.
+  // nothing at all while it is blocked. A write asked for before that is dropped, not delayed: it would carry the
+  // state from before hydration (empty start plus the change) over the stored data, and hydration replaces it anyway.
   let blocked: StorageBlocked | undefined
-  let loaded!: () => void
-  const ready = new Promise<void>((r) => (loaded = r))
-  const whenWritable = <T>(write: () => Promise<T>) => ready.then(() => (blocked ? undefined : write()))
+  let loaded = false
+  const whenWritable = <T>(write: () => Promise<T>): Promise<T | undefined> => (loaded && !blocked ? write() : Promise.resolve(undefined))
   const persistStorage: typeof batched = {
     ...batched,
     // The whole load happens here: the one step that runs for every stored version, sees the raw value and may wait.
@@ -133,7 +133,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
       try {
         return await loadStored(storage, name, (b) => (blocked = b))
       } finally {
-        loaded()
+        loaded = true
       }
     },
     setItem: (name, value) => whenWritable(() => batched.setItem(name, value)),
@@ -289,13 +289,22 @@ const UNLOADABLE = Object.freeze({}) as AppData
 /**
  * Reads and loads the stored state (persist getItem). Never throws, so hydration always finishes (a throw used to
  * leave the app on "Loading" forever):
+ * - a failed read (storage unavailable) blocks: the unread data is never replaced;
  * - data from a newer app (after a downgrade) is never loaded and never overwritten (blocked);
  * - a state that cannot be loaded (not JSON, bad shape, failed migration or repair) is first copied aside as it is
  *   stored (envelope included) under its own key; only once that write succeeded may the empty start replace it.
  *   If keeping it aside fails, the stored state stays untouched (blocked).
  */
 async function loadStored(storage: StateStorage, name: string, block: (b: StorageBlocked) => void): Promise<StorageValue<AppData> | null> {
-  const raw = await storage.getItem(name)
+  let raw: string | null
+  try {
+    raw = await storage.getItem(name)
+  } catch (error) {
+    // Unread data must not be replaced by the empty start: block until a later start can read it.
+    console.error('Reading the stored state failed', error)
+    block('read-failed')
+    return null
+  }
   if (raw == null) return null
   try {
     const { state, version } = JSON.parse(raw) as StorageValue<unknown>
