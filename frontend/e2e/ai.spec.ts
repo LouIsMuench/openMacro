@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { Page, Route } from '@playwright/test'
-import { back, closeSheet, expect, plusButton, readState, seed, syntheticState, tab, test, writeState } from './fixtures'
+import { back, closeSheet, expect, MIDWEEK, plusButton, readState, seedAtNoon, syntheticState, tab, test, writeState } from './fixtures'
 
 /**
  * Optional AI module. Every request to a provider is answered by page.route — no test calls a real provider.
@@ -55,7 +55,7 @@ test('AI is invisible by default', async ({ page }) => {
     requests++
     return r.abort()
   })
-  await seed(page)
+  await seedAtNoon(page)
   const aiWords = /\bAI\b|Describe|What fits|Photograph/
   await expect(page.locator('main')).not.toContainText(aiWords)
   await plusButton(page).click()
@@ -80,7 +80,7 @@ test('AI is invisible by default', async ({ page }) => {
 })
 
 test('key test: ok and 401; the key never shows in clear text after saving', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const bodies: Record<string, unknown>[] = []
   const auth: (string | undefined)[] = []
   let status = 200
@@ -124,7 +124,7 @@ async function enterKey(page: Page, key = KEY) {
 }
 
 test('provider switch: OpenAI and own address change the request URL', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const urls: string[] = []
   await page.route('**/chat/completions', (route) => {
     urls.push(route.request().url())
@@ -154,7 +154,7 @@ test('provider switch: OpenAI and own address change the request URL', async ({ 
 })
 
 test('provider switch removes the key and asks for consent again; the key never reaches the new host', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const auth: string[] = []
   await page.route('**/chat/completions', (route) => {
     auth.push(route.request().headers().authorization ?? '')
@@ -186,7 +186,7 @@ test('provider switch removes the key and asks for consent again; the key never 
 })
 
 test('the key hint goes once a key is saved or deleted; undoing a model removal keeps the new provider', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const urls: string[] = []
   await page.route('**/chat/completions', (route) => {
     urls.push(route.request().url())
@@ -214,7 +214,7 @@ test('the key hint goes once a key is saved or deleted; undoing a model removal 
 })
 
 test('another sync server address asks for consent again before AI requests go there', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/state', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }))
   await page.route('**/ai/v1/chat/completions', (route) => answer({ ok: true })(route))
   await tab(page, 'More')
@@ -245,7 +245,7 @@ test('another sync server address asks for consent again before AI requests go t
 })
 
 test('own address with plain http:// shows a hint', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await enableAi(page, { key: false })
   await page.getByRole('radio', { name: 'Own address' }).click()
   const hint = page.getByText('This address uses plain http://, so your API key', { exact: false })
@@ -257,7 +257,7 @@ test('own address with plain http:// shows a hint', async ({ page }) => {
 })
 
 test('"Delete everything on this device" also removes the AI key', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await enableAi(page)
   await back(page)
   await page.getByRole('button', { name: /^Device & Data/ }).click()
@@ -266,7 +266,7 @@ test('"Delete everything on this device" also removes the AI key', async ({ page
   // The reset is done once the empty app shows its start screen
   await expect(page.getByRole('button', { name: /^Start fresh/ })).toBeVisible()
   // Data again (the reset left an empty app): the AI page shows no stored key
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'More')
   await page.getByRole('button', { name: /^AI assistant/ }).click()
   // The reset switched the module off as well
@@ -278,7 +278,7 @@ test('"Delete everything on this device" also removes the AI key', async ({ page
 })
 
 test('models: search, badges, filter, own names, one model per feature, warning, removal', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const sent: string[] = []
   await page.route('**/chat/completions', (route) => {
     sent.push(route.request().postDataJSON().model)
@@ -321,7 +321,7 @@ test('models: search, badges, filter, own names, one model per feature, warning,
 })
 
 test('models: list not reachable → manual ID', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/models', (r) => r.abort())
   const sent: string[] = []
   await page.route('**/chat/completions', (route) => {
@@ -340,7 +340,7 @@ test('models: list not reachable → manual ID', async ({ page }) => {
 })
 
 test('consent: "What leaves this device" can be read and agreed to', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
   const sheet = page.getByRole('dialog', { name: 'What leaves this device' })
@@ -395,7 +395,7 @@ async function photographTable(page: Page) {
 }
 
 test('label photo: unknown barcode to saved food', async ({ page, context }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const sent: Record<string, unknown>[] = []
   await page.route('**/chat/completions', (route) => {
     sent.push(route.request().postDataJSON())
@@ -435,7 +435,7 @@ test('label photo: unknown barcode to saved food', async ({ page, context }) => 
 })
 
 test('label photo: implausible values are named; no table found', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   let reply: unknown = label({ kcal: 780, protein: 60, carbs: 0, fat: 60, uncertain: [] })
   await page.route('**/chat/completions', (route) => answer(reply)(route))
   await enableAi(page)
@@ -460,17 +460,21 @@ test('label photo: implausible values are named; no table found', async ({ page 
 })
 
 test('label photo: without AI there is no photo button', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const dlg = await unknownBarcode(page, '4000000000061')
   await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
   await dlg.getByRole('button', { name: 'Create as a food' }).click()
   await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
 })
 
-/** The seed plus foods with their own units (eggs by the piece, toast by the slice) and several breads. */
-async function seedFoods(page: Page) {
+/**
+ * The seed plus foods with their own units (eggs by the piece, toast by the slice) and several breads; the clock fixed
+ * at `now` (default noon of {@link MIDWEEK}, as `seedAtNoon`).
+ */
+async function seedFoods(page: Page, now: Date = MIDWEEK) {
+  await page.clock.setFixedTime(now)
   await page.goto('./')
-  const s = syntheticState()
+  const s = syntheticState(now)
   const extra = [
     {
       id: 'eggs',
@@ -656,7 +660,7 @@ test('what fits: request body carries only candidates and remaining targets', as
 })
 
 test('what fits: fewer than five foods sends nothing', async ({ page }) => {
-  await seed(page) // three foods only
+  await seedAtNoon(page) // three foods only
   let requests = 0
   await page.route('**/chat/completions', (route) => {
     requests++
@@ -672,7 +676,7 @@ test('what fits: fewer than five foods sends nothing', async ({ page }) => {
 })
 
 test('route via my server: the request goes to the own server with the sync token, no key needed', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/api/state', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }))
   const calls: { url: string; auth?: string }[] = []
   await page.route('**/api/ai/v1/chat/completions', (route) => {
@@ -859,10 +863,11 @@ test.describe('speech by model', () => {
 })
 
 // ---- R42: chips from the rest, day plan, new foods
-const clockAt = async (page: Page, hour: number) => {
-  const d = new Date()
+/** {@link MIDWEEK} at `hour`:30 (for tests about a time of day). */
+const midweekAt = (hour: number) => {
+  const d = new Date(MIDWEEK)
   d.setHours(hour, 30, 0, 0)
-  await page.clock.setFixedTime(d)
+  return d
 }
 const part = (id: string, grams: number) => ({ id, grams, name: null, estimate: null })
 const newPart = (name: string, grams: number, estimate: Record<string, number> | null) => ({ id: null, name, grams, estimate })
@@ -897,8 +902,7 @@ test('what fits: chips come from today’s rest, with numbers', async ({ page })
 })
 
 test('what fits: rest of the day is a plan of the meals still ahead, each to the plate with its time', async ({ page }) => {
-  await clockAt(page, 9)
-  await seedFoods(page)
+  await seedFoods(page, midweekAt(9))
   const sent: Record<string, unknown>[] = []
   await page.route('**/chat/completions', (route) => {
     sent.push(route.request().postDataJSON())
@@ -941,8 +945,7 @@ test('what fits: rest of the day is a plan of the meals still ahead, each to the
 })
 
 test('what fits: after the last meal slot there is one evening meal in the next hour', async ({ page }) => {
-  await clockAt(page, 21)
-  await seedFoods(page)
+  await seedFoods(page, midweekAt(21))
   await page.route('**/chat/completions', (route) => answer({ meals: [{ slot: 'evening', title: 'Milk', reason: 'r', parts: [part('milk', 300)] }] })(route))
   await enableAi(page)
   const sheet = await openWhatFits(page)
@@ -1138,7 +1141,7 @@ test('what fits: "Try again" after an error sends again and shows the suggestion
 })
 
 test('label photo: "Try again" after an error sends again and fills in the editor', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const provider = await busyFirst(page, label())
   await enableAi(page)
   const dlg = await unknownBarcode(page, '4000000000071')
@@ -1184,7 +1187,7 @@ test('what fits: "Cancel" returns to the start and a new request works', async (
 })
 
 test('label photo: "Cancel" returns to the start and a new request works', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const calls = await hangFirst(page, label())
   await enableAi(page)
   const dlg = await unknownBarcode(page, '4000000000081')
@@ -1234,8 +1237,9 @@ test('what fits: after a provider change "Other suggestions" asks for consent ag
 
 /** A device from before several models: one legacy `settings.ai.model`, no `models`; opens More → AI assistant. */
 async function legacyModel(page: Page) {
+  await page.clock.setFixedTime(MIDWEEK)
   await page.goto('./')
-  const s = syntheticState()
+  const s = syntheticState(MIDWEEK)
   ;(s.state.settings as Record<string, unknown>).ai = { enabled: true, model: 'legacy/one' }
   await writeState(page, s)
   await page.reload()

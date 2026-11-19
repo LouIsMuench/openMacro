@@ -238,6 +238,16 @@ export async function seed(page: Page, today?: Date, opts?: { backedUp?: boolean
 }
 
 /**
+ * Seed with the clock fixed at noon of {@link MIDWEEK}: a test that uses an hour row ("Log food at 18:00") or
+ * "today" starts from it, so what it sees does not depend on the time of day it runs at ("today", the logger's time
+ * chip, the hour rows, what is left of the day).
+ */
+export async function seedAtNoon(page: Page, opts?: { backedUp?: boolean }) {
+  await page.clock.setFixedTime(MIDWEEK)
+  await seed(page, MIDWEEK, opts)
+}
+
+/**
  * Types on the in-app numpad as a person does: tap the field, wait for the pad, press its keys, close it with
  * "Done". Digits, "." / "," (the decimal key), "×" and "÷"; an empty `text` clears the field ("C").
  * The first key replaces the field's value (the pad selects it on tap).
