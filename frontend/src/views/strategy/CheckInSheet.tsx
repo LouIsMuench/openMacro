@@ -18,12 +18,12 @@ const average = (days: MacroTargets[], key: 'kcal' | 'proteinG' | 'fatG' | 'carb
 /**
  * Check-in ([P-04], [P-05]): says first whether the targets change, then before → after as a table of four rows
  * (weekly averages), why, and the basis. "Apply" and "Keep current targets" both come with undo. Opened from the program
- * sheet, it previews the new preferences and stores them only with one of these two buttons.
+ * sheet, it previews the new preferences and stores them only with "Apply"; "Keep current targets" drops them.
  */
 export function CheckInSheet() {
   const open = useUI((s) => s.sheet === 'checkin')
   const stored = useStore((s) => s.settings)
-  // Preferences from the program sheet: previewed here, written only together with "Apply" / "Keep current targets".
+  // Preferences from the program sheet: previewed here, written only together with "Apply".
   const draft = open ? pendingProgram() : null
   useEffect(() => {
     if (!open) setPendingProgram(null)
@@ -46,12 +46,18 @@ export function CheckInSheet() {
   const week = preview ? programWeek(preview.targets, settings.program) : null
   const before = targets ? programWeek(targets, settings.program) : null
   const close = () => openSheet(null)
-  /** Writes the program draft (if any) and the decision in one step, so one Undo takes back both. */
-  const decide = (message: string, action: () => void) => {
-    undoable(message, () => {
+  /** "Apply" writes the program draft (if any) and the check-in in one step, so one Undo takes back both. */
+  const apply = () => {
+    undoable(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => {
       if (draft) updateSettings(draft)
-      action()
+      checkIn(todayISO())
     })
+    setPendingProgram(null)
+    close()
+  }
+  /** "Keep current targets" keeps everything as it is: only the declined check-in is recorded, the draft is dropped. */
+  const keep = () => {
+    undoable(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))
     setPendingProgram(null)
     close()
   }
@@ -82,14 +88,11 @@ export function CheckInSheet() {
         preview && week ? (
           <div className={`grid gap-2 px-4 py-3 ${targets ? 'grid-cols-[2fr_3fr]' : ''}`}>
             {targets && (
-              <button className="btn" onClick={() => decide(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))}>
+              <button className="btn" onClick={keep}>
                 {t('Keep current targets')}
               </button>
             )}
-            <button
-              className="btn btn-primary"
-              onClick={() => decide(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => checkIn(todayISO()))}
-            >
+            <button className="btn btn-primary" onClick={apply}>
               {t('Apply')}
             </button>
           </div>
