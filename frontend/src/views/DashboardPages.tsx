@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useAiAvailable } from '../platform/ai'
-import { useAppear } from '../components/charts'
+import { fadeIn, grow, useAppear } from '../components/charts'
 import { RollingNumber } from '../components/RollingNumber'
 import { Segmented } from '../components/Segmented'
+import { ProgressBar } from '../components/ui/ProgressBar'
+import type { ISODate } from '../lib/types'
 import { useDayView } from '../store/viewPrefs'
 import { todayISO } from '../lib/dates'
 import { eu, fmt0, fmtE, formatDayLabel } from '../lib/format'
@@ -69,12 +71,7 @@ export function EnergyBalance() {
                 height={H - y(d.intake)}
                 rx={Math.min(4, barW / 2)}
                 fill="var(--color-kcal)"
-                style={{
-                  transform: shown ? 'scaleY(1)' : 'scaleY(0)',
-                  transformBox: 'fill-box',
-                  transformOrigin: 'bottom',
-                  transition: 'transform var(--motion-base) var(--ease-spring)',
-                }}
+                style={grow(shown)}
               />
             ),
         )}
@@ -88,7 +85,7 @@ export function EnergyBalance() {
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
-            style={{ opacity: shown ? 1 : 0, transition: 'opacity var(--motion-base) var(--ease-spring)' }}
+            style={fadeIn(shown)}
           />
         )}
       </svg>
@@ -117,32 +114,12 @@ export function EnergyBalance() {
   )
 }
 
-/** Bar against a target on a 120 % scale with the target mark; when over it keeps its colour and runs past the mark. */
-function TargetTrack({ ratio, color }: { ratio: number; color: string }) {
-  return (
-    <div className="relative h-1.5" aria-hidden>
-      <div className="absolute inset-0 overflow-hidden rounded-full bg-track">
-        <div
-          className="h-full w-full origin-left rounded-full transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)]"
-          style={{ transform: `scaleX(${Math.min(ratio, SCALE) / SCALE})`, background: color }}
-        />
-      </div>
-      <span
-        className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-text/75 outline-1 outline-surface"
-        style={{ left: `${(1 / SCALE) * 100}%` }}
-      />
-    </div>
-  )
-}
-
 /**
  * The day at the top of the Overview: energy as the main number (eaten or what is left, switchable — the choice is
  * remembered on this device), target and the other value beside it, a composition bar (energy from protein, fat
  * and carbs as shares of the day's target) and one row per macro. Neutral when over: "over", never red.
  */
-export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
-  const selected = useUI((s) => s.selectedDate)
-  const date = fixedDate ?? selected
+export function DailyNutrition({ date }: { date: ISODate }) {
   const totals = useDayTotals(date)
   const targets = useDayTargets(date)
   // Shared with the food log header (store/viewPrefs).
@@ -171,6 +148,8 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
 
   return (
     // A tap anywhere on the card switches Consumed ⇄ Left; the date opens the journal, the switch stays for keyboards.
+    // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcut only; the Segmented switch is the keyboard path
+    // biome-ignore lint/a11y/useKeyWithClickEvents: pointer shortcut only; the Segmented switch is the keyboard path
     <div
       className="rounded-card bg-surface p-4"
       data-testid="today-card"
@@ -231,7 +210,7 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
           />
         ))}
       </div>
-      {left && fixedDate && aiOn && (
+      {left && aiOn && (
         <button type="button" className="btn-text -ml-3 mt-1" onClick={() => useUI.getState().set({ sheet: 'whatfits' })}>
           {t('What fits?')}
         </button>
@@ -261,7 +240,8 @@ export function DailyNutrition({ date: fixedDate }: { date?: string } = {}) {
                   </span>
                 )}
               </div>
-              <TargetTrack ratio={p.target > 0 ? p.eaten / p.target : 0} color={m.color} />
+              {/* 120 % scale with the target mark; when over the bar keeps its colour and runs past the mark. */}
+              <ProgressBar fraction={(p.target > 0 ? p.eaten / p.target : 0) / SCALE} marker={1 / SCALE} markerStyle="goal" color={m.color} className="h-1.5" />
             </div>
           )
         })}

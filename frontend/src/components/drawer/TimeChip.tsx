@@ -52,16 +52,9 @@ export function HourGrid({ hour, onChange }: { hour: number; onChange(h: number)
     <>
       <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label={t('Hour')}>
         {(early ? [...EARLY_HOURS, ...DAY_HOURS] : DAY_HOURS).map((h) => (
-          <button
-            key={h}
-            type="button"
-            role="radio"
-            aria-checked={h === hour}
-            onClick={() => onChange(h)}
-            className={`h-11 rounded-control text-body tabular-nums ${h === hour ? 'chip-selected' : 'bg-surface-2'}`}
-          >
+          <Chip key={h} kind="value" radio selected={h === hour} onClick={() => onChange(h)} className="w-full justify-center !px-0">
             {hourToTime(h)}
-          </button>
+          </Chip>
         ))}
       </div>
       {!early && (

@@ -1,9 +1,10 @@
 import { todayISO } from '../../lib/dates'
-import { duplicateFood, entryGrams, explodeRecipe, foodShareText, GRAMS, recipeToCustom } from '../../lib/foodLog'
+import { duplicateFood, explodeRecipe, foodShareText, GRAMS, hourOf, prefillFromEntry, recipeToCustom } from '../../lib/foodLog'
 import type { FoodItem, FoodLogEntry } from '../../lib/types'
 import { shareText } from '../../platform'
+import { undoable } from '../../store/undo'
 import { newId, useStore } from '../../store/useStore'
-import { type FoodPrefill, useUI } from '../../store/useUI'
+import { useUI } from '../../store/useUI'
 import { IconBox, IconCopy, IconExplode, IconPencil, IconShare, IconTrash } from '../icons'
 import type { FoodAction } from './FoodDetail'
 import { addToPlate } from './plateActions'
@@ -14,14 +15,53 @@ async function share(food: FoodItem) {
 }
 
 /**
+ * `undoable` for logger actions that also move the logger (open a page, change the plate): "Undo" restores the data
+ * as before, then `restoreUI` puts the logger back (store/undo only restores data).
+ */
+export function undoableInDrawer(message: string, action: () => void, restoreUI: () => void) {
+  const undo = useStore.getState().checkpoint()
+  action()
+  useUI.getState().showToast(message, {
+    label: t('Undo'),
+    run: () => {
+      undo()
+      restoreUI()
+    },
+  })
+}
+
+/**
+ * After "Undo" removed the new food `id` again: only a logger page that still shows it moves (to `backTo`, null =
+ * search), an editor on it closes and plate lines with it go. Whatever else the user opened in the meantime stays.
+ */
+export function leaveRemovedFood(id: string, backTo: string | null) {
+  const s = useUI.getState()
+  s.set({
+    ...(s.drawerDetailId === id ? { drawerDetailId: backTo } : {}),
+    ...(s.drawerEditor?.foodId === id ? { drawerEditor: null } : {}),
+    ...(s.plate.some((i) => i.food?.id === id) ? { plate: s.plate.filter((i) => i.food?.id !== id) } : {}),
+  })
+}
+
+/**
  * Actions of a food's detail page in the drawer. Edit / Explode / To Custom only where they apply;
  * deleting is undoable instead of asking first.
  */
 export function foodActions(food: FoodItem): FoodAction[] {
-  const { saveFood, deleteFood, checkpoint } = useStore.getState()
+  const { saveFood, deleteFood } = useStore.getState()
   const ui = useUI.getState()
   const isRecipe = food.source === 'recipe'
   const open = (f: FoodItem) => ui.set({ drawerDetailId: f.id })
+  /** Saves a new food made from this one and opens it; "Undo" removes it and, if its page is still open, returns here. */
+  const saveCopy = (copy: FoodItem, message: string) =>
+    undoableInDrawer(
+      message,
+      () => {
+        saveFood(copy)
+        open(copy)
+      },
+      () => leaveRemovedFood(copy.id, food.id),
+    )
   const list: FoodAction[] = []
 
   if (isRecipe || food.source === 'custom') {
@@ -34,12 +74,7 @@ export function foodActions(food: FoodItem): FoodAction[] {
   list.push({
     label: t('Duplicate'),
     Icon: IconCopy,
-    onClick: () => {
-      const copy = duplicateFood(food, newId(), todayISO())
-      saveFood(copy)
-      open(copy)
-      ui.showToast(t('Duplicated'))
-    },
+    onClick: () => saveCopy(duplicateFood(food, newId(), todayISO()), t('Duplicated')),
   })
   list.push({ label: t('Share'), Icon: IconShare, onClick: () => void share(food) })
   if (isRecipe) {
@@ -61,12 +96,7 @@ export function foodActions(food: FoodItem): FoodAction[] {
       label: t('To Custom'),
       Icon: IconBox,
       group: 'recipe',
-      onClick: () => {
-        const custom = recipeToCustom(food, newId(), todayISO())
-        saveFood(custom)
-        open(custom)
-        ui.showToast(t('Saved as custom food'))
-      },
+      onClick: () => saveCopy(recipeToCustom(food, newId(), todayISO()), t('Saved as custom food')),
     })
   }
   list.push({
@@ -74,54 +104,28 @@ export function foodActions(food: FoodItem): FoodAction[] {
     Icon: IconTrash,
     group: 'delete',
     onClick: () => {
-      const undo = checkpoint()
       const plate = ui.plate
-      deleteFood(food.id)
-      ui.set({ drawerDetailId: null, plate: plate.filter((i) => i.food?.id !== food.id) })
-      ui.showToast(t('{name} deleted', { name: food.name }), {
-        label: t('Undo'),
-        run: () => {
-          undo()
-          useUI.getState().set({ plate })
+      undoableInDrawer(
+        t('{name} deleted', { name: food.name }),
+        () => {
+          deleteFood(food.id)
+          ui.set({ drawerDetailId: null, plate: plate.filter((i) => i.food?.id !== food.id) })
         },
-      })
+        () => useUI.getState().set({ plate }),
+      )
     },
   })
   return list
 }
 
-/** Heart on a food's page: favorite on / off. */
+/** Heart on a food's page: favorite on / off, with "Undo". */
 export function toggleFavorite(food: FoodItem) {
-  useStore.getState().saveFood({ ...food, favorite: !food.favorite })
-  useUI.getState().showToast(food.favorite ? t('Removed from favorites') : t('Added to favorites'))
-}
-
-const r1 = (v: number) => Math.round(v * 10) / 10
-
-/**
- * A journal entry without a food as the start of a new food (R27 "Save as a food"): with a weight, the values per
- * 100 g; without one, the entry's values as they are and one unit "serving = 100 g".
- */
-export function prefillFromEntry(e: FoodLogEntry): FoodPrefill {
-  const grams = entryGrams(e)
-  const k = grams && grams > 0 ? 100 / grams : 1
-  const name = e.foodName.trim().toLowerCase() === 'quick add' ? '' : e.foodName
-  const unit = grams && e.servingSize && e.servingSize !== 'g' && e.servingWeightG ? { label: e.servingSize, grams: e.servingWeightG } : null
-  return {
-    name,
-    per100g: {
-      calories: Math.round((e.calories ?? 0) * k),
-      protein: r1((e.protein ?? 0) * k),
-      carbs: r1((e.carbs ?? 0) * k),
-      fat: r1((e.fat ?? 0) * k),
-    },
-    portions: grams && grams > 0 ? (unit ? [unit] : []) : [{ label: 'serving', grams: 100 }],
-  }
+  undoable(food.favorite ? t('Removed from favorites') : t('Added to favorites'), () => useStore.getState().saveFood({ ...food, favorite: !food.favorite }))
 }
 
 /** Opens the logger's food editor, filled from a journal entry. */
 export function saveEntryAsFood(e: FoodLogEntry) {
   const ui = useUI.getState()
-  ui.openDrawer(Number((e.time ?? '12:00').slice(0, 2)), 'search')
+  ui.openDrawer(hourOf(e.time), 'search')
   ui.set({ drawerEditor: { kind: 'food', prefill: prefillFromEntry(e), stamp: Date.now() } })
 }

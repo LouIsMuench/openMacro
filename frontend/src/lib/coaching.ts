@@ -1,6 +1,6 @@
-import { roundE } from '../lib/format'
+import { roundE } from './format'
 import { locale, t } from '../i18n'
-import { hasValidCalories } from './cleaning'
+import { hasLoggedCalories, sanitizeSteps } from './cleaning'
 import { KCAL_PER_KG } from './coachedProgram'
 import { addDays, daysBetween } from './dates'
 import { weekOf } from './insights'
@@ -73,40 +73,6 @@ export function describeCheckIn(e: CheckInExplanation): string {
   return parts.length ? `${head}: ${parts.join(' · ')}` : head
 }
 
-// ---------------------------------------------------------------- 5.2 goal projection
-
-export type GoalProjection =
-  | { status: 'on-track'; date: ISODate; weeks: number; kgPerWeek: number }
-  | { status: 'reached' | 'no-goal' | 'no-rate' | 'wrong-direction' }
-
-/** Weeks beyond which a projection is not shown (it would be meaningless). */
-export const MAX_PROJECTION_WEEKS = 260
-
-/**
- * When the trend weight reaches the goal weight at the planned rate (% of the current trend weight per
- * week, applied linearly – the same simplification the coached targets use).
- */
-export function projectGoalDate(trendWeight: number, ratePctPerWeek: number, goalWeight: number | null, today: ISODate): GoalProjection {
-  if (goalWeight == null) return { status: 'no-goal' }
-  const remaining = goalWeight - trendWeight
-  if (Math.abs(remaining) < 0.05) return { status: 'reached' }
-  if (ratePctPerWeek === 0) return { status: 'no-rate' }
-  const kgPerWeek = (ratePctPerWeek / 100) * trendWeight
-  if (Math.sign(kgPerWeek) !== Math.sign(remaining)) return { status: 'wrong-direction' }
-  const weeks = remaining / kgPerWeek
-  if (weeks > MAX_PROJECTION_WEEKS) return { status: 'no-rate' }
-  return { status: 'on-track', date: addDays(today, Math.ceil(weeks * 7)), weeks, kgPerWeek }
-}
-
-/** Straight line from today's trend weight to the goal date (for the dashed line in the weight chart). */
-export function projectionLine(p: GoalProjection, trendWeight: number, today: ISODate, goalWeight: number | null): { date: ISODate; value: number }[] {
-  if (p.status !== 'on-track' || goalWeight == null) return []
-  return [
-    { date: today, value: trendWeight },
-    { date: p.date, value: goalWeight },
-  ]
-}
-
 // ---------------------------------------------------------------- 5.3 weekly report
 
 export interface WeeklyReport {
@@ -125,6 +91,16 @@ export interface WeeklyReport {
   avgSteps: number | null
 }
 
+/** Calorie target active at `end`: the latest check-in on or before it (stored order), else `fallback`. */
+export function weekEndTarget(
+  checkIns: readonly { date: ISODate; after: { kcal: number } }[],
+  end: ISODate | undefined,
+  fallback: number | null,
+): number | null {
+  const past = end ? [...checkIns].reverse().find((c) => c.date <= end)?.after.kcal : undefined
+  return past ?? fallback
+}
+
 /** The Monday of the last complete week before `today`. */
 export const lastWeekStart = (today: ISODate): ISODate => weekOf(addDays(today, -7))[0]
 
@@ -140,7 +116,7 @@ export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart
   const idx = (d: ISODate) => daysBetween(first, d)
   const days = grid.filter((d) => d.date >= start && d.date <= end)
   if (!days.length) return null
-  const logged = days.filter(hasValidCalories)
+  const logged = days.filter(hasLoggedCalories)
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null)
   const at = (d: ISODate) => {
     const i = Math.min(idx(d), trend.length - 1)
@@ -159,6 +135,6 @@ export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart
     trendStart,
     trendEnd,
     trendChange: trendStart != null && trendEnd != null ? Math.round((trendEnd - trendStart) * 100) / 100 : null,
-    avgSteps: avg(days.map((d) => d.steps).filter((s): s is number => s != null && s >= 1000)),
+    avgSteps: avg(days.map((d) => sanitizeSteps(d.steps)).filter((s): s is number => s != null)),
   }
 }

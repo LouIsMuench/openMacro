@@ -1,23 +1,16 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
-import { portionLabel, portionsFor } from '../lib/foodLog'
+import { convertAmount, portionsFor, unitText } from '../lib/foodLog'
 import { fmt1, parseNum } from '../lib/format'
+import { resolveExpression } from '../lib/numpad'
 import type { FoodItem, Portion } from '../lib/types'
-import { ExpressionResult, OperatorKeys, resolveExpression } from './drawer/OperatorKeys'
+import { ExpressionResult, OperatorKeys } from './drawer/OperatorKeys'
 import { IconChevronDown } from './icons'
 import { NumInput, useAppNumpad } from './Numpad'
 import { Sheet } from './Sheet'
 import { OptionTile } from './ui/OptionTile'
 
 const whole = (p: Pick<Portion, 'label'>) => p.label === 'g' || p.label === 'ml'
-export const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
-
-/** New amount in another unit with the same total weight (2 servings of 37.5 g → 75 g), rounded sensibly. */
-export function convertAmount(amount: string, from: Portion, to: Portion): string {
-  const grams = (parseNum(amount) ?? 0) * from.grams
-  const q = grams > 0 ? grams / to.grams : to.label === 'g' ? 100 : 1
-  return String(whole(to) ? Math.round(q) : Math.round(q * 10) / 10)
-}
 
 /**
  * − / + that repeats while held (faster after a moment). A press steps on pointer-down; the click that follows is

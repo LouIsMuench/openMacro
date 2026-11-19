@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyNumpadKey, type NumpadKey, type NumpadState } from './numpad'
+import { applyNumpadKey, isExpression, type NumpadKey, type NumpadState, resolveExpression } from './numpad'
 
 const press = (start: NumpadState, keys: NumpadKey[], sep: ',' | '.' = ',') => keys.reduce((s, k) => applyNumpadKey(s, k, sep), start).value
 
@@ -35,5 +35,27 @@ describe('numpad', () => {
   it('caps the length', () => {
     const s = applyNumpadKey({ value: '9'.repeat(24), fresh: false }, '9')
     expect(s.value).toHaveLength(24)
+  })
+})
+
+describe('calculations in amount fields', () => {
+  it('isExpression: an operator and a digit', () => {
+    expect(isExpression('150 ÷ 2')).toBe(true)
+    expect(isExpression('2*80')).toBe(true)
+    expect(isExpression('3 X 2')).toBe(true)
+    expect(isExpression('500:4')).toBe(true)
+    expect(isExpression('150')).toBe(false)
+    expect(isExpression('1,5')).toBe(false)
+    expect(isExpression('× ')).toBe(false)
+    expect(isExpression('')).toBe(false)
+  })
+
+  it('resolveExpression: a valid calculation becomes its result, anything else stays', () => {
+    expect(resolveExpression('150 ÷ 2')).toBe('75')
+    expect(resolveExpression('3 × 1.5')).toBe('4.5')
+    expect(resolveExpression('150')).toBe('150')
+    expect(resolveExpression('5 ÷ 0')).toBe('5 ÷ 0')
+    expect(resolveExpression('150 ÷ ')).toBe('150 ÷ ')
+    expect(resolveExpression('')).toBe('')
   })
 })

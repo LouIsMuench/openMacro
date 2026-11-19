@@ -2,6 +2,7 @@ import { del, get, set } from 'idb-keyval'
 import { autoBackupDue, writeBackupToFolder, type BackupFolder } from '../lib/autoBackup'
 import { todayISO } from '../lib/dates'
 import { isNative, NATIVE_BACKUP_DIR, nativeBackupFolder } from '../platform'
+import { backupJson, markBackedUp } from './backup'
 import { useStore } from './useStore'
 import { useUI } from './useUI'
 
@@ -27,7 +28,7 @@ export type AutoBackupResult = 'written' | 'not-due' | 'off' | 'unsupported' | '
  */
 export async function runAutoBackup({ interactive = false, force = false } = {}): Promise<AutoBackupResult> {
   if (!isAutoBackupSupported()) return 'unsupported'
-  const { settings, updateSettings, exportBackup, initialized } = useStore.getState()
+  const { settings, initialized } = useStore.getState()
   if (!settings.autoBackupFolder || !initialized) return 'off'
   if (!force && !autoBackupDue(settings.autoBackupLastAt, Date.now())) return 'not-due'
   try {
@@ -45,9 +46,9 @@ export async function runAutoBackup({ interactive = false, force = false } = {})
       }
       folder = dir
     }
-    await writeBackupToFolder(folder, JSON.stringify(exportBackup()), todayISO())
+    await writeBackupToFolder(folder, backupJson(), todayISO())
     const now = Date.now()
-    updateSettings({ autoBackupLastAt: now, lastBackupAt: now, backupReminderSnoozedUntil: undefined })
+    markBackedUp(now, { autoBackupLastAt: now })
     useUI.getState().set({ autoBackupStatus: null })
     return 'written'
   } catch {
@@ -75,8 +76,20 @@ export async function chooseBackupFolder(): Promise<AutoBackupResult | 'cancelle
   }
 }
 
-export async function disableAutoBackup() {
+/**
+ * Turns the weekly backup off. Returns the "Undo": the folder settings are device-local (the store checkpoint does
+ * not cover them) and the browser's folder handle lives under its own key, so both are put back here.
+ */
+export async function disableAutoBackup(): Promise<() => Promise<void>> {
+  const { autoBackupFolder, autoBackupLastAt } = useStore.getState().settings
+  const status = useUI.getState().autoBackupStatus
+  const handle = await get<FolderHandle>(FOLDER_KEY).catch(() => undefined)
   await del(FOLDER_KEY).catch(() => {})
   useStore.getState().updateSettings({ autoBackupFolder: undefined, autoBackupLastAt: undefined })
   useUI.getState().set({ autoBackupStatus: null })
+  return async () => {
+    if (handle) await set(FOLDER_KEY, handle).catch(() => {})
+    useStore.getState().updateSettings({ autoBackupFolder, autoBackupLastAt })
+    useUI.getState().set({ autoBackupStatus: status })
+  }
 }

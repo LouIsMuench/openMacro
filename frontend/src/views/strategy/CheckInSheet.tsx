@@ -1,53 +1,66 @@
+import { useEffect } from 'react'
 import { t } from '../../i18n'
 import { Sheet } from '../../components/Sheet'
 import { Notice } from '../../components/ui/Notice'
 import { describeCheckIn, explainCheckIn } from '../../lib/coaching'
-import { computeCoachedTargets } from '../../lib/coachedProgram'
+import { previewCheckIn } from '../../lib/checkIn'
 import { todayISO } from '../../lib/dates'
 import { eu, fmt0, fmtE, roundE, fmtW1, signed } from '../../lib/format'
 import { useBasis } from '../../store/selectors'
-import { useStore } from '../../store/useStore'
+import { selectData, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { undoable } from '../../store/undo'
-import { distributeWeekly, highDayOffsets, UNIFORM } from '../../lib/program'
 import type { MacroTargets } from '../../lib/coachedProgram'
-import { pct, ProgramBars } from './shared'
+import { pct, pendingProgram, ProgramBars, programWeek, setPendingProgram } from './shared'
 
 const average = (days: MacroTargets[], key: 'kcal' | 'proteinG' | 'fatG' | 'carbsG') => days.reduce((a, d) => a + d[key], 0) / days.length
 
 /**
  * Check-in ([P-04], [P-05]): says first whether the targets change, then before → after as a table of four rows
- * (weekly averages), why, and the basis. "Apply" and "Keep current targets" both come with undo.
+ * (weekly averages), why, and the basis. "Apply" and "Keep current targets" both come with undo. Opened from the program
+ * sheet, it previews the new preferences and stores them only with "Apply"; "Keep current targets" drops them.
  */
 export function CheckInSheet() {
   const open = useUI((s) => s.sheet === 'checkin')
-  const settings = useStore((s) => s.settings)
+  const stored = useStore((s) => s.settings)
+  // Preferences from the program sheet: previewed here, written only together with "Apply".
+  const draft = open ? pendingProgram() : null
+  useEffect(() => {
+    if (!open) setPendingProgram(null)
+  }, [open])
   const targets = useStore((s) => s.targets)
-  const basis = useBasis()
-  const { checkIn, declineCheckIn } = useStore.getState()
+  const memoBasis = useBasis()
+  const { checkIn, declineCheckIn, updateSettings } = useStore.getState()
   const { openSheet } = useUI.getState()
-  const next =
-    basis &&
-    computeCoachedTargets({
-      currentBaseTdee: basis.tdee,
-      currentTrendWeight: basis.trendWeight,
-      goalRatePctPerWeek: settings.goalRatePctPerWeek,
-      proteinGPerKg: settings.proteinGPerKg,
-      fatCalorieShare: settings.fatCalorieShare,
-    })
-  const why =
-    next && basis
-      ? describeCheckIn(
-          explainCheckIn(
-            targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
-            { kcal: next.kcal, tdee: basis.tdee, trendWeight: basis.trendWeight, goalRate: settings.goalRatePctPerWeek },
-          ),
-        )
-      : null
-  const offsets = settings.program ? highDayOffsets(settings.program.highDays, settings.program.extraKcal) : UNIFORM
-  const week = next ? distributeWeekly(next, offsets) : null
-  const before = targets ? distributeWeekly(targets, offsets) : null
+  // Exactly what "Apply" stores (draft and diet break included); the basis comes from the cached series.
+  const preview = previewCheckIn(selectData(useStore.getState()), todayISO(), draft, memoBasis)
+  const settings = preview?.settings ?? (draft ? { ...stored, ...draft } : stored)
+  const why = preview
+    ? describeCheckIn(
+        explainCheckIn(
+          targets ? { kcal: targets.kcal, tdee: targets.basisTdee, trendWeight: targets.basisTrendWeight, goalRate: targets.basisGoalRate } : null,
+          { kcal: preview.targets.kcal, tdee: preview.basis.tdee, trendWeight: preview.basis.trendWeight, goalRate: preview.goalRate },
+        ),
+      )
+    : null
+  const week = preview ? programWeek(preview.targets, settings.program) : null
+  const before = targets ? programWeek(targets, settings.program) : null
   const close = () => openSheet(null)
+  /** "Apply" writes the program draft (if any) and the check-in in one step, so one Undo takes back both. */
+  const apply = () => {
+    undoable(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => {
+      if (draft) updateSettings(draft)
+      checkIn(todayISO())
+    })
+    setPendingProgram(null)
+    close()
+  }
+  /** "Keep current targets" keeps everything as it is: only the declined check-in is recorded, the draft is dropped. */
+  const keep = () => {
+    undoable(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))
+    setPendingProgram(null)
+    close()
+  }
 
   const rows = week
     ? (
@@ -65,8 +78,6 @@ export function CheckInSheet() {
       })
     : []
   const same = rows.length > 0 && rows.every((r) => r.diff === 0)
-  // Energy values are already in the chosen unit (roundE); all are whole numbers here.
-  const num = (_key: string, v: number) => fmt0(v)
 
   return (
     <Sheet
@@ -74,26 +85,14 @@ export function CheckInSheet() {
       onClose={close}
       title={t('Check-in')}
       footer={
-        basis && next && week ? (
+        preview && week ? (
           <div className={`grid gap-2 px-4 py-3 ${targets ? 'grid-cols-[2fr_3fr]' : ''}`}>
             {targets && (
-              <button
-                className="btn"
-                onClick={() => {
-                  undoable(t('Targets unchanged until the next check-in'), () => declineCheckIn(todayISO()))
-                  close()
-                }}
-              >
+              <button className="btn" onClick={keep}>
                 {t('Keep current targets')}
               </button>
             )}
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                undoable(`${t('Check-in complete')} · ${why ?? t('new daily targets active')}`, () => checkIn(todayISO()))
-                close()
-              }}
-            >
+            <button className="btn btn-primary" onClick={apply}>
               {t('Apply')}
             </button>
           </div>
@@ -106,7 +105,7 @@ export function CheckInSheet() {
             {t('You use manual targets – the check-in shows what the coach would suggest, but your targets stay as they are until you switch back to Coached.')}
           </p>
         )}
-        {basis && next && week ? (
+        {preview && week ? (
           <>
             <h3 className="text-section font-semibold">{same ? t('Your targets stay the same') : t('New daily targets')}</h3>
             {/* Before → after: one row per value; the difference is neutral text, never a colour. */}
@@ -127,13 +126,14 @@ export function CheckInSheet() {
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((r) => (
+                  // Energy values are already in the chosen unit (roundE); all are whole numbers here.
                   <tr key={r.key}>
                     <th scope="row" className="py-2 text-left font-normal">
                       {r.name}
                     </th>
-                    {before && <td className="py-2 text-right text-muted">{r.prev == null ? '–' : num(r.key, r.prev)}</td>}
+                    {before && <td className="py-2 text-right text-muted">{r.prev == null ? '–' : fmt0(r.prev)}</td>}
                     <td className="py-2 text-right font-semibold">
-                      {num(r.key, r.after)} <span className="font-normal text-muted">{r.unit}</span>
+                      {fmt0(r.after)} <span className="font-normal text-muted">{r.unit}</span>
                     </td>
                     {before && <td className="w-16 py-2 text-right text-label text-muted">{r.diff ? signed(r.diff) : '±0'}</td>}
                   </tr>
@@ -148,9 +148,9 @@ export function CheckInSheet() {
             )}
             <p className="text-label text-muted">
               {t('Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week', {
-                tdee: fmtE(basis.tdee),
-                kg: fmtW1(basis.trendWeight),
-                rate: pct(settings.goalRatePctPerWeek),
+                tdee: fmtE(preview.basis.tdee),
+                kg: fmtW1(preview.basis.trendWeight),
+                rate: pct(preview.goalRate),
               })}
             </p>
             <p className="text-body">{t('Next check-in in 7 days.')}</p>

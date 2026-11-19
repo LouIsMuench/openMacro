@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { t } from '../../i18n'
 import { buildLabelPrompt } from '../../lib/ai/prompts'
 import type { AiError as AiErrorCode } from '../../lib/ai/provider'
@@ -11,8 +11,10 @@ import { IconCamera } from '../icons'
 import { Sheet } from '../Sheet'
 import { Notice } from '../ui/Notice'
 import { AiError } from './AiError'
+import { AiFooter } from './AiFooter'
 import { withAiConsent } from './ConsentSheet'
 import { labelToPrefill } from './labelPrefill'
+import { useAiRequest } from './useAiRequest'
 
 type State = { s: 'idle' } | { s: 'reading' } | { s: 'error'; error: AiErrorCode } | { s: 'noTable' } | { s: 'denied' }
 
@@ -25,18 +27,18 @@ export function LabelPhotoSheet() {
   const [table, setTable] = useState<Blob | null>(null)
   const [front, setFront] = useState<Blob | null>(null)
   const [state, setState] = useState<State>({ s: 'idle' })
-  const abort = useRef<AbortController | null>(null)
+  const request = useAiRequest()
   const open = !!req
 
   // A new request starts empty; closing forgets the photos.
   useEffect(() => {
     if (!open) {
-      abort.current?.abort()
+      request.cancel()
       setTable(null)
       setFront(null)
       setState({ s: 'idle' })
     }
-  }, [open])
+  }, [open, request])
 
   const close = () => useUI.getState().set({ labelPhoto: null })
   const byHand = () => {
@@ -54,26 +56,28 @@ export function LabelPhotoSheet() {
       if (e instanceof CameraDeniedError) setState({ s: 'denied' })
     }
   }
-  const read = async () => {
+  // "Read values" and "Try again" ask for consent first: a provider change clears it.
+  const read = () => withAiConsent(() => void send())
+  const send = async () => {
     if (!table) return
-    abort.current?.abort()
-    const ctrl = new AbortController()
-    abort.current = ctrl
     setState({ s: 'reading' })
-    try {
-      const images = await Promise.all(
-        [table, front].filter((b): b is Blob => !!b).map(async (b) => ({ mediaType: 'image/jpeg' as const, base64: await toJpegBase64(b) })),
-      )
-      const r = await runAi('label', buildLabelPrompt(images), ctrl.signal)
-      if (ctrl.signal.aborted) return
-      if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
-      if (!hasNutrition(r.value)) return setState({ s: 'noTable' })
-      const barcode = req?.barcode
-      close()
-      useUI.getState().set({ drawerEditor: { kind: 'food', barcode, prefill: labelToPrefill(r.value, barcode), stamp: Date.now() } })
-    } catch {
-      if (!ctrl.signal.aborted) setState({ s: 'error', error: 'bad-response' })
-    }
+    await request.run(
+      async (signal) => {
+        const images = await Promise.all(
+          [table, front].filter((b): b is Blob => !!b).map(async (b) => ({ mediaType: 'image/jpeg' as const, base64: await toJpegBase64(b) })),
+        )
+        const r = await runAi('label', buildLabelPrompt(images), signal)
+        if (signal.aborted) return
+        if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
+        if (!hasNutrition(r.value)) return setState({ s: 'noTable' })
+        const barcode = req?.barcode
+        close()
+        useUI.getState().set({ drawerEditor: { kind: 'food', barcode, prefill: labelToPrefill(r.value, barcode), stamp: Date.now() } })
+      },
+      (error) => setState({ s: 'error', error }),
+      // "Cancel" ends the flow without an answer: back to the start.
+      () => setState((s) => (s.s === 'reading' ? { s: 'idle' } : s)),
+    )
   }
 
   const reading = state.s === 'reading'
@@ -85,42 +89,27 @@ export function LabelPhotoSheet() {
       size="auto"
       footer={
         <div className="px-4 py-3">
-          {reading ? (
-            <div className="flex items-center gap-3">
-              <p role="status" className="flex-1 text-body">
-                {t('Reading label …')}
-              </p>
-              <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-                {t('Cancel')}
-              </button>
-            </div>
-          ) : (
-            <>
-              {!table && <p className="pb-2 text-label text-muted">{t('Take a photo of the nutrition table first.')}</p>}
-              <button type="button" className="btn btn-primary w-full" disabled={!table} onClick={() => withAiConsent(() => void read())}>
-                {t('Read values')}
-              </button>
-            </>
-          )}
+          <AiFooter busy={reading} status={t('Reading label …')} onCancel={request.cancel}>
+            {!table && <p className="pb-2 text-label text-muted">{t('Take a photo of the nutrition table first.')}</p>}
+            <button type="button" className="btn btn-primary w-full" disabled={!table} onClick={read}>
+              {t('Read values')}
+            </button>
+          </AiFooter>
         </div>
       }
     >
       <div className="space-y-3 px-4 pb-4 pt-1">
         <PhotoField title={t('Nutrition table')} photo={table} onShoot={() => void shoot(setTable)} disabled={reading} />
         <PhotoField title={t('Front with the name (optional)')} photo={front} onShoot={() => void shoot(setFront)} disabled={reading} />
-        {state.s === 'error' && <AiError error={state.error} onRetry={() => void read()} manualLabel={t('Fill in by hand')} onManual={byHand} />}
+        {state.s === 'error' && <AiError error={state.error} onRetry={read} manualLabel={t('Fill in by hand')} onManual={byHand} />}
         {state.s === 'noTable' && (
-          <Notice>
-            <p role="alert">{t('No nutrition table found in the photo.')}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" className="btn on-bg" onClick={() => void shoot(setTable)}>
-                {t('Retake')}
-              </button>
-              <button type="button" className="btn on-bg" onClick={byHand}>
-                {t('Fill in by hand')}
-              </button>
-            </div>
-          </Notice>
+          <AiError
+            text={t('No nutrition table found in the photo.')}
+            actions={[
+              { label: t('Retake'), onClick: () => void shoot(setTable) },
+              { label: t('Fill in by hand'), onClick: byHand },
+            ]}
+          />
         )}
         {state.s === 'denied' && (
           <Notice>

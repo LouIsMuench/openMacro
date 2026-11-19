@@ -1,15 +1,26 @@
 import { IconReset } from '../icons'
 import { NumInput } from '../Numpad'
 import { useState } from 'react'
-import { kcalFromMacros } from '../../lib/foodLog'
-import { eu, fromEnergy, parseNum, roundE } from '../../lib/format'
+import { caloriesFromInput, kcalFromMacros } from '../../lib/foodLog'
+import { eu, parseNum, roundE } from '../../lib/format'
 import { t } from '../../i18n'
 import type { QuickValues } from '../../store/useUI'
 
-export type { QuickValues as QuickAddValues } from '../../store/useUI'
-
-/** Direct macro entry. Calories follow 4P + 4C + 9F live until the user types their own value. */
-export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: QuickValues): void; submitLabel: string; initial?: QuickValues }) {
+/**
+ * Direct macro entry. Calories follow 4P + 4C + 9F live until the user types their own value. `primary: false` when
+ * another button on the screen (the plate footer) is the primary one.
+ */
+export function QuickAdd({
+  onSubmit,
+  submitLabel,
+  initial,
+  primary = true,
+}: {
+  onSubmit(v: QuickValues): void
+  submitLabel: string
+  initial?: QuickValues
+  primary?: boolean
+}) {
   const str = (v: number | undefined) => (v ? String(v) : '')
   const [name, setName] = useState(initial?.name ?? '')
   const [p, setP] = useState(str(initial?.protein))
@@ -26,7 +37,8 @@ export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: Quick
   const fat = parseNum(f) ?? 0
   const computed = kcalFromMacros(protein, carbs, fat)
   // The calorie field is shown and typed in the chosen unit (kcal / kJ); stored in kcal.
-  const calories = kcalOverride != null ? fromEnergy(parseNum(kcalOverride) ?? 0) : computed
+  // An emptied field counts as 0, not as "nothing typed".
+  const calories = caloriesFromInput(kcalOverride != null ? (parseNum(kcalOverride) ?? 0) : null, protein, carbs, fat, { round: false })
   const valid = calories > 0 || protein + carbs + fat > 0
 
   const macro = (label: string, value: string, set: (v: string) => void, color: string) => (
@@ -76,7 +88,7 @@ export function QuickAdd({ onSubmit, submitLabel, initial }: { onSubmit(v: Quick
         <span className="mb-1 block text-label text-muted">{t('Name (optional)')}</span>
         <input className="field" placeholder={t('e.g. Restaurant lunch')} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <button className="btn btn-primary w-full" type="submit" disabled={!valid}>
+      <button className={`btn ${primary ? 'btn-primary' : ''} w-full`} type="submit" disabled={!valid}>
         {submitLabel}
       </button>
     </form>

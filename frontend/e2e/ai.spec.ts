@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import type { Page, Route } from '@playwright/test'
-import { back, closeSheet, expect, plusButton, seed, syntheticState, tab, test } from './fixtures'
+import { back, closeSheet, expect, MIDWEEK, plusButton, readState, seedAtNoon, syntheticState, tab, test, writeState } from './fixtures'
 
 /**
  * Optional AI module. Every request to a provider is answered by page.route — no test calls a real provider.
@@ -34,6 +34,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/models', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MODEL_LIST) }))
 })
 
+/** "What leaves this device": agree and continue. */
+const consent = (page: Page) => page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+
 /** More → AI assistant, switched on, with a saved key. */
 async function enableAi(page: Page, { key = true }: { key?: boolean } = {}) {
   await tab(page, 'More')
@@ -52,7 +55,7 @@ test('AI is invisible by default', async ({ page }) => {
     requests++
     return r.abort()
   })
-  await seed(page)
+  await seedAtNoon(page)
   const aiWords = /\bAI\b|Describe|What fits|Photograph/
   await expect(page.locator('main')).not.toContainText(aiWords)
   await plusButton(page).click()
@@ -77,12 +80,13 @@ test('AI is invisible by default', async ({ page }) => {
 })
 
 test('key test: ok and 401; the key never shows in clear text after saving', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const bodies: Record<string, unknown>[] = []
+  const auth: (string | undefined)[] = []
   let status = 200
   await page.route('**/chat/completions', (route) => {
     bodies.push(route.request().postDataJSON())
-    expect(route.request().headers().authorization).toBe(`Bearer ${KEY}`)
+    auth.push(route.request().headers().authorization)
     return answer({ ok: true }, status)(route)
   })
   await enableAi(page)
@@ -105,6 +109,8 @@ test('key test: ok and 401; the key never shows in clear text after saving', asy
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('dialog', { name: 'Delete the API key?' }).getByRole('button', { name: 'Delete key' }).click()
   await expect(page.getByTestId('ai-key-mask')).toHaveCount(0)
+  // Every test request carried the saved key
+  expect(auth).toEqual([`Bearer ${KEY}`, `Bearer ${KEY}`, `Bearer ${KEY}`])
 })
 
 const KEY_REMOVED = 'The API key was removed because the provider changed. Enter the key for the new provider.'
@@ -118,7 +124,7 @@ async function enterKey(page: Page, key = KEY) {
 }
 
 test('provider switch: OpenAI and own address change the request URL', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const urls: string[] = []
   await page.route('**/chat/completions', (route) => {
     urls.push(route.request().url())
@@ -148,7 +154,7 @@ test('provider switch: OpenAI and own address change the request URL', async ({ 
 })
 
 test('provider switch removes the key and asks for consent again; the key never reaches the new host', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const auth: string[] = []
   await page.route('**/chat/completions', (route) => {
     auth.push(route.request().headers().authorization ?? '')
@@ -156,7 +162,7 @@ test('provider switch removes the key and asks for consent again; the key never 
   })
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   // Another provider: the stored key is gone, with a hint why
   await page.getByRole('radio', { name: 'OpenAI' }).click()
   await expect(page.getByText(KEY_REMOVED)).toBeVisible()
@@ -180,7 +186,7 @@ test('provider switch removes the key and asks for consent again; the key never 
 })
 
 test('the key hint goes once a key is saved or deleted; undoing a model removal keeps the new provider', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const urls: string[] = []
   await page.route('**/chat/completions', (route) => {
     urls.push(route.request().url())
@@ -208,7 +214,7 @@ test('the key hint goes once a key is saved or deleted; undoing a model removal 
 })
 
 test('another sync server address asks for consent again before AI requests go there', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/state', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }))
   await page.route('**/ai/v1/chat/completions', (route) => answer({ ok: true })(route))
   await tab(page, 'More')
@@ -220,7 +226,7 @@ test('another sync server address asks for consent again before AI requests go t
   await page.getByRole('switch', { name: 'AI assistant' }).click()
   await page.getByRole('radio', { name: 'Via my server' }).click()
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   await back(page)
   // Another server address: AI requests would now go there
   await page.getByRole('button', { name: /^Storage & Sync/ }).click()
@@ -239,7 +245,7 @@ test('another sync server address asks for consent again before AI requests go t
 })
 
 test('own address with plain http:// shows a hint', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await enableAi(page, { key: false })
   await page.getByRole('radio', { name: 'Own address' }).click()
   const hint = page.getByText('This address uses plain http://, so your API key', { exact: false })
@@ -251,7 +257,7 @@ test('own address with plain http:// shows a hint', async ({ page }) => {
 })
 
 test('"Delete everything on this device" also removes the AI key', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await enableAi(page)
   await back(page)
   await page.getByRole('button', { name: /^Device & Data/ }).click()
@@ -260,17 +266,19 @@ test('"Delete everything on this device" also removes the AI key', async ({ page
   // The reset is done once the empty app shows its start screen
   await expect(page.getByRole('button', { name: /^Start fresh/ })).toBeVisible()
   // Data again (the reset left an empty app): the AI page shows no stored key
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'More')
   await page.getByRole('button', { name: /^AI assistant/ }).click()
+  // The reset switched the module off as well
   const on = page.getByRole('switch', { name: 'AI assistant' })
-  if ((await on.getAttribute('aria-checked')) !== 'true') await on.click()
+  await expect(on).toHaveAttribute('aria-checked', 'false')
+  await on.click()
   await expect(page.getByLabel('API key')).toBeVisible()
   await expect(page.getByTestId('ai-key-mask')).toHaveCount(0)
 })
 
 test('models: search, badges, filter, own names, one model per feature, warning, removal', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const sent: string[] = []
   await page.route('**/chat/completions', (route) => {
     sent.push(route.request().postDataJSON().model)
@@ -313,7 +321,7 @@ test('models: search, badges, filter, own names, one model per feature, warning,
 })
 
 test('models: list not reachable → manual ID', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/models', (r) => r.abort())
   const sent: string[] = []
   await page.route('**/chat/completions', (route) => {
@@ -332,7 +340,7 @@ test('models: list not reachable → manual ID', async ({ page }) => {
 })
 
 test('consent: "What leaves this device" can be read and agreed to', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
   const sheet = page.getByRole('dialog', { name: 'What leaves this device' })
@@ -340,7 +348,7 @@ test('consent: "What leaves this device" can be read and agreed to', async ({ pa
   await sheet.getByRole('button', { name: 'Not now' }).click()
   await expect(sheet).toHaveCount(0)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
@@ -387,7 +395,7 @@ async function photographTable(page: Page) {
 }
 
 test('label photo: unknown barcode to saved food', async ({ page, context }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const sent: Record<string, unknown>[] = []
   await page.route('**/chat/completions', (route) => {
     sent.push(route.request().postDataJSON())
@@ -399,7 +407,7 @@ test('label photo: unknown barcode to saved food', async ({ page, context }) => 
   const sheet = await photographTable(page)
   await sheet.getByRole('button', { name: 'Read values' }).click()
   // Consent once before the first request
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   await expect(dlg.getByRole('heading', { name: 'New food' })).toBeVisible()
   // One image as a JPEG data URL, the fixed prompt, the label schema
   const content = (sent[0].messages as { content: { type: string; image_url?: { url: string } }[] }[])[1].content
@@ -427,7 +435,7 @@ test('label photo: unknown barcode to saved food', async ({ page, context }) => 
 })
 
 test('label photo: implausible values are named; no table found', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   let reply: unknown = label({ kcal: 780, protein: 60, carbs: 0, fat: 60, uncertain: [] })
   await page.route('**/chat/completions', (route) => answer(reply)(route))
   await enableAi(page)
@@ -435,7 +443,7 @@ test('label photo: implausible values are named; no table found', async ({ page 
   await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
   let sheet = await photographTable(page)
   await sheet.getByRole('button', { name: 'Read values' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   await expect(dlg.getByText('Protein, carbs and fat add up to more than 100 g.')).toBeVisible()
   await expect(dlg.getByLabel('Fat', { exact: true })).toHaveAccessibleDescription('Check this value')
 
@@ -452,17 +460,21 @@ test('label photo: implausible values are named; no table found', async ({ page 
 })
 
 test('label photo: without AI there is no photo button', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   const dlg = await unknownBarcode(page, '4000000000061')
   await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
   await dlg.getByRole('button', { name: 'Create as a food' }).click()
   await expect(dlg.getByRole('button', { name: 'Photograph the nutrition table' })).toHaveCount(0)
 })
 
-/** The seed plus foods with their own units (eggs by the piece, toast by the slice) and several breads. */
-async function seedFoods(page: Page) {
+/**
+ * The seed plus foods with their own units (eggs by the piece, toast by the slice) and several breads; the clock fixed
+ * at `now` (default noon of {@link MIDWEEK}, as `seedAtNoon`).
+ */
+async function seedFoods(page: Page, now: Date = MIDWEEK) {
+  await page.clock.setFixedTime(now)
   await page.goto('./')
-  const s = syntheticState()
+  const s = syntheticState(now)
   const extra = [
     {
       id: 'eggs',
@@ -480,21 +492,7 @@ async function seedFoods(page: Page) {
     f.id === 'toast' ? { ...f, portions: [{ label: 'Scheibe', grams: 37.5 }], defaultServing: { label: 'Scheibe', qty: 2, grams: 75 } } : f,
   )
   s.state.foods = [...foods, ...extra] as typeof s.state.foods
-  await page.evaluate(async (payload) => {
-    await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('keyval-store')
-      open.onupgradeneeded = () => open.result.createObjectStore('keyval')
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const tx = open.result.transaction('keyval', 'readwrite')
-        tx.objectStore('keyval').put(payload, 'openmacro_state_v1')
-        tx.oncomplete = () => {
-          open.result.close()
-          resolve()
-        }
-      }
-    })
-  }, JSON.stringify(s))
+  await writeState(page, s)
   await page.reload()
   await expect(page.locator('nav')).toBeVisible()
 }
@@ -531,7 +529,7 @@ test('describe: ambiguous and missing items', async ({ page }) => {
   await dlg.getByRole('button', { name: `Add “${text}” as several foods` }).click()
   await expect(dlg.getByLabel('What did you eat?')).toHaveValue(text)
   await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
 
   const review = dlg.getByTestId('describe-review')
   await expect(review.locator('li').nth(0)).toContainText('Eier')
@@ -552,8 +550,12 @@ test('describe: ambiguous and missing items', async ({ page }) => {
   await dlg.locator('input[type=search]').fill('milch')
   await dlg.getByRole('button', { name: 'Add Milch 1,5 % to plate' }).click()
   await expect(review.locator('li').nth(3)).toContainText('Milch 1,5 %')
+  // The preview's sum is the plate's sum, rounded the same way
+  const preview = await dlg.getByTestId('describe-sum').textContent()
+  expect(preview).toMatch(/^[\d,]+ kcal · \d+ P · \d+ F · \d+ C$/)
   await toPlate.click()
   await expect(dlg.getByText('Plate · 4 foods')).toBeVisible()
+  await expect(dlg.getByText(preview!, { exact: true })).toBeVisible()
   // Only the text and the language were sent
   const user = (sent[0].messages as { role: string; content: { type: string; text?: string }[] }[])[1].content
   expect(user).toEqual([{ type: 'text', text: `App language: en. Text: ${text}` }])
@@ -564,7 +566,7 @@ test('describe: an error keeps the text', async ({ page }) => {
   await page.route('**/chat/completions', (route) => answer({}, 503)(route))
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   await tab(page, 'Journal')
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
@@ -613,7 +615,7 @@ test('what fits: suggestion to plate', async ({ page }) => {
   const sheet = await openWhatFits(page)
   await sheet.getByLabel('Or ask in your own words').fill('Something with oats')
   await sheet.getByRole('button', { name: 'Show suggestions' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   const cards = sheet.getByTestId('whatfits-list').locator(':scope > li')
   await expect(cards).toHaveCount(2) // the one with an id that was not sent is gone
   // Numbers from the app: 60 g oats (372 kcal/100 g) + 200 ml milk (47 kcal/100 g) = 317 kcal
@@ -634,7 +636,7 @@ test('what fits: request body carries only candidates and remaining targets', as
   })
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   // From the logger's chip row
   await tab(page, 'Journal')
   await page.getByLabel('Log food at 18:00').click()
@@ -658,7 +660,7 @@ test('what fits: request body carries only candidates and remaining targets', as
 })
 
 test('what fits: fewer than five foods sends nothing', async ({ page }) => {
-  await seed(page) // three foods only
+  await seedAtNoon(page) // three foods only
   let requests = 0
   await page.route('**/chat/completions', (route) => {
     requests++
@@ -666,7 +668,7 @@ test('what fits: fewer than five foods sends nothing', async ({ page }) => {
   })
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   const sheet = await openWhatFits(page)
   await sheet.getByRole('button', { name: 'Show suggestions' }).click()
   await expect(sheet.getByRole('alert')).toHaveText('Log a few more foods first – suggestions come from your own catalog.')
@@ -674,7 +676,7 @@ test('what fits: fewer than five foods sends nothing', async ({ page }) => {
 })
 
 test('route via my server: the request goes to the own server with the sync token, no key needed', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.route('**/api/state', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }))
   const calls: { url: string; auth?: string }[] = []
   await page.route('**/api/ai/v1/chat/completions', (route) => {
@@ -745,7 +747,7 @@ test('refusal and truncated answers show the manual way', async ({ page }) => {
   await page.route('**/chat/completions', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ choices: [reply] }) }))
   await enableAi(page)
   await page.getByRole('button', { name: 'What leaves this device?' }).click()
-  await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+  await consent(page)
   await tab(page, 'Journal')
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog', { name: 'Log food' })
@@ -797,10 +799,9 @@ test.describe('speech by model', () => {
     const dlg = await openSpeech(page)
     await dlg.getByRole('button', { name: 'Speak' }).click()
     // Audio leaves the device: the consent says so, and nothing is sent before it is agreed to
-    const consent = page.getByRole('dialog', { name: 'What leaves this device' })
-    await expect(consent).toContainText('voice recording is sent to it as audio')
+    await expect(page.getByRole('dialog', { name: 'What leaves this device' })).toContainText('voice recording is sent to it as audio')
     expect(sent).toHaveLength(0)
-    await consent.getByRole('button', { name: 'Agree and continue' }).click()
+    await consent(page)
     await expect(dlg.getByText('Recording … tap to stop')).toBeVisible()
     await page.waitForTimeout(1200)
     await dlg.getByRole('button', { name: 'Stop' }).click()
@@ -828,7 +829,7 @@ test.describe('speech by model', () => {
     })
     const dlg = await openSpeech(page)
     await dlg.getByRole('button', { name: 'Speak' }).click()
-    await page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
+    await consent(page)
     await page.waitForTimeout(1200)
     await dlg.getByRole('button', { name: 'Stop' }).click()
     await expect(dlg.getByRole('alert')).toHaveText('This model cannot listen to audio.')
@@ -862,14 +863,14 @@ test.describe('speech by model', () => {
 })
 
 // ---- R42: chips from the rest, day plan, new foods
-const clockAt = async (page: Page, hour: number) => {
-  const d = new Date()
+/** {@link MIDWEEK} at `hour`:30 (for tests about a time of day). */
+const midweekAt = (hour: number) => {
+  const d = new Date(MIDWEEK)
   d.setHours(hour, 30, 0, 0)
-  await page.clock.setFixedTime(d)
+  return d
 }
 const part = (id: string, grams: number) => ({ id, grams, name: null, estimate: null })
 const newPart = (name: string, grams: number, estimate: Record<string, number> | null) => ({ id: null, name, grams, estimate })
-const consent = (page: Page) => page.getByRole('dialog', { name: 'What leaves this device' }).getByRole('button', { name: 'Agree and continue' }).click()
 
 test('what fits: chips come from today’s rest, with numbers', async ({ page }) => {
   await seedFoods(page)
@@ -901,8 +902,7 @@ test('what fits: chips come from today’s rest, with numbers', async ({ page })
 })
 
 test('what fits: rest of the day is a plan of the meals still ahead, each to the plate with its time', async ({ page }) => {
-  await clockAt(page, 9)
-  await seedFoods(page)
+  await seedFoods(page, midweekAt(9))
   const sent: Record<string, unknown>[] = []
   await page.route('**/chat/completions', (route) => {
     sent.push(route.request().postDataJSON())
@@ -945,8 +945,7 @@ test('what fits: rest of the day is a plan of the meals still ahead, each to the
 })
 
 test('what fits: after the last meal slot there is one evening meal in the next hour', async ({ page }) => {
-  await clockAt(page, 21)
-  await seedFoods(page)
+  await seedFoods(page, midweekAt(21))
   await page.route('**/chat/completions', (route) => answer({ meals: [{ slot: 'evening', title: 'Milk', reason: 'r', parts: [part('milk', 300)] }] })(route))
   await enableAi(page)
   const sheet = await openWhatFits(page)
@@ -1003,7 +1002,9 @@ test('new foods: own catalog → Open Food Facts (selectable) → estimate; save
   await expect(card.getByText('Estimated – check this value', { exact: false })).toHaveCount(0)
   // Open Food Facts: the best hit, 120 g · 90 kcal/100 g = 108 kcal; the other hit can be picked
   await expect(card).toContainText('Banane Bio · 120 g')
-  await card.getByRole('button', { name: 'Other matches' }).click()
+  const others = card.getByRole('button', { name: 'Other matches' })
+  expect((await others.boundingBox())!.height).toBeGreaterThanOrEqual(44) // a full-size target, not a link in the text
+  await others.click()
   await card.getByRole('radio', { name: /Banane Chips/ }).click()
   await expect(card).toContainText('Banane Chips · 120 g')
   await card.getByRole('radio', { name: /Banane Bio/ }).click()
@@ -1018,17 +1019,7 @@ test('new foods: own catalog → Open Food Facts (selectable) → estimate; save
   // The estimate says "Estimated" and the prompt let the model name new foods
   expect(JSON.stringify(sent[0].messages)).toContain('not in the list')
   // Nothing is stored before adding
-  const stored = () =>
-    page.evaluate(
-      () =>
-        new Promise<string>((resolve) => {
-          const open = indexedDB.open('keyval-store')
-          open.onsuccess = () => {
-            const get = open.result.transaction('keyval').objectStore('keyval').get('openmacro_state_v1')
-            get.onsuccess = () => resolve(String(get.result))
-          }
-        }),
-    )
+  const stored = async () => JSON.stringify(await readState(page))
   expect(await stored()).not.toContain('Seltsamfrucht')
   expect(await stored()).not.toContain('Banane Bio')
   await second.getByRole('button', { name: 'Add to Plate' }).click()
@@ -1040,7 +1031,7 @@ test('new foods: own catalog → Open Food Facts (selectable) → estimate; save
   expect(await stored()).not.toContain('Banane Bio')
 })
 
-test('new foods: offline or nothing found → the estimate; an implausible estimate leaves the food out', async ({ page }) => {
+test('new foods: nothing found on Open Food Facts → the estimate; an implausible estimate leaves the food out', async ({ page }) => {
   await seedFoods(page)
   await page.route('**/cgi/search.pl**', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 0, products: [] }) }))
   await page.route('**/chat/completions', (route) =>
@@ -1068,4 +1059,249 @@ test('new foods: offline or nothing found → the estimate; an implausible estim
   await expect(card.getByText('Estimated – check this value', { exact: false })).toHaveCount(1)
   // Implausible estimate (900 kcal with 80 g protein) is dropped, and there is no hit either: left out
   await expect(card).not.toContainText('Fantasiepulver')
+})
+
+// ---- Error, retry and cancel in the three flows
+const BUSY = 'The provider is busy right now. Try again or enter it by hand.'
+
+/** Answers chat/completions with 503 (the provider is busy, the app's own retry included) until `recover()`, then with `json`. */
+async function busyFirst(page: Page, json: unknown) {
+  let busy = true
+  let calls = 0
+  await page.route('**/chat/completions', (route) => {
+    calls++
+    return answer(json, busy ? 503 : 200)(route)
+  })
+  return {
+    calls: () => calls,
+    recover: () => {
+      busy = false
+    },
+  }
+}
+
+test('describe: "Try again" after an error sends again and ends in the review', async ({ page }) => {
+  await seedFoods(page)
+  await page.route('**/cgi/search.pl**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 0, products: [] }) }))
+  const provider = await busyFirst(page, { hourHint: null, items: [{ name: 'Eier', quantity: 2, unit: 'piece', alternatives: [] }] })
+  await enableAi(page)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').pressSequentially('2 Eier')
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await consent(page)
+  await expect(dlg.getByRole('alert')).toHaveText(BUSY)
+  const before = provider.calls()
+  provider.recover()
+  await dlg.getByRole('button', { name: 'Try again' }).click()
+  await expect(dlg.getByTestId('describe-review').locator('li').first()).toContainText('Eier')
+  expect(provider.calls()).toBe(before + 1)
+})
+
+test('describe: "Cancel" stops the request and keeps the text', async ({ page }) => {
+  await seedFoods(page)
+  let calls = 0
+  // The provider never answers: only "Cancel" ends the request
+  await page.route('**/chat/completions', () => {
+    calls++
+  })
+  await enableAi(page)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').pressSequentially('Porridge')
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await consent(page)
+  await expect(dlg.getByText('Making a suggestion …')).toBeVisible()
+  await expect.poll(() => calls).toBe(1)
+  await dlg.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dlg.getByRole('button', { name: 'Make a suggestion' })).toBeEnabled()
+  await expect(dlg.getByRole('alert')).toHaveCount(0)
+  await expect(dlg.getByLabel('What did you eat?')).toHaveValue('Porridge')
+})
+
+test('what fits: "Try again" after an error sends again and shows the suggestions', async ({ page }) => {
+  await seedFoods(page)
+  const provider = await busyFirst(page, suggestions)
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').pressSequentially('Something with oats')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  await expect(sheet.getByRole('alert')).toHaveText(BUSY)
+  const before = provider.calls()
+  provider.recover()
+  await sheet.getByRole('button', { name: 'Try again' }).click()
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  expect(provider.calls()).toBe(before + 1)
+})
+
+test('label photo: "Try again" after an error sends again and fills in the editor', async ({ page }) => {
+  await seedAtNoon(page)
+  const provider = await busyFirst(page, label())
+  await enableAi(page)
+  const dlg = await unknownBarcode(page, '4000000000071')
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  const sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await consent(page)
+  await expect(sheet.getByRole('alert')).toHaveText(BUSY)
+  const before = provider.calls()
+  provider.recover()
+  await sheet.getByRole('button', { name: 'Try again' }).click()
+  await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('Skyr Natur')
+  expect(provider.calls()).toBe(before + 1)
+})
+
+/** Answers chat/completions with `json`, except the first call, which never answers (only "Cancel" ends it). */
+async function hangFirst(page: Page, json: unknown) {
+  let calls = 0
+  await page.route('**/chat/completions', (route) => {
+    calls++
+    if (calls > 1) return answer(json)(route)
+  })
+  return () => calls
+}
+
+test('what fits: "Cancel" returns to the start and a new request works', async ({ page }) => {
+  await seedFoods(page)
+  const calls = await hangFirst(page, suggestions)
+  await enableAi(page)
+  const sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').pressSequentially('Something with oats')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  await expect(sheet.getByText('Looking for combinations …')).toBeVisible()
+  await expect.poll(calls).toBe(1)
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(sheet.getByText('Looking for combinations …')).toHaveCount(0)
+  await expect(sheet.getByLabel('Or ask in your own words')).toBeEnabled()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  expect(calls()).toBe(2)
+})
+
+test('label photo: "Cancel" returns to the start and a new request works', async ({ page }) => {
+  await seedAtNoon(page)
+  const calls = await hangFirst(page, label())
+  await enableAi(page)
+  const dlg = await unknownBarcode(page, '4000000000081')
+  await dlg.getByRole('button', { name: 'Photograph the nutrition table' }).click()
+  const sheet = await photographTable(page)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await consent(page)
+  await expect(sheet.getByText('Reading label …')).toBeVisible()
+  await expect.poll(calls).toBe(1)
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(sheet.getByText('Reading label …')).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Retake' })).toBeEnabled()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Read values' }).click()
+  await expect(dlg.getByRole('textbox', { name: /^Name/ })).toHaveValue('Skyr Natur')
+  expect(calls()).toBe(2)
+})
+
+test('what fits: after a provider change "Other suggestions" asks for consent again first', async ({ page }) => {
+  await seedFoods(page)
+  let calls = 0
+  await page.route('**/chat/completions', (route) => {
+    calls++
+    return answer(suggestions)(route)
+  })
+  await enableAi(page)
+  let sheet = await openWhatFits(page)
+  await sheet.getByLabel('Or ask in your own words').pressSequentially('Something with oats')
+  await sheet.getByRole('button', { name: 'Show suggestions' }).click()
+  await consent(page)
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  await closeSheet(page)
+  await expect(sheet).toHaveCount(0)
+  // Another provider: the consent is gone
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  await page.getByRole('radio', { name: 'OpenAI' }).click()
+  await enterKey(page, 'sk-openai-test-9876')
+  // The sheet still shows the old suggestions; asking for others first asks again what leaves the device
+  sheet = await openWhatFits(page)
+  await expect(sheet.getByTestId('whatfits-list').locator(':scope > li')).toHaveCount(2)
+  await sheet.getByRole('button', { name: 'Other suggestions' }).click()
+  await expect(page.getByRole('dialog', { name: 'What leaves this device' })).toBeVisible()
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  expect(calls).toBe(1)
+})
+
+/** A device from before several models: one legacy `settings.ai.model`, no `models`; opens More → AI assistant. */
+async function legacyModel(page: Page) {
+  await page.clock.setFixedTime(MIDWEEK)
+  await page.goto('./')
+  const s = syntheticState(MIDWEEK)
+  ;(s.state.settings as Record<string, unknown>).ai = { enabled: true, model: 'legacy/one' }
+  await writeState(page, s)
+  await page.reload()
+  await expect(page.locator('nav')).toBeVisible()
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^AI assistant/ }).click()
+  await expect(page.getByLabel('Name of legacy/one')).toHaveValue('legacy/one')
+}
+
+test('models: on a device with the old single model the first rename, assignment and removal take effect', async ({ page }) => {
+  // Rename as the first change
+  await legacyModel(page)
+  const name = page.getByLabel('Name of legacy/one')
+  await name.clear()
+  await name.pressSequentially('Old one')
+  await name.press('Enter')
+  await expect(page.getByTestId('ai-assign-label').locator('option', { hasText: 'Old one' })).toHaveCount(1)
+  await expect(page.getByTestId('ai-assign-label')).not.toHaveValue('')
+  // Assignment as the first change
+  await legacyModel(page)
+  await page.getByTestId('ai-assign-speech').selectOption({ label: 'legacy/one' })
+  await expect(page.getByTestId('ai-assign-speech')).not.toHaveValue('')
+  await expect(page.getByTestId('ai-assign-label')).not.toHaveValue('')
+  // Removal as the first change
+  await legacyModel(page)
+  await page.getByRole('button', { name: 'Remove legacy/one' }).click()
+  await expect(page.getByLabel('Name of legacy/one')).toHaveCount(0)
+})
+
+test('describe: online look-ups ask for five results, at most two at a time, and keep the order', async ({ page }) => {
+  await seedFoods(page)
+  const names = ['Quarkus', 'Wolkenbrot', 'Mondkuchen', 'Sternfrucht', 'Nebelsaft', 'Regensuppe']
+  await page.route('**/chat/completions', (route) =>
+    answer({ hourHint: null, items: names.map((name) => ({ name, quantity: 100, unit: 'g', alternatives: [] })) })(route),
+  )
+  const sizes: string[] = []
+  let inFlight = 0
+  let most = 0
+  await page.route('**/cgi/search.pl**', async (route) => {
+    const url = new URL(route.request().url())
+    sizes.push(url.searchParams.get('page_size') ?? '')
+    inFlight++
+    most = Math.max(most, inFlight)
+    await new Promise((r) => setTimeout(r, 400))
+    inFlight--
+    const q = url.searchParams.get('search_terms') ?? ''
+    const products = [offProduct(`9${sizes.length}`, `${q} Online`, 100, 5, 10, 3)]
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ count: 1, products }) })
+  })
+  await enableAi(page)
+  await tab(page, 'Journal')
+  await page.getByLabel('Log food at 18:00').click()
+  const dlg = page.getByRole('dialog', { name: 'Log food' })
+  await dlg.getByRole('button', { name: 'Describe what you ate' }).click()
+  await dlg.getByLabel('What did you eat?').pressSequentially(names.join(', '))
+  await dlg.getByRole('button', { name: 'Make a suggestion' }).click()
+  await consent(page)
+  const lines = dlg.getByTestId('describe-review').locator(':scope > li')
+  await expect(lines).toHaveCount(6)
+  // The first five lines offer their online hit, in the order of the text; the sixth was not looked up
+  for (const [i, n] of names.slice(0, 5).entries()) await expect(lines.nth(i)).toContainText(`${n} Online`)
+  await expect(lines.nth(5)).toContainText('Not found: Regensuppe')
+  expect(sizes).toEqual(['5', '5', '5', '5', '5'])
+  expect(most).toBe(2)
 })

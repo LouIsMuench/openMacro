@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useAiRequest } from '../../components/ai/useAiRequest'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Segmented } from '../../components/Segmented'
 import { Chip } from '../../components/ui/Chip'
@@ -132,13 +133,12 @@ function KeySection({ cleared }: { cleared: boolean }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   // "Removed because the provider changed": until the user saves or deletes a key here.
   const [removedHint, setRemovedHint] = useState(cleared)
-  const abort = useRef<AbortController | null>(null)
+  const request = useAiRequest()
   useEffect(() => {
     void getAiKey().then((k) => {
       setStored(k ? maskKey(k) : null)
       setSessionOnly(isSessionKey())
     })
-    return () => abort.current?.abort()
   }, [])
 
   const save = async () => {
@@ -150,9 +150,7 @@ function KeySection({ cleared }: { cleared: boolean }) {
     setTest({ state: 'idle' })
   }
   const runTest = async () => {
-    abort.current?.abort()
-    const ctrl = new AbortController()
-    abort.current = ctrl
+    const ctrl = request.start()
     setTest({ state: 'running' })
     const r = await runAi(
       'ping',
@@ -316,7 +314,7 @@ function ProviderSection({ update }: { update(patch: Partial<AiSettingsValue>): 
 
 /** Writes `settings.ai` after the old single model was migrated (once). */
 function mutateAi(fn: (ai: AiSettingsValue) => AiSettingsValue) {
-  const cur = migrateAiModels({ enabled: false, ...useStore.getState().settings.ai }, newId)
+  const cur = migrateAiModels({ enabled: false, ...useStore.getState().settings.ai })
   useStore.getState().updateSettings({ ai: fn(cur) })
 }
 
@@ -494,7 +492,8 @@ function AddModel({ onDone }: { onDone(): void }) {
         />
       </label>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="btn btn-primary" disabled={!manual.trim()} onClick={() => add(manual.trim(), manual.trim())}>
+        {/* Plain: the key's "Save" is the page's one primary button. */}
+        <button type="button" className="btn" disabled={!manual.trim()} onClick={() => add(manual.trim(), manual.trim())}>
           {t('Add by ID')}
         </button>
         <button type="button" className="btn" onClick={onDone}>

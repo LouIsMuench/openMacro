@@ -1,9 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as XLSX from 'xlsx'
-import { buildDataset, importExportFiles, parseExportCsv, parseExportWorkbook, readExportWorkbook, to24h, toISODate } from './importer'
+import { buildDataset, importExportFiles, parseExportCsv, parseExportWorkbook, readExportWorkbook, to24h, toISODate, type WorkbookData } from './importer'
 import { hasSeed, loadSeed } from './testing/seed'
+import type { ImportedDataset } from './types'
+
+const OATS_CSV = [
+  '"Date","Time","Food Name","Serving Size","Serving Qty","Serving Weight (g)","Calories (kcal)","Fat (g)","Carbs (g)","Protein (g)","Sodium (mg)"',
+  // Export semantics: Serving Qty × Serving Weight (g) = logged grams (here 50 × 1 g).
+  '"2024-05-01","08:00 AM","Oats","g","50","1","190","3.5","30","6.5","2"',
+  '"2024-05-02","08:00 AM","Oats","serving","2","40","304","5.6","48","10.4",',
+].join('\n')
 
 describe('importer helpers', () => {
   it('parses the export date and time formats', () => {
@@ -16,13 +24,7 @@ describe('importer helpers', () => {
   })
 
   it('builds a dataset from a CSV food log alone', () => {
-    const csv = [
-      '"Date","Time","Food Name","Serving Size","Serving Qty","Serving Weight (g)","Calories (kcal)","Fat (g)","Carbs (g)","Protein (g)","Sodium (mg)"',
-      // Export semantics: Serving Qty × Serving Weight (g) = logged grams (here 50 × 1 g).
-      '"2024-05-01","08:00 AM","Oats","g","50","1","190","3.5","30","6.5","2"',
-      '"2024-05-02","08:00 AM","Oats","serving","2","40","304","5.6","48","10.4",',
-    ].join('\n')
-    const ds = buildDataset({ foodLogCsv: parseExportCsv(csv) })
+    const ds = buildDataset({ foodLogCsv: parseExportCsv(OATS_CSV) })
     expect(ds.days.map((d) => d.date)).toEqual(['2024-05-01', '2024-05-02'])
     expect(ds.foodLogs[0]).toMatchObject({ time: '08:00', calories: 190, micros: { 'Sodium (mg)': 2 } })
     expect(ds.foods).toEqual([
@@ -45,13 +47,45 @@ function workbookFile(name: string, sheets: Record<string, unknown[][]>): File {
 const FOOD_HEAD = ['Date', 'Time', 'Food Name', 'Serving Size', 'Serving Qty', 'Serving Weight (g)', 'Calories (kcal)', 'Fat (g)', 'Carbs (g)', 'Protein (g)']
 const QUICK_HEAD = ['Date', 'Expenditure', 'Trend Weight (kg)', 'Weight (kg)', 'Calories (kcal)', 'Protein (g)', 'Fat (g)', 'Carbs (g)', 'Steps']
 
+const quickExportFile = () =>
+  workbookFile('export-20261106184446.csv', {
+    'Quick Export': [QUICK_HEAD, ['2026-11-02', 2500, 85.2, 85.4, 1800, 180, 60, 140, 9000], ['2026-11-03', 2490, 85.1, null, 1500, 150, 50, 120, 400]],
+    'Food Log': [FOOD_HEAD, ['2026-11-02', '08:12', 'Eier', 'g', '200', '1', '274', '19', '3', '24']],
+  })
+
+/** Newer workbook, a text CSV food log and an older classic workbook (selection order). */
+const combinedFiles = (): [File, File, File] => {
+  const older = workbookFile('export-20261020.xlsx', {
+    'Scale Weight': [
+      ['Date', 'Weight (kg)', 'Fat Percent'],
+      ['2026-10-01', 86, null],
+      ['2026-11-02', 99, null],
+    ],
+    'Calories & Macros': [
+      ['Date', 'Calories (kcal)', 'Fat (g)', 'Carbs (g)', 'Protein (g)'],
+      ['2026-10-01', 2000, 70, 200, 150],
+    ],
+  })
+  const csv = new File(
+    [
+      [
+        FOOD_HEAD.map((h) => `"${h}"`).join(','),
+        '"2026-10-01","07:00","Oats","g","100","1","372","7","59","13"',
+        '"2026-11-02","07:00","Old","g","1","1","1","0","0","0"',
+      ].join('\n'),
+    ],
+    'export-20261020.csv',
+  )
+  const newer = workbookFile('export-20261106.xlsx', {
+    'Quick Export': [QUICK_HEAD, ['2026-11-02', 2500, 85.2, 85.4, 1800, 180, 60, 140, 9000]],
+    'Food Log': [FOOD_HEAD, ['2026-11-02', '08:12', 'Eier', 'g', '200', '1', '274', '19', '3', '24']],
+  })
+  return [newer, csv, older]
+}
+
 describe('newer spreadsheet exports (Quick Export + Food Log sheets)', () => {
   it('reads daily values and the food log from one workbook, also when it is named .csv', async () => {
-    const quick = workbookFile('export-20261106184446.csv', {
-      'Quick Export': [QUICK_HEAD, ['2026-11-02', 2500, 85.2, 85.4, 1800, 180, 60, 140, 9000], ['2026-11-03', 2490, 85.1, null, 1500, 150, 50, 120, 400]],
-      'Food Log': [FOOD_HEAD, ['2026-11-02', '08:12', 'Eier', 'g', '200', '1', '274', '19', '3', '24']],
-    })
-    const ds = await importExportFiles([quick])
+    const ds = await importExportFiles([quickExportFile()])
     expect(ds.days.map((d) => d.date)).toEqual(['2026-11-02', '2026-11-03'])
     expect(ds.days[0]).toMatchObject({ scaleWeight: 85.4, calories: 1800, protein: 180, steps: 9000, mfTrendWeight: 85.2, mfExpenditure: 2500 })
     expect(ds.days[1]).toMatchObject({ scaleWeight: null, calories: 1500, steps: null }) // 400 steps = sensor dropout
@@ -59,31 +93,7 @@ describe('newer spreadsheet exports (Quick Export + Food Log sheets)', () => {
   })
 
   it('combines several exports; the newer one wins per day and food days are never doubled', async () => {
-    const older = workbookFile('export-20261020.xlsx', {
-      'Scale Weight': [
-        ['Date', 'Weight (kg)', 'Fat Percent'],
-        ['2026-10-01', 86, null],
-        ['2026-11-02', 99, null],
-      ],
-      'Calories & Macros': [
-        ['Date', 'Calories (kcal)', 'Fat (g)', 'Carbs (g)', 'Protein (g)'],
-        ['2026-10-01', 2000, 70, 200, 150],
-      ],
-    })
-    const csv = new File(
-      [
-        [
-          FOOD_HEAD.map((h) => `"${h}"`).join(','),
-          '"2026-10-01","07:00","Oats","g","100","1","372","7","59","13"',
-          '"2026-11-02","07:00","Old","g","1","1","1","0","0","0"',
-        ].join('\n'),
-      ],
-      'export-20261020.csv',
-    )
-    const newer = workbookFile('export-20261106.xlsx', {
-      'Quick Export': [QUICK_HEAD, ['2026-11-02', 2500, 85.2, 85.4, 1800, 180, 60, 140, 9000]],
-      'Food Log': [FOOD_HEAD, ['2026-11-02', '08:12', 'Eier', 'g', '200', '1', '274', '19', '3', '24']],
-    })
+    const [newer, csv, older] = combinedFiles()
     const ds = await importExportFiles([newer, csv, older]) // order of selection does not matter
     const day = (d: string) => ds.days.find((x) => x.date === d)
     expect(day('2026-10-01')).toMatchObject({ scaleWeight: 86, calories: 2000 })
@@ -161,6 +171,122 @@ describe('import limits', () => {
     const read = vi.spyOn(big, 'arrayBuffer')
     await expect(importExportFiles([big])).rejects.toThrow(/50 MB/)
     expect(read).not.toHaveBeenCalled()
+  })
+})
+
+/** Drops the only non-deterministic field (generation time) before a snapshot. */
+const stable = (ds: ImportedDataset) => {
+  const { generatedAt: _g, ...meta } = ds.meta
+  return { ...ds, meta }
+}
+
+describe('cleaning on import (synthetic, no seed needed)', () => {
+  // Two isolated weigh-ins in March 2023, then daily tracking from 2024-04-10 (391-day gap).
+  const workbook = (): WorkbookData => ({
+    weights: new Map([
+      ['2023-03-14', { scaleWeight: 90, fatPercent: null }],
+      ['2023-03-15', { scaleWeight: 89.8, fatPercent: null }],
+      ['2024-04-10', { scaleWeight: 86, fatPercent: 20 }],
+      ['2024-04-12', { scaleWeight: 85.6, fatPercent: null }],
+    ]),
+    macros: new Map([
+      ['2024-04-10', { calories: 2100, protein: 160, carbs: 220, fat: 65 }],
+      ['2024-04-11', { calories: 600, protein: 40, carbs: 60, fat: 20 }],
+      ['2024-04-12', { calories: 2000, protein: 150, carbs: 200, fat: 70 }],
+      ['2024-04-13', { calories: 750, protein: 60, carbs: 80, fat: 20 }], // partial, just under the 800 kcal line
+    ]),
+    steps: new Map([
+      ['2024-04-10', 8500],
+      ['2024-04-11', 400],
+      ['2024-04-12', 0],
+      ['2024-04-13', 1000], // lowest valid count
+    ]),
+    mfTrend: new Map(),
+    mfExpenditure: new Map(),
+  })
+  const today = '2026-11-16'
+
+  it('cuts the isolated early weigh-ins after a >180-day gap', () => {
+    const ds = buildDataset({ workbook: workbook(), today })
+    expect(ds.meta.cutoffDate).toBe('2024-04-10')
+    expect(ds.meta.startDate).toBe('2024-04-10')
+    expect(ds.days.map((d) => d.date)).toEqual(['2024-04-10', '2024-04-11', '2024-04-12', '2024-04-13'])
+    expect(ds.days.some((d) => d.date.startsWith('2023'))).toBe(false)
+    const d11 = ds.days[1]
+    expect(d11).toMatchObject({ calories: 600, isPartial: true, steps: null })
+    expect(ds.days[0]).toMatchObject({ isPartial: false, steps: 8500 })
+    expect(ds.days[2].steps).toBeNull() // 0 steps = dropout
+    expect(ds.days[3]).toMatchObject({ isPartial: true, steps: 1000 })
+    expect(ds.meta).toMatchObject({ stepsNulled: 2, partialDays: 2, dayCount: 4 })
+  })
+
+  it('boundaries: exactly 800 kcal is not partial; a gap of exactly 180 days does not cut, 181 days does', () => {
+    const one = (date: string, calories: number) => ({
+      weights: new Map(),
+      macros: new Map([[date, { calories, protein: 0, carbs: 0, fat: 0 }]]),
+      steps: new Map(),
+      mfTrend: new Map(),
+      mfExpenditure: new Map(),
+    })
+    expect(buildDataset({ workbook: one('2024-04-10', 800), today }).days[0].isPartial).toBe(false)
+    expect(buildDataset({ workbook: one('2024-04-10', 799), today }).days[0].isPartial).toBe(true)
+    const gap = (later: string) =>
+      buildDataset({
+        workbook: {
+          weights: new Map([
+            ['2024-01-01', { scaleWeight: 80, fatPercent: null }],
+            [later, { scaleWeight: 79, fatPercent: null }],
+          ]),
+          macros: new Map(),
+          steps: new Map(),
+          mfTrend: new Map(),
+          mfExpenditure: new Map(),
+        },
+        today,
+      }).meta
+    expect(gap('2024-06-29')).toMatchObject({ cutoffDate: null, startDate: '2024-01-01' }) // 180 days later
+    expect(gap('2024-06-30')).toMatchObject({ cutoffDate: '2024-06-30', startDate: '2024-06-30' }) // 181 days later
+  })
+
+  it('keepEarlyData keeps the 2023 days and the whole grid in between', () => {
+    const ds = buildDataset({ workbook: workbook(), today, keepEarlyData: true })
+    expect(ds.meta.cutoffDate).toBeNull()
+    expect(ds.meta.startDate).toBe('2023-03-14')
+    expect(ds.days.slice(0, 2).map((d) => [d.date, d.scaleWeight])).toEqual([
+      ['2023-03-14', 90],
+      ['2023-03-15', 89.8],
+    ])
+    expect(ds.days.at(-1)!.date).toBe('2024-04-13')
+    expect(ds.meta.dayCount).toBe(397)
+    expect(ds.days.find((d) => d.date === '2024-04-11')).toMatchObject({ isPartial: true, steps: null })
+  })
+
+  it('snapshot of the whole dataset (cut)', () => {
+    expect(stable(buildDataset({ workbook: workbook(), today }))).toMatchSnapshot()
+  })
+})
+
+describe('whole-dataset snapshots of the synthetic export fixtures', () => {
+  // importExportFiles has no `today` parameter: fix the clock (Date only, midday UTC so the local day is the same everywhere).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-16T12:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('CSV food log alone', () => {
+    expect(stable(buildDataset({ foodLogCsv: parseExportCsv(OATS_CSV) }))).toMatchSnapshot()
+  })
+
+  it('Quick Export workbook named .csv', async () => {
+    expect(stable(await importExportFiles([quickExportFile()]))).toMatchSnapshot()
+  })
+
+  it('several exports combined', async () => {
+    const [newer, csv, older] = combinedFiles()
+    expect(stable(await importExportFiles([newer, csv, older]))).toMatchSnapshot()
   })
 })
 

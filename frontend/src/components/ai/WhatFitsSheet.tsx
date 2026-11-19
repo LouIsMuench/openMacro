@@ -1,30 +1,34 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { t, type TKey } from '../../i18n'
 import { buildCandidates } from '../../lib/ai/candidates'
 import { planDay, type PlanSlot, type SlotId } from '../../lib/ai/dayPlan'
 import { catalogFood, collectNewFoods, newFoodKey, pickAlternative, resolveNewFood, type ResolvedFood } from '../../lib/ai/newFoods'
 import { buildPlanPrompt, buildSuggestPrompt } from '../../lib/ai/prompts'
 import type { AiError as AiErrorCode } from '../../lib/ai/provider'
-import { chipQuestion, quickChips, type QuickChip } from '../../lib/ai/quick'
+import { chipQuestion, quickChips, restOf, type QuickChip } from '../../lib/ai/quick'
 import { scoreSuggestion } from '../../lib/ai/recompute'
 import type { SuggestPart } from '../../lib/ai/schemas'
 import { todayISO } from '../../lib/dates'
 import { GRAMS, hourToTime } from '../../lib/foodLog'
 import { eu, fmt0, fmtE } from '../../lib/format'
-import { findByBarcode, searchOffProducts } from '../../lib/openFoodFacts'
+import { searchOffProducts } from '../../lib/openFoodFacts'
 import type { FoodItem } from '../../lib/types'
 import { runAi } from '../../platform/ai/run'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { newId, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
+import { cacheOnlineFood } from '../drawer/onlineFood'
 import { addToPlate } from '../drawer/plateActions'
 import { IconInfo } from '../icons'
 import { Sheet } from '../Sheet'
 import { Chip } from '../ui/Chip'
+import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
 import { OptionTile } from '../ui/OptionTile'
 import { AiError } from './AiError'
+import { AiFooter } from './AiFooter'
 import { withAiConsent } from './ConsentSheet'
+import { useAiRequest } from './useAiRequest'
 
 /** Fewer foods than this in the catalog: no request (the suggestions come from the own catalog). */
 const MIN_CANDIDATES = 5
@@ -82,15 +86,13 @@ export function WhatFitsSheet() {
   const [shown, setShown] = useState<string[]>([])
   const [added, setAdded] = useState<string[]>([])
   const [matches, setMatches] = useState<string | null>(null)
-  const abort = useRef<AbortController | null>(null)
+  const request = useAiRequest()
   const close = () => {
-    abort.current?.abort()
+    request.cancel()
     useUI.getState().set({ sheet: null })
   }
 
-  const rest = targets
-    ? { kcal: targets.kcal - eaten.calories, protein: targets.proteinG - eaten.protein, fat: targets.fatG - eaten.fat, carbs: targets.carbsG - eaten.carbs }
-    : null
+  const rest = targets ? restOf(targets, eaten) : null
   const chips = rest && targets ? quickChips(rest, targets) : []
   // Own words win while the field has text; an empty field falls back to the chosen chip.
   const chip = custom?.trim() ? null : (chips.find((c) => c.kind === pick) ?? chips[0] ?? null)
@@ -98,56 +100,58 @@ export function WhatFitsSheet() {
   const question = chip ? chipQuestion(chip) : custom?.trim() || 'What fits the rest of the day?'
   const resolved = useMemo(() => new Map(Object.entries(news).map(([k, v]) => [k, v.food])), [news])
 
-  const ask = async (avoid: string[]) => {
+  // Every way in (first ask, "Try again", "Other suggestions") asks for consent first: a provider change clears it.
+  const ask = (avoid: string[]) => withAiConsent(() => void send(avoid))
+  const send = async (avoid: string[]) => {
     if (!rest || !targets) return
     const { meals, foodLogs } = useStore.getState()
     const candidates = buildCandidates(foods, meals, foodLogs, today)
     if (candidates.length < MIN_CANDIDATES) return setState({ s: 'few' })
-    abort.current?.abort()
-    const ctrl = new AbortController()
-    abort.current = ctrl
     setState({ s: 'busy' })
-    try {
-      const candidateIds = new Set(candidates.map((c) => c.id))
-      let cards: Card[]
-      if (mode === 'plan') {
-        const plan = planDay(rest, new Date().getHours())
-        const r = await runAi('plan', buildPlanPrompt(question, plan.meals, candidates, avoid), ctrl.signal, {
-          candidateIds,
-          slotIds: plan.meals.map((m) => m.slot),
-        })
-        if (ctrl.signal.aborted) return
-        if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
-        cards = r.value.meals.map((m) => ({ key: m.slot, title: m.title, reason: m.reason, parts: m.parts, meal: plan.meals.find((x) => x.slot === m.slot) }))
-      } else {
-        const r = await runAi('suggest', buildSuggestPrompt(question, rest, candidates, avoid), ctrl.signal, { candidateIds })
-        if (ctrl.signal.aborted) return
-        if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
-        cards = r.value.suggestions.map((sg, i) => ({ key: `${i}:${sg.title}`, title: sg.title, reason: sg.reason, parts: sg.parts }))
-      }
-
-      // New foods: own catalog → Open Food Facts (best hit, the next ones selectable) → the model's estimate.
-      const found: Record<string, ResolvedFood> = {}
-      for (const ref of collectNewFoods(cards.flatMap((c) => c.parts))) {
-        let hits: FoodItem[] | null = null
-        if (!catalogFood(ref.name, foods) && navigator.onLine) {
-          const res = await searchOffProducts(ref.name, today, { pageSize: 8, attempts: 1 })
-          if (ctrl.signal.aborted) return
-          hits = res.status === 'ok' ? res.foods : null
+    await request.run(
+      async (signal) => {
+        const candidateIds = new Set(candidates.map((c) => c.id))
+        let cards: Card[]
+        if (mode === 'plan') {
+          const plan = planDay(rest, new Date().getHours())
+          const r = await runAi('plan', buildPlanPrompt(question, plan.meals, candidates, avoid), signal, {
+            candidateIds,
+            slotIds: plan.meals.map((m) => m.slot),
+          })
+          if (signal.aborted) return
+          if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
+          cards = r.value.meals.map((m) => ({ key: m.slot, title: m.title, reason: m.reason, parts: m.parts, meal: plan.meals.find((x) => x.slot === m.slot) }))
+        } else {
+          const r = await runAi('suggest', buildSuggestPrompt(question, rest, candidates, avoid), signal, { candidateIds })
+          if (signal.aborted) return
+          if (!r.ok) return setState(r.error === 'cancelled' ? { s: 'idle' } : { s: 'error', error: r.error })
+          cards = r.value.suggestions.map((sg, i) => ({ key: `${i}:${sg.title}`, title: sg.title, reason: sg.reason, parts: sg.parts }))
         }
-        const one = resolveNewFood(ref, foods, hits, today, newId)
-        if (one) found[ref.key] = one
-      }
-      const map = new Map(Object.entries(found).map(([k, v]) => [k, v.food]))
-      cards = cards.filter((c) => scoreSuggestion(c.parts, foods, eaten, targets, map).parts.length > 0)
-      setNews(found)
-      setMatches(null)
-      setShown([...avoid, ...cards.map((x) => x.title)])
-      setAdded([])
-      setState(cards.length ? { s: 'done', mode, cards } : { s: 'none' })
-    } catch {
-      if (!ctrl.signal.aborted) setState({ s: 'error', error: 'bad-response' })
-    }
+
+        // New foods: own catalog → Open Food Facts (best hit, the next ones selectable) → the model's estimate.
+        const found: Record<string, ResolvedFood> = {}
+        for (const ref of collectNewFoods(cards.flatMap((c) => c.parts))) {
+          let hits: FoodItem[] | null = null
+          if (!catalogFood(ref.name, foods) && navigator.onLine) {
+            const res = await searchOffProducts(ref.name, today, { pageSize: 8, attempts: 1 })
+            if (signal.aborted) return
+            hits = res.status === 'ok' ? res.foods : null
+          }
+          const one = resolveNewFood(ref, foods, hits, today, newId)
+          if (one) found[ref.key] = one
+        }
+        const map = new Map(Object.entries(found).map(([k, v]) => [k, v.food]))
+        cards = cards.filter((c) => scoreSuggestion(c.parts, foods, eaten, targets, map).parts.length > 0)
+        setNews(found)
+        setMatches(null)
+        setShown([...avoid, ...cards.map((x) => x.title)])
+        setAdded([])
+        setState(cards.length ? { s: 'done', mode, cards } : { s: 'none' })
+      },
+      (error) => setState({ s: 'error', error }),
+      // "Cancel" ends the flow without an answer: back to the start.
+      () => setState((s) => (s.s === 'busy' ? { s: 'idle' } : s)),
+    )
   }
 
   /** The confirmation of new foods: the ones from Open Food Facts or an estimate are saved to the catalog now. */
@@ -156,10 +160,7 @@ export function WhatFitsSheet() {
     const scored = scoreSuggestion(card.parts, foods, eaten, targets, resolved)
     for (const p of scored.parts) {
       let food = p.food
-      if (!useStore.getState().foods.some((f) => f.id === food.id)) {
-        useStore.getState().saveFood(food, food.source === 'openfoodfacts' ? { refresh: true } : undefined)
-        food = (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
-      }
+      if (!useStore.getState().foods.some((f) => f.id === food.id)) food = cacheOnlineFood(food, { refresh: food.source === 'openfoodfacts' })
       addToPlate(food, { amount: p.grams, portion: GRAMS })
     }
     setAdded((a) => [...a, card.key])
@@ -179,20 +180,11 @@ export function WhatFitsSheet() {
       title={t('What fits?')}
       footer={
         <div className="px-4 py-3">
-          {busy ? (
-            <div className="flex items-center gap-3">
-              <p role="status" className="flex-1 text-body">
-                {t('Looking for combinations …')}
-              </p>
-              <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-                {t('Cancel')}
-              </button>
-            </div>
-          ) : (
-            <button type="button" className="btn btn-primary w-full" disabled={!question.trim() || !rest} onClick={() => withAiConsent(() => void ask([]))}>
+          <AiFooter busy={busy} status={t('Looking for combinations …')} onCancel={request.cancel}>
+            <button type="button" className="btn btn-primary w-full" disabled={!question.trim() || !rest} onClick={() => ask([])}>
               {t('Show suggestions')}
             </button>
-          )}
+          </AiFooter>
         </div>
       }
     >
@@ -246,7 +238,7 @@ export function WhatFitsSheet() {
         {state.s === 'none' && (
           <Notice>
             <p role="alert">{t('No fitting combination found.')}</p>
-            <button type="button" className="btn on-bg mt-3 w-full" onClick={() => void ask(shown)}>
+            <button type="button" className="btn on-bg mt-3 w-full" onClick={() => ask(shown)}>
               {t('Try again')}
             </button>
           </Notice>
@@ -254,7 +246,7 @@ export function WhatFitsSheet() {
         {state.s === 'error' && (
           <AiError
             error={state.error}
-            onRetry={() => void ask([])}
+            onRetry={() => ask([])}
             manualLabel={t('To the search')}
             onManual={() => {
               close()
@@ -287,19 +279,17 @@ export function WhatFitsSheet() {
                             {res?.source === 'off' && (
                               <span className="block text-muted">
                                 {t('Open Food Facts')} · {t('{kcal} {unit} per 100 g', { kcal: fmtE(p.food.per100g?.calories ?? 0), unit: eu() })}
-                                {res.alternatives.length > 0 && (
-                                  <>
-                                    {' · '}
-                                    <button
-                                      type="button"
-                                      className="btn-text !min-h-0 !p-0 underline"
-                                      onClick={() => setMatches(matches === p.newKey ? null : (p.newKey ?? null))}
-                                    >
-                                      {t('Other matches')}
-                                    </button>
-                                  </>
-                                )}
                               </span>
+                            )}
+                            {res?.source === 'off' && res.alternatives.length > 0 && (
+                              <button
+                                type="button"
+                                className="btn-text -ml-3 underline"
+                                aria-expanded={matches === p.newKey}
+                                onClick={() => setMatches(matches === p.newKey ? null : (p.newKey ?? null))}
+                              >
+                                {t('Other matches')}
+                              </button>
                             )}
                             {res?.source === 'estimate' && (
                               <span className="flex items-start gap-1.5 text-muted">
@@ -328,7 +318,7 @@ export function WhatFitsSheet() {
                       })}
                     </ul>
                     <p className="mt-2 text-body tabular-nums" data-testid="whatfits-sum">
-                      {fmtE(r.sum.calories)} {eu()} · {fmt0(r.sum.protein)} {t('P')} · {fmt0(r.sum.fat)} {t('F')} · {fmt0(r.sum.carbs)} {t('C')}
+                      <MacroLine values={r.sum} />
                     </p>
                     {!card.meal && (
                       <p className="text-label tabular-nums">
@@ -363,7 +353,7 @@ export function WhatFitsSheet() {
                 <p>{t('Estimated foods are saved to your catalog when you add them.')}</p>
               </Notice>
             )}
-            <button type="button" className="btn-text -ml-3" onClick={() => void ask(shown)}>
+            <button type="button" className="btn-text -ml-3" onClick={() => ask(shown)}>
               {t('Other suggestions')}
             </button>
           </>
@@ -396,16 +386,7 @@ function PlanTotal({
   )
   return (
     <p className="text-body tabular-nums" data-testid="whatfits-plan-total">
-      {t('Plan: {kcal} {unit} · {p} {pl} · {f} {fl} · {c} {cl}', {
-        kcal: fmtE(r.sum.calories),
-        unit: eu(),
-        p: fmt0(r.sum.protein),
-        pl: t('P'),
-        f: fmt0(r.sum.fat),
-        fl: t('F'),
-        c: fmt0(r.sum.carbs),
-        cl: t('C'),
-      })}
+      {t('Plan:')} <MacroLine values={r.sum} />
     </p>
   )
 }

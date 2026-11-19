@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { planNutritionWrite } from './healthWrite'
+import { nutritionTotals, planNutritionWrite } from './healthWrite'
 import type { DayLog } from './types'
 
 const day = (date: string, calories: number | null, extra: Partial<DayLog> = {}): DayLog => ({
@@ -37,5 +37,19 @@ describe('nutrition write plan', () => {
   it('only looks at the last 30 days', () => {
     const plan = planNutritionWrite({ '2026-10-01': day('2026-10-01', 2000), '2026-10-08': day('2026-10-08', 2000) }, {}, '2026-11-06')
     expect(plan.write.map((w) => w.date)).toEqual(['2026-10-08'])
+  })
+})
+
+describe('nutritionTotals', () => {
+  it('a day with calories gives its totals, missing macros count as 0', () => {
+    expect(nutritionTotals(day('2026-11-05', 2100))).toEqual({ kcal: 2100, protein: 150, fat: 70, carbs: 200 })
+    expect(nutritionTotals(day('2026-11-05', 450, { protein: null, fat: null, carbs: null }))).toEqual({ kcal: 450, protein: 0, fat: 0, carbs: 0 })
+  })
+
+  it('no day, no calories, 0 or negative calories: nothing to write', () => {
+    expect(nutritionTotals(undefined)).toBeNull()
+    expect(nutritionTotals(day('2026-11-05', null))).toBeNull()
+    expect(nutritionTotals(day('2026-11-05', 0))).toBeNull()
+    expect(nutritionTotals(day('2026-11-05', -5))).toBeNull()
   })
 })

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { hourToTime, sumNutrients } from '../lib/foodLog'
+import { hourOf, hourToTime, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { ISODate } from '../lib/types'
-import { ConfirmSheet } from './ConfirmSheet'
+import { MIN_VALID_STEPS, sanitizeSteps } from '../lib/cleaning'
+import { DiscardSheet } from './ConfirmSheet'
 import { TimeChip } from './drawer/TimeChip'
 import { entryMenu } from './entryMenu'
 import { saveEntryAsFood } from './drawer/foodActions'
 import { Menu } from './ui/Menu'
-import { eu, fmt0, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
+import { eu, fmtE, formatDate, formatDayLabel, kg1, parseNum, signed, fmtW, fromW, isImperial, toW, wu, readingsText } from '../lib/format'
 import { previewTrend } from '../lib/preview'
 import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
@@ -17,7 +18,10 @@ import { newId, useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
 import { IconBarcode, IconBolt, IconBox, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
+import { IconButton } from './ui/IconButton'
 import { ListRow } from './ui/ListRow'
+import { MacroLine } from './ui/MacroLine'
+import { NameForm } from './ui/NameForm'
 import { Notice } from './ui/Notice'
 import { t, tn } from '../i18n'
 import { NumInput } from './Numpad'
@@ -101,7 +105,7 @@ export function WeightSheet() {
   // Extra values: explained at the field instead of silently dropped ([W-02]).
   const st = parseNum(steps)
   const f = parseNum(fat)
-  const stepsHint = st != null && st > 0 && st < 1000 ? t('Below 1,000 steps counts as not recorded.') : null
+  const stepsHint = st != null && st > 0 && st < MIN_VALID_STEPS ? t('Below 1,000 steps counts as not recorded.') : null
   const fatHint =
     f == null || f === 0
       ? null
@@ -110,7 +114,8 @@ export function WeightSheet() {
         : kgNow == null
           ? t('Body fat needs a weight on the same day.')
           : null
-  const stepsOk = st != null && st >= 1000
+  const validSteps = sanitizeSteps(st)
+  const stepsOk = validSteps != null
   const scaleWeight = w === shown.current.text && shown.current.kg != null ? shown.current.kg : kgNow != null ? Math.round(kgNow * 100) / 100 : null
   const canSave = scaleWeight != null || stepsOk
 
@@ -120,7 +125,7 @@ export function WeightSheet() {
       ...(scaleWeight != null ? { scaleWeight } : {}),
       // Body fat belongs to a weigh-in (same as the data manager).
       ...(scaleWeight != null ? { fatPercent: f != null && !fatHint && f > 0 ? Math.round(f * 10) / 10 : null } : {}),
-      steps: stepsOk ? Math.round(st) : null,
+      steps: validSteps != null ? Math.round(validSteps) : null,
     }
     const message =
       scaleWeight != null
@@ -191,14 +196,10 @@ export function WeightSheet() {
         </div>
         <div className="rounded-card bg-surface-2 p-4">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-value"
-              aria-label={t('0.1 {wu} less')}
-              onClick={() => nudge(-0.1)}
-            >
+            {/* On the surface-2 card the step buttons take the next surface, so they stay visible. */}
+            <IconButton label={t('0.1 {wu} less')} onClick={() => nudge(-0.1)} className="!bg-surface-3 text-value">
               −
-            </button>
+            </IconButton>
             <label className="flex min-w-0 flex-1 flex-col items-center">
               <span className="text-label text-muted">{t('Scale weight')}</span>
               <span className="flex items-baseline gap-1">
@@ -215,14 +216,9 @@ export function WeightSheet() {
                 <span className="text-body text-muted">{wu()}</span>
               </span>
             </label>
-            <button
-              type="button"
-              className="pressable grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-3 text-value"
-              aria-label={t('0.1 {wu} more')}
-              onClick={() => nudge(0.1)}
-            >
+            <IconButton label={t('0.1 {wu} more')} onClick={() => nudge(0.1)} className="!bg-surface-3 text-value">
               +
-            </button>
+            </IconButton>
           </div>
           {prefilled && last && w === shown.current.text && (
             <p className="mt-2 text-center text-label text-muted" data-testid="weight-last">
@@ -304,7 +300,7 @@ export function HourSheet() {
     if (open) setName(null)
   }, [open])
   if (!open || hour == null) return null
-  const entries = logs.filter((l) => Number((l.time ?? '12:00').slice(0, 2)) === hour)
+  const entries = logs.filter((l) => hourOf(l.time) === hour)
   const sum = sumNutrients(entries)
   const time = hourToTime(hour)
   const close = () => openSheet(null)
@@ -316,9 +312,9 @@ export function HourSheet() {
       showToast(t('Nothing to save – quick adds can’t be part of a meal'))
       return
     }
-    saveMeal(meal)
-    showToast(
+    undoable(
       `${t('Meal “{name}” saved', { name: meal.name })}${skipped.length ? ` (${tn(skipped.length, '{n} quick add left out', '{n} quick adds left out')})` : ''}`,
+      () => saveMeal(meal),
     )
     close()
   }
@@ -332,18 +328,7 @@ export function HourSheet() {
         {name == null ? (
           <ListRow Icon={IconBurger} title={t('Save as meal')} onClick={() => setName(defaultMealName(hour))} />
         ) : (
-          <form
-            className="flex gap-2 px-4 py-3"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (name.trim()) save(name.trim())
-            }}
-          >
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Meal name')} autoFocus />
-            <button type="submit" className="btn" disabled={!name.trim()}>
-              {t('Save')}
-            </button>
-          </form>
+          <NameForm className="px-4 py-3" value={name} onChange={setName} onSubmit={save} />
         )}
         <ListRow
           Icon={IconCheck}
@@ -464,11 +449,11 @@ export function EntrySheet() {
   const [confirm, setConfirm] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: start the draft once per opened entry
   useEffect(() => {
-    setWhen(entry ? { date: entry.date, hour: Number((entry.time ?? '12:00').slice(0, 2)) } : null)
+    setWhen(entry ? { date: entry.date, hour: hourOf(entry.time) } : null)
   }, [id])
   const close = () => set({ editEntryId: null })
   if (!entry || !when) return null
-  const hour = Number((entry.time ?? '12:00').slice(0, 2))
+  const hour = hourOf(entry.time)
   const changed = when.date !== entry.date || when.hour !== hour
   const save = () => {
     close()
@@ -500,9 +485,7 @@ export function EntrySheet() {
       <div className="flex items-center gap-2 px-4 pb-4 pt-1">
         <div className="min-w-0 flex-1">
           <div className="truncate text-section font-semibold">{entry.foodName}</div>
-          <div className="text-label text-muted tabular-nums">
-            {fmtE(entry.calories)} {eu()} · {fmt0(entry.protein)} {t('P')} · {fmt0(entry.fat)} {t('F')} · {fmt0(entry.carbs)} {t('C')}
-          </div>
+          <MacroLine className="block text-label text-muted tabular-nums" values={entry} />
         </div>
         <Menu
           label={t('More actions')}
@@ -519,18 +502,7 @@ export function EntrySheet() {
           ]}
         />
       </div>
-      <ConfirmSheet
-        open={confirm}
-        title={t('Discard changes?')}
-        confirmLabel={t('Discard')}
-        cancelLabel={t('Keep editing')}
-        safe="cancel"
-        onCancel={() => setConfirm(false)}
-        onConfirm={() => {
-          setConfirm(false)
-          close()
-        }}
-      />
+      <DiscardSheet open={confirm} onClose={() => setConfirm(false)} onDiscard={close} />
     </Sheet>
   )
 }

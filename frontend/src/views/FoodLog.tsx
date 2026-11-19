@@ -244,7 +244,7 @@ export function FoodLog() {
             </IconButton>
           </div>
           <div ref={weekStrip} className="px-3">
-            <div ref={weekContent} className="flex justify-between">
+            <div ref={weekContent} className="flex justify-between" data-testid="week-strip">
               {week.map((d) => {
                 const kcal = days[d]?.calories ?? 0
                 return (
@@ -285,7 +285,7 @@ export function FoodLog() {
             <MacroSummary totals={totals} mode={mode} date={date} />
           </div>
           <DayValues date={date} />
-          {date === today && selection == null && <NextMealCard date={date} hour={nowHour} />}
+          {date === today && selection == null && <NextMealCard date={date} hour={nowHour} primary={logs.length > 0} />}
           <GestureHint />
           {logs.length === 0 && (
             <div className="mx-4 mb-2 mt-1 rounded-card bg-surface px-4 py-2">

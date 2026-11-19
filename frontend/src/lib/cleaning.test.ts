@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baselineSteps, cleanDays, detectTrackingStart, hasValidCalories, isPartialDay, sanitizeSteps } from './cleaning'
+import { detectTrackingStart, hasLoggedCalories, hasValidCalories, isPartialDay, sanitizeSteps } from './cleaning'
 
 describe('cleaning', () => {
   it('detects the start of continuous tracking after a >180-day gap', () => {
@@ -12,6 +12,8 @@ describe('cleaning', () => {
     expect(sanitizeSteps(999)).toBeNull()
     expect(sanitizeSteps(1000)).toBe(1000)
     expect(sanitizeSteps(null)).toBeNull()
+    expect(sanitizeSteps(Number.NaN)).toBeNull()
+    expect(sanitizeSteps(Number.POSITIVE_INFINITY)).toBeNull()
   })
 
   it('flags 0 < kcal < 800 as partial unless marked complete', () => {
@@ -21,15 +23,14 @@ describe('cleaning', () => {
     expect(hasValidCalories({ calories: 500, isPartial: true })).toBe(false)
     expect(hasValidCalories({ calories: 500, isPartial: true, markedComplete: true })).toBe(true)
   })
+})
 
-  it('averages valid steps with a 7815 fallback', () => {
-    expect(baselineSteps([500, null, 8000, 10000])).toBe(9000)
-    expect(baselineSteps([0, null])).toBe(7815)
-  })
-
-  it('cleanDays applies all rules', () => {
-    const [d] = cleanDays([{ date: '2024-05-01', scaleWeight: 80, steps: 300, calories: 600, protein: null, carbs: null, fat: null, isPartial: false }])
-    expect(d.steps).toBeNull()
-    expect(d.isPartial).toBe(true)
+describe('hasLoggedCalories', () => {
+  it('counts every day with calories, partial or not', () => {
+    expect(hasLoggedCalories({ calories: 600 })).toBe(true)
+    expect(hasLoggedCalories({ calories: 1 })).toBe(true)
+    expect(hasLoggedCalories({ calories: 0 })).toBe(false)
+    expect(hasLoggedCalories({ calories: null })).toBe(false)
+    expect(hasLoggedCalories({})).toBe(false)
   })
 })

@@ -42,7 +42,7 @@ describe('shared derived series', () => {
   it('ignores settings the derivation does not read', () => {
     const s = state()
     const a = selectDerived(s, '2026-11-05')
-    const ui = { ...s, settings: { ...s.settings, dashboardPage: 2, lastBackupAt: 123, theme: 'light' } } as StoreState
+    const ui = { ...s, settings: { ...s.settings, showAllHours: true, lastBackupAt: 123, theme: 'light' } } as StoreState
     expect(selectDerived(ui, '2026-11-05')).toBe(a)
     const faster = { ...s, settings: { ...s.settings, goalRatePctPerWeek: -1 } } as StoreState
     expect(selectDerived(faster, '2026-11-05')).not.toBe(a)

@@ -2,6 +2,7 @@ import { foodAtGrams, sumNutrients } from '../foodLog'
 import { dayAfter } from '../progress'
 import type { FoodItem } from '../types'
 import { newFoodKey } from './newFoods'
+import type { RestTargets } from './quick'
 import type { SuggestPart } from './schemas'
 
 type Totals = Record<'calories' | 'protein' | 'fat' | 'carbs', number>
@@ -23,7 +24,7 @@ export function scoreSuggestion(
   parts: SuggestPart[],
   foods: FoodItem[],
   eaten: Totals,
-  targets: { kcal: number; proteinG: number; fatG: number; carbsG: number },
+  targets: RestTargets,
   resolved: ReadonlyMap<string, FoodItem> = new Map(),
 ): { parts: ScoredPart[]; sum: Totals; after: ReturnType<typeof dayAfter> } {
   const scored: ScoredPart[] = parts.flatMap((p) => {

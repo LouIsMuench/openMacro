@@ -16,10 +16,11 @@ x-node: &node
   init: true
   # Come back automatically when Docker Desktop starts (e.g. after a reboot).
   restart: unless-stopped
-  environment:
-    # Bind mounts from Windows do not emit inotify events → poll for changes.
-    CHOKIDAR_USEPOLLING: "1"
-    VITE_POLL: "1"
+
+# Bind mounts from Windows do not emit inotify events → poll for changes (Vite dev servers).
+x-poll: &poll
+  CHOKIDAR_USEPOLLING: "1"
+  VITE_POLL: "1"
 
 services:
   frontend:
@@ -31,8 +32,7 @@ services:
       - ./api:/app/api:ro # end-to-end sync tests start the real server
       - frontend_node_modules:/app/frontend/node_modules
     environment:
-      CHOKIDAR_USEPOLLING: "1"
-      VITE_POLL: "1"
+      <<: *poll
       VITE_API_PROXY: http://api:8787
     # Plain HTTP, no certificate warning: http://localhost:5173 (PC); http://<PC-IP>:5173 (phone) only
     # with DEV_BIND=0.0.0.0 (see top of file).
@@ -56,8 +56,7 @@ services:
       - ./frontend:/app/frontend
       - frontend_node_modules:/app/frontend/node_modules
     environment:
-      CHOKIDAR_USEPOLLING: "1"
-      VITE_POLL: "1"
+      <<: *poll
       VITE_API_PROXY: http://api:8787
       VITE_HTTPS: "1"
     ports:

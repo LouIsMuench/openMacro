@@ -19,8 +19,6 @@ export const de = {
   Edit: 'Bearbeiten',
   Add: 'Hinzufügen',
   Later: 'Später',
-  '{n} day': '{n} Tag',
-  '{n} days': '{n} Tage',
 
   // ---- tab bar
   Log: 'Eintragen',
@@ -32,7 +30,6 @@ export const de = {
   Journal: 'Tagebuch',
   Plan: 'Plan',
   'Energy balance': 'Energiebilanz',
-  'Day in detail': 'Tag im Detail',
   Trends: 'Verläufe',
   Consistency: 'Regelmäßigkeit',
   Body: 'Körper',
@@ -50,7 +47,6 @@ export const de = {
   Backup: 'Backup',
   'Export & restore JSON': 'JSON exportieren & wiederherstellen',
   'Health Connect': 'Health Connect',
-  'Steps, weight, body fat': 'Schritte, Gewicht, Körperfett',
   Reminders: 'Erinnerungen',
   'Weigh-in, logging, check-in': 'Wiegen, Eintragen, Check-in',
   'Storage & Sync': 'Speicher & Sync',
@@ -108,12 +104,10 @@ export const de = {
   'Days of the week': 'Tage der Woche',
   eaten: 'gegessen',
   '{n} over': '{n} drüber',
-  'Ø {n} / day': 'Ø {n} / Tag',
   '{unit} Ø / day': '{unit} Ø / Tag',
   '{n} wk': '{n} Wo.',
   'Connected · {time}': 'Verbunden · {time}',
   Connected: 'Verbunden',
-  '{eaten} of {target} {unit} this week': '{eaten} von {target} {unit} diese Woche',
   'Today, {date}': 'Heute, {date}',
   '{date}: target {target} {unit}.': '{date}: Ziel {target} {unit}.',
   '{date}: nothing logged.': '{date}: nichts eingetragen.',
@@ -126,12 +120,9 @@ export const de = {
   'Last 30 days': 'Letzte 30 Tage',
   'this week': 'diese Woche',
   'See all': 'Alle anzeigen',
-  deficit: 'Defizit',
-  surplus: 'Überschuss',
   'Since {n} days': 'Seit {n} Tagen',
   'No goal': 'Kein Ziel',
   'Set goal weight': 'Zielgewicht festlegen',
-  '{done} of {total} kg · goal {goal} kg': '{done} von {total} kg · Ziel {goal} kg',
   Nutrition: 'Ernährung',
   'Add it when you weigh in': 'Beim Wiegen mit eintragen',
   General: 'Allgemein',
@@ -194,9 +185,7 @@ export const de = {
   'New goal': 'Neues Ziel',
   Rate: 'Tempo',
   '/week': '/Woche',
-  '≈ {kg} kg per week': '≈ {kg} kg pro Woche',
   'Goal weight': 'Zielgewicht',
-  '≈ {n} weeks at this rate': '≈ {n} Wochen bei diesem Tempo',
   'Start goal': 'Ziel starten',
   Program: 'Programm',
   'Coached program – same targets on all 7 days. Changes apply at the next check-in.':
@@ -207,8 +196,6 @@ export const de = {
   '% of kcal': '% der kcal',
   'At least {min} g/{wu}. Remainder → carbs.': 'Mindestens {min} g/{wu}. Rest → Kohlenhydrate.',
   'Based on: {tdee} {unit} expenditure · {kg} {wu} trend · {rate}/week': 'Grundlage: {tdee} {unit} Verbrauch · {kg} {wu} Trend · {rate}/Woche',
-  Current: 'Aktuell',
-  New: 'Neu',
   'Check-in complete': 'Check-in abgeschlossen',
   'new daily targets active': 'neue Tagesziele aktiv',
   'Log a weight first so trend and expenditure can be calculated.': 'Trage zuerst ein Gewicht ein, damit Trend und Verbrauch berechnet werden können.',
@@ -230,7 +217,6 @@ export const de = {
   expenditure: 'Verbrauch',
   'weight change': 'Gewichtsänderung',
   'goal rate': 'Zieltempo',
-  'Goal ≈ {date}': 'Ziel ≈ {date}',
   'Goal weight reached': 'Zielgewicht erreicht',
   'Rate points away from the goal weight': 'Das Tempo führt vom Zielgewicht weg',
 
@@ -283,8 +269,17 @@ export const de = {
   'Load more': 'Mehr laden',
   'Offline – your catalog only': 'Offline – nur dein Katalog',
   'Searching …': 'Suche läuft …',
+  'Open Food Facts is busy – trying again …': 'Open Food Facts ist ausgelastet – neuer Versuch …',
   'The online search did not answer. Try again.': 'Die Online-Suche hat nicht geantwortet. Versuch es noch einmal.',
   'Try again': 'Noch einmal',
+  'Your data is from a newer version of openMacro. Please update the app – nothing has been changed.':
+    'Deine Daten stammen aus einer neueren Version von openMacro. Bitte aktualisiere die App – es wurde nichts verändert.',
+  'Your saved data could not be secured, so the app does not start to avoid losing anything.':
+    'Deine gespeicherten Daten konnten nicht gesichert werden. Damit nichts verloren geht, startet die App nicht.',
+  'Your saved data could not be read. Nothing has been changed – please try again.':
+    'Deine gespeicherten Daten konnten nicht gelesen werden. Es wurde nichts verändert – bitte versuche es noch einmal.',
+  'Export stored data': 'Gespeicherte Daten exportieren',
+  'The stored data could not be read.': 'Die gespeicherten Daten konnten nicht gelesen werden.',
   Details: 'Details',
   'That file could not be read. Check that it is an export from this app or a supported spreadsheet.':
     'Die Datei konnte nicht gelesen werden. Prüfe, ob es ein Export dieser App oder eine unterstützte Tabelle ist.',
@@ -322,14 +317,11 @@ export const de = {
   'Diet break until {date} – maintenance calories, then back to {rate}/week.': 'Diätpause bis {date} – Erhaltungskalorien, danach wieder {rate}/Woche.',
   'Diet break': 'Diätpause',
   'Diet break length': 'Länge der Diätpause',
-  '{n} week': '{n} Woche',
-  '{n} weeks': '{n} Wochen',
 
   // ---- food detail
   'Add Unit': 'Einheit hinzufügen',
   'Edit Nutrition': 'Nährwerte bearbeiten',
   'Back to search': 'Zurück zur Suche',
-  'Impact on Targets': 'Anteil an deinen Zielen',
   'Data from Open Food Facts (community contributions)': 'Daten von Open Food Facts (Beiträge der Community)',
   Unit: 'Einheit',
   'Add to Plate': 'Auf den Teller',
@@ -418,6 +410,10 @@ export const de = {
   'Your units stay when the product is loaded again from Open Food Facts.':
     'Deine Einheiten bleiben, wenn das Produkt erneut von Open Food Facts geladen wird.',
   'Edit nutrition': 'Nährwerte bearbeiten',
+  'per 100 g': 'pro 100 g',
+  'no longer in your foods': 'nicht mehr in deinen Lebensmitteln',
+  'Used {n}×': '{n}× verwendet',
+  'Used {n}× · last on {date}': '{n}× verwendet · zuletzt am {date}',
   'Nutrition saved': 'Nährwerte gespeichert',
   'Original nutrition restored': 'Original-Nährwerte wiederhergestellt',
   'Batch size': 'Menge',
@@ -436,7 +432,6 @@ export const de = {
   'Unit “{name}” added': 'Einheit „{name}“ hinzugefügt',
   'Remove unit {name}': 'Einheit {name} entfernen',
   'Unit “{name}” removed': 'Einheit „{name}“ entfernt',
-  '{name} per 100 g': '{name} pro 100 g',
   'Original:': 'Original:',
   'Nutrition edited by you': 'Nährwerte von dir geändert',
   'Makes {n} serving': 'Ergibt {n} Portion',
@@ -464,7 +459,10 @@ export const de = {
 
   // ---- settings (templates)
   'Error: {msg}': 'Fehler: {msg}',
-  '{days} days · {entries} entries · {foods} new foods': '{days} Tage · {entries} Einträge · {foods} neue Lebensmittel',
+  '{n} day': '{n} Tag',
+  '{n} days': '{n} Tage',
+  '{n} new food': '{n} neues Lebensmittel',
+  '{n} new foods': '{n} neue Lebensmittel',
   "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.":
     'Zusammenführen behält deine Daten: {overlap} überlappende Tage übernehmen die Werte des Exports, wo er welche hat, {replaced} deiner Einträge an diesen Tagen werden durch den Export ersetzt, {kept} andere Einträge bleiben.',
   'Dev seed loaded: {days} days, {logs} food logs, {foods} foods.': 'Dev-Seed geladen: {days} Tage, {logs} Einträge, {foods} Lebensmittel.',
@@ -474,10 +472,7 @@ export const de = {
     'Health Connect ist auf diesem Handy nicht verfügbar{reason}. Unter Android 13 und älter installiere zuerst die Health-Connect-App.',
   'last import {date}': 'letzter Import {date}',
   'not imported yet': 'noch nicht importiert',
-  'Health Connect connected': 'Health Connect verbunden',
   'Health Connect: check permissions': 'Health Connect: Berechtigungen prüfen',
-  'Synced {time}': 'Synchronisiert {time}',
-  'The last import did not work. Tap to check the connection.': 'Der letzte Import hat nicht geklappt. Tippe, um die Verbindung zu prüfen.',
   'Runs when you open the app. Values you enter yourself always win; a weigh-in you edit here is no longer updated from Health Connect.':
     'Läuft beim Öffnen der App. Deine eigenen Eingaben haben immer Vorrang; eine hier bearbeitete Wiegung wird nicht mehr aus Health Connect aktualisiert.',
   'Connected ({types}).': 'Verbunden ({types}).',
@@ -492,6 +487,11 @@ export const de = {
   'server is still empty': 'Server ist noch leer',
   'Status:': 'Status:',
   local: 'lokal',
+  waiting: 'wartet',
+  'syncing …': 'wird synchronisiert …',
+  synced: 'synchronisiert',
+  error: 'Fehler',
+  '/api or https://pi.tailnet.ts.net/api': '/api oder https://pi.tailnet.ts.net/api',
   'This address uses plain http://, so your token and all data travel unencrypted. Use https:// (e.g. via Tailscale) unless the server runs on this device.':
     'Diese Adresse nutzt einfaches http://, Token und Daten werden also unverschlüsselt übertragen. Nutze https:// (z. B. über Tailscale), außer der Server läuft auf diesem Gerät.',
   'Changes from several devices are merged per day, entry, food and meal; if the same item changed on both, the newer one wins. An empty device takes the server data.':
@@ -514,8 +514,8 @@ export const de = {
   'The last automatic backup failed. Choose the folder again.': 'Das letzte automatische Backup ist fehlgeschlagen. Wähle den Ordner erneut.',
   'Allow access': 'Zugriff erlauben',
   'Turn off': 'Ausschalten',
-  'openMacro saves a backup every week to Documents/openMacro on this phone – it stays there even if the app is uninstalled. On older Android versions, other apps can read this folder.':
-    'openMacro speichert jede Woche ein Backup in Documents/openMacro auf diesem Handy – es bleibt auch, wenn die App deinstalliert wird. Auf älteren Android-Versionen können andere Apps diesen Ordner lesen.',
+  'openMacro saves a backup every week to Documents/{dir} on this phone – it stays there even if the app is uninstalled. On older Android versions, other apps can read this folder.':
+    'openMacro speichert jede Woche ein Backup in Documents/{dir} auf diesem Handy – es bleibt auch, wenn die App deinstalliert wird. Auf älteren Android-Versionen können andere Apps diesen Ordner lesen.',
   'Pick a folder (e.g. one synced by Google Drive or OneDrive) and openMacro saves a backup there every week.':
     'Wähle einen Ordner (z. B. einen, den Google Drive oder OneDrive synchronisiert), und openMacro speichert dort jede Woche ein Backup.',
   'Turn on': 'Einschalten',
@@ -552,7 +552,6 @@ export const de = {
   'Backup restored': 'Backup wiederhergestellt',
   'JSON Backup': 'JSON-Backup',
   'Full backup of all data. Sync URL and token are not exported.': 'Vollständiges Backup aller Daten. Sync-Adresse und Token werden nicht exportiert.',
-  Export: 'Exportieren',
   Restore: 'Wiederherstellen',
   'Restore backup': 'Backup wiederherstellen',
   'Merge with this device': 'Mit diesem Gerät zusammenführen',
@@ -578,6 +577,9 @@ export const de = {
     'Die letzten Fehler auf diesem Gerät. Bleibt hier – nichts wird irgendwohin gesendet.',
   'No errors recorded.': 'Keine Fehler aufgezeichnet.',
   'Error log copied': 'Fehlerprotokoll kopiert',
+  'Error log cleared': 'Fehlerprotokoll geleert',
+  'Automatic backup turned off': 'Automatisches Backup ausgeschaltet',
+  '{name} saved': '{name} gespeichert',
   'Copy failed': 'Kopieren fehlgeschlagen',
   Clear: 'Leeren',
 
@@ -620,8 +622,6 @@ export const de = {
   // ---- body (templates)
   'Last measurement {date}': 'Letzte Messung {date}',
   'since {date} {change} percentage points': 'seit {date} {change} Prozentpunkte',
-  'Each point is one measurement (spacing is not to time scale). Scale readings fluctuate a lot – watch the trend.':
-    'Jeder Punkt ist eine Messung (Abstände nicht zeitgetreu). Waagenwerte schwanken stark – achte auf den Trend.',
   '{n} {wu} lean': '{n} {wu} fettfrei',
 
   // ---- body
@@ -823,7 +823,6 @@ export const de = {
   'Daily water goal (ml)': 'Tagesziel Wasser (ml)',
 
   // ---- csv export
-  '{name} exported': '{name} exportiert',
   'CSV export': 'CSV-Export',
   'For spreadsheets and other apps. Dates as YYYY-MM-DD, decimal point.': 'Für Tabellen und andere Apps. Datum als JJJJ-MM-TT, Dezimalpunkt.',
   'Daily values': 'Tageswerte',
@@ -867,7 +866,6 @@ export const de = {
   'projected end date': 'voraussichtliches Enddatum',
 
   // ---- program update
-  'What changed?': 'Was ändert sich?',
   calories: 'Kalorien',
   protein: 'Protein',
   fat: 'Fett',
@@ -893,8 +891,6 @@ export const de = {
   'The target you selected for this goal.': 'Das Ziel, das du für diese Phase gewählt hast.',
   'The number of days you have been pursuing your current goal.': 'So viele Tage verfolgst du dein aktuelles Ziel schon.',
   'Optimistic ETA': 'Optimistische Ankunft',
-  'When you would reach your goal if you achieve and keep your planned rate, based on scale weight.':
-    'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Waagengewichts.',
   'When you would reach your goal if you achieve and keep your planned rate, based on trend weight.':
     'Wann du dein Ziel erreichst, wenn du dein geplantes Tempo erreichst und hältst – auf Basis des Trendgewichts.',
   'Set a goal weight to see your progress week by week.': 'Lege ein Zielgewicht fest, um deinen Fortschritt Woche für Woche zu sehen.',
@@ -936,8 +932,6 @@ export const de = {
   'As last time · {amount}': 'Wie zuletzt · {amount}',
 
   // ---- phase 10: dashboard
-  'Left today': 'Heute noch übrig',
-  'Over today': 'Heute darüber',
   '{n} g over': '{n} g darüber',
   'Up next': 'Als Nächstes',
   'Not weighed in today': 'Heute noch nicht gewogen',
@@ -956,7 +950,6 @@ export const de = {
   'Usual at this time': 'Üblich um diese Zeit',
   'Now {time} · usual at this time': 'Jetzt {time} · üblich um diese Zeit',
   'Hide for now': 'Vorerst ausblenden',
-  '{n}× in 7 days': '{n}× in 7 Tagen',
   '{from} to {to}, empty – show hours': '{from} bis {to}, leer – Stunden zeigen',
   empty: 'leer',
   'Show all hours': 'Alle Stunden zeigen',
@@ -1150,9 +1143,7 @@ export const de = {
   'Weight {kg} {wu} · trend {trend} {wu}': 'Gewicht {kg} {wu} · Trend {trend} {wu}',
 
   // ---- up next (R19)
-  '+{n} more': '+{n} weitere',
   'Hidden for {time}': 'Für {time} ausgeblendet',
-  Or: 'Oder',
 
   // ---- recipe, own food (R20)
   'A meal is several foods you log together.': 'Eine Mahlzeit sind mehrere Lebensmittel, die du zusammen einträgst.',
@@ -1259,7 +1250,7 @@ export const de = {
   'This device becomes exactly like the backup. You can undo it right afterwards.':
     'Dieses Gerät wird genau wie das Backup. Direkt danach kannst du es rückgängig machen.',
   'What is recognised': 'Was erkannt wird',
-  '{days} days, {entries} entries and {foods} foods imported.': '{days} Tage, {entries} Einträge und {foods} Lebensmittel importiert.',
+  '{days}, {entries} and {foods} imported.': '{days}, {entries} und {foods} importiert.',
 
   // ---- onboarding (R25)
   'About you': 'Über dich',
@@ -1317,13 +1308,7 @@ export const de = {
   'This web version can only reach OpenRouter and OpenAI. Other addresses work in the Android app or when you host openMacro yourself.':
     'Diese Web-Version erreicht nur OpenRouter und OpenAI. Andere Adressen gehen in der Android-App oder wenn du openMacro selbst hostest.',
   'Any service with an OpenAI-compatible API works.': 'Jeder Dienst mit OpenAI-kompatibler Schnittstelle funktioniert.',
-  Model: 'Modell',
-  Accurate: 'Genau',
-  Cheap: 'Günstig',
-  'Own model ID': 'Eigene Modell-ID',
   'Model ID': 'Modell-ID',
-  'Required for this provider.': 'Bei diesem Anbieter nötig.',
-  'The model must read images and return structured answers (JSON).': 'Das Modell muss Bilder lesen und strukturierte Antworten (JSON) liefern können.',
   Route: 'Weg',
   Direct: 'Direkt',
   'Via my server': 'Über meinen Server',
@@ -1444,7 +1429,7 @@ export const de = {
   'Other matches': 'Andere Treffer',
   'Estimated – check this value': 'Geschätzt – Wert prüfen',
   'Estimated foods are saved to your catalog when you add them.': 'Geschätzte Lebensmittel werden in deinem Katalog gespeichert, wenn du sie hinzufügst.',
-  'Plan: {kcal} {unit} · {p} {pl} · {f} {fl} · {c} {cl}': 'Plan: {kcal} {unit} · {p} {pl} · {f} {fl} · {c} {cl}',
+  'Plan:': 'Plan:',
   'Quick questions': 'Schnelle Fragen',
   'Or ask in your own words': 'Oder frag mit eigenen Worten',
   'Show suggestions': 'Vorschläge zeigen',
@@ -1456,4 +1441,18 @@ export const de = {
   'No fitting combination found.': 'Keine passende Kombination gefunden.',
   'afterwards: {kcal} / {target} {unit} · P {p}/{pt} · F {f}/{ft} · C {c}/{ct}': 'danach: {kcal} / {target} {unit} · P {p}/{pt} · F {f}/{ft} · K {c}/{ct}',
   'Other suggestions': 'Andere Vorschläge',
+  // Paket 31: Übersicht, Journal, Plan, Detail-Screens
+  'no data': 'keine Daten',
+  '{n} % body fat': '{n} % Körperfett',
+  '{n} days with nutrition data, {counted} of them counted for expenditure. Tap a day to mark it complete or incomplete.':
+    '{n} Tage mit Ernährungsdaten, davon {counted} für den Verbrauch gezählt. Tippe auf einen Tag, um ihn als vollständig oder unvollständig zu markieren.',
+  'For expenditure: {choice}': 'Für den Verbrauch: {choice}',
+  '“Incomplete” is for days with unlogged food – otherwise they skew the expenditure estimate.':
+    '„Unvollständig“ ist für Tage mit nicht eingetragenem Essen – sonst verzerren sie die Verbrauchsschätzung.',
+  'Open in food log ({items})': 'Im Tagebuch öffnen ({items})',
+  'Weekly report hidden': 'Wochenbericht ausgeblendet',
+  'Log food to see this': 'Trag Essen ein, dann erscheint das hier',
+  'Weigh in to see this': 'Wiege dich, dann erscheint das hier',
+  'Log steps to see this': 'Trag Schritte ein, dann erscheint das hier',
+  'Goal type': 'Zielart',
 } as const satisfies Record<string, string>

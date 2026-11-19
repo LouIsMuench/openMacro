@@ -288,4 +288,139 @@ describe('AI route (optional, key stays on the server)', () => {
     assert.equal((await s.req('/api/state')).status, 401)
     await s.close()
   })
+
+  it('normalises trailing slashes on the route and on AI_BASE_URL', async () => {
+    s = await start({ syncToken: token, aiApiKey: 'sk-server', aiBaseUrl: `${providerUrl}//` })
+    try {
+      const models = await s.req('/api/ai/v1/models/', { headers: auth })
+      assert.equal(models.status, 200)
+      assert.equal(seen.at(-1).url, '/v1/models')
+      const chat = await s.req('/api/ai/v1/chat/completions/', post({ model: 'm', messages: [] }, auth))
+      assert.equal(chat.status, 200)
+      assert.equal(seen.at(-1).url, '/v1/chat/completions')
+    } finally {
+      await s.close()
+    }
+  })
+})
+
+describe('AI route error paths (no internet: closed local port / silent local server)', () => {
+  const token = 't'
+  const auth = { Authorization: `Bearer ${token}` }
+  const chatBody = post({ model: 'x', messages: [{ role: 'user', content: 'ping' }] }, auth)
+
+  it('answers 502 ai_unreachable when the provider port is closed (chat and models)', async () => {
+    const { createServer: http } = await import('node:http')
+    const tmp = http()
+    await new Promise((r) => tmp.listen(0, '127.0.0.1', r))
+    const port = tmp.address().port
+    await new Promise((r) => tmp.close(r))
+    const s = await start({ syncToken: token, aiApiKey: 'k', aiBaseUrl: `http://127.0.0.1:${port}/v1` })
+    try {
+      const chat = await s.req('/api/ai/v1/chat/completions', chatBody)
+      assert.equal(chat.status, 502)
+      assert.deepEqual(await chat.json(), { error: 'ai_unreachable' })
+      const models = await s.req('/api/ai/v1/models', { headers: auth })
+      assert.equal(models.status, 502)
+      assert.deepEqual(await models.json(), { error: 'ai_unreachable' })
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('answers 504 ai_timeout when the provider never answers (chat and models)', async () => {
+    const { createServer: http } = await import('node:http')
+    let hits = 0
+    const silent = http(() => {
+      hits++ // accept the request, never respond
+    })
+    await new Promise((r) => silent.listen(0, '127.0.0.1', r))
+    const s = await start({ syncToken: token, aiApiKey: 'k', aiBaseUrl: `http://127.0.0.1:${silent.address().port}/v1`, aiTimeoutMs: 400 })
+    try {
+      const chat = await s.req('/api/ai/v1/chat/completions', chatBody)
+      assert.equal(chat.status, 504)
+      assert.deepEqual(await chat.json(), { error: 'ai_timeout' })
+      const models = await s.req('/api/ai/v1/models', { headers: auth })
+      assert.equal(models.status, 504)
+      assert.deepEqual(await models.json(), { error: 'ai_timeout' })
+      assert.equal(hits, 2)
+    } finally {
+      await s.close()
+      silent.closeAllConnections()
+      await new Promise((r) => silent.close(r))
+    }
+  })
+
+  it('with AI_MODEL set, rejects a non-JSON or non-object body with 400 before calling the provider', async () => {
+    const { createServer: http } = await import('node:http')
+    let hits = 0
+    const provider = http((_req, res) => {
+      hits++
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end('{}')
+    })
+    await new Promise((r) => provider.listen(0, '127.0.0.1', r))
+    const s = await start({ syncToken: token, aiApiKey: 'k', aiBaseUrl: `http://127.0.0.1:${provider.address().port}/v1`, aiModel: 'op/model' })
+    try {
+      for (const body of ['{nope', '[1,2]', 'null', '"text"']) {
+        const res = await s.req('/api/ai/v1/chat/completions', post(body, auth))
+        assert.equal(res.status, 400, `body ${body}`)
+        assert.deepEqual(await res.json(), { error: 'invalid_json' })
+      }
+      assert.equal(hits, 0)
+      // Without AI_MODEL the body is passed through unparsed (pinned: no 400 there).
+      const raw = await start({ syncToken: token, aiApiKey: 'k', aiBaseUrl: `http://127.0.0.1:${provider.address().port}/v1` })
+      try {
+        assert.equal((await raw.req('/api/ai/v1/chat/completions', post('{nope', auth))).status, 200)
+        assert.equal(hits, 1)
+      } finally {
+        await raw.close()
+      }
+    } finally {
+      await s.close()
+      await new Promise((r) => provider.close(r))
+    }
+  })
+})
+
+describe('sync server (path normalisation and concurrent writes)', () => {
+  let s
+  before(async () => (s = await start({ syncToken: '', allowNoToken: true })))
+  after(() => s.close())
+
+  it('treats trailing slashes like the bare path', async () => {
+    assert.equal((await s.req('/api/health/')).status, 200)
+    assert.equal((await s.req('/api/health///')).status, 200)
+    assert.equal((await s.req('/api/state/', post({ schemaVersion: 1, updatedAt: 1 }))).status, 200)
+    assert.equal((await (await s.req('/api/state//')).json()).updatedAt, 1)
+  })
+
+  it('two parallel POSTs: the newer updatedAt is stored, whatever order they arrive in', async () => {
+    for (const [first, second] of [
+      [100, 200],
+      [400, 300],
+    ]) {
+      const [a, b] = await Promise.all([
+        s.req('/api/state', post({ schemaVersion: 1, updatedAt: first })),
+        s.req('/api/state', post({ schemaVersion: 1, updatedAt: second })),
+      ])
+      const newer = Math.max(first, second)
+      const [newerRes, olderRes] = first === newer ? [a, b] : [b, a]
+      assert.equal(newerRes.status, 200)
+      // The older one is either written first and then overwritten (200), or refused after the newer one (409).
+      assert.ok([200, 409].includes(olderRes.status), `older status ${olderRes.status}`)
+      if (olderRes.status === 409) assert.equal((await olderRes.json()).state.updatedAt, newer)
+      assert.equal((await (await s.req('/api/state')).json()).updatedAt, newer)
+      assert.deepEqual(await readdir(s.dataDir), ['state.json'])
+    }
+  })
+
+  it('many parallel POSTs end with the largest updatedAt and no temp files', async () => {
+    const stamps = [1010, 1500, 1200, 1999, 1001, 1700, 1300, 1800]
+    const res = await Promise.all(stamps.map((updatedAt) => s.req('/api/state', post({ schemaVersion: 1, updatedAt }))))
+    for (const r of res) assert.ok([200, 409].includes(r.status), `status ${r.status}`)
+    assert.equal(res[stamps.indexOf(1999)].status, 200)
+    assert.equal((await (await s.req('/api/state')).json()).updatedAt, 1999)
+    assert.deepEqual(await readdir(s.dataDir), ['state.json'])
+  })
 })

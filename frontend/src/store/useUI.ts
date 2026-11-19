@@ -65,7 +65,6 @@ export interface PlateItem {
   quick?: QuickValues
 }
 
-/** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
 /** Values a new food starts with (from a journal entry or a label photo); the editor treats them as unsaved. */
 export interface FoodPrefill {
   name?: string
@@ -105,6 +104,7 @@ export interface DescribeState {
 
 /** Editor fields a hint can point at. */
 export type FoodField = 'name' | 'brand' | 'kcal' | 'protein' | 'fat' | 'carbs' | 'units'
+/** Editor inside the food drawer; with `foodId` it edits that catalog item and returns to its detail page. */
 export type DrawerEditor =
   | { kind: 'food'; foodId?: string; barcode?: string; name?: string; prefill?: FoodPrefill; stamp?: number }
   | { kind: 'recipe'; foodId?: string; fromPlate?: boolean }
@@ -206,6 +206,18 @@ export interface UIState {
   setSync(sync: SyncStatus): void
 }
 
+/** The logger's pages on top of the search, all closed (opening and closing the logger start from here). */
+const DRAWER_PAGES_CLOSED = {
+  drawerDetailId: null,
+  drawerDetailInitial: null,
+  drawerMealId: null,
+  drawerPicking: false,
+  drawerPlateOpen: false,
+  drawerPlateEdit: null,
+  drawerEditEntryId: null,
+  drawerDescribe: null,
+} as const satisfies Partial<UIState>
+
 /** Default hour for "+": the current hour, clamped into the 06–23 timeline. */
 export const defaultLogHour = (now = new Date()) => Math.min(23, Math.max(6, now.getHours()))
 
@@ -260,14 +272,7 @@ export const useUI = create<UIState>()((set, get) => ({
       drawerHour: hour ?? defaultLogHour(),
       drawerTab: tab,
       sheet: null,
-      drawerDetailId: null,
-      drawerDetailInitial: null,
-      drawerMealId: null,
-      drawerPicking: false,
-      drawerPlateOpen: false,
-      drawerPlateEdit: null,
-      drawerEditEntryId: null,
-      drawerDescribe: null,
+      ...DRAWER_PAGES_CLOSED,
       drawerEditor: tab === 'newRecipe' ? { kind: 'recipe' } : tab === 'newFood' ? { kind: 'food' } : null,
     }),
   logFood: (tab, hour) => {
@@ -276,19 +281,7 @@ export const useUI = create<UIState>()((set, get) => ({
     s.setView('foodlog')
     get().openDrawer(hour ?? defaultLogHour(), tab)
   },
-  closeDrawer: () =>
-    set({
-      drawerHour: null,
-      drawerDetailId: null,
-      drawerDetailInitial: null,
-      drawerMealId: null,
-      drawerEditor: null,
-      drawerPicking: false,
-      drawerPlateOpen: false,
-      drawerPlateEdit: null,
-      drawerEditEntryId: null,
-      drawerDescribe: null,
-    }),
+  closeDrawer: () => set({ drawerHour: null, ...DRAWER_PAGES_CLOSED, drawerEditor: null }),
   openSheet: (sheet) => set({ sheet }),
   openTarget: (target) => set({ target, selection: null }),
   toggleSelected: (id) =>

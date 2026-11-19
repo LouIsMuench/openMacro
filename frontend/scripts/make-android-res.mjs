@@ -1,6 +1,5 @@
 // Writes the Android launcher icons and splash images from the sources in assets/ (made by make-app-icons.mjs),
 // without extra tools: every existing PNG under android/app/src/main/res is redrawn at its current size.
-// (Same result as `npx @capacitor/assets generate --android`, for when that package is not installed.)
 import { readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'

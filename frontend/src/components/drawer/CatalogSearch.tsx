@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../../lib/dates'
 import { defaultAmount, formatEntryAmount, hourToTime, nutrientsForGrams, searchFoods } from '../../lib/foodLog'
-import { eu, fmt0, fmtE } from '../../lib/format'
+import { eu, fmtE } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
 import { mealTotals, searchMeals } from '../../lib/meals'
 import type { Suggestion } from '../../lib/suggestions'
@@ -10,9 +10,11 @@ import { useStore } from '../../store/useStore'
 import { IconBarcode, IconBolt, IconCheck, IconDescribe, IconPlus, IconSearch, IconStar } from '../icons'
 import { Chip } from '../ui/Chip'
 import { EmptyState } from '../ui/EmptyState'
+import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
 import { useOnline } from '../../store/online'
 import { t, tn, type TKey } from '../../i18n'
+import { cacheOnlineFood } from './onlineFood'
 
 /** Filter chips under the search field ([E-03]). */
 export type CatalogFilter = 'all' | 'favorites' | 'meals' | 'recipes'
@@ -25,18 +27,35 @@ const FILTERS: { id: CatalogFilter; label: TKey }[] = [
 
 const HEADING = 'px-4 pt-3 pb-1 text-micro uppercase tracking-wide text-muted'
 
-/** Round 44 px "+" that turns into a selected "✓" while the food is on the plate ([E-08]). */
+/**
+ * Round 44 px "+" that turns into a selected "✓" while the food is on the plate ([E-08]). With `onClick` it is its own
+ * button, without it only the mark inside a row button (hidden from screen readers).
+ */
+function PlateMark({ picked = false, onClick, label, pressed }: { picked?: boolean; onClick?(): void; label?: string; pressed?: boolean }) {
+  const look = `grid h-11 w-11 shrink-0 place-items-center rounded-full ${picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`
+  const icon = picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />
+  if (!onClick)
+    return (
+      <span aria-hidden className={look}>
+        {icon}
+      </span>
+    )
+  return (
+    <button type="button" onClick={onClick} aria-pressed={pressed} aria-label={label} className={`pressable ${look}`}>
+      {icon}
+    </button>
+  )
+}
+
+/** "+" of a food row: adds the food to the plate, "✓" takes it off again. */
 function PlateToggle({ picked, name, onClick }: { picked: boolean; name: string; onClick(): void }) {
   return (
-    <button
-      type="button"
+    <PlateMark
+      picked={picked}
+      pressed={picked}
       onClick={onClick}
-      aria-pressed={picked}
-      aria-label={picked ? t('{name} is on the plate – tap to remove', { name }) : t('Add {name} to plate', { name })}
-      className={`pressable grid h-11 w-11 shrink-0 place-items-center rounded-full ${picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`}
-    >
-      {picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />}
-    </button>
+      label={picked ? t('{name} is on the plate – tap to remove', { name }) : t('Add {name} to plate', { name })}
+    />
   )
 }
 
@@ -71,19 +90,7 @@ function FoodRow({
       </div>
       <div className="truncate text-label text-muted">
         {f.brand ? `${f.brand} · ` : ''}
-        {amountText} · {fmtE(n.calories)} {eu()} ·{' '}
-        <span className="text-protein">
-          {fmt0(n.protein)}
-          {t('P')}
-        </span>{' '}
-        <span className="text-fat">
-          {fmt0(n.fat)}
-          {t('F')}
-        </span>{' '}
-        <span className="text-carbs">
-          {fmt0(n.carbs)}
-          {t('C')}
-        </span>
+        {amountText} · <MacroLine values={n} />
         {f.logCount > 0 && ` · ${f.logCount}×`}
       </div>
     </div>
@@ -98,12 +105,7 @@ function FoodRow({
           className="flex min-h-14 w-full items-center gap-3 rounded-control px-2 py-1.5 text-left active:bg-surface-2"
         >
           {text}
-          <span
-            aria-hidden
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${multi && picked ? 'border-[1.5px] border-accent bg-select text-accent' : 'bg-surface-2'}`}
-          >
-            {multi && picked ? <IconCheck width={20} height={20} /> : <IconPlus width={20} height={20} />}
-          </span>
+          <PlateMark picked={multi && picked} />
         </button>
       </li>
     )
@@ -203,8 +205,18 @@ export function CatalogSearch({
   )
   const results = useMemo(() => searchFoods(pool, q, 60), [pool, q])
   const [online, setOnline] = useState<
-    { query: string; state: 'loading' } | { query: string; state: 'done'; result: OffSearch; page: number; loadingMore?: boolean; moreError?: string } | null
+    | { query: string; state: 'loading'; retrying?: boolean }
+    | { query: string; state: 'done'; result: Exclude<OffSearch, { status: 'aborted' }>; page: number; loadingMore?: boolean; moreError?: string }
+    | null
   >(null)
+  /** The running Open Food Facts request: a new query, a new search or closing the logger cancels it. */
+  const request = useRef<AbortController | null>(null)
+  const startRequest = () => {
+    request.current?.abort()
+    request.current = new AbortController()
+    return request.current.signal
+  }
+  useEffect(() => () => request.current?.abort(), [])
   const localCount = foods.filter((f) => !f.isQuickAdd).length
   const term = query.trim()
   const canSearchOnline = filter === 'all' && term.length >= 2
@@ -214,17 +226,27 @@ export function CatalogSearch({
   const shownSuggestions = usual ? suggestions : []
   const time = hourToTime(hour ?? 12)
 
-  // A new query invalidates old online results (the user re-triggers explicitly — OFF rate limits searches).
+  // A new query invalidates old online results and cancels a running request (the user re-triggers explicitly —
+  // OFF rate limits searches).
   useEffect(() => {
-    if (online && online.query !== query.trim()) setOnline(null)
+    if (online && online.query !== query.trim()) {
+      request.current?.abort()
+      setOnline(null)
+    }
   }, [query, online])
 
+  /** Only for the "All" filter, which is the only one showing online results. */
   async function searchOnline() {
-    const term = query.trim()
-    if (term.length < 2 || online?.state === 'loading' || !navigator.onLine) return
+    if (!canSearchOnline || (online?.state === 'loading' && online.query === term) || !isOnline) return
+    const signal = startRequest()
     setOnline({ query: term, state: 'loading' })
-    const result = await searchOffProducts(term, todayISO())
-    setOnline({ query: term, state: 'done', result, page: 1 })
+    const result = await searchOffProducts(term, todayISO(), {
+      signal,
+      onRetry: () => setOnline((cur) => (cur?.state === 'loading' && cur.query === term ? { ...cur, retrying: true } : cur)),
+    })
+    if (result.status === 'aborted') return
+    // Only the answer for the text still searched for is shown.
+    setOnline((cur) => (cur?.state === 'loading' && cur.query === term ? { query: term, state: 'done', result, page: 1 } : cur))
   }
 
   // "Search online automatically" (R27, device-local, off by default): no local hit for 600 ms → one request per text.
@@ -247,7 +269,8 @@ export function CatalogSearch({
     const prev = online
     const ok = prev.result as Extract<OffSearch, { status: 'ok' }>
     setOnline({ ...prev, loadingMore: true, moreError: undefined })
-    const next = await searchOffProducts(prev.query, todayISO(), { page: prev.page + 1 })
+    const next = await searchOffProducts(prev.query, todayISO(), { page: prev.page + 1, signal: startRequest() })
+    if (next.status === 'aborted') return
     setOnline((cur) => {
       if (!cur || cur.query !== prev.query || cur.state !== 'done') return cur
       if (next.status !== 'ok') return { ...prev, loadingMore: false, moreError: next.error }
@@ -259,12 +282,6 @@ export function CatalogSearch({
         result: { status: 'ok', more: next.more, foods: [...ok.foods, ...next.foods.filter((f) => !seen.has(f.id))] },
       }
     })
-  }
-
-  /** Online products are cached into the catalog first (saveFood merges by barcode, keeping id & usage). */
-  function cacheOnline(food: FoodItem): FoodItem {
-    useStore.getState().saveFood(food, { refresh: true })
-    return (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
   }
 
   /** "+" adds, "✓" takes the food off again; after adding, the search text is selected so typing replaces it ([E-07]). */
@@ -370,9 +387,7 @@ export function CatalogSearch({
                       {tn(yesterday!.count, '{n} entry', '{n} entries')} · {fmtE(yesterday!.kcal)} {eu()}
                     </div>
                   </div>
-                  <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2">
-                    <IconPlus width={20} height={20} />
-                  </span>
+                  <PlateMark />
                 </button>
               </li>
             )}
@@ -405,31 +420,11 @@ export function CatalogSearch({
                         {m.favorite && <IconStar width={16} height={16} className="mb-0.5 ml-1 inline text-muted" />}
                       </div>
                       <div className="truncate text-label text-muted">
-                        {tn(m.items.length, '{n} food', '{n} foods')} · {fmtE(mt.calories)} {eu()} ·{' '}
-                        <span className="text-protein">
-                          {fmt0(mt.protein)}
-                          {t('P')}
-                        </span>{' '}
-                        <span className="text-fat">
-                          {fmt0(mt.fat)}
-                          {t('F')}
-                        </span>{' '}
-                        <span className="text-carbs">
-                          {fmt0(mt.carbs)}
-                          {t('C')}
-                        </span>
+                        {tn(m.items.length, '{n} food', '{n} foods')} · <MacroLine values={mt} />
                       </div>
                     </div>
                   </button>
-                  {onAddMeal && (
-                    <button
-                      onClick={() => onAddMeal(m)}
-                      className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-2"
-                      aria-label={t('Add meal {name} to plate', { name: m.name })}
-                    >
-                      <IconPlus width={20} height={20} />
-                    </button>
-                  )}
+                  {onAddMeal && <PlateMark onClick={() => onAddMeal(m)} label={t('Add meal {name} to plate', { name: m.name })} />}
                 </li>
               )
             })}
@@ -503,8 +498,9 @@ export function CatalogSearch({
                       food={f}
                       badge={knownBarcodes.has(f.barcode) ? t('in catalog') : undefined}
                       picked={picked}
-                      onPick={() => toggle(known ?? f, () => onPick(cacheOnline(f)))}
-                      onOpen={onOpen && (() => onOpen(cacheOnline(f)))}
+                      // Online products are cached into the catalog first (saveFood merges by barcode, keeping id & usage).
+                      onPick={() => toggle(known ?? f, () => onPick(cacheOnlineFood(f)))}
+                      onOpen={onOpen && (() => onOpen(cacheOnlineFood(f)))}
                     />
                   )
                 })}
@@ -526,7 +522,7 @@ export function CatalogSearch({
               </>
             )
           ) : online?.state === 'loading' ? (
-            <LoadingRows />
+            <LoadingRows busy={online.retrying} />
           ) : online?.state === 'done' && online.result.status === 'error' && isOnline ? (
             <OnlineError onRetry={() => void searchOnline()} />
           ) : (
@@ -558,12 +554,15 @@ export function CatalogSearch({
   )
 }
 
-/** Three grey placeholder rows while the online search loads ([X-02]); the status text is for screen readers. */
-function LoadingRows() {
+/**
+ * Three grey placeholder rows while the online search loads ([X-02]); the status text is for screen readers, and
+ * visible while Open Food Facts is busy and a retry waits (`busy`).
+ */
+function LoadingRows({ busy = false }: { busy?: boolean }) {
   return (
     <div className="space-y-2 px-2 py-2">
-      <p role="status" className="sr-only">
-        {t('Searching …')}
+      <p role="status" className={busy ? 'px-2 text-label text-muted' : 'sr-only'}>
+        {busy ? t('Open Food Facts is busy – trying again …') : t('Searching …')}
       </p>
       {[0, 1, 2].map((i) => (
         <div key={i} aria-hidden className="h-12 animate-pulse rounded-control bg-surface-2" />

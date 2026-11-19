@@ -81,6 +81,13 @@ describe('health data import', () => {
     expect(twice.changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
   })
 
+  it('keeps weigh-ins from 20 to 400 kg including both bounds', () => {
+    const weights = [19.9, 20, 400, 400.1].map((kg, i) => ({ time: `2026-11-0${i + 2}T07:00:00`, kg }))
+    const { data, changes } = mergeHealthData(base(), { weights }, NOW + 3)
+    expect(changes.weights).toBe(2)
+    expect(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'].map((d) => data.days[d]?.scaleWeight ?? null)).toEqual([null, 20, 400, null])
+  })
+
   it('extends the start date for older history', () => {
     const { data } = mergeHealthData(base(), { weights: [{ time: '2026-10-20T07:00:00', kg: 81 }] }, NOW + 3)
     expect(data.startDate).toBe('2026-10-20')

@@ -18,7 +18,7 @@ export interface Recording {
   cancel(): void
 }
 
-export async function toAiAudio(blob: Blob): Promise<AiAudio> {
+async function toAiAudio(blob: Blob): Promise<AiAudio> {
   const bytes = new Uint8Array(await blob.arrayBuffer())
   try {
     const Ctx = globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext

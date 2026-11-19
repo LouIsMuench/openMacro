@@ -1,7 +1,7 @@
 import type { JsonSchema } from './provider'
 
 /**
- * JSON schemas of the three AI answers (strict structured output: every object lists all its properties as
+ * JSON schemas of the AI answers (strict structured output: every object lists all its properties as
  * required and allows nothing else; "may be missing" is `null`), plus the TypeScript types after validation.
  */
 

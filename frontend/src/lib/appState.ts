@@ -1,4 +1,4 @@
-import { setOwnWeight, type DailyWeight } from './weighIns'
+import { applyDailyWeight, setOwnWeight, type DailyWeight } from './weighIns'
 import { hasValidCalories } from './cleaning'
 import { computeCoachedTargets, initialExpenditure, type ActivityLevel, type MacroTargets, type Sex } from './coachedProgram'
 import { dateRange } from './dates'
@@ -47,10 +47,6 @@ export interface Settings {
   /** Device-local: name of the folder for automatic backups (desktop browsers) and the last run. */
   autoBackupFolder?: string
   autoBackupLastAt?: number
-  /** false right after onboarding until the intro cards were seen (undefined = existing users: never shown). */
-  introSeen?: boolean
-  /** Device-local: last page of the dashboard's top carousel (0–2). */
-  dashboardPage?: number
   /** Device-local: show every hour in the food log (no folding of empty runs). */
   showAllHours?: boolean
   /** Energy unit for display and input (data stays in kcal). */
@@ -186,7 +182,6 @@ export const DEVICE_LOCAL_SETTINGS = [
   'theme',
   'healthWriteNutrition',
   'healthWrittenMemo',
-  'dashboardPage',
   'showAllHours',
   'keyboard',
   'dismissedActions',
@@ -296,7 +291,7 @@ export function initFromDataset(base: AppData, ds: ImportedDataset, source: Data
     initialTdee: first?.mfExpenditure ?? estimateInitialTdee(ds.days),
     initialTrendWeight: first?.mfTrendWeight ?? null,
     days: Object.fromEntries(ds.days.map((d) => [d.date, d])),
-    foodLogs: ds.foodLogs,
+    foodLogs: normalizeEntryTimes(ds.foodLogs),
     foods: ds.foods,
     updatedAt: now,
   }
@@ -323,6 +318,17 @@ export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayL
   }
   const startDate = !data.startDate || date < data.startDate ? date : data.startDate
   return { ...data, startDate, days: { ...data.days, [date]: day }, updatedAt: now }
+}
+
+/**
+ * Applies a settings patch. Device-local keys (sync mode/URL/token …) are never synced, so they do not bump
+ * `updatedAt`: otherwise switching a second device to server mode would make it "newer" and overwrite the server.
+ * Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
+ */
+export function applySettings(data: AppData, patch: Partial<Settings>, now = Date.now()): AppData {
+  const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
+  const days = patch.weightDaily && patch.weightDaily !== data.settings.weightDaily ? applyDailyWeight(data.days, patch.weightDaily) : data.days
+  return { ...data, settings: { ...data.settings, ...patch }, days, ...(syncedChange ? { updatedAt: now } : {}) }
 }
 
 // ---------------------------------------------------------------- derived values
@@ -387,10 +393,32 @@ export function fromPortable(local: AppData, incoming: AppData, now = Date.now()
     {
       ...createEmptyData(),
       ...known,
+      ...(known.foodLogs ? { foodLogs: normalizeEntryTimes(known.foodLogs) } : {}),
       settings: { ...DEFAULT_SETTINGS, ...incoming.settings, ...deviceSettings },
     },
     now,
   )
+}
+
+/**
+ * An entry time from outside (backup, sync, seed, import) as stored: 'HH:MM' (00:00–23:59) or null. An unambiguous
+ * 'H:MM' gets its leading zero; anything else (empty, out of range, seconds, not a string) becomes null.
+ */
+export function normalizeEntryTime(time: unknown): string | null {
+  const m = typeof time === 'string' ? /^(\d{1,2}):([0-5]\d)$/.exec(time) : null
+  return m && Number(m[1]) < 24 ? `${m[1].padStart(2, '0')}:${m[2]}` : null
+}
+
+/** Entries with a time other than 'HH:MM' or null get a normalised copy; the rest (and the list) stay as they are. */
+export function normalizeEntryTimes(logs: FoodLogEntry[]): FoodLogEntry[] {
+  let changed = false
+  const out = logs.map((l) => {
+    const time = normalizeEntryTime(l.time)
+    if (time === l.time) return l
+    changed = true
+    return { ...l, time }
+  })
+  return changed ? out : logs
 }
 
 /** Tolerance for an `updatedAt` from outside (backup, server) ahead of this clock (clock skew between devices). */
@@ -405,8 +433,19 @@ export function clampUpdatedAt<T extends { updatedAt: number }>(data: T, now = D
   return data.updatedAt > now + MAX_FUTURE_MS ? { ...data, updatedAt: now } : data
 }
 
-/** Every key of the persisted data (AppData). */
-const DATA_KEYS = [...(Object.keys(createEmptyData()) as (keyof AppData)[]), 'deleted'] as const
+/** Every key of the persisted data (AppData), `deleted` before `updatedAt`. */
+const DATA_KEYS: readonly (keyof AppData)[] = [
+  ...(Object.keys(createEmptyData()) as (keyof AppData)[]).filter((k) => k !== 'updatedAt'),
+  'deleted',
+  'updatedAt',
+]
+
+/** The persisted data part of a state (drops everything else, e.g. store actions); `deleted` only when set. */
+export function pickData(s: AppData): AppData {
+  const out: Partial<Record<keyof AppData, unknown>> = {}
+  for (const k of DATA_KEYS) if (k !== 'deleted' || s.deleted) out[k] = s[k]
+  return out as AppData
+}
 const ARRAY_KEYS = ['foodLogs', 'foods', 'meals', 'goals', 'checkIns'] as const satisfies readonly (keyof AppData)[]
 const NULLABLE_OBJECT_KEYS = ['profile', 'targets'] as const satisfies readonly (keyof AppData)[]
 

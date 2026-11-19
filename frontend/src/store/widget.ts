@@ -1,9 +1,8 @@
 import { registerPlugin } from '@capacitor/core'
 import { t } from '../i18n'
 import { todayISO } from '../lib/dates'
-import { targetsForDate } from '../lib/program'
 import { isNative } from '../platform'
-import { selectDerived } from './selectors'
+import { selectDayTargets, selectDerived } from './selectors'
 import { useStore } from './useStore'
 import { eu, roundE } from '../lib/format'
 
@@ -28,8 +27,7 @@ export async function updateWidget() {
   if (!isNative()) return
   const s = useStore.getState()
   const today = todayISO()
-  const base = selectDerived(s, today).targets
-  const target = base ? targetsForDate(base, s.settings.program, today) : null
+  const target = selectDayTargets(selectDerived(s, today).targets, s.settings.program, today)
   const day = s.days[today]
   const snapshot = {
     date: today,

@@ -1,7 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, type AppData } from './appState'
+import { setEnergyUnit } from './format'
 import {
   addLogs,
+  findFoodFor,
+  foodMatcher,
+  caloriesFromInput,
+  convertAmount,
+  hourOf,
+  itemNutrients,
+  itemValid,
+  plateEntry,
+  plateGrams,
+  plateNutrients,
+  prefillFromEntry,
+  restoreItems,
+  unitText,
   buildRecipe,
   calorieShares,
   duplicateFood,
@@ -11,6 +25,9 @@ import {
   removeFood,
   copyLogs,
   defaultAmount,
+  defaultServingFor,
+  editorPortions,
+  lastAmount,
   foodAtGrams,
   deleteLogs,
   entryFromFood,
@@ -27,8 +44,13 @@ import {
   scaleEntry,
   searchFoods,
   sumNutrients,
-  updateLogGrams,
   upsertFood,
+  isGramEditable,
+  logsByDate,
+  nutrientsForGrams,
+  recipeWeight,
+  scaleMicros,
+  updateLog,
 } from './foodLog'
 import type { FoodItem } from './types'
 
@@ -136,7 +158,7 @@ describe('log mutations keep day totals in sync', () => {
 
   it('edit grams, move, copy, delete', () => {
     let d = addLogs(base(), [{ ...entryFromFood(oats, 100, '2026-11-04', '08:00', 'o1') }])
-    d = updateLogGrams(d, 'o1', 250)
+    d = updateLog(d, 'o1', (e) => scaleEntry(e, 250))
     expect(d.days['2026-11-04'].calories).toBe(930)
 
     d = copyLogs(d, ['o1'], '2026-11-05', '07:00', () => 'o2')
@@ -342,5 +364,277 @@ describe('quick amounts', () => {
     expect(quickAmounts('g')).toEqual([50, 100, 150, 200, 250])
     expect(quickAmounts('ml')).toEqual([50, 100, 150, 200, 250])
     expect(quickAmounts('slice')).toEqual([0.5, 1, 1.5, 2, 3])
+  })
+})
+
+describe('direct nutrient helpers', () => {
+  it('nutrientsForGrams scales per-100 g values to one decimal, keeps null and leaves missing keys out', () => {
+    expect(nutrientsForGrams(oats.per100g!, 60)).toEqual({ calories: 223.2, protein: 8.1, carbs: 35.2, fat: 4.2 })
+    const n = nutrientsForGrams({ calories: 100, protein: null, carbs: 0, fat: 0, fiber: 3 }, 50)
+    expect(n).toEqual({ calories: 50, protein: null, carbs: 0, fat: 0, fiber: 1.5 })
+    expect(Object.keys(n)).toEqual(['calories', 'protein', 'carbs', 'fat', 'fiber'])
+    expect(nutrientsForGrams({ calories: 100, protein: 10, carbs: 10, fat: 10 }, 33.33).calories).toBe(33.3)
+  })
+
+  it('recipeWeight: stored weight, else the ingredients, else the default serving, else 0', () => {
+    const ingredients = [
+      { foodId: 'a', name: 'A', grams: 200 },
+      { foodId: 'b', name: 'B', grams: 150 },
+    ]
+    const serving = { label: 'Portion', qty: 1, grams: 300 }
+    expect(recipeWeight({ recipeWeightG: 500, ingredients, defaultServing: serving })).toBe(500)
+    expect(recipeWeight({ ingredients, defaultServing: serving })).toBe(350)
+    expect(recipeWeight({ ingredients: [], defaultServing: serving })).toBe(300)
+    expect(recipeWeight({})).toBe(0)
+    // Current behaviour: a stored weight of 0 is taken as is (no fallback to the ingredients).
+    expect(recipeWeight({ recipeWeightG: 0, ingredients })).toBe(0)
+  })
+
+  it('scaleMicros scales by a factor and keeps three decimals', () => {
+    expect(scaleMicros({ 'Sodium (mg)': 400, 'Vitamin B12 (µg)': 0.45 }, 0.6)).toEqual({ 'Sodium (mg)': 240, 'Vitamin B12 (µg)': 0.27 })
+    expect(scaleMicros({ 'Iodine (µg)': 1.23456 }, 1)).toEqual({ 'Iodine (µg)': 1.235 })
+    expect(scaleMicros(undefined, 2)).toEqual({})
+  })
+
+  it('isGramEditable: entries with a weight, but not Quick Add (any case)', () => {
+    const e = entryFromFood(skyr, 150, '2026-11-04', '12:00', 'g1')
+    expect(isGramEditable(e)).toBe(true)
+    expect(isGramEditable({ ...e, foodName: 'QUICK ADD' })).toBe(false)
+    expect(isGramEditable(quickAddEntry({ calories: 300 }, '2026-11-04', '12:00', 'g2'))).toBe(false)
+  })
+
+  it('logsByDate groups by date and keeps the order', () => {
+    const a = quickAddEntry({ calories: 100 }, '2026-11-04', '08:00', 'a')
+    const b = quickAddEntry({ calories: 200 }, '2026-11-05', '08:00', 'b')
+    const c = quickAddEntry({ calories: 300 }, '2026-11-04', '07:00', 'c')
+    const m = logsByDate([a, b, c])
+    expect([...m.keys()]).toEqual(['2026-11-04', '2026-11-05'])
+    expect(m.get('2026-11-04')?.map((e) => e.id)).toEqual(['a', 'c'])
+    expect(m.get('2026-11-05')?.map((e) => e.id)).toEqual(['b'])
+    expect(logsByDate([]).size).toBe(0)
+  })
+
+  it('updateLog replaces one entry and recomputes the old and the new day', () => {
+    const d = addLogs(base(), [entryFromFood(oats, 100, '2026-11-04', '08:00', 'u1'), entryFromFood(skyr, 200, '2026-11-04', '12:00', 'u2')], 1)
+    expect(d.days['2026-11-04'].calories).toBe(498)
+
+    const moved = updateLog(d, 'u2', (e) => ({ ...e, date: '2026-11-05' }), 5)
+    expect(moved.updatedAt).toBe(5)
+    expect(moved.foodLogs.map((e) => [e.id, e.date])).toEqual([
+      ['u1', '2026-11-04'],
+      ['u2', '2026-11-05'],
+    ])
+    expect(moved.days['2026-11-04']).toMatchObject({ calories: 372, protein: 13.5, carbs: 58.7, fat: 7 })
+    expect(moved.days['2026-11-05']).toMatchObject({ calories: 126, protein: 22, carbs: 8, fat: 0.4, isPartial: true })
+
+    expect(updateLog(d, 'nope', (e) => e, 9)).toBe(d)
+  })
+})
+
+describe('hourOf', () => {
+  it('reads the hour; no time (null, undefined, empty) counts as noon', () => {
+    expect(hourOf('08:30')).toBe(8)
+    expect(hourOf('23:59')).toBe(23)
+    expect(hourOf(null)).toBe(12)
+    expect(hourOf(undefined)).toBe(12)
+    expect(hourOf('')).toBe(12)
+  })
+})
+
+describe('plate lines', () => {
+  const serving = { label: 'serving', grams: 37.5 }
+  const qv = (calories: number, protein = 0, carbs = 0, fat = 0) => ({ name: 'Lunch', calories, protein, carbs, fat })
+  const line = (amount: string, portion = GRAMS) => ({ food: skyr, amount, portion })
+  const quickLine = (q: ReturnType<typeof qv>) => ({ amount: '1', portion: { label: 'serving', grams: 0 }, quick: q })
+
+  it('plateGrams: amount as typed × unit weight, calculations count, unreadable amounts are 0', () => {
+    expect(plateGrams(line('2', serving))).toBe(75)
+    expect(plateGrams(line('150 ÷ 2'))).toBe(75)
+    expect(plateGrams(line(''))).toBe(0)
+    expect(plateGrams(line('abc'))).toBe(0)
+  })
+
+  it('itemNutrients and plateNutrients: foods scale per 100 g, quick entries count as typed', () => {
+    expect(itemNutrients(line('200'))).toEqual({ calories: 126, protein: 22, carbs: 8, fat: 0.4 })
+    expect(itemNutrients(quickLine(qv(300, 10, 20, 5)))).toEqual({ calories: 300, protein: 10, carbs: 20, fat: 5 })
+    expect(plateNutrients([line('200'), quickLine(qv(300, 10, 20, 5))])).toEqual({ calories: 426, protein: 32, carbs: 28, fat: 5.4 })
+    expect(plateNutrients([])).toEqual({ calories: 0, protein: 0, carbs: 0, fat: 0 })
+  })
+
+  it('itemValid: a quick entry needs calories or macros, a food an amount above zero', () => {
+    expect(itemValid(quickLine(qv(0)))).toBe(false)
+    expect(itemValid(quickLine(qv(0, 1)))).toBe(true)
+    expect(itemValid(quickLine(qv(5)))).toBe(true)
+    expect(itemValid(line('0'))).toBe(false)
+    expect(itemValid(line(''))).toBe(false)
+    expect(itemValid(line('50'))).toBe(true)
+  })
+
+  it('plateEntry: a food becomes its entry in the chosen unit, a quick entry a quick add', () => {
+    expect(plateEntry(line('2', serving), '2026-11-04', '12:00', 'p1')).toEqual(entryFromFood(skyr, 2, '2026-11-04', '12:00', 'p1', serving))
+    expect(plateEntry(quickLine(qv(300, 10, 20, 5)), '2026-11-04', '12:00', 'p2')).toEqual(quickAddEntry(qv(300, 10, 20, 5), '2026-11-04', '12:00', 'p2'))
+    // Today an unreadable amount is passed through as null (callers check itemValid first).
+    expect(plateEntry(line('abc'), '2026-11-04', '12:00', 'p3')).toMatchObject({ servingQty: null, calories: 0 })
+  })
+})
+
+describe('food forms', () => {
+  afterEach(() => setEnergyUnit('kcal'))
+
+  it('prefillFromEntry: an entry with a weight gives values per 100 g and its unit', () => {
+    const cup = { label: 'cup', grams: 150 }
+    expect(prefillFromEntry(entryFromFood(skyr, 2, '2026-11-04', '08:00', 'x', cup))).toEqual({
+      name: 'Skyr Natur',
+      per100g: { calories: 63, protein: 11, carbs: 4, fat: 0.2 },
+      portions: [cup],
+    })
+    expect(prefillFromEntry(entryFromFood(skyr, 200, '2026-11-04', '08:00', 'x')).portions).toEqual([])
+  })
+
+  it('prefillFromEntry: a quick add keeps its values, gets no name and one unit "serving = 100 g"', () => {
+    expect(prefillFromEntry(quickAddEntry({ calories: 250, protein: 10 }, '2026-11-04', '08:00', 'q'))).toEqual({
+      name: '',
+      per100g: { calories: 250, protein: 10, carbs: 0, fat: 0 },
+      portions: [{ label: 'serving', grams: 100 }],
+    })
+  })
+
+  it('unitText: grams stay "g", serving names are translated, other units as they are', () => {
+    expect(unitText('g')).toBe('g')
+    expect(unitText('ml')).toBe('ml')
+    expect(unitText('Portion')).toBe(portionLabel('Portion'))
+    expect(unitText('slice')).toBe('slice')
+  })
+
+  it('convertAmount keeps the weight, whole numbers for g and ml, one decimal otherwise', () => {
+    const serving = { label: 'serving', grams: 37.5 }
+    expect(convertAmount('2', serving, GRAMS)).toBe('75')
+    expect(convertAmount('75', GRAMS, serving)).toBe('2')
+    expect(convertAmount('100', GRAMS, { label: 'slice', grams: 30 })).toBe('3.3')
+    expect(convertAmount('1', { label: 'cup', grams: 250 }, { label: 'ml', grams: 1.03 })).toBe('243')
+    // Nothing to convert: 100 g, or one unit.
+    expect(convertAmount('0', serving, GRAMS)).toBe('100')
+    expect(convertAmount('', GRAMS, serving)).toBe('1')
+  })
+
+  it('caloriesFromInput: typed energy wins (kcal or kJ), else 4P + 4C + 9F', () => {
+    expect(caloriesFromInput(null, 10, 20, 5)).toBe(165)
+    expect(caloriesFromInput(500.4, 10, 20, 5)).toBe(500)
+    expect(caloriesFromInput(500.4, 10, 20, 5, { round: false })).toBe(500.4)
+    expect(caloriesFromInput(0, 10, 20, 5)).toBe(0)
+    setEnergyUnit('kJ')
+    expect(caloriesFromInput(1000, 0, 0, 0)).toBe(239)
+    expect(caloriesFromInput(1000, 0, 0, 0, { round: false })).toBeCloseTo(239.006, 3)
+    expect(caloriesFromInput(null, 10, 20, 5)).toBe(165)
+  })
+
+  it('restoreItems: ingredients in their saved unit, else in grams; deleted foods are reported', () => {
+    const skyrCup: FoodItem = { ...skyr, portions: [{ label: 'cup', grams: 150 }] }
+    const recipe: FoodItem = {
+      id: 'r',
+      name: 'Bowl',
+      source: 'recipe',
+      logCount: 0,
+      lastLogged: '2026-11-01',
+      ingredients: [
+        { foodId: 'f-skyr', name: 'Skyr Natur', grams: 150, qty: 1, unit: 'cup' },
+        { foodId: 'f-oats', name: 'Haferflocken', grams: 33.333 },
+        { foodId: 'gone', name: 'Gone', grams: 10 },
+        { foodId: 'f-oats', name: 'Haferflocken', grams: 50, qty: 2, unit: 'scoop' },
+      ],
+    }
+    let k = 0
+    const { items, missing } = restoreItems(recipe, [oats, skyrCup], () => `k${++k}`)
+    expect(items).toEqual([
+      { key: 'k1', food: skyrCup, amount: '1', portion: { label: 'cup', grams: 150 } },
+      { key: 'k2', food: oats, amount: '33.3', portion: GRAMS },
+      { key: 'k3', food: oats, amount: '50', portion: GRAMS },
+    ])
+    expect(missing).toEqual(['Gone'])
+    expect(restoreItems(undefined, [oats], () => 'x')).toEqual({ items: [], missing: [] })
+  })
+})
+
+describe('lastAmount ("As last time")', () => {
+  const food = { id: 'f1', name: 'Oats', portions: [{ label: 'cup', grams: 80 }] }
+  const log = (date: string, time: string | null, qty: number | null, size: string | null, extra: object = {}) => ({
+    foodId: 'f1',
+    foodName: 'Oats',
+    date,
+    time,
+    servingQty: qty,
+    servingSize: size,
+    ...extra,
+  })
+  it('takes the latest entry by date, then time, matched by id or name', () => {
+    const logs = [
+      log('2026-11-01', '08:00', 2, 'cup'),
+      log('2026-11-02', '07:00', 50, 'g'),
+      log('2026-11-02', '09:00', 1.5, 'cup'),
+      log('2026-11-03', '07:00', 999, 'g', { foodId: 'other', foodName: 'Other' }),
+    ]
+    expect(lastAmount(logs, food)).toEqual({ qty: 1.5, portion: { label: 'cup', grams: 80 } })
+    // Same name, other id still counts; a missing time sorts first.
+    expect(lastAmount([log('2026-11-04', null, 30, null, { foodId: 'x' }), ...logs], food)).toEqual({ qty: 30, portion: GRAMS })
+  })
+  it('is null without an entry, without an amount or with an unknown unit', () => {
+    expect(lastAmount([], food)).toBeNull()
+    expect(lastAmount([log('2026-11-01', '08:00', 0, 'cup')], food)).toBeNull()
+    expect(lastAmount([log('2026-11-01', '08:00', 2, 'bowl')], food)).toBeNull()
+  })
+})
+
+describe('food editor units', () => {
+  it('drops "g", empty and weightless rows, trims labels and adds ml for liquids', () => {
+    const units = [
+      { label: ' slice ', grams: '30' },
+      { label: 'g', grams: '1' },
+      { label: '', grams: '20' },
+      { label: 'cup', grams: '' },
+      { label: 'bar', grams: '12,5' },
+    ]
+    expect(editorPortions(units, false, '1')).toEqual([
+      { label: 'slice', grams: 30 },
+      { label: 'bar', grams: 12.5 },
+    ])
+    expect(editorPortions([], true, '1.03')).toEqual([{ label: 'ml', grams: 1.03 }])
+    expect(editorPortions([], true, '0')).toEqual([])
+  })
+  it('defaults to one of the first unit, 250 ml for liquids, otherwise 100 g', () => {
+    expect(defaultServingFor([{ label: 'slice', grams: 30 }])).toEqual({ label: 'slice', qty: 1, grams: 30 })
+    expect(defaultServingFor([{ label: 'ml', grams: 1.03 }])).toEqual({ label: 'ml', qty: 250, grams: 257.5 })
+    expect(defaultServingFor([])).toEqual({ label: 'g', qty: 100, grams: 100 })
+  })
+})
+
+describe('usage counts match the catalog food by id, then by normalised name', () => {
+  // Imported entries carry only a name.
+  const imported = (foodName: string) => ({ ...entryFromFood(oats, 60, '2026-11-04', '08:00', id()), foodId: undefined, foodName })
+
+  it('counts an entry whose name differs only in case, accents or spaces', () => {
+    const d = addLogs(base(), [imported('haferflocken '), imported('  SKYR   natur'), imported('Hâferflocken')], 1)
+    expect(d.foods.find((f) => f.id === 'f-oats')!.logCount).toBe(12)
+    expect(d.foods.find((f) => f.id === 'f-skyr')!.logCount).toBe(31)
+  })
+
+  it('a quick add is never counted on the quick-add pseudo food by name', () => {
+    const d = addLogs(base(), [imported('quick add'), quickAddEntry({ calories: 100 }, '2026-11-04', '08:00', id())], 1)
+    expect(d.foods.find((f) => f.id === 'f-q')!.logCount).toBe(99)
+  })
+})
+
+describe('findFoodFor and foodMatcher', () => {
+  it('id first, then the first non-quick-add food with the same name; both lookups agree', () => {
+    const twin = { ...oats, id: 'twin' }
+    const catalog = [{ ...quick, name: 'Haferflocken' }, twin, oats, skyr]
+    const cases = [
+      { foodId: 'f-oats', foodName: 'Skyr Natur' },
+      { foodId: 'gone', foodName: ' haferflocken' },
+      { foodName: 'skyr  natur' },
+      { foodName: 'Unknown' },
+    ]
+    const match = foodMatcher(catalog)
+    expect(cases.map((e) => findFoodFor(e, catalog)?.id)).toEqual(['f-oats', 'twin', 'f-skyr', undefined])
+    expect(cases.map((e) => match(e)?.id)).toEqual(['f-oats', 'twin', 'f-skyr', undefined])
   })
 })

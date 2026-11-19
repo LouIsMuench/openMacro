@@ -36,6 +36,10 @@ test('food detail', async ({ page }) => {
     .first()
     .click()
   await expect(dlg.getByText('Today after logging', { exact: true })).toBeVisible()
+  // The numpad opens with the page a moment later (sooner or later under load): close it so the picture is the page.
+  const numpad = page.getByTestId('numpad')
+  await numpad.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(numpad).toHaveCount(0)
   await expect(page).toHaveScreenshot('food-detail.png', shot)
 })
 

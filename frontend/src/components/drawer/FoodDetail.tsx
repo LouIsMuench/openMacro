@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, hourToTime, portionLabel, portionsFor, quickAmounts, type MacroTotals } from '../../lib/foodLog'
+import { calorieShares, foodAtGrams, hourToTime, lastAmount, quickAmounts, unitText, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
-
-type DayAfter = NonNullable<ReturnType<typeof dayAfter>>
 import { useStore } from '../../store/useStore'
 import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, toEnergy } from '../../lib/format'
 import { amountForTarget, type EnterBy, nutrientAtGrams } from '../../lib/amountByNutrient'
@@ -16,8 +14,11 @@ import { Menu, type MenuItem } from '../ui/Menu'
 import { EditedNote, NutritionPanel, RecipeSection, UnitPanel } from './FoodCustomize'
 import { NutrientBreakdown } from './NutrientBreakdown'
 import { t } from '../../i18n'
-import { resolveExpression } from './OperatorKeys'
+import { resolveExpression } from '../../lib/numpad'
 import { AmountField } from '../AmountField'
+import { Segmented } from '../Segmented'
+
+type DayAfter = NonNullable<ReturnType<typeof dayAfter>>
 
 /**
  * "Today after logging": one compact strip pinned above the food's own numbers, so it never hides behind the
@@ -64,7 +65,7 @@ export function DayAfterStrip({ after, added, withPlate = false }: { after: DayA
   )
 }
 
-/** Big calories number + P/F/C with their share of the energy, as on the reference detail page. */
+/** Big calories number + P/F/C with their share of the energy. */
 export function MacroHeader({ core }: { core: Nutrients }) {
   const shares = calorieShares(core)
   return (
@@ -95,7 +96,6 @@ export interface FoodAction {
   Icon: ComponentType<SVGProps<SVGSVGElement>>
   /** Receives the currently chosen amount in grams (e.g. for "Explode"). */
   onClick(grams: number): void
-  pressed?: boolean
   /** Where it goes in the menu: plain actions first, then recipe actions, deleting last. */
   group?: 'recipe' | 'delete'
 }
@@ -123,8 +123,9 @@ export function FoodDetail({
   actions?: FoodAction[]
   /** Heart in the name row. */
   onFavorite?(): void
-  onAdd(amount: number, portion: Portion): void
-  onLog(amount: number, portion: Portion): void
+  /** Mode `log` only: put this food on the plate / log it right away. */
+  onAdd?(amount: number, portion: Portion): void
+  onLog?(amount: number, portion: Portion): void
   /** `plate`: changes a line on the plate ("Apply"); `edit`: changes a journal entry ("Save"). One button either way. */
   onApply?(amount: number, portion: Portion): void
   mode?: 'log' | 'plate' | 'edit'
@@ -151,7 +152,6 @@ export function FoodDetail({
   const grams = qty * portion.grams
   const { core, micros } = foodAtGrams(food, grams)
   const valid = grams > 0
-  const unitText = (label: string) => (label === 'g' ? 'g' : portionLabel(label))
   // Enter by: the amount itself, or the energy / protein / fat / carbs it should give (the amount follows).
   const [by, setBy] = useState<EnterBy>('amount')
   const [target, setTarget] = useState('')
@@ -182,18 +182,7 @@ export function FoodDetail({
   ]
   const byUnit = by === 'amount' ? unitText(portion.label) : by === 'calories' ? eu() : `g ${byOptions.find((o) => o.key === by)!.text}`
   // "As last time": the most recent amount of this food (only when it differs from what is shown).
-  const lastTime = useMemo(() => {
-    const known = portionsFor(food)
-    let best: (typeof foodLogs)[number] | null = null
-    for (const e of foodLogs) {
-      if (e.foodId !== food.id && e.foodName !== food.name) continue
-      if (!best || e.date > best.date || (e.date === best.date && (e.time ?? '') > (best.time ?? ''))) best = e
-    }
-    if (!best?.servingQty) return null
-    const p = known.find((u) => u.label === (best.servingSize ?? 'g'))
-    return p ? { qty: best.servingQty, portion: p } : null
-  }, [foodLogs, food])
-  // The plate is logged with this food, so it belongs to the day afterwards.
+  const lastTime = useMemo(() => lastAmount(foodLogs, food), [foodLogs, food])
   // The plate is logged with this food; an edited entry is already in the day and is replaced.
   const extra = plate?.count
     ? plate.totals
@@ -302,31 +291,30 @@ export function FoodDetail({
         {/* What the field is entered in: a segmented control (neutral thumb, never the accent colour). */}
         <div className="flex items-center gap-2">
           <span className="shrink-0 text-label text-muted">{t('Enter in')}</span>
-          <div className="segmented hit-44 flex h-9 min-w-0 flex-1 rounded-control bg-surface-2 p-0.5" role="radiogroup" aria-label={t('Enter by')}>
-            {byOptions.map((o) => {
-              const none = o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0)
-              return (
-                <button
-                  key={o.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={by === o.key}
-                  disabled={none}
-                  onClick={() => chooseBy(o.key)}
-                  className={`hit-44 min-w-0 flex-1 rounded-[calc(var(--radius-control)-2px)] text-body disabled:opacity-40 ${by === o.key ? 'segmented-thumb bg-surface font-semibold text-text' : 'text-muted'}`}
-                >
-                  <span aria-hidden>{o.text}</span>
-                  <span className="sr-only">{o.name}</span>
-                </button>
-              )
-            })}
-          </div>
-          {by !== 'amount' && (
-            <span className="shrink-0 text-label text-muted tabular-nums" data-testid="amount-from-target">
-              = {fmt1(qty)} {unitText(portion.label)}
-            </span>
-          )}
+          <Segmented
+            value={by}
+            label={t('Enter by')}
+            onChange={chooseBy}
+            stretch
+            // The unit segment is twice as wide as the others ("Portion" fits). A longer unit is cut off with "…" instead
+            // of running into the next segment; only the visible text is clipped, so each segment keeps its 44 px hit area.
+            className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:!px-1 [&>button>span:first-child]:block [&>button>span:first-child]:truncate"
+            options={byOptions.map(
+              (o) =>
+                [
+                  o.key,
+                  o.text,
+                  { name: o.name, weight: o.key === 'amount' ? 2 : 1, disabled: o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0) },
+                ] as const,
+            )}
+          />
         </div>
+        {/* The resulting amount on its own line, so the segments keep their width. */}
+        {by !== 'amount' && (
+          <p className="-mt-1 text-right text-label text-muted tabular-nums" data-testid="amount-from-target">
+            = {fmt1(qty)} {unitText(portion.label)}
+          </p>
+        )}
 
         {/* Result for this amount: four numbers; under each macro a thin bar with its share of the energy. */}
         <dl className="grid grid-cols-4 gap-2 pt-1" data-testid="food-result">
@@ -364,15 +352,16 @@ export function FoodDetail({
             {mode === 'edit' ? t('Save') : t('Apply')}
           </button>
         ) : plate?.count ? (
-          <button className="btn btn-primary w-full" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+          // The plate footer below holds the one primary button.
+          <button className="btn w-full" disabled={!valid} onClick={() => onAdd?.(qty, portion)}>
             {t('Add to plate ({n})', { n: plate.count + 1 })}
           </button>
         ) : (
           <div className="grid grid-cols-[2fr_3fr] gap-2">
-            <button className="btn" disabled={!valid} onClick={() => onAdd(qty, portion)}>
+            <button className="btn" disabled={!valid} onClick={() => onAdd?.(qty, portion)}>
               {t('Add to Plate')}
             </button>
-            <button className="btn btn-primary" disabled={!valid} onClick={() => onLog(qty, portion)}>
+            <button className="btn btn-primary" disabled={!valid} onClick={() => onLog?.(qty, portion)}>
               {t('Log · {time}', { time: hourToTime(hour ?? 12) })}
             </button>
           </div>

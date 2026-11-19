@@ -7,6 +7,7 @@ import { selectData, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { IconUpload } from '../icons'
 import { Sheet } from '../Sheet'
+import { Notice } from '../ui/Notice'
 
 const ERRORS: Record<OpenGymError, TKey> = {
   empty: 'The file is empty.',
@@ -104,9 +105,10 @@ export function OpenGymImportSheet() {
           />
         </label>
         {error && (
-          <p className="rounded-control bg-surface-2 p-3 text-body" role="alert">
-            {error}
-          </p>
+          // Notice has no role of its own; the wrapper keeps the announcement.
+          <div role="alert">
+            <Notice>{error}</Notice>
+          </div>
         )}
         {pending && (
           <div className="space-y-1 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Import preview')}>

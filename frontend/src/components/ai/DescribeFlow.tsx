@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { getLang, t, tn } from '../../i18n'
+import { getLang, locale, t, tn } from '../../i18n'
 import { todayISO } from '../../lib/dates'
-import { hourToTime, nutrientsForGrams } from '../../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE } from '../../lib/format'
+import { hourToTime, nutrientsForGrams, sumNutrients, unitText } from '../../lib/foodLog'
+import { eu, fmt1, fmtE } from '../../lib/format'
 import { matchItem, resolveAmount } from '../../lib/ai/match'
 import { entryForFeature, missingInput } from '../../lib/ai/models'
 import { buildParsePrompt, buildSpeechPrompt } from '../../lib/ai/prompts'
 import type { ParseResult } from '../../lib/ai/schemas'
 import type { AiAudio, AiError as AiErrorCode } from '../../lib/ai/provider'
 import { dayAfter } from '../../lib/progress'
-import { findByBarcode, searchOffProducts } from '../../lib/openFoodFacts'
+import { searchOffProducts } from '../../lib/openFoodFacts'
 import type { FoodItem } from '../../lib/types'
 import { runAi } from '../../platform/ai/run'
 import { recorderAvailable, startRecording, type Recording } from '../../platform/recorder'
@@ -18,14 +18,17 @@ import { useOnline } from '../../store/online'
 import { useDayTargets, useDayTotals } from '../../store/selectors'
 import { newId, useStore } from '../../store/useStore'
 import { type DescribeState, type ReviewLine, useUI } from '../../store/useUI'
-import { unitText } from '../AmountField'
 import { DayAfterStrip } from '../drawer/FoodDetail'
+import { cacheOnlineFood } from '../drawer/onlineFood'
 import { IconMic, IconTrash } from '../icons'
 import { IconButton } from '../ui/IconButton'
+import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
 import { OptionTile } from '../ui/OptionTile'
 import { AiError } from './AiError'
+import { AiFooter } from './AiFooter'
 import { withAiConsent } from './ConsentSheet'
+import { useAiRequest } from './useAiRequest'
 
 /** How the answer's unit is written in "from: …" (the words of the text, not the JSON value). */
 const UNIT_WORD = {
@@ -33,8 +36,12 @@ const UNIT_WORD = {
   de: { g: 'g', ml: 'ml', piece: '', slice: 'Scheibe', cup: 'Tasse', tbsp: 'EL', tsp: 'TL', serving: 'Portion' },
 } as const
 
-/** Online look-ups for lines not in the catalog: at most this many, one after the other (Open Food Facts rate limit). */
+/** Online look-ups for lines not in the catalog: at most this many, at most `ONLINE_AT_ONCE` at a time (Open Food Facts rate limit). */
 const MAX_ONLINE = 5
+const ONLINE_AT_ONCE = 2
+
+/** Why the microphone gave nothing. */
+const micNote = (why: string) => (why === 'denied' ? t('The microphone is not allowed. Type instead.') : t('Nothing understood. Try again or type.'))
 
 const setDescribe = (patch: Partial<DescribeState>) => {
   const cur = useUI.getState().drawerDescribe
@@ -51,10 +58,7 @@ const lineNutrients = (l: ReviewLine) =>
 /** A food chosen for a line: online products are kept in the catalog first (same as the online search). */
 export function chooseFood(line: ReviewLine, food: FoodItem): ReviewLine {
   let f = food
-  if (food.source === 'openfoodfacts' && !useStore.getState().foods.some((x) => x.id === food.id)) {
-    useStore.getState().saveFood(food, { refresh: true })
-    f = (food.barcode && findByBarcode(useStore.getState().foods, food.barcode)) || food
-  }
+  if (food.source === 'openfoodfacts' && !useStore.getState().foods.some((x) => x.id === food.id)) f = cacheOnlineFood(food)
   const { amount, portion } = resolveAmount(line.item, f)
   return { ...line, status: 'found', food: f, amount, portion, quick: undefined, candidates: undefined }
 }
@@ -97,7 +101,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
   const [error, setError] = useState<AiErrorCode | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const stop = useRef<(() => void) | null>(null)
-  const abort = useRef<AbortController | null>(null)
+  const request = useAiRequest()
   const fieldId = useId()
   const online = useOnline()
 
@@ -106,7 +110,6 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
     return () => {
       stop.current?.()
       recording.current?.cancel()
-      abort.current?.abort()
     }
   }, [speechOn, byModel])
 
@@ -129,7 +132,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
         onError: (why) => {
           recording.current = null
           setListening(false)
-          setNote(why === 'denied' ? t('The microphone is not allowed. Type instead.') : t('Nothing understood. Try again or type.'))
+          setNote(micNote(why))
         },
       }).then((r) => {
         recording.current = r
@@ -171,7 +174,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
     const before = state.text.trim()
     const join = (s: string) => (before ? `${before}, ${s}` : s)
     stop.current = startListening({
-      lang: getLang() === 'de' ? 'de-DE' : 'en-US',
+      lang: locale(),
       onPartial: (s) => setDescribe({ text: join(s) }),
       onFinal: (s) => {
         setListening(false)
@@ -180,53 +183,54 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
       onError: (why) => {
         setListening(false)
         setDescribe({ text: before })
-        setNote(why === 'denied' ? t('The microphone is not allowed. Type instead.') : t('Nothing understood. Try again or type.'))
+        setNote(micNote(why))
       },
     })
   }
 
   const create = async (audio?: AiAudio) => {
-    abort.current?.abort()
-    const ctrl = new AbortController()
-    abort.current = ctrl
     setBusy(true)
     setError(null)
     setNote(null)
-    try {
-      const r: { ok: true; value: ParseResult } | { ok: false; error: AiErrorCode } = audio
-        ? await runAi('speech', buildSpeechPrompt(audio, getLang()), ctrl.signal)
-        : await runAi('parse', buildParsePrompt(state.text, getLang()), ctrl.signal)
-      if (ctrl.signal.aborted) return
-      if (!r.ok) {
-        if (r.error !== 'cancelled') setError(r.error)
-        return
-      }
-      if (!r.value.items.length) return setNote(audio ? t('Nothing to log was heard.') : t('Nothing to log was found in the text.'))
-      const foods = useStore.getState().foods
-      const lines: ReviewLine[] = r.value.items.map((item) => {
-        const m = matchItem(item, foods)
-        const unit = item.unit && item.unit !== 'piece' ? UNIT_WORD[getLang() === 'de' ? 'de' : 'en'][item.unit] : ''
-        const source = [item.quantity != null ? fmt1(item.quantity) : '', unit, item.name].filter(Boolean).join(' ')
-        const base: ReviewLine = { key: newId(), source, name: item.name, item, status: 'missing' }
-        if (m.kind === 'unique') return chooseFood(base, m.food)
-        if (m.kind === 'ambiguous') return { ...base, status: 'ambiguous', candidates: m.candidates }
-        return base
-      })
-      // Not in the catalog: one Open Food Facts search per line (at most five); the first hit is offered, not chosen.
-      let looked = 0
-      for (const l of lines) {
-        if (l.status !== 'missing' || looked >= MAX_ONLINE || !navigator.onLine) continue
-        looked++
-        const res = await searchOffProducts(l.name, todayISO())
-        if (ctrl.signal.aborted) return
-        if (res.status === 'ok' && res.foods[0]) Object.assign(l, { status: 'ambiguous', candidates: [res.foods[0]] })
-      }
-      setDescribe({ page: 'review', lines, hourHint: r.value.hourHint })
-    } catch {
-      if (!ctrl.signal.aborted) setError('bad-response')
-    } finally {
-      if (abort.current === ctrl) setBusy(false)
-    }
+    await request.run(
+      async (signal) => {
+        const r: { ok: true; value: ParseResult } | { ok: false; error: AiErrorCode } = audio
+          ? await runAi('speech', buildSpeechPrompt(audio, getLang()), signal)
+          : await runAi('parse', buildParsePrompt(state.text, getLang()), signal)
+        if (signal.aborted) return
+        if (!r.ok) {
+          if (r.error !== 'cancelled') setError(r.error)
+          return
+        }
+        if (!r.value.items.length) return setNote(audio ? t('Nothing to log was heard.') : t('Nothing to log was found in the text.'))
+        const foods = useStore.getState().foods
+        const lines: ReviewLine[] = r.value.items.map((item) => {
+          const m = matchItem(item, foods)
+          const unit = item.unit && item.unit !== 'piece' ? UNIT_WORD[getLang() === 'de' ? 'de' : 'en'][item.unit] : ''
+          const source = [item.quantity != null ? fmt1(item.quantity) : '', unit, item.name].filter(Boolean).join(' ')
+          const base: ReviewLine = { key: newId(), source, name: item.name, item, status: 'missing' }
+          if (m.kind === 'unique') return chooseFood(base, m.food)
+          if (m.kind === 'ambiguous') return { ...base, status: 'ambiguous', candidates: m.candidates }
+          return base
+        })
+        // Not in the catalog: one Open Food Facts search per line (at most five, two at a time, one attempt, a few
+        // results); the first hit is offered, not chosen. Each search fills its own line, so the order stays.
+        const missing = navigator.onLine ? lines.filter((l) => l.status === 'missing').slice(0, MAX_ONLINE) : []
+        let next = 0
+        const lookUp = async () => {
+          while (next < missing.length && !signal.aborted) {
+            const l = missing[next++]
+            const res = await searchOffProducts(l.name, todayISO(), { pageSize: 5, attempts: 1 })
+            if (res.status === 'ok' && res.foods[0]) Object.assign(l, { status: 'ambiguous', candidates: [res.foods[0]] })
+          }
+        }
+        await Promise.all(Array.from({ length: ONLINE_AT_ONCE }, lookUp))
+        if (signal.aborted) return
+        setDescribe({ page: 'review', lines, hourHint: r.value.hourHint })
+      },
+      setError,
+      () => setBusy(false),
+    )
   }
 
   return (
@@ -269,38 +273,34 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
             <p role="alert">{note}</p>
           </Notice>
         )}
-        {error && (
-          <AiError
-            error={error}
-            onRetry={() => void create(lastAudio.current && !state.text.trim() ? lastAudio.current : undefined)}
-            manualLabel={t('To the search')}
-            onManual={onSearch}
-            actions={
-              error === 'no-audio'
-                ? [
-                    { label: t('Change model'), onClick: changeModel },
-                    { label: t('Use browser speech recognition'), onClick: toBrowserSpeech },
-                  ]
-                : undefined
-            }
-          />
-        )}
+        {error &&
+          (error === 'no-audio' ? (
+            <AiError
+              error={error}
+              actions={[
+                { label: t('Change model'), onClick: changeModel },
+                { label: t('Use browser speech recognition'), onClick: toBrowserSpeech },
+              ]}
+            />
+          ) : (
+            <AiError
+              error={error}
+              onRetry={() => {
+                const audio = lastAudio.current && !state.text.trim() ? lastAudio.current : undefined
+                // A provider change clears the consent: ask again before sending.
+                withAiConsent(() => void create(audio))
+              }}
+              manualLabel={t('To the search')}
+              onManual={onSearch}
+            />
+          ))}
       </div>
       <div className="sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
-        {busy ? (
-          <div className="flex items-center gap-3">
-            <p role="status" className="flex-1 text-body">
-              {t('Making a suggestion …')}
-            </p>
-            <button type="button" className="btn" onClick={() => abort.current?.abort()}>
-              {t('Cancel')}
-            </button>
-          </div>
-        ) : (
+        <AiFooter busy={busy} status={t('Making a suggestion …')} onCancel={request.cancel}>
           <button type="button" className="btn btn-primary w-full" disabled={!state.text.trim() || !online} onClick={() => withAiConsent(() => void create())}>
             {t('Make a suggestion')}
           </button>
-        )}
+        </AiFooter>
       </div>
     </div>
   )
@@ -326,13 +326,8 @@ function ReviewPage({
   const found = lines.filter((l) => l.status === 'found')
   const open = lines.filter((l) => l.status === 'ambiguous').length
   const skipped = lines.filter((l) => l.status === 'missing').length
-  const sum = found.reduce(
-    (a, l) => {
-      const n = lineNutrients(l)
-      return { calories: a.calories + (n.calories ?? 0), protein: a.protein + (n.protein ?? 0), fat: a.fat + (n.fat ?? 0), carbs: a.carbs + (n.carbs ?? 0) }
-    },
-    { calories: 0, protein: 0, fat: 0, carbs: 0 },
-  )
+  // Summed and rounded like the plate (plateNutrients), so this preview and the plate show the same numbers.
+  const sum = sumNutrients(found.map(lineNutrients))
   const after = targets && found.length ? dayAfter(eaten, sum, targets) : null
   const showHint = hintOpen && state.hourHint != null && state.hourHint !== hour
 
@@ -422,8 +417,8 @@ function ReviewPage({
       </ul>
       {found.length > 0 && (
         <div className="space-y-2 px-4 pt-3">
-          <p className="text-body tabular-nums">
-            {fmtE(sum.calories)} {eu()} · {fmt0(sum.protein)} {t('P')} · {fmt0(sum.fat)} {t('F')} · {fmt0(sum.carbs)} {t('C')}
+          <p className="text-body tabular-nums" data-testid="describe-sum">
+            <MacroLine values={sum} />
           </p>
           {after && <DayAfterStrip after={after} added={sum.calories} />}
         </div>

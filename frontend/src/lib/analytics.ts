@@ -1,3 +1,5 @@
+import { addDays, weekdayIndex } from './dates'
+
 /** Pure helpers for the dashboard charts. */
 
 /** Time ranges of the detail charts (series end = today). */
@@ -94,7 +96,7 @@ export function bucketDates(dates: string[], g: Granularity): Buckets {
   const out: Buckets = { dates: [], members: [] }
   let key = ''
   dates.forEach((d, i) => {
-    const k = g === 'M' ? `${d.slice(0, 7)}-01` : mondayOf(d)
+    const k = g === 'M' ? `${d.slice(0, 7)}-01` : addDays(d, -weekdayIndex(d))
     if (k !== key) {
       key = k
       out.dates.push(k)
@@ -103,13 +105,6 @@ export function bucketDates(dates: string[], g: Granularity): Buckets {
     out.members.at(-1)!.push(i)
   })
   return out
-}
-
-function mondayOf(date: string): string {
-  const [y, m, d] = date.split('-').map(Number)
-  const t = Date.UTC(y, m - 1, d)
-  const dow = (new Date(t).getUTCDay() + 6) % 7
-  return new Date(t - dow * 86_400_000).toISOString().slice(0, 10)
 }
 
 /** Mean of the non-null values per bucket (null when a bucket has none). */

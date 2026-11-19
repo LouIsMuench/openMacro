@@ -1,8 +1,8 @@
-import { mergeHealthWorkouts, type HealthWorkout, type WorkoutChanges } from '../lib/healthWorkouts'
+import type { HealthWorkout } from '../lib/healthWorkouts'
 import { addDays, todayISO } from '../lib/dates'
-import { assertImportSize, mergeHealthData, parseHealthCsv, type HealthChanges, type HealthInput } from '../lib/healthImport'
+import { assertImportSize, parseHealthCsv, type HealthChanges, type HealthInput } from '../lib/healthImport'
 import { isNative } from '../platform'
-import { useStore, selectData } from './useStore'
+import { useStore } from './useStore'
 import { useUI } from './useUI'
 import { t, tn } from '../i18n'
 
@@ -66,7 +66,7 @@ export async function syncHealth({ days = REGULAR_DAYS } = {}): Promise<HealthCh
   const changes = applyHealthInput(input, { remember: true })
   // Workouts: a separate permission (older connections may not have it) — a refusal just skips them.
   try {
-    changes.workouts = applyHealthWorkouts(await readWorkouts(startDate, endDate), { from: addDays(today, -days), to: today }).days
+    changes.workouts = useStore.getState().mergeHealthWorkouts(await readWorkouts(startDate, endDate), { from: addDays(today, -days), to: today }).days
   } catch {
     /* no workout permission */
   }
@@ -94,17 +94,6 @@ async function readWorkouts(startDate: string, endDate: string): Promise<HealthW
   return out
 }
 
-/** Merges health-store workouts for the window into the store (number of changed days). */
-export function applyHealthWorkouts(workouts: HealthWorkout[], window: { from: string; to: string }): WorkoutChanges {
-  let changes: WorkoutChanges = { days: 0, keptFromFile: 0, removed: 0 }
-  useStore.setState((s) => {
-    const r = mergeHealthWorkouts(selectData(s), workouts, window)
-    changes = r.changes
-    return r.data === selectData(s) ? {} : r.data
-  })
-  return changes
-}
-
 /** Whether Health Connect lets openMacro read workouts (connections made before workouts were added may not). */
 export async function workoutsAllowed(): Promise<boolean> {
   if (!isNative()) return false
@@ -124,12 +113,7 @@ export async function allowWorkouts(): Promise<boolean> {
 
 /** Merges health data (Health Connect or a CSV file) into the store. */
 export function applyHealthInput(input: HealthInput, { remember = false } = {}): HealthChanges {
-  let changes: HealthChanges = { weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 }
-  useStore.setState((s) => {
-    const r = mergeHealthData(s, input)
-    changes = r.changes
-    return r.data === s ? {} : r.data
-  })
+  const changes = useStore.getState().mergeHealth(input)
   if (remember) useStore.getState().updateSettings({ healthLastSyncAt: Date.now() })
   return changes
 }

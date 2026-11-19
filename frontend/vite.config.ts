@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { VitePWA } from 'vite-plugin-pwa'
 import { buildCsp } from './csp'
+import { THEME_BG } from './src/lib/theme.ts'
 
 /** Vite copies public/ verbatim — make sure the private dev seed never ends up in a deployable build. */
 function stripLocalSeed(): Plugin {
@@ -31,7 +32,7 @@ const native = !!process.env.OPENMACRO_NATIVE
  * CSP_CONNECT_EXTRA="https://pi.tailnet.ts.net" npm run build. The Android build gets connect-src *.
  * Not in the dev server (Vite needs inline scripts and its WebSocket).
  */
-export const CSP = buildCsp(native, process.env.CSP_CONNECT_EXTRA)
+const CSP = buildCsp(native, process.env.CSP_CONNECT_EXTRA)
 
 function contentSecurityPolicy(): Plugin {
   return {
@@ -55,7 +56,6 @@ export default defineConfig({
       ? null
       : VitePWA({
           registerType: 'autoUpdate',
-          injectRegister: 'auto',
           includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icon.svg'],
           manifest: {
             id: './',
@@ -67,8 +67,8 @@ export default defineConfig({
             scope: './',
             display: 'standalone',
             orientation: 'portrait',
-            background_color: '#151312',
-            theme_color: '#151312',
+            background_color: THEME_BG.dark,
+            theme_color: THEME_BG.dark,
             categories: ['health', 'fitness', 'food'],
             icons: [
               { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
@@ -85,9 +85,7 @@ export default defineConfig({
             navigateFallback: 'index.html',
             // Never answer sync-API or Open Food Facts requests from the SW cache.
             navigateFallbackDenylist: [/\/api\//],
-            cleanupOutdatedCaches: true,
           },
-          devOptions: { enabled: false },
         }),
   ],
   server: {

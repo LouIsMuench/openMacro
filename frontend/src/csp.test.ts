@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildCsp } from '../csp'
 
@@ -36,4 +37,17 @@ describe('buildCsp', () => {
       expect(() => buildCsp(true, extra)).toThrow(/CSP_CONNECT_EXTRA/)
     },
   )
+})
+
+describe('self-hosting header (web/security-headers.inc.template)', () => {
+  it('sends the web build policy plus frame-ancestors (a meta tag cannot carry it)', () => {
+    const template = readFileSync(new URL('../../web/security-headers.inc.template', import.meta.url), 'utf-8')
+    const policies = [...template.matchAll(/^add_header Content-Security-Policy "([^"]*)" always;$/gm)].map((m) => m[1])
+    expect(policies).toHaveLength(1)
+    // buildCsp rejects `$ { } _`, so the envsubst placeholder is swapped for a legal address before comparing.
+    const placeholder = '$' + '{CSP_CONNECT_EXTRA}'
+    const sentinel = 'https://extra.example'
+    expect(policies[0]).toContain(placeholder)
+    expect(policies[0].replace(placeholder, sentinel)).toBe(`${buildCsp(false, sentinel)}; frame-ancestors 'none'`)
+  })
 })

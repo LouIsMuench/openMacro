@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dateRange } from './dates'
-import { currentStreak, goalWaterfall, macroKcal, monthGrid, topContributors, yearGrid } from './metrics'
+import { currentStreak, dominantMacro, goalWaterfall, macroKcal, macroKcalShares, monthGrid, pctOfTarget, topContributors, yearGrid } from './metrics'
 import type { FoodLogEntry } from './types'
 
 describe('goal waterfall', () => {
@@ -58,5 +58,27 @@ describe('nutrition', () => {
 
   it('splits calories into macros and the rest', () => {
     expect(macroKcal({ calories: 2000, protein: 150, fat: 60, carbs: 200 })).toEqual({ protein: 600, fat: 540, carbs: 800, other: 60 })
+  })
+
+  it('names the macro with the most calories (ties: protein, then carbs)', () => {
+    expect(dominantMacro({ protein: 30, fat: 5, carbs: 10 })).toBe('protein')
+    expect(dominantMacro({ protein: 5, fat: 5, carbs: 50 })).toBe('carbs')
+    expect(dominantMacro({ protein: 5, fat: 20, carbs: 10 })).toBe('fat') // 180 kcal fat > 40 carbs
+    expect(dominantMacro({ protein: 9, fat: 4, carbs: 9 })).toBe('protein') // 36 = 36 = 36
+    expect(dominantMacro({ protein: 1, fat: 4, carbs: 9 })).toBe('carbs') // 36 = 36
+    expect(dominantMacro({ protein: null, fat: null, carbs: null })).toBe('protein')
+  })
+})
+
+describe('percent of target and macro shares', () => {
+  it('rounds the share of a target to whole percent', () => {
+    expect(pctOfTarget(45, 60)).toBe(75)
+    expect(pctOfTarget(1, 3)).toBe(33)
+    expect(pctOfTarget(2.5, 100)).toBe(3)
+  })
+  it('splits macro calories into shares of their total; an empty day is all zero', () => {
+    const s = macroKcalShares(macroKcal({ calories: 1000, protein: 50, fat: 20, carbs: 150 }))
+    expect(s).toEqual({ protein: 20, fat: 18, carbs: 60, other: 2 })
+    expect(macroKcalShares({ protein: 0, fat: 0, carbs: 0, other: 0 })).toEqual({ protein: 0, fat: 0, carbs: 0, other: 0 })
   })
 })

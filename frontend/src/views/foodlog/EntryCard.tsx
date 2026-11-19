@@ -3,6 +3,7 @@ import { entryGrams, formatEntryAmount, isGramEditable } from '../../lib/foodLog
 import { eu, fmt0, fmtE } from '../../lib/format'
 import type { useEntryDrag } from '../../components/useEntryDrag'
 import { useSwipe } from '../../components/useSwipe'
+import { dominantMacro } from '../../lib/metrics'
 import type { FoodLogEntry } from '../../lib/types'
 import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
@@ -10,14 +11,12 @@ import { useUI } from '../../store/useUI'
 import { editEntry } from '../../store/editEntry'
 import { t } from '../../i18n'
 
+const MACRO_TEXT = { protein: 'text-protein', carbs: 'text-carbs', fat: 'text-fat' } as const
+
 /** Avatar: a neutral circle; the letter carries the colour of the entry's dominant macro (by calories). */
 export function EntryAvatar({ e }: { e: FoodLogEntry }) {
-  const p = 4 * (e.protein ?? 0),
-    c = 4 * (e.carbs ?? 0),
-    f = 9 * (e.fat ?? 0)
-  const color = p >= c && p >= f ? 'text-protein' : c >= f ? 'text-carbs' : 'text-fat'
   return (
-    <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold ${color}`}>
+    <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 text-body font-bold ${MACRO_TEXT[dominantMacro(e)]}`}>
       {e.foodName.trim().charAt(0).toUpperCase() || '?'}
     </span>
   )
@@ -116,6 +115,7 @@ export function EntryCard({
           swipe.handlers.onPointerDown(ev)
         }}
         ref={swipe.ref}
+        data-testid={fresh && !selected ? 'entry-fresh' : undefined}
         className={`relative flex w-full touch-pan-y select-none items-center gap-3 rounded-card px-3 py-3 text-left [-webkit-touch-callout:none] ${selected ? 'bg-select outline-2 -outline-offset-2 outline-accent' : 'bg-surface'} ${dragging ? 'opacity-30' : ''} ${fresh && !selected ? 'entry-fresh' : ''}`}
       >
         {/* Name for screen readers: "Edit Toast …" / "Select Toast …" — the visible text stays part of it. */}

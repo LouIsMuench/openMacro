@@ -1,11 +1,11 @@
-import { isGramEditable } from '../lib/foodLog'
+import { findFoodFor, hourOf, isGramEditable } from '../lib/foodLog'
 import type { FoodItem, FoodLogEntry } from '../lib/types'
 import { useStore } from './useStore'
 import { useUI } from './useUI'
 
-/** The catalog food a journal entry was logged from (by id, else by name). */
+/** The catalog food a journal entry was logged from (`findFoodFor`: by id, else by normalised name). */
 export function entryFood(e: FoodLogEntry, foods: FoodItem[] = useStore.getState().foods): FoodItem | undefined {
-  return foods.find((f) => f.id === e.foodId) ?? foods.find((f) => f.name === e.foodName)
+  return findFoodFor(e, foods)
 }
 
 /**
@@ -18,6 +18,6 @@ export function editEntry(e: FoodLogEntry) {
   const food = entryFood(e)
   if (!food?.per100g || !isGramEditable(e)) return ui.set({ editEntryId: e.id })
   ui.selectDate(e.date)
-  ui.openDrawer(Number((e.time ?? '12:00').slice(0, 2)))
+  ui.openDrawer(hourOf(e.time))
   ui.set({ drawerEditEntryId: e.id })
 }

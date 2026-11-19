@@ -1,4 +1,5 @@
 import type { AppData } from './appState'
+import { normName } from './text'
 import type { FoodItem, Nutrients, Portion } from './types'
 
 /**
@@ -87,14 +88,12 @@ export function scaledYield(food: Pick<FoodItem, 'recipeServings' | 'recipeWeigh
 
 // ---------------------------------------------------------------- 6.5 catalog management
 
-const norm = (s: string | undefined) => (s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
-
 /** Groups of foods that look like the same thing (same name and brand), most used first in each group. */
 export function findDuplicates(foods: FoodItem[]): FoodItem[][] {
   const groups = new Map<string, FoodItem[]>()
   for (const f of foods) {
     if (f.isQuickAdd) continue
-    const key = `${norm(f.name)}|${norm(f.brand)}|${f.source === 'recipe' ? 'r' : 'f'}`
+    const key = `${normName(f.name)}|${normName(f.brand)}|${f.source === 'recipe' ? 'r' : 'f'}`
     groups.set(key, [...(groups.get(key) ?? []), f])
   }
   return [...groups.values()].filter((g) => g.length > 1).map((g) => [...g].sort((a, b) => b.logCount - a.logCount))
@@ -136,10 +135,4 @@ export function mergeFoods(data: AppData, keepId: string, dropId: string, now = 
     ),
     updatedAt: now,
   }
-}
-
-/** Deletes several catalog items at once (logged entries keep their values). */
-export function removeFoods(data: AppData, ids: string[], now = Date.now()): AppData {
-  const drop = new Set(ids)
-  return { ...data, foods: data.foods.filter((f) => !drop.has(f.id)), meals: data.meals, updatedAt: now }
 }

@@ -121,6 +121,24 @@ describe('parseOpenGymExport: bad input never throws', () => {
     expect(v.skipped.invalidValue).toBe(5)
   })
 
+  it('accepts weights from 20 to 400 kg including both bounds (like every other import)', () => {
+    const v = ok(
+      parseOpenGymExport({
+        weights: [
+          { date: '2026-11-01', weight: 19.9 },
+          { date: '2026-11-02', weight: 20 },
+          { date: '2026-11-03', weight: 400 },
+          { date: '2026-11-04', weight: 400.1 },
+        ],
+      }),
+    )
+    expect(v.weights).toEqual([
+      { date: '2026-11-02', kg: 20 },
+      { date: '2026-11-03', kg: 400 },
+    ])
+    expect(v.skipped.invalidValue).toBe(2)
+  })
+
   it('keeps one weigh-in per day: the earliest when times are known, else the first in the file', () => {
     const v = ok(
       parseOpenGymExport(
@@ -171,6 +189,23 @@ describe('dates and time zones', () => {
     expect(toDay(ms, 'UTC')?.date).toBe('2026-11-07')
     expect(toDay(ms / 1000, 'UTC')?.date).toBe('2026-11-07') // seconds
     expect(toDay(ms, 'Asia/Tokyo')?.date).toBe('2026-11-08')
+  })
+
+  it('drops dates before 2000 or after tomorrow, so one stray weigh-in cannot stretch the grid', () => {
+    const v = ok(
+      parseOpenGymExport({
+        weights: [
+          { date: '1900-01-02', weight: 80 },
+          { date: '2200-01-01', weight: 80 },
+          { date: '1900-01-02T07:00:00Z', weight: 80 },
+          { date: '2026-11-05', weight: 80 },
+        ],
+      }),
+    )
+    expect(v.weights).toEqual([{ date: '2026-11-05', kg: 80 }])
+    expect(v.skipped.invalidDate).toBe(3)
+    expect(toDay('1999-12-31', 'UTC')).toBeNull()
+    expect(toDay(1, 'UTC')).toBeNull() // 1970 as epoch seconds
   })
 
   it('rejects broken dates and an unknown time zone', () => {

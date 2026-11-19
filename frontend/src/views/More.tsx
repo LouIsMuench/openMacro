@@ -28,26 +28,24 @@ import { ListRow } from '../components/ui/ListRow'
 import { OptionTile } from '../components/ui/OptionTile'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/ui/Switch'
-import { I18N_READY, LANGS, locale, t, type TKey } from '../i18n'
+import { LANGS, locale, t, type TKey } from '../i18n'
 import { DEFAULT_WATER_GOAL_ML } from '../lib/water'
+import { todayISO } from '../lib/dates'
+import { fmt0, formatDate } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
 import { AiSettings } from './settings/AiSettings'
 import { DraftNumInput } from '../components/Numpad'
 import { useFieldNote } from '../components/useFieldNote'
-import {
-  Algorithm,
-  Backup,
-  DeviceSettings,
-  ErrorLogSettings,
-  HealthSettings,
-  TrackerImport,
-  OpenGymImport,
-  ReminderSettingsPage,
-  SyncSettings,
-  DailyWeightSetting,
-} from './Settings'
+import { TrackerImport, OpenGymImport } from './settings/ImportSettings'
+import { Backup } from './settings/BackupSettings'
+import { DailyWeightSetting, HealthSettings } from './settings/HealthSettings'
+import { ReminderSettingsPage } from './settings/ReminderSettings'
+import { Algorithm } from './settings/AlgorithmSettings'
+import { SyncSettings } from './settings/SyncSettings'
+import { DeviceSettings, ErrorLogSettings } from './settings/DeviceSettings'
+import { LanguageSelect } from './settings/shared'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -118,22 +116,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Row with a control on the right instead of a page behind it (same layout as `ListRow`). */
-function ControlRow({ Icon, title, subtitle, children }: { Icon: Icon; title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex min-h-14 w-full items-center gap-4 px-4 py-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2">
-        <Icon width={20} height={20} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-body">{title}</span>
-        {subtitle != null && <span className="block text-label text-muted">{subtitle}</span>}
-      </span>
-      {children}
-    </div>
-  )
-}
-
 export function More() {
   const page = useUI((s) => s.morePage)
   const set = useUI((s) => s.set)
@@ -173,7 +155,7 @@ export function More() {
             <HealthStatusRow />
             <Group title={t('App')}>
               {row('appearance', t(THEME_NAME[settings.theme ?? 'system']))}
-              {I18N_READY && <LanguageRow value={langLabel} />}
+              <LanguageRow value={langLabel} />
               {row('units', `${settings.energyUnit ?? 'kcal'} · ${settings.unitSystem === 'imperial' ? 'lb' : 'kg'}`)}
               <KeyboardRow />
               {row('logging')}
@@ -226,14 +208,14 @@ function HealthStatusRow() {
   const when = lastAt
     ? new Date(lastAt).toDateString() === new Date().toDateString()
       ? new Date(lastAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
-      : new Date(lastAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+      : formatDate(todayISO(new Date(lastAt)), 'short')
     : null
   return (
     <button
       onClick={() => useUI.getState().set({ morePage: 'health' })}
       className="flex w-full items-center gap-3 rounded-card bg-surface px-4 py-3 text-left active:bg-surface-2"
     >
-      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-protein' : 'border-2 border-muted'}`} />
+      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${ok ? 'bg-text' : 'border-2 border-muted'}`} />
       <span className="min-w-0 flex-1">
         <span className="block text-body">{t('Health Connect')}</span>
         <span className="block truncate text-label text-muted">
@@ -245,26 +227,8 @@ function HealthStatusRow() {
   )
 }
 
-/** Language (device-local; a long, rarely changed list → the one place for a select). */
 function LanguageRow({ value }: { value: string }) {
-  const current = useStore((s) => s.settings.language)
-  return (
-    <ControlRow Icon={IconGlobe} title={t('Language')} subtitle={value}>
-      <select
-        className="field !w-auto"
-        aria-label={t('Language')}
-        value={current ?? ''}
-        onChange={(e) => useStore.getState().updateSettings({ language: (e.target.value || undefined) as 'en' | 'de' | undefined })}
-      >
-        <option value="">{t('Automatic')}</option>
-        {LANGS.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.label}
-          </option>
-        ))}
-      </select>
-    </ControlRow>
-  )
+  return <ListRow Icon={IconGlobe} title={t('Language')} subtitle={value} control={<LanguageSelect />} />
 }
 
 /** Appearance ([M-02]): automatic choices, then four preview tiles in their own colours; a tap applies at once. */
@@ -319,16 +283,22 @@ function LoggingPage() {
   const { updateSettings } = useStore.getState()
   return (
     <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">
-      <ControlRow Icon={IconBarcode} title={t('Put scans straight on the plate')} subtitle={t('For scanning several products in a row')}>
-        <Switch checked={scanToPlate} label={t('Put scans straight on the plate')} onChange={(on) => updateSettings({ scanToPlate: on || undefined })} />
-      </ControlRow>
-      <ControlRow
+      <ListRow
+        Icon={IconBarcode}
+        title={t('Put scans straight on the plate')}
+        subtitle={t('For scanning several products in a row')}
+        control={
+          <Switch checked={scanToPlate} label={t('Put scans straight on the plate')} onChange={(on) => updateSettings({ scanToPlate: on || undefined })} />
+        }
+      />
+      <ListRow
         Icon={IconSearch}
         title={t('Search online automatically')}
         subtitle={t('When your catalog finds nothing. Sends your search text to Open Food Facts.')}
-      >
-        <Switch checked={autoOnline} label={t('Search online automatically')} onChange={(on) => updateSettings({ autoOnlineSearch: on || undefined })} />
-      </ControlRow>
+        control={
+          <Switch checked={autoOnline} label={t('Search online automatically')} onChange={(on) => updateSettings({ autoOnlineSearch: on || undefined })} />
+        }
+      />
     </section>
   )
 }
@@ -378,9 +348,11 @@ function WaterSettingsRow() {
   const note = useFieldNote()
   return (
     <div>
-      <ControlRow Icon={IconDrop} title={t('Water tracking')}>
-        <Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />
-      </ControlRow>
+      <ListRow
+        Icon={IconDrop}
+        title={t('Water tracking')}
+        control={<Switch checked={enabled} label={t('Water tracking')} onChange={(on) => updateSettings({ waterEnabled: on })} />}
+      />
       {enabled && (
         <label className="flex items-center gap-3 px-4 pb-3 pl-[4.5rem]">
           <span className="flex-1 text-label text-muted">
@@ -400,7 +372,7 @@ function WaterSettingsRow() {
                   updateSettings({ waterGoalMl: v })
                   note.saved()
                 }
-              } else note.invalid(t('Between {min} and {max}', { min: '250', max: '10,000 ml' }))
+              } else note.invalid(t('Between {min} and {max}', { min: fmt0(250), max: `${fmt0(10000)} ml` }))
             }}
           />
         </label>

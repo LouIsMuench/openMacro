@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { BlockedScreen } from './components/BlockedScreen'
 import { FoodDrawer } from './components/FoodDrawer'
 import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
 import { TargetSheet } from './components/TargetSheet'
 import { TabBar } from './components/TabBar'
-import { detectLang, I18N_READY, isLangLoaded, loadLang, setLang, t } from './i18n'
+import { detectLang, isLangLoaded, loadLang, setLang, t } from './i18n'
 import { DetailStack } from './components/DetailStack'
 import type { Detail, SheetKind } from './store/useUI'
 import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
 import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
-import { NutrientsPage } from './views/Nutrients'
 import { FoodLog } from './views/FoodLog'
 import { setEnergyUnit, setUnitSystem } from './lib/format'
 
@@ -41,6 +41,7 @@ const CheckInSheet = lazy(() => sheets.checkin().then((m) => ({ default: m.Check
 const DietBreakSheet = lazy(() => sheets.dietbreak().then((m) => ({ default: m.DietBreakSheet })))
 const OpenGymImportSheet = lazy(() => sheets.opengym().then((m) => ({ default: m.OpenGymImportSheet })))
 const loadBody = () => import('./views/Body')
+const loadNutrients = () => import('./views/Nutrients')
 const loadMore = () => import('./views/More')
 // Data managers and their sheets (More → Your data, weigh-in list): not needed for the first screen.
 const loadData = () => import('./views/DataManager')
@@ -65,13 +66,16 @@ const GoalDetail = lazy(() => metricPages.goal().then((m) => ({ default: m.GoalD
 const WeighInHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.WeighInHabit })))
 const LoggingHabit = lazy(() => metricPages.habit().then((m) => ({ default: m.LoggingHabit })))
 const BodyPage = lazy(() => loadBody().then((m) => ({ default: m.BodyPage })))
+const NutrientsPage = lazy(() => loadNutrients().then((m) => ({ default: m.NutrientsPage })))
 const More = lazy(() => loadMore().then((m) => ({ default: m.More })))
 const Dashboard = lazy(() => loadDashboard().then((m) => ({ default: m.Dashboard })))
 const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ default: m.Onboarding })))
 
 function preloadScreens() {
   const run = () =>
-    void Promise.all([loadDashboard(), loadStrategy(), loadDetails(), loadMetrics(), loadBody(), loadMore(), loadSheets(), loadData()]).catch(() => {})
+    void Promise.all([loadDashboard(), loadStrategy(), loadDetails(), loadMetrics(), loadBody(), loadNutrients(), loadMore(), loadSheets(), loadData()]).catch(
+      () => {},
+    )
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
 }
@@ -101,7 +105,7 @@ function Loading() {
     const id = setTimeout(() => setVisible(true), 400)
     return () => clearTimeout(id)
   }, [])
-  return <div className="grid min-h-dvh place-items-center text-muted">{visible ? (I18N_READY && isLangLoaded(detectLang()) ? t('Loading…') : '…') : null}</div>
+  return <div className="grid min-h-dvh place-items-center text-muted">{visible ? (isLangLoaded(detectLang()) ? t('Loading…') : '…') : null}</div>
 }
 
 /**
@@ -177,10 +181,11 @@ export function App() {
   const aiConsent = useUI((s) => s.aiConsent)
   const labelPhoto = useUI((s) => s.labelPhoto)
   const initialized = useStore((s) => s.initialized)
+  const storageBlocked = useStore((s) => s.storageBlocked)
   useTheme()
   // Language: set before rendering; the key below re-mounts the tree so every text switches at once.
   const chosen = useStore((s) => s.settings.language)
-  const lang = I18N_READY ? (chosen ?? detectLang()) : 'en'
+  const lang = chosen ?? detectLang()
   const [, langLoaded] = useState(0)
   const langReady = isLangLoaded(lang)
   useEffect(() => {
@@ -204,6 +209,8 @@ export function App() {
   }, [hydrated, initialized])
 
   if (!hydrated || !langReady) return <Loading />
+  // Stored data that cannot be used: before onboarding, so nothing (import, restore, sync settings) can replace it.
+  if (storageBlocked) return <BlockedScreen reason={storageBlocked} />
   if (!initialized)
     return (
       <Suspense key={`${lang}-${unit}-${units}`} fallback={<Loading />}>

@@ -1,18 +1,20 @@
 import { useState } from 'react'
-import { nutrientByKey, NUTRIENTS, nutrientTarget, type ResolvedTarget } from '../../lib/nutrients'
+import { netCarbs, nutrientByKey, NUTRIENTS, nutrientTarget, type ResolvedTarget } from '../../lib/nutrients'
+import { pctOfTarget } from '../../lib/metrics'
 import type { Nutrients } from '../../lib/types'
 import { useDayTargets, useNutrientContext } from '../../store/selectors'
 import { useUI } from '../../store/useUI'
-import { fmtAmount, GROUP_COLOR } from '../../views/Nutrients'
+import { GROUP_COLOR } from '../nutrientColors'
 import { t } from '../../i18n'
-import { eu, toEnergy } from '../../lib/format'
+import { nutrientLabel } from '../../i18n/nutrients'
+import { eu, fmtAmount, toEnergy } from '../../lib/format'
+import { ProgressBar, targetShares } from '../ui/ProgressBar'
 
 type Row = { key: string; label: string; unit: string; amount: number | null; target: ResolvedTarget | null; color: string; core?: boolean }
 
 function NutrientLine({ row }: { row: Row }) {
   const none = row.amount == null
-  const pct = row.target && row.amount != null ? Math.round((row.amount / row.target.value) * 100) : null
-  const scale = Math.max(row.amount ?? 0, row.target?.value ?? 0, 1e-9) * 1.1
+  const pct = row.target && row.amount != null ? pctOfTarget(row.amount, row.target.value) : null
   return (
     <div className="py-2">
       <div className="flex items-baseline gap-2 text-body">
@@ -30,10 +32,14 @@ function NutrientLine({ row }: { row: Row }) {
         <span className="w-16 text-right text-label tabular-nums text-muted">{pct != null ? `${pct} %` : t('no target')}</span>
       </div>
       {row.target && (
-        <div className="relative mt-1 h-1.5 rounded-full bg-surface-3">
-          <div className="h-full rounded-full" style={{ width: `${Math.min(1, (row.amount ?? 0) / scale) * 100}%`, background: row.color }} />
-          <span className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-text" style={{ left: `${(row.target.value / scale) * 100}%` }} />
-        </div>
+        <ProgressBar
+          {...targetShares(row.amount ?? 0, row.target.value, 1.1)}
+          color={row.color}
+          fill="width"
+          track="surface-3"
+          markerStyle="pin"
+          className="mt-1 h-1.5"
+        />
       )}
     </div>
   )
@@ -51,7 +57,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
   const micro = (key: string): Row => {
     const def = nutrientByKey(key)!
     const raw = key === 'fiber' || key === 'alcohol' ? core[key] : micros[key]
-    return { key, label: def.label, unit: def.unit, amount: raw ?? null, target: nutrientTarget(def, ctx), color: GROUP_COLOR[def.group] }
+    return { key, label: nutrientLabel(def), unit: def.unit, amount: raw ?? null, target: nutrientTarget(def, ctx), color: GROUP_COLOR[def.group] }
   }
   const coreRow = (key: 'calories' | 'protein' | 'fat' | 'carbs', label: string, unit: string, target: number | undefined, color: string): Row => ({
     key,
@@ -63,7 +69,6 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
     color,
     core: true,
   })
-  const netCarbs = core.carbs != null ? Math.round((core.carbs - (core.fiber ?? 0)) * 10) / 10 : null
   const groupKeys = (g: string) => NUTRIENTS.filter((n) => n.group === g).map((n) => n.key)
 
   const sections: { title: string; rows: Row[] }[] = [
@@ -72,7 +77,7 @@ export function NutrientBreakdown({ core, micros }: { core: Nutrients; micros: R
       rows: [
         coreRow('carbs', t('Carbs'), 'g', targets?.carbsG, 'var(--color-carbs)'),
         micro('fiber'),
-        { key: 'net', label: t('Net (non-fiber)'), unit: 'g', amount: netCarbs, target: null, color: 'var(--color-carbs)' },
+        { key: 'net', label: t('Net (non-fiber)'), unit: 'g', amount: netCarbs(core), target: null, color: 'var(--color-carbs)' },
         micro('Starch (g)'),
         micro('Sugars (g)'),
         micro('Sugars Added (g)'),

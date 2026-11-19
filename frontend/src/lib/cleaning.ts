@@ -28,24 +28,14 @@ export function isPartialDay(calories: number | null | undefined): boolean {
   return calories != null && calories > 0 && calories < PARTIAL_KCAL_THRESHOLD
 }
 
+/**
+ * A day counts as logged for the week list and the weekly report when it has any calories – partial days
+ * included. The expenditure engine and the check-in use the stricter `hasValidCalories` below.
+ */
+export const hasLoggedCalories = (d: { calories?: number | null }): boolean => (d.calories ?? 0) > 0
+
 /** True when a day's calories may feed the expenditure model (user overrides win over auto-detection). */
 export function hasValidCalories(day: Pick<DayLog, 'calories' | 'isPartial' | 'markedComplete' | 'markedIncomplete'>): boolean {
   if (day.markedIncomplete) return false
   return day.calories != null && day.calories > 0 && (!day.isPartial || day.markedComplete === true)
-}
-
-/** Mean of valid step counts, falling back to `fallback` when none exist. */
-export function baselineSteps(steps: (number | null)[], fallback = DEFAULT_BASELINE_STEPS): number {
-  const valid = steps.filter((s): s is number => s != null && s >= MIN_VALID_STEPS)
-  return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : fallback
-}
-
-/** Applies all cleaning rules to an already contiguous day grid (immutable). */
-export function cleanDays(days: DayLog[]): DayLog[] {
-  return days.map((d) => ({
-    ...d,
-    steps: sanitizeSteps(d.steps),
-    calories: d.calories && d.calories > 0 ? d.calories : null,
-    isPartial: isPartialDay(d.calories),
-  }))
 }

@@ -5,6 +5,7 @@
 //   POST   /api/state    → store state (last-writer-wins on `updatedAt`; 409 + server copy if older; ?force=1 overrides)
 //   POST   /api/ai/v1/chat/completions → optional AI route: forwards the body to ${AI_BASE_URL}/chat/completions
 //                                         with the server's AI_API_KEY (same bearer token as /api/state; 503 without key)
+//   GET    /api/ai/v1/models → model list from ${AI_BASE_URL}/models (same token and key rules)
 //   OPTIONS *            → CORS preflight
 //
 // Env: PORT (8787), HOST (0.0.0.0), DATA_DIR (../data),
@@ -86,6 +87,7 @@ function readBody(req, limit) {
 
 const AI_PATH = '/api/ai/v1/chat/completions'
 const AI_MODELS_PATH = '/api/ai/v1/models'
+const AI_PATHS = new Set([AI_PATH, AI_MODELS_PATH])
 const AI_MAX_BODY = 10 * 1024 * 1024
 
 export function createServer({
@@ -153,10 +155,10 @@ export function createServer({
     }
     if (path === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true })
 
-    if (path !== '/api/state' && path !== AI_PATH && path !== AI_MODELS_PATH) throw new HttpError(404, 'not_found')
+    if (path !== '/api/state' && !AI_PATHS.has(path)) throw new HttpError(404, 'not_found')
 
     // ALLOW_NO_TOKEN opens only /api/state — the AI routes spend the server's key and always need a token.
-    if ((path === AI_PATH || path === AI_MODELS_PATH) && !syncToken) throw new HttpError(503, 'sync_token_missing')
+    if (AI_PATHS.has(path) && !syncToken) throw new HttpError(503, 'sync_token_missing')
 
     if (syncToken) {
       const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')
@@ -217,18 +219,7 @@ export function createServer({
       throw new HttpError(405, 'method_not_allowed')
     }
     if (!aiApiKey) throw new HttpError(503, 'ai_key_missing')
-    let upstream
-    try {
-      upstream = await fetch(`${aiBaseUrl.replace(/\/+$/, '')}/models`, {
-        headers: { Authorization: `Bearer ${aiApiKey}` },
-        signal: AbortSignal.timeout(aiTimeoutMs),
-      })
-    } catch (err) {
-      throw new HttpError(err?.name === 'TimeoutError' ? 504 : 502, err?.name === 'TimeoutError' ? 'ai_timeout' : 'ai_unreachable')
-    }
-    const text = await upstream.text()
-    res.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json', 'Cache-Control': 'no-store' })
-    res.end(text)
+    return proxyAi(res, 'models', { headers: { Authorization: `Bearer ${aiApiKey}` } })
   }
 
   /**
@@ -252,16 +243,21 @@ export function createServer({
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new HttpError(400, 'invalid_json')
       body = JSON.stringify({ ...parsed, model: aiModel })
     }
+    return proxyAi(res, 'chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${aiApiKey}`, 'Content-Type': 'application/json', 'X-Title': 'openMacro' },
+      body,
+    })
+  }
+
+  /** Calls the provider and passes status, content type and body back unchanged; no answer → 502, timeout → 504. */
+  async function proxyAi(res, endpoint, init) {
     let upstream
     try {
-      upstream = await fetch(`${aiBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${aiApiKey}`, 'Content-Type': 'application/json', 'X-Title': 'openMacro' },
-        body,
-        signal: AbortSignal.timeout(aiTimeoutMs),
-      })
+      upstream = await fetch(`${aiBaseUrl.replace(/\/+$/, '')}/${endpoint}`, { ...init, signal: AbortSignal.timeout(aiTimeoutMs) })
     } catch (err) {
-      throw new HttpError(err?.name === 'TimeoutError' ? 504 : 502, err?.name === 'TimeoutError' ? 'ai_timeout' : 'ai_unreachable')
+      const timeout = err?.name === 'TimeoutError'
+      throw new HttpError(timeout ? 504 : 502, timeout ? 'ai_timeout' : 'ai_unreachable')
     }
     const text = await upstream.text()
     res.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json', 'Cache-Control': 'no-store' })

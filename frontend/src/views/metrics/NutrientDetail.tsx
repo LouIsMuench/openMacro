@@ -6,15 +6,30 @@ import { MonthList } from '../../components/MonthList'
 import { aggregateMean } from '../../lib/analytics'
 import { todayISO } from '../../lib/dates'
 import { logsByDate } from '../../lib/foodLog'
-import { eu, fmt0, fmt1, fmtE, formatDate, toEnergy } from '../../lib/format'
-import { topContributors } from '../../lib/metrics'
+import { eu, fmt0, fmt1, fmtAmount, fmtE, formatDate, toEnergy } from '../../lib/format'
+import { pctOfTarget, topContributors } from '../../lib/metrics'
 import { nutrientByKey, nutrientTarget, sumNutrient, type ResolvedTarget } from '../../lib/nutrients'
 import { useNutrientContext, useSeries, useTargetsFor } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { AxisButton, bucketLabel, Card, ChartControls, Header, Screen, useBuckets, useChartControls } from '../Details'
-import { fmtAmount, GROUP_COLOR, TargetBar } from '../Nutrients'
-import { avgOf, Legend, MACROS, type MacroKey, range, swatch } from './shared'
+import { GROUP_COLOR } from '../../components/nutrientColors'
+import { TargetBar } from '../Nutrients'
+import { avgOf } from '../../lib/insights'
+import {
+  AxisButton,
+  bucketLabel,
+  Card,
+  ChartControls,
+  Header,
+  Legend,
+  type MacroKey,
+  MACROS,
+  range,
+  Screen,
+  swatch,
+  useBuckets,
+  useChartControls,
+} from './shared'
 
 const ABOUT: Partial<Record<string, TKey>> = {
   calories:
@@ -136,7 +151,7 @@ export function NutrientDetail() {
             {todayRow?.target ? ` / ${fmtV(todayRow.target.value)}` : ''} {unit}
           </span>
           <span className="tabular-nums text-muted">
-            {todayRow?.amount != null && todayRow.target ? `${Math.round((todayRow.amount / todayRow.target.value) * 100)} %` : ''}
+            {todayRow?.amount != null && todayRow.target ? `${pctOfTarget(todayRow.amount, todayRow.target.value)} %` : ''}
           </span>
         </div>
         <TargetBar amount={todayRow?.amount ?? 0} target={todayRow?.target ?? null} color={color} />
@@ -168,7 +183,7 @@ export function NutrientDetail() {
                   {fmtV(r.amount!)}
                   {r.target ? ` / ${fmtV(r.target.value)}` : ''} {unit}
                 </span>
-                <span className="w-12 text-right tabular-nums text-muted">{r.target ? `${Math.round((r.amount! / r.target.value) * 100)} %` : ''}</span>
+                <span className="w-12 text-right tabular-nums text-muted">{r.target ? `${pctOfTarget(r.amount!, r.target.value)} %` : ''}</span>
               </div>
               <TargetBar amount={r.amount!} target={r.target} color={color} />
             </div>
@@ -178,5 +193,3 @@ export function NutrientDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- macros

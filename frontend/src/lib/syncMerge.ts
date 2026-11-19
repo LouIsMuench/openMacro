@@ -59,17 +59,17 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
   }
 
   const days = mergeKeyed(b?.days, local.days, remote.days, localWins)
-  const logs = mergeKeyed(byId(b?.foodLogs), byId(local.foodLogs)!, byId(remote.foodLogs)!, localWins)
-  const foods = mergeKeyed(byId(b?.foods), byId(local.foods)!, byId(remote.foods)!, localWins)
+  // Id maps built once per merge (not per record: that was quadratic in the number of entries).
+  const logMaps = [byId(b?.foodLogs), byId(local.foodLogs)!, byId(remote.foodLogs)!] as const
+  const foodMaps = [byId(b?.foods), byId(local.foods)!, byId(remote.foods)!] as const
+  const logs = mergeKeyed(...logMaps, localWins)
+  const foods = mergeKeyed(...foodMaps, localWins)
   const meals = mergeKeyed(byId(b?.meals), byId(local.meals)!, byId(remote.meals)!, localWins)
   const byDate = <T extends { date: string }>(xs: T[] | undefined) => (xs ? Object.fromEntries(xs.map((x) => [x.date, x])) : undefined)
   const checkIns = Object.values(mergeKeyed(byDate(b?.checkIns), byDate(local.checkIns ?? [])!, byDate(remote.checkIns ?? [])!, localWins)).sort((x, y) =>
     x.date.localeCompare(y.date),
   )
-  for (const k of new Set([...local.foodLogs, ...remote.foodLogs].map((x) => x.id))) {
-    count(byId(b?.foodLogs)?.[k], byId(local.foodLogs)![k], byId(remote.foodLogs)![k])
-  }
-  for (const k of new Set([...local.foods, ...remote.foods].map((x) => x.id))) count(byId(b?.foods)?.[k], byId(local.foods)![k], byId(remote.foods)![k])
+  for (const [bm, lm, rm] of [logMaps, foodMaps]) for (const k of new Set([...Object.keys(lm), ...Object.keys(rm)])) count(bm?.[k], lm[k], rm[k])
   // (Day totals follow from entries, so they are not counted as conflicts.)
 
   // Synced settings field by field; device-local ones (sync URL, token, backups) always stay local.

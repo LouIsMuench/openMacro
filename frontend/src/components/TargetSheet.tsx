@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { addDays, todayISO } from '../lib/dates'
-import { hourToTime } from '../lib/foodLog'
+import { hourOf, hourToTime } from '../lib/foodLog'
 import { formatDayLabel } from '../lib/format'
 import type { ISODate } from '../lib/types'
 import { undoableLog } from '../store/undo'
@@ -10,8 +10,6 @@ import { t } from '../i18n'
 import { DayChips, HourGrid } from './drawer/TimeChip'
 import { Sheet } from './Sheet'
 import { Switch } from './ui/Switch'
-
-const hourOf = (time: string | null | undefined) => Number((time ?? '12:00').slice(0, 2))
 
 /**
  * "Where to?" ([C-03]): copy or move entries straight to a day and hour — nothing to paste later. With

@@ -11,7 +11,7 @@ export const SPEECH_RATE = 16_000
 export type AudioFormat = 'wav' | 'mp3' | 'ogg' | 'webm' | 'm4a'
 
 /** What MediaRecorder can produce, in the order we prefer (Chrome/Firefox: webm/ogg, Safari: mp4). */
-export const RECORDER_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'] as const
+const RECORDER_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg', 'audio/mp4'] as const
 
 /** The first recorder type the browser supports, or '' to let it choose (undefined = no MediaRecorder type check). */
 export function pickRecorderType(isSupported: ((type: string) => boolean) | undefined): string {

@@ -29,7 +29,7 @@ const idbSyncBase = {
   },
 }
 
-/** Manual "Jetzt synchronisieren": reconcile with the server (newer side wins). No-op in local mode. */
+/** Manual "Sync now": reconcile with the server (adopt, push or merge per record). No-op in local mode. */
 export const syncNow = () => activeSyncer?.pullOnBoot() ?? Promise.resolve()
 
 /** True when the dev server serves a JSON /local_seed.json (Vite returns 404 for missing public files). */
@@ -66,9 +66,10 @@ export async function bootApp({
 
   await whenHydrated(store)
   ui.getState().set({ hydrated: true })
+  const isBlocked = () => store.getState().storageBlocked != null
 
   // Dev only: offered on the onboarding screen and in Settings (to load your history on any origin).
-  if (isDev) {
+  if (isDev && !isBlocked()) {
     ui.getState().set({ devSeedAvailable: await probeDevSeed(fetchImpl) })
   }
 
@@ -79,6 +80,7 @@ export async function bootApp({
     // Last synced state for the three-way merge (device-local IndexedDB key, never synced itself).
     getBase: syncBase.get,
     setBase: syncBase.set,
+    isBlocked,
     onStatus: (s) => {
       ui.getState().setSync(s)
       // Merged with another device: say so, and say when both had changed the same items.
@@ -92,6 +94,8 @@ export async function bootApp({
     },
     fetchImpl,
   })
+  // Stored data that cannot be used (App shows the blocking screen): no sync, no automatic backup, no listeners.
+  if (isBlocked()) return { syncer, dispose: () => syncer.dispose() }
   activeSyncer = syncer
   await syncer.pullOnBoot()
 

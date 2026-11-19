@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeCoachedTargets } from './coachedProgram'
-import { distributeWeekly, effectiveGoalRate, endDietBreakIfOver, highDayOffsets, startDietBreak, targetsForDate, UNIFORM, weekdayIndex } from './program'
+import { distributeWeekly, effectiveGoalRate, endDietBreakIfOver, highDayOffsets, startDietBreak, targetsForDate, UNIFORM } from './program'
 
 const base = computeCoachedTargets({ currentBaseTdee: 2600, currentTrendWeight: 80, goalRatePctPerWeek: -0.5 })
 
@@ -28,14 +28,21 @@ describe('custom programs', () => {
     expect(days.reduce((a, d) => a + d.kcal, 0)).toBe(base.kcal * 7)
   })
 
+  it('weekly sum drifts +4 kcal from carb rounding for three days +250 (pinned, E3)', () => {
+    const off = highDayOffsets([0, 2, 4], 250)
+    expect(off).toEqual([250, -188, 250, -188, 250, -187, -187])
+    const days = distributeWeekly(base, off)
+    expect(base).toMatchObject({ kcal: 2171, carbsG: 232 })
+    expect(days.map((d) => d.kcal)).toEqual([2423, 1983, 2423, 1983, 2423, 1983, 1983])
+    expect(days.reduce((a, d) => a + d.kcal, 0)).toBe(base.kcal * 7 + 4)
+  })
+
   it('never makes carbs negative', () => {
     const lowCarb = { ...base, carbsG: 20, kcal: 2000 }
     expect(distributeWeekly(lowCarb, highDayOffsets([6], 1200))[0].carbsG).toBe(0)
   })
 
   it('targets for a date follow its weekday', () => {
-    expect(weekdayIndex('2026-11-09')).toBe(0) // Monday
-    expect(weekdayIndex('2026-11-15')).toBe(6) // Sunday
     const program = { highDays: [5, 6], extraKcal: 300 }
     expect(targetsForDate(base, program, '2026-11-14').kcal).toBe(base.kcal + 300)
     expect(targetsForDate(base, program, '2026-11-10').kcal).toBe(base.kcal - 120)

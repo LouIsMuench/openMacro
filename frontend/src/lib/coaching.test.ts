@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, projectionLine, weeklyReport } from './coaching'
+import { describeCheckIn, explainCheckIn, lastWeekStart, weekEndTarget, weeklyReport } from './coaching'
+import { projectGoalDate } from './goalPlan'
 import { computeCoachedTargets } from './coachedProgram'
 import { addDays } from './dates'
 import type { DayLog } from './types'
@@ -35,10 +36,6 @@ describe('goal projection', () => {
   it('projects the date at the planned rate', () => {
     const p = projectGoalDate(80, -0.5, 76, '2026-11-06') // 0.4 kg/week → 10 weeks
     expect(p).toMatchObject({ status: 'on-track', date: '2027-01-15', kgPerWeek: -0.4 })
-    expect(projectionLine(p, 80, '2026-11-06', 76)).toEqual([
-      { date: '2026-11-06', value: 80 },
-      { date: '2027-01-15', value: 76 },
-    ])
   })
 
   it('handles reached, no rate, wrong direction and no goal', () => {
@@ -47,14 +44,32 @@ describe('goal projection', () => {
     expect(projectGoalDate(80, 0.25, 76, '2026-11-06').status).toBe('wrong-direction')
     expect(projectGoalDate(80, -0.5, null, '2026-11-06').status).toBe('no-goal')
     expect(projectGoalDate(80, -0.1, 40, '2026-11-06').status).toBe('no-rate') // > 5 years
-    expect(projectionLine({ status: 'reached' }, 80, '2026-11-06', 76)).toEqual([])
+  })
+})
+
+describe('target at the end of a week', () => {
+  const checkIns = [
+    { date: '2026-10-20', after: { kcal: 2300 } },
+    { date: '2026-10-27', after: { kcal: 2250 } },
+    { date: '2026-11-03', after: { kcal: 2200 } },
+  ]
+  it('takes the latest check-in on or before the end, else the fallback', () => {
+    expect(weekEndTarget(checkIns, '2026-11-01', 2100)).toBe(2250)
+    expect(weekEndTarget(checkIns, '2026-11-03', 2100)).toBe(2200)
+    expect(weekEndTarget(checkIns, '2026-10-19', 2100)).toBe(2100)
+    expect(weekEndTarget(checkIns, '2026-10-19', null)).toBeNull()
+    expect(weekEndTarget(checkIns, undefined, 2100)).toBe(2100)
+    expect(weekEndTarget([], '2026-11-01', null)).toBeNull()
+  })
+  it('uses the stored order, not the dates', () => {
+    expect(weekEndTarget([checkIns[1], checkIns[0]], '2026-11-01', null)).toBe(2300)
   })
 })
 
 describe('weekly report', () => {
   const grid: DayLog[] = Array.from({ length: 21 }, (_, i) => ({ ...emptyDay(addDays('2026-10-19', i)) }))
   const trend = grid.map((_, i) => 80 - i * 0.05)
-  // week of 2026-10-26 (index 7..13): 4 logged days, 1 partial, 2 weigh-ins
+  // week of 2026-10-26 (index 7..13): 5 logged days (one partial, it counts too), 2 weigh-ins
   grid[7] = { ...grid[7], calories: 2000, protein: 150, steps: 8000, scaleWeight: 79.8 }
   grid[8] = { ...grid[8], calories: 2200, protein: 170, steps: 600 }
   grid[9] = { ...grid[9], calories: 500, isPartial: true }
@@ -66,9 +81,9 @@ describe('weekly report', () => {
     expect(weeklyReport(grid, trend, '2026-10-26', 2100)).toEqual({
       start: '2026-10-26',
       end: '2026-11-01',
-      loggedDays: 4,
-      avgKcal: 2150,
-      avgProtein: 155,
+      loggedDays: 5,
+      avgKcal: 1820, // (2000 + 2200 + 500 + 2100 + 2300) / 5
+      avgProtein: 124, // (150 + 170 + 0 + 160 + 140) / 5
       targetKcal: 2100,
       weighIns: 2,
       trendStart: 79.7,

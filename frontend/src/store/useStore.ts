@@ -1,13 +1,14 @@
-import { applyDailyWeight } from '../lib/weighIns'
 import { create } from 'zustand'
-import { persist, type StateStorage } from 'zustand/middleware'
+import { persist, type StateStorage, type StorageValue } from 'zustand/middleware'
 import {
+  applySettings,
   createEmptyData,
-  DEVICE_LOCAL_SETTINGS,
   fromPortable,
   hasAppDataShape,
   initFromDataset,
   initFromOnboarding,
+  normalizeEntryTimes,
+  pickData,
   SCHEMA_VERSION,
   toPortable,
   upsertDay,
@@ -18,8 +19,10 @@ import {
 } from '../lib/appState'
 import { declineCheckIn, editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
-import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, updateLogGrams, upsertFood } from '../lib/foodLog'
+import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, upsertFood } from '../lib/foodLog'
 import { mergeFoods } from '../lib/foodEdits'
+import { mergeHealthData, type HealthChanges, type HealthInput } from '../lib/healthImport'
+import { mergeHealthWorkouts, type HealthWorkout, type WorkoutChanges } from '../lib/healthWorkouts'
 import { mergeDataset } from '../lib/importMerge'
 import type { OpenGymParsedData } from '../lib/opengym'
 import { mergeOpenGymDataset } from '../lib/opengymMerge'
@@ -36,18 +39,15 @@ export const newId = (): string => globalThis.crypto?.randomUUID?.() ?? `${Date.
 export interface StoreActions {
   /** New user path 1: Mifflin-St Jeor onboarding. */
   completeOnboarding(input: OnboardingInput): void
-  /** New user path 2: the user's own export files (.xlsx/.csv), parsed in the browser. */
-  importTrackerFiles(files: Iterable<File>): Promise<ImportedDataset['meta']>
   /** New user path 3: local development seed (only offered when /local_seed.json exists). */
   loadDevSeed(fetchImpl?: typeof fetch): Promise<ImportedDataset['meta']>
   importDataset(ds: ImportedDataset, source: DataSource): void
-  /** Reads export files without applying them (for the merge/replace choice). */
+  /** New user path 2: reads the user's own export files (.xlsx/.csv) in the browser without applying them (then importDataset or mergeDataset). */
   parseTrackerFiles(files: Iterable<File>): Promise<ImportedDataset>
   /** Adds an import to the existing data instead of replacing it (lib/importMerge). */
   mergeDataset(ds: ImportedDataset): void
   logDay(date: ISODate, patch: Partial<Omit<DayLog, 'date'>>): void
   addFoodLogs(entries: FoodLogEntry[]): void
-  updateFoodLogGrams(id: string, grams: number): void
   /** Re-express an entry as `qty` × `portion` (unit change in the entry sheet). */
   setFoodLogPortion(id: string, qty: number, portion: Portion): void
   moveFoodLogs(ids: string[], date: ISODate, time?: string): void
@@ -65,8 +65,8 @@ export interface StoreActions {
   /** Counts a use of a saved meal (sorting, suggestions). */
   markMealLogged(id: string, date: ISODate, hour?: number): void
   /**
-   * Snapshot of the logged data (days, entries, catalog, goals, targets) for "Undo": calling the returned
-   * function restores it. Meant for a few seconds after a destructive action, not as a history.
+   * Snapshot of the synced data (device-local settings excluded) for "Undo": calling the returned function
+   * restores it. Meant for a few seconds after a destructive action, not as a history.
    */
   checkpoint(): () => void
   /** Data manager: set / clear (kg = null) a weigh-in. */
@@ -93,6 +93,10 @@ export interface StoreActions {
   restoreBackup(payload: unknown): void
   /** Adds OpenGym weigh-ins (never over your own) and workout summaries (lib/opengymMerge). */
   mergeOpenGym(data: OpenGymParsedData): void
+  /** Adds health data (Health Connect or a CSV file; lib/healthImport). Writes nothing when nothing changed. */
+  mergeHealth(input: HealthInput): HealthChanges
+  /** Adds health-store workouts for the window (lib/healthWorkouts). Writes nothing when nothing changed. */
+  mergeHealthWorkouts(workouts: HealthWorkout[], window: { from: ISODate; to: ISODate }): WorkoutChanges
   /** Adds a backup to the current data (keeps everything from both; same record → the newer state). */
   mergeBackup(payload: unknown): void
   /** Applies server state verbatim (keeps its `updatedAt`, so it is not echoed back). */
@@ -100,54 +104,42 @@ export interface StoreActions {
   reset(): void
 }
 
-export type StoreState = AppData & StoreActions
+/**
+ * Why the stored state could not be loaded and is left untouched (nothing is written while set):
+ * 'newer-version' = data from a newer app (after a downgrade), 'aside-failed' = a broken state could not be
+ * kept aside first, 'read-failed' = the stored state could not be read at all. Not persisted. The UI should show this instead of the normal app.
+ */
+export type StorageBlocked = 'newer-version' | 'aside-failed' | 'read-failed'
+
+export type StoreState = AppData & StoreActions & { storageBlocked?: StorageBlocked }
 
 /** Extracts the persisted data part of the store (drops action functions). */
-export function selectData(s: StoreState): AppData {
-  const {
-    schemaVersion,
-    initialized,
-    source,
-    profile,
-    startDate,
-    initialTdee,
-    initialTrendWeight,
-    days,
-    foodLogs,
-    foods,
-    meals,
-    targets,
-    goals,
-    checkIns,
-    settings,
-    deleted,
-    updatedAt,
-  } = s
-  return {
-    schemaVersion,
-    initialized,
-    source,
-    profile,
-    startDate,
-    initialTdee,
-    initialTrendWeight,
-    days,
-    foodLogs,
-    foods,
-    meals,
-    targets,
-    goals,
-    checkIns,
-    settings,
-    ...(deleted ? { deleted } : {}),
-    updatedAt,
-  }
-}
+export const selectData: (s: StoreState) => AppData = pickData
 
 export function createAppStore(storage: StateStorage = idbStorage) {
   // Bursts of everyday changes are written in batches; whole-data replacements (onboarding, imports, restores)
   // are written at once so a closed tab right afterwards cannot lose them.
-  const persistStorage = batchedJSONStorage<AppData>(() => storage)
+  const batched = batchedJSONStorage<AppData>(() => storage)
+  // Nothing is written before the stored state has been read (and, if it cannot be loaded, kept aside), and
+  // nothing at all while it is blocked. A write asked for before that is dropped, not delayed: it would carry the
+  // state from before hydration (empty start plus the change) over the stored data, and hydration replaces it anyway.
+  let blocked: StorageBlocked | undefined
+  let loaded = false
+  const whenWritable = <T>(write: () => Promise<T>): Promise<T | undefined> => (loaded && !blocked ? write() : Promise.resolve(undefined))
+  const persistStorage: typeof batched = {
+    ...batched,
+    // The whole load happens here: the one step that runs for every stored version, sees the raw value and may wait.
+    getItem: async (name) => {
+      try {
+        return await loadStored(storage, name, (b) => (blocked = b))
+      } finally {
+        loaded = true
+      }
+    },
+    setItem: (name, value) => whenWritable(() => batched.setItem(name, value)),
+    removeItem: (name) => whenWritable(() => batched.removeItem(name)),
+    flush: () => whenWritable(() => batched.flush()),
+  }
   const writeNow = () => void persistStorage.flush().catch((e) => console.error('Saving to IndexedDB failed', e))
   const store = create<StoreState>()(
     persist(
@@ -169,14 +161,6 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
 
-          importTrackerFiles: async (files) => {
-            // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
-            const { importExportFiles } = await import('../lib/importer')
-            const ds = await importExportFiles(files)
-            get().importDataset(ds, 'file-import')
-            return ds.meta
-          },
-
           loadDevSeed: async (fetchImpl = fetch) => {
             const res = await fetchImpl(DEV_SEED_URL)
             if (!res.ok) throw new Error(`Dev seed not available (${res.status})`)
@@ -185,11 +169,14 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             return ds.meta
           },
 
+          // A full replace (also the dev seed) is not a deletion: no marks, like reset / applyRemote, so a later sync
+          // cannot delete the replaced records on other devices.
           importDataset: (ds, source) => {
-            set((s) => fillMissingTotals(initFromDataset(selectData(s), ds, source)))
+            set((s) => ({ ...fillMissingTotals(initFromDataset(selectData(s), ds, source)), deleted: undefined }))
             writeNow()
           },
           parseTrackerFiles: async (files) => {
+            // Lazy: SheetJS is large and only needed for imports, not for everyday logging.
             const { importExportFiles } = await import('../lib/importer')
             return importExportFiles(files)
           },
@@ -201,7 +188,6 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           logDay: (date, patch) => set((s) => upsertDay(selectData(s), date, patch)),
 
           addFoodLogs: (entries) => set((s) => addLogs(selectData(s), entries)),
-          updateFoodLogGrams: (id, grams) => set((s) => updateLogGrams(selectData(s), id, grams)),
           setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
           moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
           copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
@@ -229,15 +215,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
           endDietBreak: () => set((s) => endDietBreak(selectData(s))),
 
-          // Device-local keys (sync mode/URL/token) are never synced, so they must not bump `updatedAt`:
-          // otherwise switching a second device to server mode would make it "newer" and overwrite the server.
-          updateSettings: (patch) =>
-            set((s) => {
-              const syncedChange = Object.keys(patch).some((k) => !(DEVICE_LOCAL_SETTINGS as readonly string[]).includes(k))
-              // Another daily-value choice re-picks every day with several weigh-ins (lib/weighIns).
-              const days = patch.weightDaily && patch.weightDaily !== s.settings.weightDaily ? applyDailyWeight(s.days, patch.weightDaily) : s.days
-              return { settings: { ...s.settings, ...patch }, days, ...(syncedChange ? { updatedAt: Date.now() } : {}) }
-            }),
+          updateSettings: (patch) => set((s) => applySettings(selectData(s), patch)),
 
           exportBackup: () => toPortable(selectData(get())),
 
@@ -246,8 +224,26 @@ export function createAppStore(storage: StateStorage = idbStorage) {
             writeNow()
           },
 
+          mergeHealth: (input) => {
+            const data = selectData(get())
+            const r = mergeHealthData(data, input)
+            if (r.data !== data) set(r.data)
+            return r.changes
+          },
+          mergeHealthWorkouts: (workouts, window) => {
+            const data = selectData(get())
+            const r = mergeHealthWorkouts(data, workouts, window)
+            if (r.data !== data) set(r.data)
+            return r.changes
+          },
+
+          // A restore replaces the data: deletion marks come from the backup too (none when it has none, like
+          // reset / applyRemote), so the device's old marks cannot make a later sync drop restored records.
           restoreBackup: (payload) => {
-            set((s) => ({ ...fromPortable(selectData(s), migrateAppData(payload)), source: 'backup', updatedAt: Date.now() }))
+            set((s) => {
+              const incoming = fromPortable(selectData(s), migrateAppData(payload))
+              return { ...incoming, deleted: incoming.deleted, source: 'backup', updatedAt: Date.now() }
+            })
             writeNow()
           },
           mergeBackup: (payload) => {
@@ -269,29 +265,14 @@ export function createAppStore(storage: StateStorage = idbStorage) {
       },
       {
         name: STORAGE_KEY,
-        // The persist envelope version follows the data schema; older stored states are migrated on load.
+        // The persist envelope version follows the data schema. The stored state is already loaded (migrated,
+        // checked, repaired) in getItem (loadStored); an older envelope only makes zustand write the result back.
         version: SCHEMA_VERSION,
-        migrate: (persisted) => migrateAppData(persisted),
-        // Repairs data imported before day totals were filled from food entries (see fillMissingTotals).
-        // A corrupt stored state must not stop hydration (the app would stay on "Loading" forever): start empty.
+        migrate: (loadedState) => loadedState as AppData,
         merge: (persisted, current) => {
-          if (!persisted) return current
-          try {
-            const data = { ...selectData(current), ...(persisted as object) }
-            if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
-            return { ...current, ...fillMissingTotals(data as AppData) }
-          } catch (e) {
-            console.error('Stored state could not be loaded', e)
-            // Keep the original aside (like the server's .corrupt-* file) before the empty state overwrites it;
-            // one copy only (the first), so repeated boots of a still-corrupt state do not pile up copies.
-            const aside = `${STORAGE_KEY}.corrupt`
-            Promise.resolve()
-              .then(async () => {
-                if ((await storage.getItem(aside)) == null) await storage.setItem(aside, JSON.stringify(persisted))
-              })
-              .catch((err) => console.error('Keeping the corrupt state aside failed', err))
-            return current
-          }
+          if (blocked) return { ...current, storageBlocked: blocked }
+          if (!persisted || persisted === UNLOADABLE) return current
+          return { ...current, ...(persisted as AppData) }
         },
         storage: persistStorage,
         partialize: selectData,
@@ -300,6 +281,60 @@ export function createAppStore(storage: StateStorage = idbStorage) {
   )
   /** Writes pending changes to IndexedDB now (normally batched, see batchedJSONStorage). */
   return Object.assign(store, { flushPersist: persistStorage.flush })
+}
+
+/** What loadStored hands on for a state that could not be loaded and is kept aside: merge starts empty. */
+const UNLOADABLE = Object.freeze({}) as AppData
+
+/**
+ * Reads and loads the stored state (persist getItem). Never throws, so hydration always finishes (a throw used to
+ * leave the app on "Loading" forever):
+ * - a failed read (storage unavailable) blocks: the unread data is never replaced;
+ * - data from a newer app (after a downgrade) is never loaded and never overwritten (blocked);
+ * - a state that cannot be loaded (not JSON, bad shape, failed migration or repair) is first copied aside as it is
+ *   stored (envelope included) under its own key; only once that write succeeded may the empty start replace it.
+ *   If keeping it aside fails, the stored state stays untouched (blocked).
+ */
+async function loadStored(storage: StateStorage, name: string, block: (b: StorageBlocked) => void): Promise<StorageValue<AppData> | null> {
+  let raw: string | null
+  try {
+    raw = await storage.getItem(name)
+  } catch (error) {
+    // Unread data must not be replaced by the empty start: block until a later start can read it.
+    console.error('Reading the stored state failed', error)
+    block('read-failed')
+    return null
+  }
+  if (raw == null) return null
+  try {
+    const { state, version } = JSON.parse(raw) as StorageValue<unknown>
+    if ((typeof version === 'number' && version > SCHEMA_VERSION) || isNewerState(state)) {
+      block('newer-version')
+      return null
+    }
+    const data = { ...createEmptyData(), ...((version === SCHEMA_VERSION ? state : migrateAppData(state)) as object) } as AppData
+    if (!hasAppDataShape(data)) throw new Error('Stored state has an invalid shape')
+    // Repairs data imported before day totals were filled from food entries; entry times as 'HH:MM' or null, also
+    // for a state already at the current version (which skips the migration).
+    return { state: fillMissingTotals({ ...data, foodLogs: normalizeEntryTimes(data.foodLogs) }), version }
+  } catch (error) {
+    console.error('Stored state could not be loaded', error)
+    try {
+      await storage.setItem(`${name}.corrupt.${Date.now()}`, raw)
+    } catch (e) {
+      console.error('Keeping the stored state aside failed', e)
+      block('aside-failed')
+      return null
+    }
+    // Any version but the current one: zustand then writes the empty start over the original (kept aside now).
+    return { state: UNLOADABLE, version: -1 }
+  }
+}
+
+/** A stored state written by a newer app (schema version above this app's). */
+const isNewerState = (x: unknown) => {
+  const v = (x as { schemaVersion?: unknown } | null)?.schemaVersion
+  return typeof v === 'number' && v > SCHEMA_VERSION
 }
 
 const pickSync = ({ syncMode, serverUrl, syncToken }: Settings) => ({ syncMode, serverUrl, syncToken })

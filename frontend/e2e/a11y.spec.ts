@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { back, closeSheet, expect, foodMenu, quickAction, seed, tab, test } from './fixtures'
+import { back, closeSheet, expect, foodMenu, MIDWEEK, quickAction, seedAtNoon, tab, test, typeOnPad } from './fixtures'
 
 /**
  * Automated accessibility checks (axe-core, WCAG 2.1 A/AA) on the main screens and the most used sheets.
@@ -22,7 +22,7 @@ async function audit(page: Page, name: string) {
 }
 
 test('main screens have no axe violations', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await audit(page, 'food log')
   await tab(page, 'Overview')
   await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
@@ -36,7 +36,7 @@ test('main screens have no axe violations', async ({ page }) => {
 })
 
 test('food drawer and detail page have no axe violations', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await audit(page, 'food drawer')
@@ -50,7 +50,7 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
 })
 
 test('sheet focus: enters, stays, returns', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'Plan')
   const opener = page.getByRole('button', { name: 'Change goal' })
   await opener.focus()
@@ -74,7 +74,7 @@ test('sheet focus: enters, stays, returns', async ({ page }) => {
 })
 
 test('detail screens have no axe violations', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'Overview')
   await page
     .getByRole('button', { name: /^Expenditure/ })
@@ -93,7 +93,7 @@ test('detail screens have no axe violations', async ({ page }) => {
 test.describe('light theme', () => {
   test.use({ colorScheme: 'light' })
   test('main screens have no axe violations in the light theme', async ({ page }) => {
-    await seed(page)
+    await seedAtNoon(page)
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
     await audit(page, 'food log (light)')
     await tab(page, 'Overview')
@@ -104,12 +104,24 @@ test.describe('light theme', () => {
   })
 
   test('appearance can be fixed to dark', async ({ page }) => {
-    await seed(page)
+    await seedAtNoon(page)
     await tab(page, 'More')
     await page.getByRole('button', { name: /^Appearance/ }).click()
+    const bodyBg = () => page.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor)
+    const light = await bodyBg()
     await page.getByRole('radio', { name: 'Dark', exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 18)')
+    // The page background is the dark theme's `--color-bg` token (resolved by the browser), not the light one
+    const token = await page.evaluate(() => {
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = 'var(--color-bg)'
+      document.body.append(probe)
+      const c = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return c
+    })
+    await expect.poll(bodyBg).toBe(token)
+    expect(token).not.toBe(light)
   })
 })
 
@@ -198,7 +210,7 @@ test.describe('targets and names', () => {
 
   test('food log, logger, entry and weight sheets', async ({ page }) => {
     const c = collector(page)
-    await seed(page)
+    await seedAtNoon(page)
     await c.check('food log with entries')
     // Logger: search, result, detail, plate, quick entry, scan, "When?"
     await page.getByLabel('Log food at 18:00').click()
@@ -244,9 +256,69 @@ test.describe('targets and names', () => {
     c.done()
   })
 
+  test('meal page, food and recipe editors, unit and nutrition panels, recipe page', async ({ page }) => {
+    const c = collector(page)
+    await seedAtNoon(page)
+    await page.getByLabel('Log food at 18:00').click()
+    const dlg = page.getByRole('dialog', { name: 'Log food' })
+    const search = dlg.locator('input[type=search]')
+    // A saved meal (from the plate) and its page
+    await search.pressSequentially('toast')
+    await dlg.getByRole('button', { name: 'Add Toast to plate' }).click()
+    await search.clear()
+    await search.pressSequentially('haferflocken')
+    await dlg.getByRole('button', { name: /^Add Haferflocken.* to plate/ }).click()
+    await dlg.getByRole('button', { name: /^Plate · 2/ }).click()
+    await dlg.getByRole('button', { name: 'Save as meal' }).click()
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+    // …and a recipe from the same plate
+    await dlg.getByRole('button', { name: 'Save as recipe' }).click()
+    await expect(dlg.getByRole('heading', { name: 'Create Recipe' })).toBeVisible()
+    await c.check('recipe editor')
+    await dlg.getByPlaceholder('Enter recipe name').pressSequentially('Toast Bowl')
+    await dlg.getByRole('button', { name: 'Create Recipe' }).click()
+    await expect(dlg.getByText('Ingredients', { exact: true })).toBeVisible()
+    await c.check('recipe page')
+    await dlg.getByRole('button', { name: 'Back to search' }).click()
+    await search.clear()
+    await search.pressSequentially('dinner')
+    await dlg.getByRole('button', { name: /^Dinner/ }).click()
+    await expect(dlg.getByRole('heading', { name: 'Dinner', exact: true })).toBeVisible()
+    await c.check('meal page')
+    await dlg.getByRole('button', { name: 'Edit foods' }).click()
+    await dlg.getByRole('button', { name: 'Rename' }).click()
+    await c.check('meal page editing')
+    await dlg.getByRole('button', { name: 'Back to search' }).click()
+    // Own unit and nutrition panels on a food page
+    await search.clear()
+    await search.pressSequentially('toast')
+    await dlg
+      .getByRole('button', { name: /^Toast/ })
+      .first()
+      .click()
+    await foodMenu(page, 'Add Unit')
+    await dlg.getByLabel('Unit name').pressSequentially('slice')
+    await typeOnPad(dlg.getByLabel('Grams per unit'), '30')
+    await dlg.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dlg.getByRole('button', { name: 'Remove unit slice' })).toBeVisible()
+    await c.check('add unit')
+    await dlg.getByRole('button', { name: 'Done' }).click()
+    await foodMenu(page, 'Edit Nutrition')
+    await c.check('edit nutrition')
+    await typeOnPad(dlg.getByRole('region', { name: 'Edit nutrition' }).getByLabel('kcal', { exact: true }), '250')
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dlg.getByTestId('edited-note')).toBeVisible()
+    await c.check('edited food')
+    await dlg.getByRole('button', { name: 'Back to search' }).click()
+    await dlg.getByRole('button', { name: 'New food' }).click()
+    await dlg.getByRole('button', { name: 'Brand, barcode and units' }).click()
+    await c.check('food editor')
+    c.done()
+  })
+
   test('overview, detail page, plan and its sheets, more', async ({ page }) => {
     const c = collector(page)
-    await seed(page)
+    await seedAtNoon(page)
     await tab(page, 'Overview')
     await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
     await c.check('overview')
@@ -285,15 +357,57 @@ test.describe('targets and names', () => {
     c.done()
   })
 
+  test('nutrients, body, scale and habit details, both data managers, foods & recipes', async ({ page }) => {
+    const c = collector(page)
+    await seedAtNoon(page)
+    await tab(page, 'Overview')
+    await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'See all' }).first().click()
+    await expect(page.getByRole('heading', { name: 'Nutrients', exact: true })).toBeVisible()
+    await c.check('nutrients')
+    await back(page)
+    await page.getByRole('button', { name: /^Body Fat/ }).click()
+    await expect(page.getByRole('heading', { name: 'Body', exact: true })).toBeVisible()
+    await c.check('body')
+    await back(page)
+    await page.getByRole('button', { name: /^Scale Weight .*Last 7 entries/ }).click()
+    await expect(page.locator('header h1')).toHaveText('Scale Weight')
+    await c.check('scale detail')
+    await page.getByRole('button', { name: /^Scale Weight.*Manage data/ }).click()
+    await expect(page.getByRole('heading', { name: 'Scale Weight', exact: true })).toBeVisible()
+    await c.check('weigh-ins manager')
+    await back(page)
+    await back(page)
+    await page.getByRole('button', { name: /^Weigh-ins/ }).click()
+    await expect(page.locator('header h1')).toHaveText('Weigh-In')
+    await c.check('habit detail')
+    await back(page)
+    await page
+      .getByRole('button', { name: /^Expenditure/ })
+      .first()
+      .click()
+    await page.getByRole('button', { name: /^Nutrition Data/ }).click()
+    await expect(page.getByRole('heading', { name: 'Nutrition Data', exact: true })).toBeVisible()
+    await c.check('nutrition manager')
+    await back(page)
+    await back(page)
+    await tab(page, 'More')
+    await page.getByRole('button', { name: /^Foods & Recipes/ }).click()
+    await expect(page.locator('header h1')).toHaveText('Foods & Recipes')
+    await c.check('foods & recipes')
+    c.done()
+  })
+
   test('onboarding steps 0–4 and the empty food log', async ({ page }) => {
     const c = collector(page)
+    await page.clock.setFixedTime(MIDWEEK)
     await page.goto('./')
     await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
     await c.check('onboarding 0')
     await page.getByRole('button', { name: /^Start fresh/ }).click()
-    await page.getByLabel('Age', { exact: true }).fill('30')
-    await page.getByLabel('Height (cm)').fill('180')
-    await page.getByLabel('Weight (kg)').fill('80')
+    await typeOnPad(page.getByLabel('Age', { exact: true }), '30')
+    await typeOnPad(page.getByLabel('Height (cm)'), '180')
+    await typeOnPad(page.getByLabel('Weight (kg)'), '80')
     await c.check('onboarding 1')
     const next = page.getByRole('button', { name: 'Next', exact: true })
     await next.click()

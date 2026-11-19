@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { IconStar, IconTrash } from '../components/icons'
 import { Segmented } from '../components/Segmented'
+import { IconButton } from '../components/ui/IconButton'
 import { findDuplicates, isEdited } from '../lib/foodEdits'
 import { searchFoods } from '../lib/foodLog'
 import { eu, fmtE } from '../lib/format'
@@ -32,7 +33,12 @@ export function FoodManager() {
   const [limit, setLimit] = useState(100)
   const { deleteFood, deleteMeal, mergeFoods } = useStore.getState()
 
-  const pool = useMemo(() => foods.filter((f) => !f.isQuickAdd && (kind === 'recipes' ? f.source === 'recipe' : f.source !== 'recipe')), [foods, kind])
+  // Own foods and recipes, split once: the lists and the counts on the switch come from here.
+  const catalog = useMemo(() => {
+    const own = foods.filter((f) => !f.isQuickAdd)
+    return { foods: own.filter((f) => f.source !== 'recipe'), recipes: own.filter((f) => f.source === 'recipe') }
+  }, [foods])
+  const pool = kind === 'recipes' ? catalog.recipes : catalog.foods
   const list = useMemo(() => (query.trim() ? searchFoods(pool, query, 500) : [...pool].sort((a, b) => a.name.localeCompare(b.name))), [pool, query])
   const dupes = useMemo(() => findDuplicates(pool), [pool])
   const mealList = useMemo(() => (query.trim() ? searchMeals(meals, query) : [...meals].sort((a, b) => a.name.localeCompare(b.name))), [meals, query])
@@ -56,8 +62,8 @@ export function FoodManager() {
           setLimit(100)
         }}
         options={[
-          ['foods', `${t('Foods')} ${foods.filter((f) => !f.isQuickAdd && f.source !== 'recipe').length}`],
-          ['recipes', `${t('Recipes')} ${foods.filter((f) => f.source === 'recipe').length}`],
+          ['foods', `${t('Foods')} ${catalog.foods.length}`],
+          ['recipes', `${t('Recipes')} ${catalog.recipes.length}`],
           ['meals', `${t('Meals')} ${meals.length}`],
         ]}
       />
@@ -86,7 +92,7 @@ export function FoodManager() {
                   </div>
                   <div className="text-label text-muted">{t('{n} items · {uses} used', { n: g.length, uses: g.map((f) => `${f.logCount}×`).join(' / ') })}</div>
                 </div>
-                <button className="btn !px-3 !py-1.5 text-body" onClick={() => mergeGroup(g)}>
+                <button className="btn min-h-11 !px-3 !py-1.5 text-body" onClick={() => mergeGroup(g)}>
                   {t('Merge')}
                 </button>
               </li>
@@ -106,13 +112,13 @@ export function FoodManager() {
                     {tn(m.items.length, '{n} food', '{n} foods')} · {t('logged {n}×', { n: m.logCount })}
                   </div>
                 </div>
-                <button
-                  className="p-2 text-muted"
-                  aria-label={t('Delete {name}', { name: m.name })}
+                <IconButton
+                  label={t('Delete {name}', { name: m.name })}
+                  className="!bg-transparent text-muted"
                   onClick={() => undoable(t('{name} deleted', { name: m.name }), () => deleteMeal(m.id))}
                 >
                   <IconTrash width={20} height={20} />
-                </button>
+                </IconButton>
               </div>
             ))
           ) : (
@@ -138,13 +144,13 @@ export function FoodManager() {
                   )}
                 </div>
               </div>
-              <button
-                className="p-2 text-muted"
-                aria-label={t('Delete {name}', { name: f.name })}
+              <IconButton
+                label={t('Delete {name}', { name: f.name })}
+                className="!bg-transparent text-muted"
                 onClick={() => undoable(t('{name} deleted', { name: f.name }), () => deleteFood(f.id))}
               >
                 <IconTrash width={20} height={20} />
-              </button>
+              </IconButton>
             </div>
           ))
         ) : (

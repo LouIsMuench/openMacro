@@ -7,7 +7,6 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 describe('planDay', () => {
   it('early in the day: four meals that add up to the rest', () => {
     const p = planDay(rest(1800), 7)
-    expect(p.kind).toBe('plan')
     expect(p.meals.map((m) => [m.slot, m.hour])).toEqual([
       ['breakfast', 8],
       ['lunch', 12],
@@ -31,14 +30,9 @@ describe('planDay', () => {
     // 420 kcal: one meal → the largest weight (dinner)
     expect(planDay(rest(420), 7).meals.map((m) => m.slot)).toEqual(['dinner'])
   })
-  it('below 400 kcal: one small thing, no plan', () => {
-    const p = planDay(rest(250), 14)
-    expect(p.kind).toBe('small')
-    expect(p.meals).toMatchObject([{ slot: 'snack', hour: 15, kcal: 250 }])
-  })
   it('nothing left: no meals', () => {
-    expect(planDay(rest(0), 10)).toEqual({ kind: 'small', meals: [] })
-    expect(planDay(rest(-300), 10)).toEqual({ kind: 'small', meals: [] })
+    expect(planDay(rest(0), 10)).toEqual({ meals: [] })
+    expect(planDay(rest(-300), 10)).toEqual({ meals: [] })
   })
   it('macros are split by the kcal share; negative macros count as 0', () => {
     const p = planDay({ kcal: 1000, protein: 90, fat: -5, carbs: 200 }, 12)

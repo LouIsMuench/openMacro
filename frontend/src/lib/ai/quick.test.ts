@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { chipQuestion, quickChips } from './quick'
+import { chipQuestion, quickChips, restOf } from './quick'
 
 const targets = { kcal: 2400, proteinG: 180, fatG: 70, carbsG: 250 }
+
+describe('restOf', () => {
+  it('targets minus eaten, per value; over the target it is negative', () => {
+    expect(restOf(targets, { calories: 900, protein: 200, fat: 30.5, carbs: 0 })).toEqual({ kcal: 1500, protein: -20, fat: 39.5, carbs: 250 })
+  })
+})
 
 describe('quickChips', () => {
   it('rest of the day first, open macros by the largest relative gap, snack last, concrete numbers', () => {

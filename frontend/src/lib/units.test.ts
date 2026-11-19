@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cmToFtIn, ftInToCm, kgToLb, lbToKg, perKgToPerLb } from './units'
+import { cmToFtIn, ftInToCm, isPlausibleKg, kgToLb, lbToKg, perKgToPerLb } from './units'
 
 describe('weight', () => {
   it('converts kg and lb exactly both ways', () => {
@@ -14,6 +14,10 @@ describe('weight', () => {
       const stored = Math.round(lbToKg(lb) * 100) / 100
       expect(Math.round(kgToLb(stored) * 10) / 10).toBe(lb)
     }
+  })
+
+  it('a plausible imported body weight is 20 to 400 kg, both bounds included', () => {
+    expect([19.9, 20, 400, 400.1, Number.NaN].map(isPlausibleKg)).toEqual([false, true, true, false, false])
   })
 
   it('shows protein per lb', () => {

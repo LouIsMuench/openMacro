@@ -71,6 +71,12 @@ describe('weekSummary', () => {
     expect(s.days[0].eaten).toEqual({ calories: 1500, protein: 0, fat: 0, carbs: 0 })
     expect(s.days[0].hasData).toBe(true)
   })
+
+  it('a 600 kcal day counts as logged and goes into the average', () => {
+    const s = weekSummary(week, { '2026-11-09': { calories: 600 }, '2026-11-10': { calories: 2000 } }, flat, '2026-11-15')
+    expect(s.loggedDays).toBe(2)
+    expect(s.average?.calories).toBe(1300)
+  })
 })
 
 describe('isoWeekNumber', () => {

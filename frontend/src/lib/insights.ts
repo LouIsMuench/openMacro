@@ -1,6 +1,6 @@
 import { hasValidCalories } from './cleaning'
 import { KCAL_PER_KG } from './coachedProgram'
-import { addDays, daysBetween } from './dates'
+import { addDays, daysBetween, weekdayIndex } from './dates'
 import type { ExpenditureParams } from './expenditure'
 import type { DayLog, ISODate } from './types'
 
@@ -24,6 +24,12 @@ export function changeOver(values: (number | null)[], days: number): number | nu
   return values[end]! - values[start]!
 }
 
+/** Mean of the non-null values (unrounded); null when there are none. */
+export const avgOf = (v: (number | null)[]): number | null => {
+  const x = v.filter((n): n is number => n != null)
+  return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null
+}
+
 /** Mean and first→last difference of the non-null values in `values`. */
 export function rangeSummary(values: (number | null)[]): { average: number; difference: number } | null {
   const v = values.filter((x): x is number => x != null)
@@ -33,9 +39,7 @@ export function rangeSummary(values: (number | null)[]): { average: number; diff
 
 /** Monday-based week (7 ISO dates) containing `date`. */
 export function weekOf(date: ISODate): ISODate[] {
-  const [y, m, d] = date.split('-').map(Number)
-  const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7 // Mon = 0
-  const monday = addDays(date, -dow)
+  const monday = addDays(date, -weekdayIndex(date))
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 }
 
@@ -138,6 +142,30 @@ export function goalProgress(startWeight: number, goalWeight: number | null, cur
   return Math.min(1, Math.max(0, (startWeight - current) / (startWeight - goalWeight)))
 }
 
+export interface BodyCompositionRow {
+  date: ISODate
+  /** Body fat (%). */
+  pct: number
+  weight: number | null
+  /** Fat and lean mass (kg); null without a scale weight that day. */
+  fatMass: number | null
+  leanMass: number | null
+}
+
+/** Days with a body-fat measurement, oldest first, with fat and lean mass derived from that day's scale weight. */
+export function bodyComposition(days: Record<ISODate, Pick<DayLog, 'date' | 'scaleWeight' | 'fatPercent'>>): BodyCompositionRow[] {
+  return Object.values(days)
+    .filter((d) => d.fatPercent != null)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => ({
+      date: d.date,
+      pct: d.fatPercent!,
+      weight: d.scaleWeight,
+      fatMass: d.scaleWeight != null ? (d.scaleWeight * d.fatPercent!) / 100 : null,
+      leanMass: d.scaleWeight != null ? d.scaleWeight * (1 - d.fatPercent! / 100) : null,
+    }))
+}
+
 export interface HoldingStatus {
   /** Logged nutrition days / weigh-ins in the last `windowDays` days. */
   nutritionDays: number
@@ -153,10 +181,14 @@ export interface HoldingStatus {
   canUpdate: boolean
 }
 
-/** Mirrors the expenditure engine's update condition for the latest day (for UI explanations). */
+/**
+ * Mirrors the expenditure engine's update condition for the latest day (for UI explanations). With the engine's
+ * `updated` series, its last flag decides instead (no days = not holding). Wave 2: `holdingStatus(s.grid, p, s.updated)`.
+ */
 export function holdingStatus(
   grid: DayLog[],
   p: Pick<ExpenditureParams, 'holdWindowDays' | 'minNutritionDaysPerWindow' | 'minWeighInsPerWindow' | 'windowK' | 'minLoggedDays' | 'warmupDays'>,
+  updated?: readonly boolean[],
 ): HoldingStatus {
   const week = grid.slice(-p.holdWindowDays)
   const nutritionDays = week.filter(hasValidCalories).length
@@ -172,7 +204,8 @@ export function holdingStatus(
     longWindow: p.windowK,
     needLong: p.minLoggedDays,
     canUpdate:
-      grid.length > p.warmupDays && nutritionDays >= p.minNutritionDaysPerWindow && weighIns >= p.minWeighInsPerWindow && loggedLong >= p.minLoggedDays,
+      (updated ? updated.length === 0 || updated[updated.length - 1] : undefined) ??
+      (grid.length > p.warmupDays && nutritionDays >= p.minNutritionDaysPerWindow && weighIns >= p.minWeighInsPerWindow && loggedLong >= p.minLoggedDays),
   }
 }
 

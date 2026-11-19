@@ -118,6 +118,15 @@ describe('file import: merge instead of replace', () => {
     expect(m).toMatchObject({ initialized: true, source: 'file-import', startDate: '2026-10-30' })
     expect(m.foodLogs).toHaveLength(1)
   })
+
+  it('stores imported entry times as HH:MM or null (like a replacing import)', () => {
+    const odd = [
+      { ...ds.foodLogs[0], id: 'a', time: '8:05' },
+      { ...ds.foodLogs[0], id: 'b', time: '25:00' },
+    ]
+    const m = mergeDataset(local(), { ...ds, foodLogs: odd }, 9)
+    expect(m.foodLogs.filter((l) => l.date === '2026-11-02').map((l) => l.time)).toEqual(['08:05', null])
+  })
 })
 
 describe('day totals from imported food entries', () => {
@@ -136,5 +145,17 @@ describe('day totals from imported food entries', () => {
     expect(fillMissingTotals(data)).toBe(data) // nothing left to fill
     const merged = mergeDataset(local(), only)
     expect(merged.days['2026-11-05'].calories).toBe(744)
+  })
+})
+
+describe('catalog matching on import', () => {
+  it('a food whose name differs only in case, accents or spaces is not new', () => {
+    const d = { ...local(), foods: [oats, { ...oats, id: 'my-oats-2', name: 'Hafer Flocken' }] }
+    const variants: FoodItem[] = [
+      { ...oats, id: 'imp-1', name: '  haferflöcken' },
+      { ...oats, id: 'imp-2', name: 'HAFER  FLOCKEN' },
+    ]
+    expect(previewMerge(d, { ...ds, foods: variants }).newFoods).toBe(0)
+    expect(mergeDataset(d, { ...ds, foods: variants }).foods.map((f) => f.id)).toEqual(['my-oats', 'my-oats-2'])
   })
 })

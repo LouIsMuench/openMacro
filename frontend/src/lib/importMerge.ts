@@ -1,5 +1,5 @@
-import { emptyDay, estimateInitialTdee, type AppData } from './appState'
-import { fillMissingTotals, recomputeDays } from './foodLog'
+import { emptyDay, estimateInitialTdee, normalizeEntryTimes, type AppData } from './appState'
+import { fillMissingTotals, findFoodFor, recomputeDays } from './foodLog'
 import type { DayLog, FoodItem, ImportedDataset, ISODate } from './types'
 
 /**
@@ -12,8 +12,6 @@ import type { DayLog, FoodItem, ImportedDataset, ISODate } from './types'
  * - Catalog: foods are matched by barcode or name; yours keep their id, favorite and units, new ones are added.
  * - If the export starts earlier, the expenditure model starts from the export's first day.
  */
-
-const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').trim()
 
 export interface MergePreview {
   importedDays: number
@@ -31,7 +29,8 @@ export interface MergePreview {
 const hasData = (d: DayLog | undefined) => !!d && (d.scaleWeight != null || d.calories != null || d.steps != null || d.protein != null || d.fatPercent != null)
 
 function matchFood(catalog: FoodItem[], f: FoodItem): FoodItem | undefined {
-  return (f.barcode && catalog.find((c) => c.barcode === f.barcode)) || catalog.find((c) => !c.isQuickAdd && norm(c.name) === norm(f.name))
+  // Name only: the imported food's own id means nothing here.
+  return (f.barcode && catalog.find((c) => c.barcode === f.barcode)) || findFoodFor({ foodName: f.name }, catalog)
 }
 
 export function previewMerge(data: AppData, ds: ImportedDataset): MergePreview {
@@ -76,7 +75,7 @@ export function mergeDataset(data: AppData, ds: ImportedDataset, now = Date.now(
   // Food log: the export replaces the dates it has entries for.
   const logDates = new Set(ds.foodLogs.map((l) => l.date))
   const kept = data.foodLogs.filter((l) => !logDates.has(l.date))
-  const imported = uniqueIds(ds.foodLogs, new Set(kept.map((l) => l.id)), 'i')
+  const imported = uniqueIds(normalizeEntryTimes(ds.foodLogs), new Set(kept.map((l) => l.id)), 'i')
 
   // Catalog: match by barcode/name, keep yours, add new ones.
   const foods = [...data.foods]

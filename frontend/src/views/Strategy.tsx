@@ -6,13 +6,13 @@ import { undoable } from '../store/undo'
 import { goalTypeOf, type GoalType } from '../lib/checkIn'
 import { describeCheckIn, explainCheckIn } from '../lib/coaching'
 import { todayISO } from '../lib/dates'
-import { eu, fmtE, formatDate, fmtW1, toW, wu } from '../lib/format'
+import { eu, fmtE, formatDate, fmtW1, signed, toW, wu } from '../lib/format'
 import { daysUntilCheckIn } from '../lib/insights'
 import { projectionText, useBasis, useGoalProjection, useTargets } from '../store/selectors'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
-import { distributeWeekly, highDayOffsets } from '../lib/program'
-import { pct, ProgramBars, TYPE_LABEL } from './strategy/shared'
+import { kgPerWeek } from '../lib/goalPlan'
+import { pct, ProgramBars, programWeek, TargetsGrid, TYPE_LABEL } from './strategy/shared'
 
 const GOAL_LABEL: Record<GoalType, TKey> = { cut: 'Weight Loss Goal', maintain: 'Maintenance Goal', bulk: 'Weight Gain Goal' }
 /**
@@ -59,7 +59,7 @@ export function Strategy() {
   const daysLeft = daysUntilCheckIn(stored?.setOn, today)
   const current = goals.at(-1)
   const type = goalTypeOf(current?.rate ?? 0)
-  const kgWeek = current && basis ? (current.rate / 100) * basis.trendWeight : null
+  const kgWeek = current && basis ? kgPerWeek(current.rate, basis.trendWeight) : null
 
   return (
     <div className="min-h-dvh pb-dock-12">
@@ -85,24 +85,10 @@ export function Strategy() {
           {!targets ? (
             <p className="text-label text-muted">{t('No data yet.')}</p>
           ) : settings.program ? (
-            <ProgramBars days={distributeWeekly(targets, highDayOffsets(settings.program.highDays, settings.program.extraKcal))} />
+            <ProgramBars days={programWeek(targets, settings.program)} />
           ) : (
             // Same targets every day: one line instead of seven equal columns ([P-03]).
-            <dl className="grid grid-cols-4 gap-2 tabular-nums">
-              {(
-                [
-                  [fmtE(targets.kcal), eu(), ''],
-                  [targets.proteinG, t('Protein'), 'text-protein'],
-                  [targets.fatG, t('Fat'), 'text-fat'],
-                  [targets.carbsG, t('Carbs'), 'text-carbs'],
-                ] as const
-              ).map(([v, l, color]) => (
-                <div key={l}>
-                  <dd className={`text-value ${color}`}>{v}</dd>
-                  <dt className="text-label text-muted">{l}</dt>
-                </div>
-              ))}
-            </dl>
+            <TargetsGrid targets={targets} colored />
           )}
           <div className="mt-4 border-t border-line pt-3">
             <button className="btn" onClick={() => openSheet('program')}>
@@ -128,7 +114,7 @@ export function Strategy() {
               </div>
               <div>
                 <div className="text-value font-semibold">
-                  {kgWeek != null ? `${kgWeek > 0 ? '+' : ''}${toW(kgWeek)!.toLocaleString(locale(), { maximumFractionDigits: 2 })}` : '–'}
+                  {kgWeek != null ? signed(Math.round(toW(kgWeek)! * 100) / 100, (n) => n.toLocaleString(locale(), { maximumFractionDigits: 2 })) : '–'}
                   <span className="text-body font-normal"> {wu()}</span>
                 </div>
                 <div className="text-label text-muted">{t('Rate / week')}</div>

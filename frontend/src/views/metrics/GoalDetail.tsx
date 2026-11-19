@@ -6,11 +6,10 @@ import { daysBetween, todayISO } from '../../lib/dates'
 import { fmt1, formatDate, fmtW1, toW, wu } from '../../lib/format'
 import { projectedEndDate } from '../../lib/goalPlan'
 import { goalWaterfall } from '../../lib/metrics'
-import { useSeries } from '../../store/selectors'
+import { useBasis, useSeries } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { Card, Screen, Tile } from '../Details'
-import { Legend, swatch } from './shared'
+import { Card, Legend, Screen, swatch, Tile } from './shared'
 
 export function GoalDetail() {
   const s = useSeries()
@@ -28,8 +27,9 @@ export function GoalDetail() {
     current: toW(wfKg.current)!,
     steps: wfKg.steps.map((st) => ({ ...st, from: toW(st.from)!, to: toW(st.to)! })),
   }
-  const latest = [...values].reverse().find((v) => v != null) ?? null
-  const eta = goal?.goalWeight != null && latest != null ? projectedEndDate(latest, goal.goalWeight, goal.rate, today) : null
+  // Same basis as the overview: the current trend weight, whatever the chart shows.
+  const trendNow = useBasis()?.trendWeight
+  const eta = goal?.goalWeight != null && trendNow != null ? projectedEndDate(trendNow, goal.goalWeight, goal.rate, today) : null
 
   return (
     <Screen title={t('Goal Progress')}>
@@ -88,11 +88,7 @@ export function GoalDetail() {
               value={eta ? formatDate(eta, 'short') : '–'}
               unit={eta ? eta.slice(0, 4) : ''}
               title={t('Optimistic ETA')}
-              text={
-                mode === 'scale'
-                  ? t('When you would reach your goal if you achieve and keep your planned rate, based on scale weight.')
-                  : t('When you would reach your goal if you achieve and keep your planned rate, based on trend weight.')
-              }
+              text={t('When you would reach your goal if you achieve and keep your planned rate, based on trend weight.')}
             />
           </Card>
         </>
@@ -100,5 +96,3 @@ export function GoalDetail() {
     </Screen>
   )
 }
-
-// ---------------------------------------------------------------- habits
