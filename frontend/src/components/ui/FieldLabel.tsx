@@ -1,5 +1,4 @@
 import { t } from '../../i18n'
-import { IconInfo } from '../icons'
 
 /**
  * Label above a form field; a required field says so on the right.
@@ -30,29 +29,5 @@ export function FieldLabel({
       <span className="min-w-0 truncate">{text}</span>
       {required && <span>{t('required')}</span>}
     </span>
-  )
-}
-
-/**
- * Error line under a field or a section: info icon and text, no colour (4.4). Renders nothing without text.
- * `alert` (default) announces it (`role="alert"`); `as="p"` for a paragraph outside a label.
- */
-export function FieldError({
-  text,
-  alert = true,
-  as: Tag = 'span',
-  className = 'mt-1',
-}: {
-  text?: string | null
-  alert?: boolean
-  as?: 'span' | 'p'
-  className?: string
-}) {
-  if (!text) return null
-  return (
-    <Tag role={alert ? 'alert' : undefined} className={`${className} flex items-start gap-1.5 text-label`}>
-      <IconInfo width={16} height={16} className="mt-px shrink-0" />
-      {text}
-    </Tag>
   )
 }

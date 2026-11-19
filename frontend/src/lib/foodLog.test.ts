@@ -44,7 +44,6 @@ import {
   scaleEntry,
   searchFoods,
   sumNutrients,
-  updateLogGrams,
   upsertFood,
   isGramEditable,
   logsByDate,
@@ -159,7 +158,7 @@ describe('log mutations keep day totals in sync', () => {
 
   it('edit grams, move, copy, delete', () => {
     let d = addLogs(base(), [{ ...entryFromFood(oats, 100, '2026-11-04', '08:00', 'o1') }])
-    d = updateLogGrams(d, 'o1', 250)
+    d = updateLog(d, 'o1', (e) => scaleEntry(e, 250))
     expect(d.days['2026-11-04'].calories).toBe(930)
 
     d = copyLogs(d, ['o1'], '2026-11-05', '07:00', () => 'o2')

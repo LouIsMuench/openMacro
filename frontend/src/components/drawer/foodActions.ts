@@ -1,5 +1,5 @@
 import { todayISO } from '../../lib/dates'
-import { duplicateFood, explodeRecipe, foodShareText, GRAMS, prefillFromEntry, recipeToCustom } from '../../lib/foodLog'
+import { duplicateFood, explodeRecipe, foodShareText, GRAMS, hourOf, prefillFromEntry, recipeToCustom } from '../../lib/foodLog'
 import type { FoodItem, FoodLogEntry } from '../../lib/types'
 import { shareText } from '../../platform'
 import { undoable } from '../../store/undo'
@@ -126,6 +126,6 @@ export function toggleFavorite(food: FoodItem) {
 /** Opens the logger's food editor, filled from a journal entry. */
 export function saveEntryAsFood(e: FoodLogEntry) {
   const ui = useUI.getState()
-  ui.openDrawer(Number((e.time ?? '12:00').slice(0, 2)), 'search')
+  ui.openDrawer(hourOf(e.time), 'search')
   ui.set({ drawerEditor: { kind: 'food', prefill: prefillFromEntry(e), stamp: Date.now() } })
 }

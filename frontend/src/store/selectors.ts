@@ -5,7 +5,7 @@ import type { MacroTargets } from '../lib/coachedProgram'
 import { todayISO } from '../lib/dates'
 import { formatDate } from '../lib/format'
 import { sumNutrients } from '../lib/foodLog'
-import { projectGoalDate, type GoalProjection } from '../lib/coaching'
+import { projectGoalDate, type GoalProjection } from '../lib/goalPlan'
 import { currentTargets, latestBasis } from '../lib/progress'
 import { targetsForDate, type ProgramSettings } from '../lib/program'
 import type { ISODate } from '../lib/types'
@@ -36,7 +36,7 @@ let memo: { key: unknown[]; value: Derived } | null = null
  * Returns the same object while its inputs are unchanged, so it is safe as a zustand selector.
  */
 export function selectDerived(s: StoreState, today: ISODate = todayISO()): Derived {
-  // Only the settings that deriveSeries / currentTargets read: theme, dashboard page, sync times … must not
+  // Only the settings that deriveSeries / currentTargets read: theme, journal hours, backup and sync times … must not
   // trigger a recomputation over the whole history.
   const { algorithm, goalRatePctPerWeek, proteinGPerKg, fatCalorieShare, dietBreak, manualTargets } = s.settings
   const settingsKey = [algorithm, goalRatePctPerWeek, proteinGPerKg, fatCalorieShare, dietBreak, manualTargets]

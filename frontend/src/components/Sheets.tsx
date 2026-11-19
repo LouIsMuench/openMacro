@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { hourToTime, sumNutrients } from '../lib/foodLog'
+import { hourOf, hourToTime, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { ISODate } from '../lib/types'
 import { MIN_VALID_STEPS, sanitizeSteps } from '../lib/cleaning'
@@ -300,7 +300,7 @@ export function HourSheet() {
     if (open) setName(null)
   }, [open])
   if (!open || hour == null) return null
-  const entries = logs.filter((l) => Number((l.time ?? '12:00').slice(0, 2)) === hour)
+  const entries = logs.filter((l) => hourOf(l.time) === hour)
   const sum = sumNutrients(entries)
   const time = hourToTime(hour)
   const close = () => openSheet(null)
@@ -449,11 +449,11 @@ export function EntrySheet() {
   const [confirm, setConfirm] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: start the draft once per opened entry
   useEffect(() => {
-    setWhen(entry ? { date: entry.date, hour: Number((entry.time ?? '12:00').slice(0, 2)) } : null)
+    setWhen(entry ? { date: entry.date, hour: hourOf(entry.time) } : null)
   }, [id])
   const close = () => set({ editEntryId: null })
   if (!entry || !when) return null
-  const hour = Number((entry.time ?? '12:00').slice(0, 2))
+  const hour = hourOf(entry.time)
   const changed = when.date !== entry.date || when.hour !== hour
   const save = () => {
     close()

@@ -296,8 +296,6 @@ export function updateLog(data: AppData, id: string, update: (e: FoodLogEntry) =
   return recomputeDays(next, [old.date, changed.date])
 }
 
-export const updateLogGrams = (data: AppData, id: string, grams: number, now = Date.now()) => updateLog(data, id, (e) => scaleEntry(e, grams), now)
-
 /** Moves entries to another date and/or hour (`time` undefined keeps each entry's time). */
 export function moveLogs(data: AppData, ids: string[], date: ISODate, time?: string, now = Date.now()): AppData {
   const set = new Set(ids)

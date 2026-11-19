@@ -2,9 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { ConfirmSheet, DiscardSheet } from '../ConfirmSheet'
-import { IconInfo } from '../icons'
 import { Segmented } from '../Segmented'
-import { FieldError, FieldLabel } from './FieldLabel'
+import { FieldLabel } from './FieldLabel'
 import { ListRow } from './ListRow'
 import { NameForm } from './NameForm'
 import { ProgressBar, targetShares } from './ProgressBar'
@@ -151,7 +150,7 @@ describe('NameForm', () => {
   })
 })
 
-describe('FieldLabel and FieldError', () => {
+describe('FieldLabel', () => {
   it('label variant (food editor) and body variant (recipe builder)', () => {
     expect(renderToStaticMarkup(createElement(FieldLabel, { text: 'Name', required: true }))).toBe(
       '<span class="mb-1 flex items-baseline justify-between gap-2 text-label text-muted "><span class="min-w-0 truncate">Name</span><span>required</span></span>',
@@ -159,15 +158,5 @@ describe('FieldLabel and FieldError', () => {
     expect(renderToStaticMarkup(createElement(FieldLabel, { text: 'Recipe Name', required: true, variant: 'body' }))).toBe(
       '<span class="mb-1.5 flex justify-between text-body font-medium ">Recipe Name<span class="text-label font-normal text-muted">Required</span></span>',
     )
-  })
-  it('error line: announced span by default, plain paragraph on request, nothing without text', () => {
-    const icon = renderToStaticMarkup(createElement(IconInfo, { width: 16, height: 16, className: 'mt-px shrink-0' }))
-    expect(renderToStaticMarkup(createElement(FieldError, { text: 'Oops' }))).toBe(
-      `<span role="alert" class="mt-1 flex items-start gap-1.5 text-label">${icon}Oops</span>`,
-    )
-    expect(renderToStaticMarkup(createElement(FieldError, { text: 'Oops', as: 'p', alert: false, className: 'mt-2' }))).toBe(
-      `<p class="mt-2 flex items-start gap-1.5 text-label">${icon}Oops</p>`,
-    )
-    expect(renderToStaticMarkup(createElement(FieldError, { text: null }))).toBe('')
   })
 })
