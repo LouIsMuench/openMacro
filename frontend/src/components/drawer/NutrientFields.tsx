@@ -42,7 +42,8 @@ export function NutrientFields({
     ['carbs', t('Carbs'), '!text-carbs'],
   ] as const
   return (
-    <div className="grid grid-cols-4 gap-2">
+    // The last column is a little wider, so a long carbs label ("Kohlenhydrate") fits at phone width.
+    <div className="grid grid-cols-[1fr_1fr_1fr_1.25fr] gap-2">
       {fields.map(([k, label, color]) => (
         <div key={k} className="min-w-0">
           <label className="block">

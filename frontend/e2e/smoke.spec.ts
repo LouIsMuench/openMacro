@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import {
   back,
   centre,
@@ -1077,10 +1077,10 @@ test('spreadsheet import: preview, then merge keeps your other days', async ({ p
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   // Choosing the file writes nothing yet: the preview names range and counts
   await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles(file)
-  await expect(preview.getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
+  await expect(preview.getByText('1 day · 1 entry · 1 new food')).toBeVisible()
   await expect(preview.getByText(/3 of your entries on those dates are replaced/)).toBeVisible()
   await preview.getByRole('button', { name: 'Merge', exact: true }).click()
-  await expect(page.getByText('1 days, 1 entries and 1 foods imported.')).toBeVisible()
+  await expect(page.getByText('1 day, 1 entry and 1 food imported.')).toBeVisible()
 
   await tab(page, 'Journal')
   await expect(page.locator('[data-hour="12"]').getByText('Toast')).toBeVisible() // today: untouched
@@ -1602,6 +1602,54 @@ test('check-in during a diet break: the preview uses 0 %/week and Apply sets exa
 
 test.describe('German', () => {
   test.use({ locale: 'de-DE' })
+
+  test('long German labels fit at 375 px; the sheet button is a 44 px target', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await seedAtNoon(page)
+    const fits = (el: Locator) => el.evaluate((e) => e.scrollWidth <= e.clientWidth)
+    const atLeast44 = async (el: Locator) => {
+      const box = (await el.boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+    }
+    await page.getByLabel('Essen um 18:00 eintragen').click()
+    const dlg = page.getByRole('dialog', { name: 'Essen eintragen' })
+    await atLeast44(dlg.getByRole('button', { name: 'Schließen', exact: true }))
+    await dlg.locator('input[type=search]').pressSequentially('toast')
+    await dlg
+      .getByRole('button', { name: /^Toast/ })
+      .first()
+      .click()
+    const pad = page.getByTestId('numpad')
+    await pad.getByRole('button', { name: 'Fertig', exact: true }).click()
+    await expect(pad).toHaveCount(0)
+    await atLeast44(dlg.getByRole('button', { name: 'Zurück zur Suche', exact: true }))
+
+    // "Eingabe in": the unit reads in full; the thumb sits under the chosen segment.
+    const by = dlg.getByRole('radiogroup', { name: 'Eingabe nach' })
+    const unit = by.getByRole('radio').first()
+    await expect(unit.locator('span').first()).toHaveText('Portion')
+    expect(await fits(unit.locator('span').first())).toBe(true)
+    const thumb = by.locator('.segmented-thumb')
+    for (const name of ['Kalorien', 'Kohlenhydrate', 'Menge']) {
+      const radio = by.getByRole('radio', { name, exact: true })
+      await radio.click()
+      await expect(radio).toHaveAttribute('aria-checked', 'true')
+      await expect
+        .poll(async () => {
+          const [t, r] = [(await thumb.boundingBox())!, (await radio.boundingBox())!]
+          return Math.abs(t.x - r.x) < 1.5 && Math.abs(t.width - r.width) < 1.5
+        })
+        .toBe(true)
+    }
+
+    // Nutrients per 100 g: "Kohlenhydrate" in full above its field.
+    await dlg.getByRole('button', { name: 'Zurück zur Suche', exact: true }).click()
+    await dlg.getByRole('button', { name: 'Neues Lebensmittel' }).click()
+    const carbs = dlg.getByText('Kohlenhydrate', { exact: true })
+    await expect(carbs).toBeVisible()
+    expect(await fits(carbs)).toBe(true)
+  })
+
   test('the app follows a German browser: texts, numbers and the language switch', async ({ page }) => {
     await seed(page)
     await expect(page.getByRole('heading', { name: 'Heute', exact: true })).toBeVisible()
@@ -1685,7 +1733,7 @@ test('repo-analysis features: quick amounts, manual targets, water, Cronometer i
   await page.getByRole('button', { name: /^Import Data/ }).click()
   const csv = 'Day,Time,Group,Food Name,Amount,Energy (kcal),Protein (g),Carbs (g),Fat (g)\n2026-01-05,,Lunch,Lentil soup,300.00 g,330,21,48,4\n'
   await page.locator('input[type=file][accept=".xlsx,.xls,.csv"]').setInputFiles({ name: 'servings.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
-  await expect(page.getByRole('group', { name: 'Import preview' }).getByText(/1 days · 1 entries · 1 new foods/)).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Import preview' }).getByText('1 day · 1 entry · 1 new food')).toBeVisible()
   await page.getByRole('button', { name: 'Merge', exact: true }).click()
   await expect(page.getByText(/imported\.$/)).toBeVisible()
 

@@ -296,10 +296,17 @@ export function FoodDetail({
             label={t('Enter by')}
             onChange={chooseBy}
             stretch
-            // A long unit ("serving") is cut off with "…" instead of running into the next segment; only the visible
-            // text is clipped, so each segment keeps its 44 px hit area.
+            // The unit segment is twice as wide as the others ("Portion" fits). A longer unit is cut off with "…" instead
+            // of running into the next segment; only the visible text is clipped, so each segment keeps its 44 px hit area.
             className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:!px-1 [&>button>span:first-child]:block [&>button>span:first-child]:truncate"
-            options={byOptions.map((o) => [o.key, o.text, { name: o.name, disabled: o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0) }] as const)}
+            options={byOptions.map(
+              (o) =>
+                [
+                  o.key,
+                  o.text,
+                  { name: o.name, weight: o.key === 'amount' ? 2 : 1, disabled: o.key !== 'amount' && !((food.per100g?.[o.key] ?? 0) > 0) },
+                ] as const,
+            )}
           />
         </div>
         {/* The resulting amount on its own line, so the segments keep their width. */}

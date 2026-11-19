@@ -459,7 +459,10 @@ export const de = {
 
   // ---- settings (templates)
   'Error: {msg}': 'Fehler: {msg}',
-  '{days} days · {entries} entries · {foods} new foods': '{days} Tage · {entries} Einträge · {foods} neue Lebensmittel',
+  '{n} day': '{n} Tag',
+  '{n} days': '{n} Tage',
+  '{n} new food': '{n} neues Lebensmittel',
+  '{n} new foods': '{n} neue Lebensmittel',
   "Merge keeps your data: {overlap} overlapping days take the export's values where it has them, {replaced} of your entries on those dates are replaced by the export, {kept} other entries stay.":
     'Zusammenführen behält deine Daten: {overlap} überlappende Tage übernehmen die Werte des Exports, wo er welche hat, {replaced} deiner Einträge an diesen Tagen werden durch den Export ersetzt, {kept} andere Einträge bleiben.',
   'Dev seed loaded: {days} days, {logs} food logs, {foods} foods.': 'Dev-Seed geladen: {days} Tage, {logs} Einträge, {foods} Lebensmittel.',
@@ -1247,7 +1250,7 @@ export const de = {
   'This device becomes exactly like the backup. You can undo it right afterwards.':
     'Dieses Gerät wird genau wie das Backup. Direkt danach kannst du es rückgängig machen.',
   'What is recognised': 'Was erkannt wird',
-  '{days} days, {entries} entries and {foods} foods imported.': '{days} Tage, {entries} Einträge und {foods} Lebensmittel importiert.',
+  '{days}, {entries} and {foods} imported.': '{days}, {entries} und {foods} importiert.',
 
   // ---- onboarding (R25)
   'About you': 'Über dich',
