@@ -10,7 +10,7 @@ import { type ProgramSettings, targetsForDate } from '../../lib/program'
 
 /**
  * Program preferences on their way to the check-in ([P-06]): the check-in previews with them and writes them only with
- * "Apply" or "Keep current targets". Dismissing the check-in drops them, so nothing is stored before a confirmation.
+ * "Apply". "Keep current targets" and dismissing the check-in drop them, so nothing is stored without "Apply".
  */
 let programDraft: Partial<Settings> | null = null
 export const pendingProgram = () => programDraft
