@@ -1,3 +1,4 @@
+import { hourOf } from '../lib/foodLog'
 import type { FoodLogEntry } from '../lib/types'
 import { undoable, undoableLog } from '../store/undo'
 import { useStore } from '../store/useStore'
@@ -12,7 +13,7 @@ import type { MenuItem } from './ui/Menu'
  */
 export function entryMenu(e: FoodLogEntry, close: () => void): MenuItem[] {
   const ui = useUI.getState()
-  const hour = Number((e.time ?? '12:00').slice(0, 2))
+  const hour = hourOf(e.time)
   return [
     {
       Icon: IconPlus,

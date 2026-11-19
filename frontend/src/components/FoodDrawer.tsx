@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { defaultAmount, hourToTime, plateEntry, plateNutrients, quickAddEntry } from '../lib/foodLog'
+import { defaultAmount, hourOf, hourToTime, plateEntry, plateNutrients, quickAddEntry } from '../lib/foodLog'
 import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, parseNum } from '../lib/format'
@@ -47,8 +47,6 @@ type ScanState = { state: 'scanning' } | { state: 'looking'; code: string } | { 
 function SubHeader({ title }: { title: string }) {
   return <h3 className="truncate px-4 pt-1 text-section font-semibold">{title}</h3>
 }
-
-const hourOf = (time: string | null | undefined) => Number((time ?? '12:00').slice(0, 2))
 
 /**
  * Food logger. Its pages (food detail, editors, ingredient picker) and the plate live in the UI store,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { describeCheckIn, explainCheckIn, lastWeekStart, projectGoalDate, weekEndTarget, weeklyReport } from './coaching'
+import { describeCheckIn, explainCheckIn, lastWeekStart, weekEndTarget, weeklyReport } from './coaching'
+import { projectGoalDate } from './goalPlan'
 import { computeCoachedTargets } from './coachedProgram'
 import { addDays } from './dates'
 import type { DayLog } from './types'

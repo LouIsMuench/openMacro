@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay, type AppData } from './appState'
-import { addLogs, deleteLogs, entryFromFood, updateLogGrams, upsertFood } from './foodLog'
+import { addLogs, deleteLogs, entryFromFood, scaleEntry, updateLog, upsertFood } from './foodLog'
 import { removeMeal, upsertMeal } from './meals'
 import { DELETION_MARK_MS, mergeStates, recordDeletions } from './syncMerge'
 import type { FoodItem } from './types'
 
 const oats: FoodItem = { id: 'oats', name: 'Oats', logCount: 0, lastLogged: '2026-11-01', per100g: { calories: 380, protein: 13, carbs: 60, fat: 7 } }
 const skyr: FoodItem = { id: 'skyr', name: 'Skyr', logCount: 0, lastLogged: '2026-11-01', per100g: { calories: 63, protein: 11, carbs: 4, fat: 0.2 } }
+
+/** An amount edit in grams on one device. */
+const updateLogGrams = (data: AppData, id: string, grams: number, now: number) => updateLog(data, id, (e) => scaleEntry(e, grams), now)
 
 /** Both devices start from this synced state. */
 function base(): AppData {

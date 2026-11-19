@@ -73,11 +73,6 @@ export function describeCheckIn(e: CheckInExplanation): string {
   return parts.length ? `${head}: ${parts.join(' · ')}` : head
 }
 
-// ---------------------------------------------------------------- 5.2 goal projection
-
-// Lives in goalPlan.ts (one rule for the overview, goal sheet and goal detail); re-exported here.
-export { type GoalProjection, MAX_PROJECTION_WEEKS, projectGoalDate } from './goalPlan'
-
 // ---------------------------------------------------------------- 5.3 weekly report
 
 export interface WeeklyReport {
