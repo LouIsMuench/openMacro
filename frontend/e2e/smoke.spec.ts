@@ -1624,7 +1624,7 @@ test.describe('German', () => {
     await expect(pad).toHaveCount(0)
     await atLeast44(dlg.getByRole('button', { name: 'Zurück zur Suche', exact: true }))
 
-    // "Eingabe in": the unit reads in full; the thumb sits under the chosen segment.
+    // "Eingabe nach": the unit reads in full; the thumb sits under the chosen segment.
     const by = dlg.getByRole('radiogroup', { name: 'Eingabe nach' })
     const unit = by.getByRole('radio').first()
     await expect(unit.locator('span').first()).toHaveText('Portion')
@@ -1998,6 +1998,43 @@ test('metric pages: nutrient, macros, steps, scale weight, goal progress, habits
 
 test.describe('motion', () => {
   test.use({ reducedMotion: 'no-preference' })
+
+  test('a weighted segmented thumb slides within its track (food page "Enter in")', async ({ page }) => {
+    await seedAtNoon(page)
+    await page.getByLabel('Log food at 18:00').click()
+    const dlg = page.getByRole('dialog', { name: 'Log food' })
+    await dlg.locator('input[type=search]').pressSequentially('toast')
+    await dlg
+      .getByRole('button', { name: /^Toast/ })
+      .first()
+      .click()
+    const pad = page.getByTestId('numpad')
+    await pad.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(pad).toHaveCount(0)
+    const by = dlg.getByRole('radiogroup', { name: 'Enter by' })
+    // From the last segment to the wide first one and back: the thumb's box is sampled every frame.
+    for (const name of ['Carbs', 'Amount']) {
+      const sampling = by.evaluate(
+        (track) =>
+          new Promise<string[]>((resolve) => {
+            const thumb = track.querySelector('.segmented-thumb')!
+            const out: string[] = []
+            const start = performance.now()
+            const frame = () => {
+              const t = thumb.getBoundingClientRect()
+              const r = track.getBoundingClientRect()
+              if (t.left < r.left - 1 || t.right > r.right + 1)
+                out.push(`${Math.round(t.left)}–${Math.round(t.right)} outside ${Math.round(r.left)}–${Math.round(r.right)}`)
+              if (performance.now() - start < 700) requestAnimationFrame(frame)
+              else resolve(out)
+            }
+            requestAnimationFrame(frame)
+          }),
+      )
+      await by.getByRole('radio', { name, exact: true }).click()
+      expect(await sampling).toEqual([])
+    }
+  })
 
   test('sheets reach their end state without animation frames', async ({ page }) => {
     // A throttled WebView or a background tab may deliver no frames at all; sheets must still open and close.

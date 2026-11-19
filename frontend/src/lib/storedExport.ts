@@ -4,7 +4,8 @@ const SECRET_SETTINGS = ['syncToken', 'serverUrl'] as const
 /**
  * The stored value as the blocked screen exports it: unchanged, except that `state.settings.syncToken` and
  * `state.settings.serverUrl` are removed when the value parses as JSON. The shape is not checked (it may come from a
- * newer app); a value that does not parse is returned as it is.
+ * newer app); a value that does not parse is returned as it is. When a secret is stripped, the value is serialised
+ * again, so its JSON text is normalised (whitespace, key escapes); the data stays the same.
  */
 export function storedForExport(raw: unknown): string {
   const text = typeof raw === 'string' ? raw : JSON.stringify(raw)

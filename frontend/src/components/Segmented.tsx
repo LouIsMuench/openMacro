@@ -36,10 +36,12 @@ export function Segmented<T extends string>({
   const weighted = weights.some((w) => w !== 1)
   const total = weights.reduce((a, w) => a + w, 0)
   const at = Math.max(0, index)
+  // Weighted: position and width as lengths of the track (both animated), since a translate in % of the thumb's own
+  // width would jump when the width changes.
   const thumb = weighted
     ? {
+        left: `calc(0.125rem + (100% - 0.25rem) * ${weights.slice(0, at).reduce((a, w) => a + w, 0)} / ${total})`,
         width: `calc((100% - 0.25rem) * ${weights[at]} / ${total})`,
-        transform: `translateX(${(weights.slice(0, at).reduce((a, w) => a + w, 0) / weights[at]) * 100}%)`,
       }
     : { width: `calc((100% - 0.25rem) / ${options.length})`, transform: `translateX(${at * 100}%)` }
   return (
@@ -51,7 +53,7 @@ export function Segmented<T extends string>({
     >
       <span
         aria-hidden
-        className={`segmented-thumb pointer-events-none absolute inset-y-0.5 left-0.5 rounded-[calc(var(--radius-control)-2px)] ${tone === 'select' ? 'chip-selected' : 'bg-surface'} transition-transform duration-[var(--motion-base)] ease-[var(--ease-spring)] ${index < 0 ? 'opacity-0' : ''}`}
+        className={`segmented-thumb pointer-events-none absolute inset-y-0.5 left-0.5 rounded-[calc(var(--radius-control)-2px)] ${tone === 'select' ? 'chip-selected' : 'bg-surface'} ${weighted ? 'transition-[left,width]' : 'transition-transform'} duration-[var(--motion-base)] ease-[var(--ease-spring)] ${index < 0 ? 'opacity-0' : ''}`}
         style={thumb}
       />
       {options.map(([v, text, extra]) => (
