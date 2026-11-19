@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { back, closeSheet, expect, foodMenu, quickAction, seed, tab, test, typeOnPad } from './fixtures'
+import { back, closeSheet, expect, foodMenu, MIDWEEK, quickAction, seedAtNoon, tab, test, typeOnPad } from './fixtures'
 
 /**
  * Automated accessibility checks (axe-core, WCAG 2.1 A/AA) on the main screens and the most used sheets.
@@ -22,7 +22,7 @@ async function audit(page: Page, name: string) {
 }
 
 test('main screens have no axe violations', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await audit(page, 'food log')
   await tab(page, 'Overview')
   await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
@@ -36,7 +36,7 @@ test('main screens have no axe violations', async ({ page }) => {
 })
 
 test('food drawer and detail page have no axe violations', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await page.getByLabel('Log food at 18:00').click()
   const dlg = page.getByRole('dialog')
   await audit(page, 'food drawer')
@@ -50,7 +50,7 @@ test('food drawer and detail page have no axe violations', async ({ page }) => {
 })
 
 test('sheet focus: enters, stays, returns', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'Plan')
   const opener = page.getByRole('button', { name: 'Change goal' })
   await opener.focus()
@@ -74,7 +74,7 @@ test('sheet focus: enters, stays, returns', async ({ page }) => {
 })
 
 test('detail screens have no axe violations', async ({ page }) => {
-  await seed(page)
+  await seedAtNoon(page)
   await tab(page, 'Overview')
   await page
     .getByRole('button', { name: /^Expenditure/ })
@@ -93,7 +93,7 @@ test('detail screens have no axe violations', async ({ page }) => {
 test.describe('light theme', () => {
   test.use({ colorScheme: 'light' })
   test('main screens have no axe violations in the light theme', async ({ page }) => {
-    await seed(page)
+    await seedAtNoon(page)
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
     await audit(page, 'food log (light)')
     await tab(page, 'Overview')
@@ -104,7 +104,7 @@ test.describe('light theme', () => {
   })
 
   test('appearance can be fixed to dark', async ({ page }) => {
-    await seed(page)
+    await seedAtNoon(page)
     await tab(page, 'More')
     await page.getByRole('button', { name: /^Appearance/ }).click()
     const bodyBg = () => page.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor)
@@ -210,7 +210,7 @@ test.describe('targets and names', () => {
 
   test('food log, logger, entry and weight sheets', async ({ page }) => {
     const c = collector(page)
-    await seed(page)
+    await seedAtNoon(page)
     await c.check('food log with entries')
     // Logger: search, result, detail, plate, quick entry, scan, "When?"
     await page.getByLabel('Log food at 18:00').click()
@@ -258,7 +258,7 @@ test.describe('targets and names', () => {
 
   test('meal page, food and recipe editors, unit and nutrition panels, recipe page', async ({ page }) => {
     const c = collector(page)
-    await seed(page)
+    await seedAtNoon(page)
     await page.getByLabel('Log food at 18:00').click()
     const dlg = page.getByRole('dialog', { name: 'Log food' })
     const search = dlg.locator('input[type=search]')
@@ -318,7 +318,7 @@ test.describe('targets and names', () => {
 
   test('overview, detail page, plan and its sheets, more', async ({ page }) => {
     const c = collector(page)
-    await seed(page)
+    await seedAtNoon(page)
     await tab(page, 'Overview')
     await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
     await c.check('overview')
@@ -359,7 +359,7 @@ test.describe('targets and names', () => {
 
   test('nutrients, body, scale and habit details, both data managers, foods & recipes', async ({ page }) => {
     const c = collector(page)
-    await seed(page)
+    await seedAtNoon(page)
     await tab(page, 'Overview')
     await expect(page.getByRole('heading', { name: 'Week', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'See all' }).first().click()
@@ -400,6 +400,7 @@ test.describe('targets and names', () => {
 
   test('onboarding steps 0–4 and the empty food log', async ({ page }) => {
     const c = collector(page)
+    await page.clock.setFixedTime(MIDWEEK)
     await page.goto('./')
     await expect(page.getByRole('heading', { name: 'openMacro', exact: true })).toBeVisible()
     await c.check('onboarding 0')
