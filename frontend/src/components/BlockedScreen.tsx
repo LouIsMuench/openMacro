@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { t } from '../i18n'
+import { storedForExport } from '../lib/storedExport'
 import { shareFile } from '../platform'
 import { idbStorage, STORAGE_KEY } from '../store/storage'
 import type { StorageBlocked } from '../store/useStore'
@@ -8,7 +9,7 @@ import { Notice } from './ui/Notice'
 /**
  * Shown instead of the app (no onboarding, import, restore or sync) while the stored data cannot be used
  * (store/useStore `storageBlocked`). Nothing here writes: "Try again" reloads, the export reads the stored value
- * as it is.
+ * as it is, without the sync token and server URL (lib/storedExport).
  */
 export function BlockedScreen({ reason }: { reason: StorageBlocked }) {
   const [exportFailed, setExportFailed] = useState(false)
@@ -16,7 +17,7 @@ export function BlockedScreen({ reason }: { reason: StorageBlocked }) {
     try {
       const raw = await idbStorage.getItem(STORAGE_KEY)
       if (raw == null) throw new Error('Nothing stored')
-      await shareFile(`openmacro-stored-data-${new Date().toISOString().slice(0, 10)}.json`, typeof raw === 'string' ? raw : JSON.stringify(raw))
+      await shareFile(`openmacro-stored-data-${new Date().toISOString().slice(0, 10)}.json`, storedForExport(raw))
       setExportFailed(false)
     } catch (e) {
       console.error('Exporting the stored data failed', e)

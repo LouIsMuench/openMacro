@@ -257,12 +257,15 @@ export function Sheet({
         <div className="touch-none select-none" {...grab}>
           <div className="mx-auto mt-2 h-[5px] w-9 rounded-full bg-text/25" aria-hidden />
           <div className="flex items-center gap-2 px-3 py-2.5">
+            {/* A 44 px target around the 36 px circle; the negative margin keeps the header's size and the title's centre. */}
             <button
               onClick={() => (back ? back.onClick() : dismiss())}
-              className="pressable hit-44 grid h-9 w-9 place-items-center rounded-full bg-text/8 text-text"
+              className="pressable -m-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-text"
               aria-label={back ? back.label : t('Close')}
             >
-              {back ? <IconBack width={20} height={20} /> : <IconClose width={20} height={20} />}
+              <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-text/8">
+                {back ? <IconBack width={20} height={20} /> : <IconClose width={20} height={20} />}
+              </span>
             </button>
             <div id={titleId} className="min-w-0 flex-1 text-center text-section font-semibold tracking-[-0.01em]">
               {title}

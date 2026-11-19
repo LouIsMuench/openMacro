@@ -5,7 +5,7 @@ import type { ImportedDataset } from '../../lib/types'
 import { undoable } from '../../store/undo'
 import { selectData, useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
-import { t, type TKey } from '../../i18n'
+import { t, tn, type TKey } from '../../i18n'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
 import { Notice } from '../../components/ui/Notice'
 import { errorText } from '../../lib/format'
@@ -65,7 +65,13 @@ export function TrackerImport() {
       else useStore.getState().importDataset(ds, 'file-import')
     })
     setPending(null)
-    setResult(t('{days} days, {entries} entries and {foods} foods imported.', { days: meta.dayCount, entries: meta.foodLogCount, foods: meta.foodCount }))
+    setResult(
+      t('{days}, {entries} and {foods} imported.', {
+        days: tn(meta.dayCount, '{n} day', '{n} days'),
+        entries: tn(meta.foodLogCount, '{n} entry', '{n} entries'),
+        foods: tn(meta.foodCount, '{n} food', '{n} foods'),
+      }),
+    )
   }
 
   const onDrop = (e: DragEvent) => {
@@ -126,11 +132,11 @@ export function TrackerImport() {
       {pending && (
         <div className="mt-3 space-y-3 rounded-control bg-surface-2 p-3 text-body" role="group" aria-label={t('Import preview')}>
           <div className="font-medium">
-            {t('{days} days · {entries} entries · {foods} new foods', {
-              days: pending.preview?.importedDays ?? pending.ds.meta.dayCount,
-              entries: pending.preview?.importedEntries ?? pending.ds.meta.foodLogCount,
-              foods: pending.preview?.newFoods ?? pending.ds.meta.foodCount,
-            })}
+            {[
+              tn(pending.preview?.importedDays ?? pending.ds.meta.dayCount, '{n} day', '{n} days'),
+              tn(pending.preview?.importedEntries ?? pending.ds.meta.foodLogCount, '{n} entry', '{n} entries'),
+              tn(pending.preview?.newFoods ?? pending.ds.meta.foodCount, '{n} new food', '{n} new foods'),
+            ].join(' · ')}
             <span className="block text-label font-normal text-muted">
               {pending.ds.meta.startDate} – {pending.ds.meta.endDate}
             </span>

@@ -24,7 +24,17 @@ test('data from a newer app version: blocking screen instead of onboarding, noth
   await page.goto('./')
   await expect(page.getByRole('button', { name: /^Start fresh/ })).toBeVisible()
   // As left behind by a newer openMacro (after going back to an older version).
-  const stored = { version: 999, state: { schemaVersion: 999, updatedAt: 1, initialized: true, days: {}, foodLogs: [], settings: { syncMode: 'local' } } }
+  const stored = {
+    version: 999,
+    state: {
+      schemaVersion: 999,
+      updatedAt: 1,
+      initialized: true,
+      days: {},
+      foodLogs: [],
+      settings: { syncMode: 'server', serverUrl: 'https://pi.example/api', syncToken: 'secret-token', theme: 'dark' },
+    },
+  }
   await writeState(page, stored)
   await page.reload()
 
@@ -35,11 +45,12 @@ test('data from a newer app version: blocking screen instead of onboarding, noth
   await expect(page.locator('nav')).toHaveCount(0)
   await expect(screen.getByRole('button')).toHaveText(['Try again', 'Export stored data'])
 
-  // The export hands out the stored value as it is (read-only).
+  // The export hands out the stored value as it is (read-only), only without the sync token and server URL.
   const download = page.waitForEvent('download')
   await screen.getByRole('button', { name: 'Export stored data' }).click()
   const file = await (await download).path()
-  expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(stored)
+  const { serverUrl: _url, syncToken: _token, ...shared } = stored.state.settings
+  expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...stored, state: { ...stored.state, settings: shared } })
 
   // "Try again" starts over: still blocked, the stored value untouched, no other key written.
   await screen.getByRole('button', { name: 'Try again' }).click()
