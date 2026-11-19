@@ -176,26 +176,28 @@ Branch `refactor/main`, nicht gepusht.
   Bausteine, geloggte Tage (F10), Ziel-Datum (F9), Einstellungsdateien, KI-Modellliste und Route (E6), CSP.
   E1 (Wortlaut zum Trend-Warmstart) ist nicht freigegeben und unverändert.
 
-### Nach R3 offen
+### Nach R3 behoben (2026-11-19)
 
-- `store/editEntry.ts` `entryFood` sucht noch per exaktem Namen (nicht `findFoodFor`): Ein Tipp auf einen Eintrag
-  kann ein Lebensmittel verfehlen, das „wie üblich" findet.
-- Acht `hourOf`-Kopien (`FoodDrawer`, `TargetSheet`, `foodActions`, `entryMenu`, `Sheets` ×3, `editEntry`) sind
-  seit der Uhrzeit-Normalisierung ersetzbar.
-- Toter Code: `FieldError` (nur im Test genutzt), `updateLogGrams` (nur im Test genutzt), der Re-Export in
-  `lib/coaching.ts:79`, der Kommentar zu `dashboardPage` in `store/selectors.ts` und `selectors.test.ts:45`.
-- Sperrseite „Gespeicherte Daten exportieren": Der Rohwert enthält `syncToken` und `serverUrl`.
-- „Bisherige Ziele behalten" im Check-in schreibt trotzdem den Programm-Entwurf (Wochenverteilung). Klären, ob
-  das gewollt ist.
-- Health „tägliches Gewicht" ändert die Tage ohne Undo; das bestand schon vor dem Refactor.
-- Im Browser gesehen:
-  - Das Nährwert-Raster kürzt auf Deutsch „Kohlenhydr…".
-  - „Eingabe in" kürzt „Porti…".
-  - Die Import-Vorschau sagt „1 Tage · 1 Einträge" statt Singular.
-  - Der Schließen-Knopf im Gewichts-Sheet misst 36 × 36 px.
-  - Das Gewichts-Sheet hat einen Löschen-Knopf an wechselnder Stelle.
-- Dieser Plan ist im Repo und nennt offene Fehler; `SECURITY_REPORT.md` ist dagegen ausgeschlossen. Entscheiden, ob
-  das so bleiben soll.
+- **O1:** `entryFood` nutzt `findFoodFor`; acht `hourOf`-Kopien ersetzt; toter Code entfernt (`FieldError`,
+  `updateLogGrams`, Re-Export in `coaching.ts`, `dashboardPage`-Reste).
+- **O2:** Nährwert-Raster und „Eingabe nach" ohne Abschneiden (gewichteter `Segmented`, gleitet ohne Sprung);
+  Import-Texte mit Singular und Plural; Sheet-Knopf 44 × 44 px; Export der Sperrseite ohne `syncToken` und
+  `serverUrl`.
+- **O3:** feste Uhr in allen stundenabhängigen Tests von `a11y.spec` und `ai.spec`.
+- **O4:** „Bisherige Ziele behalten" verwirft den Programm-Entwurf (Entscheidung des Besitzers).
+- **Entschieden:** Der Plan bleibt im Repo.
+
+### Danach noch offen
+
+- Singular und Plural fehlen noch in „Dev seed loaded …", in der Quellenzeile, in „Backup from {date} …" und im
+  Merge-Hinweis des Imports.
+- Der Name-Fallback von `findFoodFor` nimmt bei Zwillingen, die sich nur in der Schreibweise unterscheiden, den
+  ersten statt eines exakten Treffers.
+- `smoke.spec.ts` hat noch eine eigene Kopie von `seedAtNoon`.
+- `playwright.config.ts` nutzt `reuseExistingServer` auf Port 4173.
+- `syntheticState` schreibt `updatedAt` mit der echten Uhr.
+- Unter Last sind einzelne E2E-Tests wacklig; einzeln laufen sie grün.
+- Linux-Referenzbilder müssen in CI neu erzeugt werden; Android ist nicht geprüft.
 
 ### Offen ohne Paket
 
