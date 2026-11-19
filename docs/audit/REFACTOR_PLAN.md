@@ -152,6 +152,51 @@ Branch `refactor/main`, nicht gepusht.
 - **Ziel erreicht:** Ziel-Sheet und Ziel-Detail zeigen „–" statt „erreicht".
 - **Linux-Referenzbilder** (veraltet) müssen im CI-Container neu erzeugt werden.
 
+### R3 – Abschluss (2026-11-19)
+
+- **Volle Prüfung auf `refactor/main`:**
+
+  | Prüfung | Ergebnis |
+  |---|---|
+  | tsc | grün |
+  | Biome | 0 Meldungen |
+  | Vitest | 792 Tests |
+  | Build | grün |
+  | Playwright inkl. `visual.spec` | 123 von 123 |
+  | api | 32 von 32 |
+
+- **Benchmarks halten:** Trend-MAE 0,00096 kg mit Warmstart (Kaltstart 0,00254 kg), Expenditure-MAE 15,03 kcal,
+  Update/Halten-Übereinstimmung 92,8 %.
+- **Gesamt-Verifier über `main..refactor/main`:** kein BLOCKER. Die Pfade über Paketgrenzen hinweg sind
+  nachverfolgt: Uhrzeit, Check-in-Entwurf, Speichersperre, Undo, KI-Einwilligung, lokaler Modus, i18n.
+- **Browser** (fertiger Build, 375 px, dunkel und hell): Onboarding mit Numpad, Lebensmittel anlegen und eintragen,
+  Gewicht, Check-in mit Rückgängig, Import mit Vorschau und Zusammenführen, Backup-Seite. Die Zahlen stimmen mit den
+  E2E-Werten überein.
+- **CLAUDE.md angepasst:** Import-Aktionen, Schritte (E2), Programm-Wochensumme (E3), Laden und Speichersperre,
+  Bausteine, geloggte Tage (F10), Ziel-Datum (F9), Einstellungsdateien, KI-Modellliste und Route (E6), CSP.
+  E1 (Wortlaut zum Trend-Warmstart) ist nicht freigegeben und unverändert.
+
+### Nach R3 offen
+
+- `store/editEntry.ts` `entryFood` sucht noch per exaktem Namen (nicht `findFoodFor`): Ein Tipp auf einen Eintrag
+  kann ein Lebensmittel verfehlen, das „wie üblich" findet.
+- Acht `hourOf`-Kopien (`FoodDrawer`, `TargetSheet`, `foodActions`, `entryMenu`, `Sheets` ×3, `editEntry`) sind
+  seit der Uhrzeit-Normalisierung ersetzbar.
+- Toter Code: `FieldError` (nur im Test genutzt), `updateLogGrams` (nur im Test genutzt), der Re-Export in
+  `lib/coaching.ts:79`, der Kommentar zu `dashboardPage` in `store/selectors.ts` und `selectors.test.ts:45`.
+- Sperrseite „Gespeicherte Daten exportieren": Der Rohwert enthält `syncToken` und `serverUrl`.
+- „Bisherige Ziele behalten" im Check-in schreibt trotzdem den Programm-Entwurf (Wochenverteilung). Klären, ob
+  das gewollt ist.
+- Health „tägliches Gewicht" ändert die Tage ohne Undo; das bestand schon vor dem Refactor.
+- Im Browser gesehen:
+  - Das Nährwert-Raster kürzt auf Deutsch „Kohlenhydr…".
+  - „Eingabe in" kürzt „Porti…".
+  - Die Import-Vorschau sagt „1 Tage · 1 Einträge" statt Singular.
+  - Der Schließen-Knopf im Gewichts-Sheet misst 36 × 36 px.
+  - Das Gewichts-Sheet hat einen Löschen-Knopf an wechselnder Stelle.
+- Dieser Plan ist im Repo und nennt offene Fehler; `SECURITY_REPORT.md` ist dagegen ausgeschlossen. Entscheiden, ob
+  das so bleiben soll.
+
 ### Offen ohne Paket
 
 - Die Linux-Referenzbilder der Screenshot-Tests (`*-linux.png`) waren schon vor dem Refactor veraltet. Mit der
@@ -807,7 +852,7 @@ Die Punkte 3 bis 7 ändern Verhalten und sind in keinem Paket enthalten. Punkte 
 | E4 | `importTrackerFiles` steht in `CLAUDE.md`, wird aber nur vom Test aufgerufen; die Oberfläche nutzt `parseTrackerFiles` + `importDataset`. | löschen (Paket 12), `CLAUDE.md` anpassen |
 | E5 | `scripts/prepare_seed.py` weicht in fünf Punkten vom Browser-Import ab (Excel-Seriendaten, Datumsfenster, Ende an heute, leere Portionsgröße, `nan`/`inf`). Die Benchmarks laufen auf seiner Ausgabe. | Python angleichen (Paket 17); nicht durch TypeScript ersetzen |
 | E6 | `GET …/models` schickt den Schlüssel am „einzigen Aufrufer" `run.ts` vorbei; die Server-Route `/api/ai/v1/models` fehlt in `CLAUDE.md`. | als Ausnahme dokumentieren |
-| E7 | Welche Pakete aus Welle 4? Für F9 und F10 jeweils die gewünschte Definition. | F1–F8 und F11 |
+| E7 | Welche Pakete aus Welle 4? Für F9 und F10 jeweils die gewünschte Definition. | Empfohlen: F1–F8 und F11. Freigegeben (2026-11-18): F1, F2, F3, F5, F7, F8, F9 (Regel der Übersicht), F10 (jeder Tag mit Kalorien), F12, Löschmarken nach Restore, leere Uhrzeit, Import-Grenzen, OFF-Vorschläge 1–4 |
 | E8 | Welche Vorschläge zu Open Food Facts? | 1–4 |
 
 ## Ungeprüfte Behauptungen (der Worker prüft zuerst)

@@ -56,3 +56,7 @@ openGym*.zip
 
 # Security audit report: open findings stay out of the public repo until fixed
 docs/audit/SECURITY_REPORT.md
+
+# Agent worktrees and local review screenshots
+.claude/worktrees/
+docs/audit/r3-screenshots/
