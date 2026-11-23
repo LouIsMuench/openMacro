@@ -24,7 +24,9 @@ import {
   recipeToCustom,
   removeFood,
   copyLogs,
+  amountWeight,
   defaultAmount,
+  startAmount,
   defaultServingFor,
   editorPortions,
   lastAmount,
@@ -315,6 +317,25 @@ describe('portions', () => {
     expect(portionsFor({ defaultServing: { label: 'Scheibe', qty: 2, grams: 50 } })).toEqual([GRAMS, { label: 'Scheibe', grams: 25 }])
     expect(defaultAmount(toast)).toEqual({ amount: 2, portion: { label: 'portion', grams: 37.5 } })
     expect(defaultAmount(oats)).toEqual({ amount: 60, portion: GRAMS }) // default serving in grams
+    // The food page opens in grams unless the food was logged in another unit last time
+    expect(startAmount(toast, null)).toEqual({ amount: 75, portion: GRAMS })
+    expect(startAmount({}, null)).toEqual({ amount: 100, portion: GRAMS })
+    const twoSlices = { qty: 2, portion: { label: 'portion', grams: 37.5 } }
+    expect(startAmount(toast, twoSlices)).toEqual({ amount: 2, portion: twoSlices.portion })
+    // Beside a serving its weight: grams, or ml for a liquid
+    expect(amountWeight(toast, 2, { label: 'portion', grams: 37.5 })).toEqual({ value: 75, unit: 'g' })
+    expect(amountWeight(toast, 75, GRAMS)).toBeNull()
+    const juice = {
+      portions: [
+        { label: 'ml', grams: 1.04 },
+        { label: 'glass', grams: 260 },
+      ],
+    }
+    expect(amountWeight(juice, 1, { label: 'glass', grams: 260 })).toEqual({ value: 250, unit: 'ml' })
+    expect(startAmount({ ...juice, defaultServing: { label: 'ml', qty: 250, grams: 260 } }, null)).toEqual({
+      amount: 250,
+      portion: { label: 'ml', grams: 1.04 },
+    })
   })
 
   it('logs in a unit and shows it as quantity × unit', () => {

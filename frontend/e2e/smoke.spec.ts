@@ -574,15 +574,14 @@ test('check-in can be undone from the toast', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('heading', { name: 'Check-In History' })).toHaveCount(0)
 
-  // One way into the check-in, one way to the goal; the same data again → nothing changes
+  // One way into the check-in, one way to the goal; after the check-in there is no early one until the next is due
   await expect(page.getByRole('button', { name: /check-in|check in/i })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Change goal' })).toHaveCount(1)
   await page.getByRole('button', { name: 'Start check-in' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click()
-  await page.getByRole('button', { name: 'Check in early' }).click()
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Your targets stay the same' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /check-in|check in/i })).toHaveCount(0)
+  await expect(page.getByText(/^Check-in in \d+ days?$/)).toBeVisible()
   // Same targets every day: one line, not seven columns
-  await closeSheet(page)
   await expect(page.getByTestId('daily-targets').getByTestId('program-bars')).toHaveCount(0)
 })
 
@@ -1572,7 +1571,7 @@ test('custom program: more calories on the weekend, same weekly total; diet brea
   await expect(page.getByTestId('diet-break')).toHaveCount(0)
 })
 
-test('check-in during a diet break: the preview uses 0 %/week and Apply sets exactly the calories it showed', async ({ page }) => {
+test('diet break: before it the preview uses the goal rate; starting it checks in at the calories its preview showed', async ({ page }) => {
   await seedAtNoon(page)
   await tab(page, 'Plan')
   const basis = (sheet: ReturnType<Page['getByRole']>) => sheet.getByText(/^Based on: /)
@@ -1582,22 +1581,16 @@ test('check-in during a diet break: the preview uses 0 %/week and Apply sets exa
   await expect(basis(before)).toHaveText(/ · −0\.5 %\/week$/)
   await closeSheet(page)
 
+  // Starting the break checks in at maintenance: the targets show the calories its preview named.
   await page.getByRole('button', { name: 'Take a diet break …' }).click()
   const brk = page.getByRole('dialog', { name: 'Diet break' })
   await brk.getByRole('radio', { name: '2 wk' }).click()
+  const preview = (await brk.getByTestId('diet-break-preview').textContent()) ?? ''
+  const shown = preview.match(/: ([\d,]+) kcal/)?.[1]
+  expect(shown).toBeTruthy()
   await brk.getByRole('button', { name: 'Start break' }).click()
   await expect(page.getByTestId('diet-break')).toContainText('maintenance calories')
-
-  await page.getByRole('button', { name: 'Check in early' }).click()
-  const during = page.getByRole('dialog', { name: 'Check-in' })
-  await expect(basis(during)).toHaveText(/ · 0 %\/week$/)
-  const shown = await during
-    .getByTestId('checkin-changes')
-    .getByRole('row', { name: /^Calories/ })
-    .locator('td.font-semibold')
-    .textContent()
-  await during.getByRole('button', { name: 'Apply', exact: true }).click()
-  await expect(page.getByTestId('daily-targets').locator('dd').first()).toHaveText((shown ?? '').replace(/\s*kcal$/, ''))
+  await expect(page.getByTestId('daily-targets').locator('dd').first()).toHaveText(shown!)
 })
 
 test.describe('German', () => {

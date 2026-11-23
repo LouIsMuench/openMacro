@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { defaultAmount, hourOf, hourToTime, plateEntry, plateNutrients, quickAddEntry } from '../lib/foodLog'
+import { defaultAmount, hourOf, lastAmount, startAmount, hourToTime, plateEntry, plateNutrients, quickAddEntry } from '../lib/foodLog'
 import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, parseNum } from '../lib/format'
@@ -98,6 +98,9 @@ export function FoodDrawer() {
   const hasTargets = !!useDayTargets(todayISO())
   const replacingLine = describe?.replacing ? describe.lines.find((l) => l.key === describe.replacing) : undefined
   const plateTotals = useMemo(() => plateNutrients(plate), [plate])
+  // The food page opens in grams, or as last time (only read when another food opens).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the food's id is the trigger, not every log change
+  const detailStart = useMemo(() => (detail ? startAmount(detail, lastAmount(useStore.getState().foodLogs, detail)) : null), [detail?.id])
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
   const onPlate = useMemo(() => new Set(plate.flatMap((p) => (p.food ? [p.food.id] : []))), [plate])
@@ -395,7 +398,7 @@ export function FoodDrawer() {
         <FoodDetail
           key={detail.id}
           food={detail}
-          initial={detailInitial?.foodId === detail.id ? detailInitial : defaultAmount(detail)}
+          initial={detailInitial?.foodId === detail.id ? detailInitial : (detailStart ?? defaultAmount(detail))}
           actions={foodActions(detail)}
           onFavorite={() => toggleFavorite(detail)}
           onAdd={(amount, portion) => {

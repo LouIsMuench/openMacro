@@ -27,5 +27,9 @@ describe('reminders', () => {
     expect(nextCheckInDate('2026-11-02', '2026-11-06')).toBe('2026-11-09')
     expect(nextCheckInDate('2026-10-20', '2026-11-06')).toBe('2026-11-10') // overdue: keeps the weekday rhythm
     expect(nextCheckInDate('2026-10-30', '2026-11-06')).toBe('2026-11-06') // exactly 7 days
+    // With a check-in weekday (0 = Monday; 2026-11-06 is a Friday)
+    expect(nextCheckInDate('2026-11-02', '2026-11-06', 0)).toBe('2026-11-09')
+    expect(nextCheckInDate('2026-10-20', '2026-11-06', 0)).toBe('2026-11-09') // overdue: next Monday
+    expect(nextCheckInDate(null, '2026-11-06', 0)).toBe('2026-11-06')
   })
 })

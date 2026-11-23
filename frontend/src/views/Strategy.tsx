@@ -20,7 +20,7 @@ const GOAL_LABEL: Record<GoalType, TKey> = { cut: 'Weight Loss Goal', maintain: 
  * are empty. When it is due, a button starts the check-in.
  */
 function CheckInStrip({ daysLeft, onCheckIn }: { daysLeft: number; onCheckIn(): void }) {
-  // The one way into the check-in ([P-01]): the main button when due, otherwise "Check in early".
+  // The one way into the check-in ([P-01]): the main button, only when due. The weekday is set in onboarding / More.
   const passed = Math.min(7, Math.max(0, 7 - daysLeft))
   return (
     <section className="rounded-card bg-surface p-4">
@@ -31,13 +31,9 @@ function CheckInStrip({ daysLeft, onCheckIn }: { daysLeft: number; onCheckIn(): 
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <p className="text-body font-semibold">{daysLeft > 0 ? tn(daysLeft, 'Check-in in {n} day', 'Check-in in {n} days') : t('Check-in is due')}</p>
-        {daysLeft <= 0 ? (
+        {daysLeft <= 0 && (
           <button className="btn btn-primary" onClick={onCheckIn}>
             {t('Start check-in')}
-          </button>
-        ) : (
-          <button className="btn-text -mr-3" onClick={onCheckIn}>
-            {t('Check in early')}
           </button>
         )}
       </div>
@@ -56,7 +52,7 @@ export function Strategy() {
   const basis = useBasis()
   const { openSheet } = useUI.getState()
   const today = todayISO()
-  const daysLeft = daysUntilCheckIn(stored?.setOn, today)
+  const daysLeft = daysUntilCheckIn(stored?.setOn, today, settings.checkInWeekday)
   const current = goals.at(-1)
   const type = goalTypeOf(current?.rate ?? 0)
   const kgWeek = current && basis ? kgPerWeek(current.rate, basis.trendWeight) : null
@@ -90,7 +86,7 @@ export function Strategy() {
             // Same targets every day: one line instead of seven equal columns ([P-03]).
             <TargetsGrid targets={targets} colored />
           )}
-          <div className="mt-4 border-t border-line pt-3">
+          <div className="mt-4 flex justify-end border-t border-line pt-3">
             <button className="btn" onClick={() => openSheet('program')}>
               <IconPencil width={20} height={20} aria-hidden />
               {t('Adjust')}
@@ -133,7 +129,7 @@ export function Strategy() {
               </p>
             )}
             <DietBreakRow />
-            <div className="mt-4 border-t border-line pt-3">
+            <div className="mt-4 flex justify-end border-t border-line pt-3">
               <button className="btn" onClick={() => openSheet('goal')}>
                 <IconTarget width={20} height={20} aria-hidden />
                 {t('Change goal')}
@@ -146,10 +142,12 @@ export function Strategy() {
           <section className="mt-3 rounded-card bg-surface p-4">
             <div className="text-section font-semibold">{t('No active goal')}</div>
             <p className="mb-3 text-label text-muted">{t('Choose whether you want to lose, maintain or gain – this drives your daily targets.')}</p>
-            <button className="btn" onClick={() => openSheet('goal')}>
-              <IconPlus width={20} height={20} aria-hidden />
-              {t('Set Goal')}
-            </button>
+            <div className="flex justify-end">
+              <button className="btn" onClick={() => openSheet('goal')}>
+                <IconPlus width={20} height={20} aria-hidden />
+                {t('Set Goal')}
+              </button>
+            </div>
           </section>
         )}
 

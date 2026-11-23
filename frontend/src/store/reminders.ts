@@ -26,7 +26,7 @@ export async function applyReminders(): Promise<void> {
   if (!isNative()) return
   const { LocalNotifications: LN } = await plugin()
   const { settings, targets } = useStore.getState()
-  const planned = planReminders(remindersOf({ settings }), nextCheckInDate(targets?.setOn, todayISO()))
+  const planned = planReminders(remindersOf({ settings }), nextCheckInDate(targets?.setOn, todayISO(), settings.checkInWeekday))
   await LN.cancel({ notifications: Object.values(REMINDER_IDS).map((id) => ({ id })) })
   if (!planned.length) return
   await LN.schedule({
@@ -51,7 +51,7 @@ export async function setReminders(patch: Partial<ReminderSettings>): Promise<bo
 }
 
 /**
- * At start, after every check-in (the check-in weekday may move) and when the app language changes
+ * At start, after every check-in or a new check-in weekday (the reminder's weekday may move) and when the app language changes
  * (titles and texts are translated when they are scheduled). Returns a function that stops listening.
  */
 export function installReminders(): () => void {
@@ -62,9 +62,11 @@ export function installReminders(): () => void {
     })
   reapply()
   let setOn = useStore.getState().targets?.setOn
+  let weekday = useStore.getState().settings.checkInWeekday
   const unsubStore = useStore.subscribe((s) => {
-    if (s.targets?.setOn === setOn) return
+    if (s.targets?.setOn === setOn && s.settings.checkInWeekday === weekday) return
     setOn = s.targets?.setOn
+    weekday = s.settings.checkInWeekday
     reapply()
   })
   // Fires once the new language is active (dictionary loaded), so t() already returns the new texts.

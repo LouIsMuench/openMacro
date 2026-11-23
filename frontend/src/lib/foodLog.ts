@@ -111,6 +111,36 @@ export function defaultAmount(food: Pick<FoodItem, 'portions' | 'defaultServing'
 }
 
 /**
+ * Amount + unit the food page opens with: as last time when this food was logged before (its unit kept, e.g.
+ * servings), otherwise grams – the default serving's weight, or 100 g (ml for a drink served in ml).
+ */
+export function startAmount(
+  food: Pick<FoodItem, 'portions' | 'defaultServing' | 'userPortions'>,
+  last: { qty: number; portion: Portion } | null,
+): { amount: number; portion: Portion } {
+  if (last) return { amount: last.qty, portion: last.portion }
+  const usual = defaultAmount(food)
+  if (usual.portion.label === 'ml') return usual // a drink stays in ml
+  const g = food.defaultServing?.grams
+  return { amount: g && g > 0 ? Math.round(g * 10) / 10 : 100, portion: GRAMS }
+}
+
+/**
+ * Weight of an amount in another unit, for showing beside it ("1 serving" → "75 g"; "ml" for a food that has
+ * millilitres). `null` when the unit already is g or ml.
+ */
+export function amountWeight(
+  food: Pick<FoodItem, 'portions' | 'defaultServing' | 'userPortions'>,
+  qty: number,
+  portion: Portion,
+): { value: number; unit: 'g' | 'ml' } | null {
+  if (portion.label === 'g' || portion.label === 'ml') return null
+  const grams = qty * portion.grams
+  const ml = portionsFor(food).find((p) => p.label === 'ml')
+  return ml ? { value: Math.round(grams / ml.grams), unit: 'ml' } : { value: Math.round(grams), unit: 'g' }
+}
+
+/**
  * "As last time": the amount of the most recent entry of this food (matched by id or name; latest date, then time).
  * Null when that entry has no amount or its unit is not one the food knows.
  */

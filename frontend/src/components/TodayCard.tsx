@@ -106,7 +106,14 @@ export function NextActions() {
   const settings = useStore((s) => s.settings)
   // The backup nudge lives here, in one place only ([O-01]).
   const backup = backupReminder({ initialized, source, startDate, settings }, Date.now(), today)
-  const all = nextActions({ days, today, meal, checkInDaysLeft: stored ? daysUntilCheckIn(stored.setOn, today) : null, backup, startDate })
+  const all = nextActions({
+    days,
+    today,
+    meal,
+    checkInDaysLeft: stored ? daysUntilCheckIn(stored.setOn, today, settings.checkInWeekday) : null,
+    backup,
+    startDate,
+  })
   const actions = visibleActions(all, dismissed, today)
   if (!actions.length) return null
   const { openWeight, openSheet } = useUI.getState()

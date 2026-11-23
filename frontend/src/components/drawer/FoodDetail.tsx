@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react'
-import { calorieShares, foodAtGrams, hourToTime, lastAmount, quickAmounts, unitText, type MacroTotals } from '../../lib/foodLog'
+import { amountWeight, calorieShares, foodAtGrams, hourToTime, lastAmount, quickAmounts, unitText, type MacroTotals } from '../../lib/foodLog'
 import { dayAfter, type DayAfterRow } from '../../lib/progress'
 import { useStore } from '../../store/useStore'
 import { eu, fmt0, fmt1, fmtE, fromEnergy, parseNum, toEnergy } from '../../lib/format'
@@ -183,6 +183,7 @@ export function FoodDetail({
   const byUnit = by === 'amount' ? unitText(portion.label) : by === 'calories' ? eu() : `g ${byOptions.find((o) => o.key === by)!.text}`
   // "As last time": the most recent amount of this food (only when it differs from what is shown).
   const lastTime = useMemo(() => lastAmount(foodLogs, food), [foodLogs, food])
+  const weight = amountWeight(food, qty, portion)
   // The plate is logged with this food; an edited entry is already in the day and is replaced.
   const extra = plate?.count
     ? plate.totals
@@ -309,10 +310,12 @@ export function FoodDetail({
             )}
           />
         </div>
-        {/* The resulting amount on its own line, so the segments keep their width. */}
-        {by !== 'amount' && (
-          <p className="-mt-1 text-right text-label text-muted tabular-nums" data-testid="amount-from-target">
-            = {fmt1(qty)} {unitText(portion.label)}
+        {/* The resulting amount on its own line, so the segments keep their width; a serving always with its g / ml. */}
+        {(by !== 'amount' || weight) && (
+          <p className="-mt-1 text-right text-label text-muted tabular-nums">
+            {by !== 'amount' && <span data-testid="amount-from-target">= {`${fmt1(qty)} ${unitText(portion.label)}`}</span>}
+            {by !== 'amount' && weight ? ' · ' : weight ? '= ' : ''}
+            {weight && <span data-testid="amount-weight">{`${fmt0(weight.value)} ${weight.unit}`}</span>}
           </p>
         )}
 
