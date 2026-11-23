@@ -5,7 +5,8 @@
  * Roles are told apart by colour: action = accent fill, selection = tinted select fill with an accent edge,
  * measured value = data colour. Adherence-neutral: nothing ever turns red for "over". Data colours are fixed per
  * meaning in all themes: calories = neutral ink, protein = teal, carbs = gold, fat = blue, trend weight = moss,
- * expenditure = rose.
+ * expenditure = rose. The main colour and the macro colours can be replaced per theme in More → Appearance
+ * (lib/theme customColorVars sets them on the root); these tokens are the defaults.
  */
 @theme {
   --color-bg: #151312;

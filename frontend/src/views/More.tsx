@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
-import type { ThemeChoice } from '../lib/theme'
+import { COLOR_KEYS, contrastRatio, resolveTheme, THEME_COLORS, type ColorKey, type ThemeChoice } from '../lib/theme'
+import { Notice } from '../components/ui/Notice'
 import {
   IconArchive,
   IconBarcode,
@@ -298,7 +299,84 @@ function AppearancePage() {
           </button>
         ))}
       </div>
+      <ColorSettings choice={current} />
     </div>
+  )
+}
+
+const COLOR_NAME: Record<ColorKey, TKey> = { accent: 'Main colour', protein: 'Protein', fat: 'Fat', carbs: 'Carbs' }
+
+/**
+ * Own colours for the theme in use: the main (action) colour and the three macro colours, each with the system
+ * colour picker. Stored per theme, since a colour that reads well on dark rarely does on light. Text on the colour
+ * and the selection tint follow by themselves (lib/theme). Low contrast gets a hint, never a block.
+ */
+function ColorSettings({ choice }: { choice: ThemeChoice }) {
+  const systemDark = typeof window === 'undefined' || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true)
+  const theme = resolveTheme(choice, systemDark)
+  const colors = useStore((s) => s.settings.colors)
+  const own = colors?.[theme] ?? {}
+  const defaults = THEME_COLORS[theme]
+  const save = (next: Partial<Record<ColorKey, string>>) => {
+    const rest = { ...colors }
+    if (Object.keys(next).length) rest[theme] = next
+    else delete rest[theme]
+    useStore.getState().updateSettings({ colors: Object.keys(rest).length ? rest : undefined })
+  }
+  const set = (key: ColorKey, value: string | undefined) => {
+    const next = { ...own }
+    if (value && value.toLowerCase() !== defaults[key]) next[key] = value.toLowerCase()
+    else delete next[key]
+    save(next)
+  }
+  const low = COLOR_KEYS.filter((k) => own[k] && contrastRatio(own[k]!, defaults.bg) < 3)
+  return (
+    <>
+      <h2 className="px-1 pt-4 text-label font-semibold text-muted">{t('Colours · {theme}', { theme: t(THEME_NAME[theme]) })}</h2>
+      <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">
+        {COLOR_KEYS.map((key) => {
+          const name = t(COLOR_NAME[key])
+          const changed = own[key] != null
+          return (
+            <ListRow
+              key={key}
+              title={name}
+              subtitle={changed ? t('Own colour') : t('Theme colour')}
+              control={
+                <span className="flex items-center gap-1">
+                  {changed && (
+                    <button type="button" className="btn-text" onClick={() => set(key, undefined)} aria-label={t('Reset {name}', { name })}>
+                      {t('Reset')}
+                    </button>
+                  )}
+                  {/* The system colour picker sits invisibly on top of the swatch (the swatch shows the live token). */}
+                  <span className="relative grid h-11 w-11 place-items-center">
+                    <span className="h-8 w-8 rounded-full outline outline-1 outline-border" style={{ background: `var(--color-${key})` }} aria-hidden />
+                    <input
+                      type="color"
+                      value={own[key] ?? defaults[key]}
+                      onChange={(e) => set(key, e.target.value)}
+                      aria-label={t('Choose {name}', { name })}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </span>
+                </span>
+              }
+            />
+          )
+        })}
+      </section>
+      {low.length > 0 && (
+        <Notice>
+          {t('{names}: little contrast with the background, text in this colour may be hard to read.', { names: low.map((k) => t(COLOR_NAME[k])).join(', ') })}
+        </Notice>
+      )}
+      {Object.keys(own).length > 0 && (
+        <button type="button" className="btn-text -ml-3" onClick={() => save({})}>
+          {t('Reset all colours')}
+        </button>
+      )}
+    </>
   )
 }
 

@@ -367,7 +367,7 @@ export function HourSheet() {
   )
 }
 
-/** Day actions ("Edit Day"): copy / paste / move to another day / clear. */
+/** Day actions ("Edit Day"): copy or move the day to one or several days ("Where to?"), select, clear. */
 export function DaySheet() {
   const open = useUI((s) => s.sheet === 'day')
   const date = useUI((s) => s.selectedDate)
@@ -384,20 +384,22 @@ export function DaySheet() {
         <p className="px-4 pb-2 text-center text-label text-muted">
           {formatDayLabel(date, todayISO())} · {tn(logs.length, '{n} entry', '{n} entries')} · {fmtE(sum.calories)} {eu()}
         </p>
-        {logs.length > 0 && (
-          <ListRow
-            Icon={IconCopy}
-            title={t('Copy day to …')}
-            onClick={() => {
-              close()
-              openTarget({
-                ids: logs.map((l) => l.id),
-                mode: 'copy',
-                label: `${formatDayLabel(date, todayISO())} · ${tn(logs.length, '{n} entry', '{n} entries')}`,
-              })
-            }}
-          />
-        )}
+        {logs.length > 0 &&
+          (['copy', 'move'] as const).map((mode) => (
+            <ListRow
+              key={mode}
+              Icon={mode === 'copy' ? IconCopy : IconMove}
+              title={mode === 'copy' ? t('Copy day to …') : t('Move day to …')}
+              onClick={() => {
+                close()
+                openTarget({
+                  ids: logs.map((l) => l.id),
+                  mode,
+                  label: `${formatDayLabel(date, todayISO())} · ${tn(logs.length, '{n} entry', '{n} entries')}`,
+                })
+              }}
+            />
+          ))}
         <ListRow
           Icon={IconCalendar}
           title={showAll ? t('Fold empty hours') : t('Show all hours')}

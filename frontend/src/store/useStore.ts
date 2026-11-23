@@ -19,7 +19,7 @@ import {
 } from '../lib/appState'
 import { declineCheckIn, editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
-import { addLogs, copyLogs, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, upsertFood } from '../lib/foodLog'
+import { addLogs, copyLogs, copyLogsToDates, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, upsertFood } from '../lib/foodLog'
 import { mergeFoods } from '../lib/foodEdits'
 import { mergeHealthData, type HealthChanges, type HealthInput } from '../lib/healthImport'
 import { mergeHealthWorkouts, type HealthWorkout, type WorkoutChanges } from '../lib/healthWorkouts'
@@ -52,6 +52,8 @@ export interface StoreActions {
   setFoodLogPortion(id: string, qty: number, portion: Portion): void
   moveFoodLogs(ids: string[], date: ISODate, time?: string): void
   copyFoodLogs(ids: string[], date: ISODate, time?: string): void
+  /** Copies entries onto several days; `move` takes the originals out afterwards. */
+  copyFoodLogsToDates(ids: string[], dates: ISODate[], time?: string, move?: boolean): void
   deleteFoodLogs(ids: string[]): void
   /** Insert/replace a catalog item (custom food, recipe, cached Open Food Facts product). */
   saveFood(food: FoodItem, opts?: { refresh?: boolean }): void
@@ -191,6 +193,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
           moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
           copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
+          copyFoodLogsToDates: (ids, dates, time, move) => set((s) => copyLogsToDates(selectData(s), ids, dates, time, newId, { removeSource: !!move })),
           deleteFoodLogs: (ids) => set((s) => deleteLogs(selectData(s), ids)),
           saveFood: (food, opts) => set((s) => upsertFood(selectData(s), food, Date.now(), opts)),
           deleteFood: (id) => set((s) => removeFood(selectData(s), id)),

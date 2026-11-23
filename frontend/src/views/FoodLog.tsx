@@ -213,7 +213,14 @@ export function FoodLog() {
   const yesterdayIds = useStore((s) => s.foodLogs)
     .filter((e) => e.date === addDays(today, -1))
     .map((e) => e.id)
-  const title = date === today ? t('Today') : date === addDays(today, -1) ? t('Yesterday') : formatDate(date, 'weekday').replace(/[.,]/g, '')
+  const title =
+    date === today
+      ? t('Today')
+      : date === addDays(today, -1)
+        ? t('Yesterday')
+        : date === addDays(today, 1)
+          ? t('Tomorrow')
+          : formatDate(date, 'weekday').replace(/[.,]/g, '')
 
   return (
     <div className="min-h-dvh overflow-x-clip">
