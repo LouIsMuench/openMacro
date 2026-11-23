@@ -10,6 +10,7 @@ import {
   IconCheck,
   IconChef,
   IconChevron,
+  IconDashboard,
   IconDescribe,
   IconDrop,
   IconGlobe,
@@ -37,6 +38,7 @@ import { useStore } from '../store/useStore'
 import { useUI, type MorePage } from '../store/useUI'
 import { FoodManager } from './FoodManager'
 import { AiSettings } from './settings/AiSettings'
+import { OverviewSettings } from './settings/OverviewSettings'
 import { DraftNumInput } from '../components/Numpad'
 import { useFieldNote } from '../components/useFieldNote'
 import { TrackerImport, OpenGymImport } from './settings/ImportSettings'
@@ -54,6 +56,13 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>
 /** Sub-pages of More, each with its own icon ([M-01]: one icon, one meaning). */
 const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle?: TKey; Icon: Icon; render(): ReactNode }[] = [
   { page: 'appearance', title: 'Appearance', Icon: IconPalette, render: () => <AppearancePage /> },
+  {
+    page: 'overview',
+    title: 'Overview',
+    subtitle: 'Sections and cards: order, show or hide',
+    Icon: IconDashboard,
+    render: () => <OverviewSettings />,
+  },
   { page: 'units', title: 'Units', Icon: IconRuler, render: () => <UnitsPage /> },
   { page: 'logging', title: 'Logging', subtitle: 'Shortcuts for scanning and searching', Icon: IconSettings, render: () => <LoggingPage /> },
   { page: 'checkin', title: 'Check-in day', subtitle: 'Weekday of the weekly check-in', Icon: IconCalendar, render: () => <CheckInDayPage /> },
@@ -159,6 +168,7 @@ export function More() {
             <Group title={t('App')}>
               {row('appearance', t(THEME_NAME[settings.theme ?? 'system']))}
               <LanguageRow value={langLabel} />
+              {row('overview')}
               {row('units', `${settings.energyUnit ?? 'kcal'} · ${settings.unitSystem === 'imperial' ? 'lb' : 'kg'}`)}
               <KeyboardRow />
               {row('logging')}

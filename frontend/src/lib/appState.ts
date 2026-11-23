@@ -12,6 +12,7 @@ import type { AiFeature, AiModelEntry } from './ai/models'
 import type { UnitSystem } from './units'
 import type { ManualTargets } from './coachedProgram'
 import type { DismissedActions } from './nextActions'
+import type { OverviewLayout } from './overviewLayout'
 
 /**
  * Pure, framework-free application state model. The Zustand store (src/store/useStore.ts) only wires
@@ -66,6 +67,8 @@ export interface Settings {
   checkInWeekday?: number
   /** Diet break in progress: maintenance until `until`, then `resumeRate`. */
   dietBreak?: DietBreak
+  /** Order and visibility of the Overview's sections and cards (synced; absent = default, lib/overviewLayout). */
+  overviewLayout?: OverviewLayout
   /** Monday of the last weekly report the user dismissed (synced). */
   weeklyReportSeen?: string
   /** Device-local: Health Connect import on (Android app) and the last import. */
