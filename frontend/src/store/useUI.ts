@@ -36,6 +36,7 @@ export type MorePage =
   | 'logging'
   | 'ai'
   | 'checkin'
+  | 'overview'
   | null
 
 /** Entries waiting for "Where to?": copy or move them to a day and hour ([C-03]). */

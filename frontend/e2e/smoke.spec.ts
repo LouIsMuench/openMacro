@@ -442,7 +442,8 @@ test('overview sections: week, day in detail, energy balance', async ({ page }) 
   expect(first).toBe('today-card')
   // Page length (measured without last week's report, which shows until it is ticked off)
   await page.getByRole('region', { name: 'Weekly report' }).getByRole('button', { name: 'Done' }).click()
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(2600)
+  // (+ the "Customize overview" link at the bottom)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(2700)
   const rows = page.getByRole('list', { name: 'Days of the week' }).getByRole('listitem')
   expect(await rows.count()).toBeLessThanOrEqual(7)
   await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0)
@@ -2650,4 +2651,59 @@ test('no CSP violations on start', async ({ page }) => {
   await dlg.getByRole('button', { name: 'Search “csp bread” online' }).click()
   await expect(dlg.getByRole('button', { name: /^CSP Bread/ }).first()).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([])
+})
+
+test('overview layout: sections and cards can be moved, hidden, undone and reset', async ({ page }) => {
+  await seed(page)
+  await tab(page, 'Overview')
+  const sections = () => page.locator('main [data-overview-section]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  await expect.poll(sections).toEqual(['Week', 'Trends', 'Consistency', 'Nutrients', 'Body'])
+  await page.getByRole('button', { name: 'Customize overview' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
+
+  // Nutrients to the top: a tap on the handle offers "Move up"
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Move Nutrients' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Move up' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await page.getByRole('switch', { name: 'Show Body' }).click()
+  await expect(page.getByRole('switch', { name: 'Show Body' })).toHaveAttribute('aria-checked', 'false')
+
+  // Cards of a section: hide Sugars, undo, hide again
+  await page.getByRole('button', { name: /^Nutrients \d/ }).click()
+  const sheet = page.getByRole('dialog', { name: 'Nutrients' })
+  await sheet.getByRole('switch', { name: 'Show Sugars' }).click()
+  await expect(sheet.getByRole('switch', { name: 'Show Sugars' })).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
+  await expect(sheet.getByRole('switch', { name: 'Show Sugars' })).toHaveAttribute('aria-checked', 'true')
+  await sheet.getByRole('switch', { name: 'Show Sugars' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /^Nutrients 3 of 4 cards/ })).toBeVisible()
+
+  await tab(page, 'Overview')
+  await expect.poll(sections).toEqual(['Nutrients', 'Week', 'Trends', 'Consistency'])
+  const nutrients = page.getByRole('region', { name: 'Nutrients', exact: true })
+  await expect(nutrients.getByRole('button', { name: /^Protein/ })).toBeVisible()
+  await expect(nutrients.getByRole('button', { name: /^Sugars/ })).toHaveCount(0)
+
+  // Reset brings the default back
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Overview Sections/ }).click()
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await tab(page, 'Overview')
+  await expect.poll(sections).toEqual(['Week', 'Trends', 'Consistency', 'Nutrients', 'Body'])
+
+  // Dragging the handle (mouse): Week one row down
+  await page.getByRole('button', { name: 'Customize overview' }).click()
+  const box = (await page.getByRole('button', { name: 'Move Week' }).boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(x, y + i * 8)
+  await page.mouse.up()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await tab(page, 'Overview')
+  await expect.poll(sections).toEqual(['Trends', 'Week', 'Consistency', 'Nutrients', 'Body'])
 })

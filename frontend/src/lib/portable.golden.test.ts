@@ -55,6 +55,7 @@ const fullSettings = (deviceTag: string): Required<Settings> => ({
   dietBreak: { until: '2026-12-01', resumeRate: -0.5 } as unknown as Required<Settings>['dietBreak'],
   weeklyReportSeen: '2026-11-09',
   checkInWeekday: 0,
+  overviewLayout: { sections: [{ id: 'body', hidden: true, cards: [{ id: 'steps' }] }] },
   // device-local: every value differs between the two devices, so a leaked key shows in the round trip
   ...deviceLocal(deviceTag === 'phone', deviceTag),
 })
@@ -139,6 +140,7 @@ describe('toPortable key sets', () => {
         'fatCalorieShare',
         'goalRatePctPerWeek',
         'manualTargets',
+        'overviewLayout',
         'program',
         'proteinGPerKg',
         'referenceSex',
