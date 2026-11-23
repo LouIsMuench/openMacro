@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { LANGS, t } from '../../i18n'
+import { Chip } from '../../components/ui/Chip'
+import { weekdays } from '../strategy/shared'
 import { useStore } from '../../store/useStore'
 
 export function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
@@ -9,6 +11,19 @@ export function Section({ title, subtitle, children }: { title: string; subtitle
       {subtitle && <p className="mb-3 text-label text-muted">{subtitle}</p>}
       <div className={subtitle ? '' : 'mt-3'}>{children}</div>
     </section>
+  )
+}
+
+/** Weekday of the weekly check-in (0 = Monday … 6 = Sunday) as seven chips. Used by Onboarding and More. */
+export function CheckInDayChips({ value, onChange }: { value: number; onChange(day: number): void }) {
+  return (
+    <div className="grid grid-cols-7 gap-1" role="radiogroup" aria-label={t('Check-in day')}>
+      {weekdays('dayName').map((name, i) => (
+        <Chip key={name} kind="value" radio selected={value === i} onClick={() => onChange(i)} className="justify-center !px-0">
+          {name}
+        </Chip>
+      ))}
+    </div>
   )
 }
 

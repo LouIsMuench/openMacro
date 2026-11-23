@@ -4,7 +4,7 @@ import { ACTIVITY_FACTORS, initialExpenditure, type ActivityLevel, type Sex } fr
 import { DEFAULT_SETTINGS } from '../lib/appState'
 import { coachedTargetsFor, GOALS } from '../lib/checkIn'
 import type { GoalType } from '../lib/checkIn'
-import { todayISO } from '../lib/dates'
+import { todayISO, weekdayIndex } from '../lib/dates'
 import { eu, fmtE, parseNum, kg1, signed } from '../lib/format'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/useUI'
@@ -17,7 +17,7 @@ import { ListRow } from '../components/ui/ListRow'
 import { OptionTile } from '../components/ui/OptionTile'
 import { Segmented } from '../components/Segmented'
 import { TrackerImport } from './settings/ImportSettings'
-import { LanguageSelect } from './settings/shared'
+import { CheckInDayChips, LanguageSelect } from './settings/shared'
 import { pct, Slider, TargetsGrid } from './strategy/shared'
 import { kgPerWeek } from '../lib/goalPlan'
 
@@ -85,6 +85,7 @@ export function Onboarding() {
   const [goalType, setGoalType] = useState<GoalType>('maintain')
   const [rate, setRate] = useState(0)
   const [goalWeight, setGoalWeight] = useState('')
+  const [checkInDay, setCheckInDay] = useState(() => weekdayIndex(todayISO()))
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const backupInput = useRef<HTMLInputElement>(null)
@@ -151,7 +152,7 @@ export function Onboarding() {
   }
 
   const start = () => {
-    useStore.getState().updateSettings({ unitSystem: imperial ? 'imperial' : undefined })
+    useStore.getState().updateSettings({ unitSystem: imperial ? 'imperial' : undefined, checkInWeekday: checkInDay })
     completeOnboarding({
       sex,
       activity,
@@ -406,6 +407,11 @@ export function Onboarding() {
                 <TargetsGrid targets={targets} />
               </section>
               <p className="text-body text-muted">{t('The first weeks are an estimate. It gets more accurate with every day you log.')}</p>
+              <section>
+                <h2 className="text-body font-semibold">{t('Check-in day')}</h2>
+                <p className="mb-3 text-label text-muted">{t('Your targets are updated once a week on this day.')}</p>
+                <CheckInDayChips value={checkInDay} onChange={setCheckInDay} />
+              </section>
             </>
           )}
         </div>

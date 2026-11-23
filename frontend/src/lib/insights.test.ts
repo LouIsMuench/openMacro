@@ -84,6 +84,11 @@ describe('weight & energy insights', () => {
     expect(goalProgress(93.5, null, 87.2)).toBeNull()
     expect(daysUntilCheckIn('2026-11-02', '2026-11-04')).toBe(5)
     expect(daysUntilCheckIn(null, '2026-11-04')).toBe(0)
+    // Check-in weekday (2026-11-02 is a Monday): steady rhythm 7 days, a late check-in keeps the weekday
+    expect(daysUntilCheckIn('2026-11-02', '2026-11-04', 0)).toBe(5)
+    expect(daysUntilCheckIn('2026-11-05', '2026-11-05', 0)).toBe(4) // Thursday → Monday
+    expect(daysUntilCheckIn('2026-11-07', '2026-11-07', 0)).toBe(9) // Saturday → not two days later, the Monday after
+    expect(daysUntilCheckIn('2026-11-02', '2026-11-20', 0)).toBe(0) // overdue
   })
 })
 

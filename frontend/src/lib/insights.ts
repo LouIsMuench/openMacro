@@ -209,8 +209,21 @@ export function holdingStatus(
   }
 }
 
+/** Fewest days between two check-ins when a check-in weekday is set; closer than this, the one a week later counts. */
+export const MIN_CHECK_IN_GAP = 4
+
+/**
+ * Date the next check-in is due. Without a weekday (0 = Monday … 6 = Sunday): 7 days after the last one. With one:
+ * the first such weekday at least `MIN_CHECK_IN_GAP` days after the last check-in (4–10 days, 7 in the steady rhythm).
+ */
+export function nextCheckInDue(setOn: ISODate, weekday?: number | null): ISODate {
+  if (weekday == null) return addDays(setOn, 7)
+  const from = addDays(setOn, MIN_CHECK_IN_GAP)
+  return addDays(from, (weekday - weekdayIndex(from) + 7) % 7)
+}
+
 /** Days until the next weekly check-in (0 = due today). */
-export function daysUntilCheckIn(setOn: ISODate | null | undefined, today: ISODate, interval = 7): number {
+export function daysUntilCheckIn(setOn: ISODate | null | undefined, today: ISODate, weekday?: number | null): number {
   if (!setOn) return 0
-  return Math.max(0, interval - daysBetween(setOn, today))
+  return Math.max(0, daysBetween(today, nextCheckInDue(setOn, weekday)))
 }

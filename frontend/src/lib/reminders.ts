@@ -1,4 +1,5 @@
 import { addDays, daysBetween, weekdayIndex } from './dates'
+import { nextCheckInDue } from './insights'
 import type { ISODate } from './types'
 import { t } from '../i18n'
 
@@ -43,11 +44,18 @@ const parseTime = (t: string | null): { hour: number; minute: number } | null =>
 /** Weekday (plugin numbering, 1 = Sunday) of an ISO date. */
 export const pluginWeekday = (date: ISODate): number => ((weekdayIndex(date) + 1) % 7) + 1
 
-/** Date of the next weekly check-in on or after `today` (check-ins every 7 days from `lastCheckIn`). */
-export function nextCheckInDate(lastCheckIn: ISODate | null | undefined, today: ISODate, interval = 7): ISODate {
+/**
+ * Date of the next weekly check-in on or after `today`: every 7 days from `lastCheckIn`, or – with a check-in
+ * weekday (0 = Monday) – on that weekday (`nextCheckInDue`); overdue, the next such weekday from today on.
+ */
+export function nextCheckInDate(lastCheckIn: ISODate | null | undefined, today: ISODate, weekday?: number | null): ISODate {
+  if (weekday != null) {
+    const due = lastCheckIn ? nextCheckInDue(lastCheckIn, weekday) : today
+    return due >= today ? due : addDays(today, (weekday - weekdayIndex(today) + 7) % 7)
+  }
   if (!lastCheckIn) return today
   const since = daysBetween(lastCheckIn, today)
-  return since <= interval ? addDays(lastCheckIn, interval) : addDays(today, (interval - (since % interval)) % interval)
+  return since <= 7 ? addDays(lastCheckIn, 7) : addDays(today, (7 - (since % 7)) % 7)
 }
 
 export function planReminders(r: ReminderSettings, checkInDay: ISODate): PlannedReminder[] {

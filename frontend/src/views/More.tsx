@@ -6,6 +6,7 @@ import {
   IconBack,
   IconBell,
   IconBurger,
+  IconCalendar,
   IconCheck,
   IconChef,
   IconChevron,
@@ -45,7 +46,8 @@ import { ReminderSettingsPage } from './settings/ReminderSettings'
 import { Algorithm } from './settings/AlgorithmSettings'
 import { SyncSettings } from './settings/SyncSettings'
 import { DeviceSettings, ErrorLogSettings } from './settings/DeviceSettings'
-import { LanguageSelect } from './settings/shared'
+import { CheckInDayChips, LanguageSelect } from './settings/shared'
+import { weekdays } from './strategy/shared'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -54,6 +56,7 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle?: TKey; Icon
   { page: 'appearance', title: 'Appearance', Icon: IconPalette, render: () => <AppearancePage /> },
   { page: 'units', title: 'Units', Icon: IconRuler, render: () => <UnitsPage /> },
   { page: 'logging', title: 'Logging', subtitle: 'Shortcuts for scanning and searching', Icon: IconSettings, render: () => <LoggingPage /> },
+  { page: 'checkin', title: 'Check-in day', subtitle: 'Weekday of the weekly check-in', Icon: IconCalendar, render: () => <CheckInDayPage /> },
   { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager /> },
   {
     page: 'import',
@@ -174,6 +177,7 @@ export function More() {
                 subtitle={t('Add, correct, delete weigh-ins')}
                 onClick={() => useUI.getState().openDetail('weights')}
               />
+              {row('checkin', settings.checkInWeekday != null ? weekdays('dayName')[settings.checkInWeekday] : undefined)}
               {row('foods')}
               {row('import')}
               {row('backup')}
@@ -224,6 +228,18 @@ function HealthStatusRow() {
       </span>
       <IconChevron width={20} height={20} className="text-muted" />
     </button>
+  )
+}
+
+/** Check-in weekday (synced): the Plan's check-in is due on it, at least 4 days after the last one. */
+function CheckInDayPage() {
+  const day = useStore((s) => s.settings.checkInWeekday)
+  return (
+    <section className="rounded-card bg-surface p-4">
+      <h2 className="text-body font-semibold">{t('Check-in day')}</h2>
+      <p className="mb-3 text-label text-muted">{t('Your targets are updated once a week on this day.')}</p>
+      <CheckInDayChips value={day ?? -1} onChange={(d) => useStore.getState().updateSettings({ checkInWeekday: d })} />
+    </section>
   )
 }
 

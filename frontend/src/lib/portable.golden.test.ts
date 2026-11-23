@@ -54,6 +54,7 @@ const fullSettings = (deviceTag: string): Required<Settings> => ({
   program: { highDays: [5, 6], extraKcal: 300 } as unknown as Required<Settings>['program'],
   dietBreak: { until: '2026-12-01', resumeRate: -0.5 } as unknown as Required<Settings>['dietBreak'],
   weeklyReportSeen: '2026-11-09',
+  checkInWeekday: 0,
   // device-local: every value differs between the two devices, so a leaked key shows in the round trip
   ...deviceLocal(deviceTag === 'phone', deviceTag),
 })
@@ -132,6 +133,7 @@ describe('toPortable key sets', () => {
     expect(Object.keys(toPortable(fullState('phone')).settings).sort()).toEqual(
       [
         'algorithm',
+        'checkInWeekday',
         'dietBreak',
         'energyUnit',
         'fatCalorieShare',

@@ -62,6 +62,8 @@ export interface Settings {
   manualTargets?: ManualTargets
   /** Custom program: extra kcal on some weekdays, same weekly total (Phase 5.4; absent = uniform). */
   program?: ProgramSettings
+  /** Weekday of the weekly check-in (0 = Monday … 6 = Sunday); absent = every 7 days after the last one. */
+  checkInWeekday?: number
   /** Diet break in progress: maintenance until `until`, then `resumeRate`. */
   dietBreak?: DietBreak
   /** Monday of the last weekly report the user dismissed (synced). */
