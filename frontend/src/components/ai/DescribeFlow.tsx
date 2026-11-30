@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type CSSProperties, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { getLang, locale, t, tn } from '../../i18n'
 import { todayISO } from '../../lib/dates'
 import { hourToTime, nutrientsForGrams, sumNutrients, unitText } from '../../lib/foodLog'
 import { eu, fmt1, fmtE } from '../../lib/format'
+import { MAX_RECORD_MS } from '../../lib/ai/audio'
 import { matchItem, resolveAmount } from '../../lib/ai/match'
 import { entryForFeature, missingInput } from '../../lib/ai/models'
 import { buildParsePrompt, buildSpeechPrompt } from '../../lib/ai/prompts'
@@ -20,7 +21,7 @@ import { newId, useStore } from '../../store/useStore'
 import { type DescribeState, type ReviewLine, useUI } from '../../store/useUI'
 import { DayAfterStrip } from '../drawer/FoodDetail'
 import { cacheOnlineFood } from '../drawer/onlineFood'
-import { IconMic, IconTrash } from '../icons'
+import { IconMic, IconStop, IconTrash } from '../icons'
 import { IconButton } from '../ui/IconButton'
 import { MacroLine } from '../ui/MacroLine'
 import { Notice } from '../ui/Notice'
@@ -95,7 +96,11 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
   const byModel = modelAssigned && recorderAvailable()
   const [canSpeak, setCanSpeak] = useState(false)
   const [listening, setListening] = useState(false)
+  const [startedAt, setStartedAt] = useState(0)
   const recording = useRef<Recording | null>(null)
+  /** Stop or discard pressed before the microphone was ready: carried out as soon as it is. */
+  const early = useRef<'stop' | 'cancel' | null>(null)
+  const meter = useRef<HTMLDivElement>(null)
   const lastAudio = useRef<AiAudio | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<AiErrorCode | null>(null)
@@ -115,14 +120,21 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
 
   /** Speech by recording: on the device, then to the model assigned to "Speech" (consent first). */
   const record = () => {
-    if (listening) return recording.current?.stop()
+    if (listening) {
+      if (recording.current) recording.current.stop()
+      else early.current = 'stop'
+      return
+    }
     setNote(null)
     setError(null)
     // The provider says the model takes no audio: nothing is recorded or sent.
     if (missingInput(useStore.getState().settings.ai, 'speech') === 'audio') return setError('no-audio')
     withAiConsent(() => {
+      early.current = null
+      setStartedAt(Date.now())
       setListening(true)
       void startRecording({
+        onLevel: (level) => meter.current?.style.setProperty('--level', level.toFixed(3)),
         onDone: (audio) => {
           recording.current = null
           setListening(false)
@@ -136,8 +148,22 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
         },
       }).then((r) => {
         recording.current = r
+        if (early.current === 'stop') r?.stop()
+        if (early.current === 'cancel') {
+          r?.cancel()
+          recording.current = null
+        }
+        early.current = null
       })
     })
+  }
+
+  /** Drops the recording: nothing is sent. */
+  const discard = () => {
+    if (recording.current) recording.current.cancel()
+    else early.current = 'cancel'
+    recording.current = null
+    setListening(false)
   }
 
   /** Unassigns the Speech model (kept until a model is chosen again under More → AI assistant). */
@@ -170,6 +196,7 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
     if (byModel) return record()
     if (listening) return stop.current?.()
     setNote(null)
+    setStartedAt(Date.now())
     setListening(true)
     const before = state.text.trim()
     const join = (s: string) => (before ? `${before}, ${s}` : s)
@@ -243,31 +270,21 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
         <div className="relative">
           <textarea
             id={fieldId}
-            className={`field min-h-32 resize-none py-3 ${canSpeak ? '!pr-14' : ''}`}
+            className="field min-h-32 resize-none py-3"
             placeholder={t('e.g. 2 eggs, 1 slice of wholegrain bread, coffee with 50 ml milk')}
             value={state.text}
             onChange={(e) => setDescribe({ text: e.target.value })}
             disabled={busy}
             autoFocus={!state.text}
           />
-          {canSpeak && (
-            <button
-              type="button"
-              aria-pressed={listening}
-              disabled={busy}
-              aria-label={listening ? t('Stop') : t('Speak')}
-              onClick={listen}
-              className="pressable absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-control"
-            >
-              <IconMic width={20} height={20} aria-hidden />
-            </button>
-          )}
         </div>
-        {listening && (
-          <p role="status" className="text-label">
-            {byModel ? t('Recording … tap to stop') : t('Listening …')}
-          </p>
+        {canSpeak && !listening && (
+          <button type="button" className="btn w-full" disabled={busy} onClick={listen}>
+            <IconMic width={20} height={20} aria-hidden />
+            {t('Speak')}
+          </button>
         )}
+        {listening && <RecordingPanel byModel={byModel} startedAt={startedAt} meter={meter} onStop={listen} onDiscard={byModel ? discard : undefined} />}
         {note && (
           <Notice>
             <p role="alert">{note}</p>
@@ -297,11 +314,91 @@ function DescribePage({ state, onSearch }: { state: DescribeState; onSearch(): v
       </div>
       <div className="sticky bottom-0 mt-auto border-t border-line bg-surface px-4 py-3">
         <AiFooter busy={busy} status={t('Making a suggestion …')} onCancel={request.cancel}>
-          <button type="button" className="btn btn-primary w-full" disabled={!state.text.trim() || !online} onClick={() => withAiConsent(() => void create())}>
+          <button
+            type="button"
+            className="btn btn-primary w-full"
+            disabled={!state.text.trim() || !online || listening}
+            onClick={() => withAiConsent(() => void create())}
+          >
             {t('Make a suggestion')}
           </button>
         </AiFooter>
       </div>
+    </div>
+  )
+}
+
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Bars of the live microphone level, set through `--level` by the recorder (no re-render per frame). */
+const METER = [0.45, 0.7, 1, 0.85, 0.6, 0.9, 0.5]
+
+/**
+ * While the microphone is on: a large stop button with a soft pulse, the running time (with the limit when it is a
+ * recording), a level meter that moves with the voice, and - for recordings - a way to drop it without sending.
+ */
+function RecordingPanel({
+  byModel,
+  startedAt,
+  meter,
+  onStop,
+  onDiscard,
+}: {
+  byModel: boolean
+  startedAt: number
+  meter: RefObject<HTMLDivElement | null>
+  onStop(): void
+  onDiscard?: () => void
+}) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(id)
+  }, [])
+  const elapsed = now - startedAt
+  return (
+    <div className="rounded-card bg-surface-2 p-4" data-testid="recording">
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          aria-label={t('Stop')}
+          onClick={onStop}
+          className="pressable relative grid h-16 w-16 shrink-0 place-items-center rounded-full bg-accent text-on-accent"
+        >
+          <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-accent opacity-30 motion-reduce:hidden" />
+          <IconStop width={28} height={28} aria-hidden className="relative" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p role="status" className="flex items-center gap-2 text-body font-semibold">
+            <span aria-hidden className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
+            {byModel ? t('Recording') : t('Listening')}
+            <span className="ml-auto font-normal tabular-nums text-muted">
+              {clock(elapsed)}
+              {byModel ? ` / ${clock(MAX_RECORD_MS)}` : ''}
+            </span>
+          </p>
+          {byModel && (
+            <div ref={meter} aria-hidden className="mt-2 flex h-6 items-center gap-1" style={{ '--level': '0' } as CSSProperties}>
+              {METER.map((f, i) => (
+                <span
+                  key={i}
+                  className="h-full w-1.5 rounded-full bg-accent transition-transform duration-75"
+                  style={{ transform: `scaleY(max(0.15, calc(var(--level) * ${f})))` }}
+                />
+              ))}
+            </div>
+          )}
+          <p className="mt-1 text-label text-muted">{t('Speak now. Tap stop when you are done.')}</p>
+        </div>
+      </div>
+      {onDiscard && (
+        <button type="button" className="btn-text -mb-2 -ml-3 mt-1" onClick={onDiscard}>
+          {t('Discard recording')}
+        </button>
+      )}
     </div>
   )
 }

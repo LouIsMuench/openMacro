@@ -274,6 +274,18 @@ export const IconMic = (p: P) => (
     <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
   </svg>
 )
+/** Pushpin: something stays put at the top. */
+export const IconPin = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M9 3.5h6M10 3.5v6l-3 3.5h10l-3-3.5v-6M12 13v7.5" />
+  </svg>
+)
+/** Stop of a running recording: a filled square. */
+export const IconStop = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" />
+  </svg>
+)
 export const IconCamera = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2.5h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />

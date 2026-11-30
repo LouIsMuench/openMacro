@@ -147,6 +147,7 @@ describe('new foods in suggestions (R42)', () => {
               { id: null, name: 'A', grams: 100, estimate: { kcal: 900, protein: 5, fat: 1, carbs: 1 } },
               { id: null, name: 'B', grams: 100, estimate: { kcal: 50, protein: 1 } },
               { id: null, name: 'C', grams: 100, estimate: null },
+              { id: null, name: 'D', grams: 100, estimate: null },
             ],
           },
         ],
@@ -154,8 +155,8 @@ describe('new foods in suggestions (R42)', () => {
       ids,
     )
     if (!r.ok) throw new Error(r.reason)
-    expect(r.value.suggestions[0].parts.map((p) => p.estimate)).toEqual([null, null])
-    expect(r.value.suggestions[0].parts).toHaveLength(2) // third new food: more than two per combination
+    expect(r.value.suggestions[0].parts.map((p) => p.estimate)).toEqual([null, null, null])
+    expect(r.value.suggestions[0].parts).toHaveLength(3) // fourth new food: more than three per combination
   })
   it('a foreign id counts as a new food by name; without a name it is dropped; bad amounts are dropped', () => {
     const r = validateSuggestions(

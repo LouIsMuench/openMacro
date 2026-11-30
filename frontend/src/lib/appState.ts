@@ -50,6 +50,8 @@ export interface Settings {
   autoBackupLastAt?: number
   /** Device-local: show every hour in the food log (no folding of empty runs). */
   showAllHours?: boolean
+  /** Device-local: protein, fat and carbs stay pinned in the journal header with the energy line. */
+  pinMacros?: boolean
   /** Energy unit for display and input (data stays in kcal). */
   energyUnit?: 'kcal' | 'kJ'
   /** Day value from several weigh-ins: first of the day (default), average or last (lib/weighIns). */
@@ -191,6 +193,7 @@ export const DEVICE_LOCAL_SETTINGS = [
   'healthWriteNutrition',
   'healthWrittenMemo',
   'showAllHours',
+  'pinMacros',
   'keyboard',
   'dismissedActions',
   'scanToPlate',

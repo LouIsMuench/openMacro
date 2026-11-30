@@ -19,6 +19,7 @@ import {
   IconKeypad,
   IconPalette,
   IconPhone,
+  IconPin,
   IconSettings,
   IconRuler,
   IconScale,
@@ -65,7 +66,7 @@ const PAGES: { page: Exclude<MorePage, null>; title: TKey; subtitle?: TKey; Icon
     render: () => <OverviewSettings />,
   },
   { page: 'units', title: 'Units', Icon: IconRuler, render: () => <UnitsPage /> },
-  { page: 'logging', title: 'Logging', subtitle: 'Shortcuts for scanning and searching', Icon: IconSettings, render: () => <LoggingPage /> },
+  { page: 'logging', title: 'Logging', subtitle: 'Journal, scanning and searching', Icon: IconSettings, render: () => <LoggingPage /> },
   { page: 'checkin', title: 'Check-in day', subtitle: 'Weekday of the weekly check-in', Icon: IconCalendar, render: () => <CheckInDayPage /> },
   { page: 'foods', title: 'Foods & Recipes', subtitle: 'Search, merge duplicates, delete', Icon: IconChef, render: () => <FoodManager /> },
   {
@@ -380,13 +381,20 @@ function ColorSettings({ choice }: { choice: ThemeChoice }) {
   )
 }
 
-/** Logging shortcuts (device-local, both off until switched on): scans straight onto the plate, online search by itself. */
+/** Logging shortcuts (device-local, all off until switched on): macros pinned in the journal, scans straight onto the plate, online search by itself. */
 function LoggingPage() {
   const scanToPlate = useStore((s) => !!s.settings.scanToPlate)
   const autoOnline = useStore((s) => !!s.settings.autoOnlineSearch)
+  const pinMacros = useStore((s) => !!s.settings.pinMacros)
   const { updateSettings } = useStore.getState()
   return (
     <section className="divide-y divide-line overflow-hidden rounded-card bg-surface">
+      <ListRow
+        Icon={IconPin}
+        title={t('Pin macros in the journal')}
+        subtitle={t('Protein, fat and carbs stay at the top with the calories while you scroll')}
+        control={<Switch checked={pinMacros} label={t('Pin macros in the journal')} onChange={(on) => updateSettings({ pinMacros: on || undefined })} />}
+      />
       <ListRow
         Icon={IconBarcode}
         title={t('Put scans straight on the plate')}

@@ -39,8 +39,48 @@ async function toAiAudio(blob: Blob): Promise<AiAudio> {
   }
 }
 
+/**
+ * Loudness of the microphone, 0 … 1, about once per frame — only for showing that the app hears something. Nothing
+ * is kept. Returns the function that ends it.
+ */
+function watchLevel(stream: MediaStream, onLevel: (level: number) => void): () => void {
+  try {
+    const Ctx = globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctx) return () => {}
+    const ctx = new Ctx()
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 512
+    ctx.createMediaStreamSource(stream).connect(analyser)
+    const data = new Uint8Array(analyser.fftSize)
+    let raf = 0
+    const tick = () => {
+      analyser.getByteTimeDomainData(data)
+      let sum = 0
+      for (const v of data) sum += ((v - 128) / 128) ** 2
+      // Speech sits around 0.02 – 0.2 RMS: stretched so a normal voice fills most of the meter.
+      onLevel(Math.min(1, Math.sqrt(sum / data.length) * 5))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    let ended = false
+    return () => {
+      if (ended) return
+      ended = true
+      cancelAnimationFrame(raf)
+      onLevel(0)
+      ctx.close().catch(() => {})
+    }
+  } catch {
+    return () => {}
+  }
+}
+
 /** Starts recording; `onDone` gets the audio once `stop()` was called (or after the longest recording time). */
-export async function startRecording(h: { onDone(audio: AiAudio): void; onError(why: RecordFail): void }): Promise<Recording | null> {
+export async function startRecording(h: {
+  onDone(audio: AiAudio): void
+  onError(why: RecordFail): void
+  onLevel?(level: number): void
+}): Promise<Recording | null> {
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -59,8 +99,10 @@ export async function startRecording(h: { onDone(audio: AiAudio): void; onError(
   }
   const chunks: Blob[] = []
   let cancelled = false
+  const stopLevel = h.onLevel ? watchLevel(stream, h.onLevel) : () => {}
   const release = () => {
     clearTimeout(limit)
+    stopLevel()
     for (const tr of stream.getTracks()) tr.stop()
   }
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)

@@ -802,7 +802,7 @@ test.describe('speech by model', () => {
     await expect(page.getByRole('dialog', { name: 'What leaves this device' })).toContainText('voice recording is sent to it as audio')
     expect(sent).toHaveLength(0)
     await consent(page)
-    await expect(dlg.getByText('Recording … tap to stop')).toBeVisible()
+    await expect(dlg.getByTestId('recording').getByRole('status')).toContainText('Recording')
     await page.waitForTimeout(1200)
     await dlg.getByRole('button', { name: 'Stop' }).click()
     const review = dlg.getByTestId('describe-review')

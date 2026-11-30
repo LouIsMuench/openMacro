@@ -28,7 +28,7 @@ export const MAX_SUGGESTIONS = 3
 export const MAX_PARTS = 5
 const MAX_PART_GRAMS = 2000
 /** New foods (not in the sent list) per combination. */
-export const MAX_NEW_PER_SUGGESTION = 2
+export const MAX_NEW_PER_SUGGESTION = 3
 
 type Obj = Record<string, unknown>
 const isObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -103,7 +103,7 @@ export const hasNutrition = (l: LabelResult) => (['kcal', 'protein', 'carbs', 'f
 
 /**
  * Parts of one combination: a sent candidate (known id), or a new food (no known id, a name, an amount; at most
- * two per combination) with an estimate per 100 g that passed the plausibility check, else without estimate.
+ * three per combination) with an estimate per 100 g that passed the plausibility check, else without estimate.
  * Amounts ≤ 0 or above 2,000 g are dropped; at most five parts.
  */
 function validateParts(raw: unknown, candidateIds: ReadonlySet<string>): SuggestPart[] {

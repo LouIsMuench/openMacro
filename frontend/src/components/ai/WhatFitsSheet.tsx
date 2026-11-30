@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { t, type TKey } from '../../i18n'
-import { buildCandidates } from '../../lib/ai/candidates'
+import { buildCandidates, type FocusMacro } from '../../lib/ai/candidates'
 import { planDay, type PlanSlot, type SlotId } from '../../lib/ai/dayPlan'
 import { catalogFood, collectNewFoods, newFoodKey, pickAlternative, resolveNewFood, type ResolvedFood } from '../../lib/ai/newFoods'
 import { buildPlanPrompt, buildSuggestPrompt } from '../../lib/ai/prompts'
@@ -73,6 +73,9 @@ function chipLabel(c: QuickChip): string {
  * estimate always marked). Every number on the cards is computed by the app (lib/ai/recompute); the model only
  * picks foods and grams and writes one sentence.
  */
+
+/** The macro a chip asks for (null for the day plan, a snack or no chip). */
+const macroOf = (c: QuickChip | null | undefined): FocusMacro | null => (c && (c.kind === 'protein' || c.kind === 'carbs' || c.kind === 'fat') ? c.kind : null)
 export function WhatFitsSheet() {
   const open = useUI((s) => s.sheet === 'whatfits')
   const today = todayISO()
@@ -105,7 +108,9 @@ export function WhatFitsSheet() {
   const send = async (avoid: string[]) => {
     if (!rest || !targets) return
     const { meals, foodLogs } = useStore.getState()
-    const candidates = buildCandidates(foods, meals, foodLogs, today)
+    // The own words pick foods by name; the macro asked for (or the largest open one) picks foods rich in it.
+    const macro = macroOf(chip) ?? macroOf(chips.find((c) => macroOf(c)))
+    const candidates = buildCandidates(foods, meals, foodLogs, today, { question: chip ? '' : question, macro })
     if (candidates.length < MIN_CANDIDATES) return setState({ s: 'few' })
     setState({ s: 'busy' })
     await request.run(
