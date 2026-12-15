@@ -35,6 +35,23 @@ Open source, no account, no tracking: your data stays in your browser.
 - 💾 **JSON backup / restore**, works fully **offline**, installable on Android/iOS/desktop
 - 🫥 **Adherence-neutral** dark UI – going over a target is shown neutrally, never in red
 
+### 🤖 AI assistant: optional, any OpenAI-compatible model, cloud or local
+
+AI in openMacro does the annoying parts of logging. The numbers always come from your catalogue and the app's own math, never from the model.
+
+- **📷 Nutrition label → new food:** a barcode Open Food Facts doesn't know? Photograph the nutrition table (and optionally the front). The model reads the values, the app checks them for plausibility (kJ → kcal, macro sums, outliers) and opens the food editor pre-filled. Questionable fields are marked *"Check this value"*, and the next scan of that barcode finds the product locally.
+- **🎙️ Describe or say what you ate:** *"2 eggs, a slice of wholegrain bread, coffee with 50 ml milk"*, typed or spoken. The model only splits the text into items. Matching happens **on the device** against your own catalogue (then Open Food Facts), you pick an option when it's ambiguous, and the result lands on the plate with the totals for the rest of the day.
+- **🍽️ "What fits?" / "Rest of the day":** suggestions that fill your remaining macros, built only from up to 40 foods you actually eat. The app plans how many meals are left and recalculates every suggestion. Unknown IDs or absurd amounts are dropped.
+- **Privacy by design:** each feature sends only what it needs (a photo, a sentence, or your remaining macros plus candidate foods). It never sends your weight, goals or history.
+- **Your choice of provider:** OpenRouter, OpenAI, or **any OpenAI-compatible address, e.g. a local Ollama / LM Studio** (`http://localhost:11434/v1`). Self-hosters can keep the key on their own server and route all devices through it.
+- **Off by default:** without a key the AI features are invisible, and a one-time consent explains what is sent where. End-to-end tests make sure the app sends no AI request while the module is off.
+
+### 🎨 Make it yours
+
+- **Four themes** (Dark, Light, Navy, Sand) plus **your own colours** for the accent and each macro, set per theme. Every theme passes automated WCAG contrast tests.
+- **Modular overview:** sort, show and hide sections and cards. Pin the macros you care about.
+- English and German, with all algorithm parameters adjustable under *Settings → Algorithm*.
+
 > Checked against the reference values contained in a real 924-day imported export: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
 
 ---
