@@ -52,7 +52,7 @@ AI in openMacro does the annoying parts of logging. The numbers always come from
 - **Modular overview:** sort, show and hide sections and cards. Pin the macros you care about.
 - English and German, with all algorithm parameters adjustable under *Settings → Algorithm*.
 
-> Checked against the reference values contained in a real 924-day imported export: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
+> Checked against the reference values from 924 days of my own tracking data: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
 
 ---
 
@@ -246,7 +246,7 @@ All parameters are adjustable under **Settings → Algorithmus**.
 
 ## How it was built
 
-openMacro was built **spec-first with AI coding agents**. I write the plans and acceptance criteria, the agent implements them, and every change is checked against unit tests, visual screenshot baselines and the reference values from a real 924-day export (see *Algorithms* above). Planning documents: [`Planung.md`](Planung.md), [`Revamp_Planung.md`](Revamp_Planung.md), [`docs/`](docs) and [`CLAUDE.md`](CLAUDE.md).
+openMacro was built **spec-first with AI coding agents**. I write the plans and acceptance criteria, the agent implements them, and every change is checked against unit tests, visual screenshot baselines and the reference values from 924 days of my own tracking data (see *Algorithms* above). Planning documents: [`Planung.md`](Planung.md), [`Revamp_Planung.md`](Revamp_Planung.md), [`docs/`](docs) and [`CLAUDE.md`](CLAUDE.md).
 
 ## Privacy
 
