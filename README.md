@@ -1,7 +1,28 @@
+<div align="center">
+
+<img src="docs/screenshots/hero.png" alt="openMacro – adaptive nutrition and TDEE tracker" width="100%">
+
+</div>
+
 # openMacro
 
 **Local-first nutrition, trend-weight and adaptive expenditure tracker — as an installable PWA.**
 Open source, no account, no tracking: your data stays in your browser.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/dashboard.png" alt="Overview"></td>
+<td width="25%"><img src="docs/screenshots/food-log.png" alt="Journal"></td>
+<td width="25%"><img src="docs/screenshots/food-detail.png" alt="Log food"></td>
+<td width="25%"><img src="docs/screenshots/expenditure.png" alt="Expenditure"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Overview</b>: today, targets, last week</sub></td>
+<td align="center"><sub><b>Journal</b>: 24 h timeline</sub></td>
+<td align="center"><sub><b>Log food</b>: impact on targets</sub></td>
+<td align="center"><sub><b>Expenditure</b>: adaptive TDEE</sub></td>
+</tr>
+</table>
 
 - 📈 **Weight trend** – EWMA trend weight (α = 0.10) with linear interpolation over missing weigh-ins
 - 🔥 **Adaptive expenditure** – Expenditure Engine V3 learns your real TDEE from logged calories + trend weight, optionally with *step-informed* daily feedforward
@@ -205,6 +226,10 @@ scripts/    prepare_seed.py (local dev seed from your own export)
 All parameters are adjustable under **Settings → Algorithmus**.
 
 ---
+
+## How it was built
+
+openMacro was built **spec-first with AI coding agents**. I write the plans and acceptance criteria, the agent implements them, and every change is checked against unit tests, visual screenshot baselines and the reference values from a real 924-day export (see *Algorithms* above). Planning documents: [`Planung.md`](Planung.md), [`Revamp_Planung.md`](Revamp_Planung.md), [`docs/`](docs) and [`CLAUDE.md`](CLAUDE.md).
 
 ## Privacy
 
