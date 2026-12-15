@@ -61,7 +61,7 @@ AI in openMacro does the annoying parts of logging. The numbers always come from
 Open the hosted PWA (GitHub Pages) on your phone:
 
 ```
-https://<github-user>.github.io/<repo>/
+https://louismuench.github.io/openMacro/
 ```
 
 1. Chrome on Android → menu → **“App installieren”** (or *Add to Home Screen* on iOS Safari).
@@ -98,7 +98,7 @@ Signing: the keystore lives **outside** the repository in `~/openmacro-signing/`
 Want the same data on phone and laptop? Run the tiny sync server (plain `node:http`, zero dependencies) plus the PWA on a Pi (arm64) or any Docker host:
 
 ```bash
-git clone https://github.com/LouIsMuench/openMakro.git openmacro && cd openmacro
+git clone https://github.com/LouIsMuench/openMacro.git openmacro && cd openmacro
 echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env      # required: protects your data
 docker compose up -d --build
 ```
