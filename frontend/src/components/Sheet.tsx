@@ -5,6 +5,7 @@ import { project, rubberband, SPRINGS, VelocityTracker } from '../lib/physics'
 import { t } from '../i18n'
 import { IconBack, IconClose } from './icons'
 import { haptic, prefersReducedMotion, SpringValue } from './motion'
+import { lockScroll } from './scrollLock'
 import { useFocusTrap } from './useFocusTrap'
 
 /** Current panel height (the distance it travels to leave the screen). */
@@ -115,11 +116,10 @@ export function Sheet({
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismiss()
     window.addEventListener('keydown', onKey)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    const unlock = lockScroll()
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
+      unlock()
     }
   }, [open, dismiss])
 

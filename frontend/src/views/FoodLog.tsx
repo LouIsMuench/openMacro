@@ -177,6 +177,8 @@ export function FoodLog() {
   const hours = useMemo(() => [...[...byHour.keys()].filter((h) => h < 6).sort((a, b) => a - b), ...DAY_HOURS], [byHour])
   // Empty past hours fold into one greyed row each run (today: up to 2 hours before now; past days: all; future: none).
   const showAll = useStore((s) => !!s.settings.showAllHours)
+  // More → Logging: protein, fat and carbs pinned in the header with the energy line instead of scrolling away.
+  const pinMacros = useStore((s) => !!s.settings.pinMacros)
   const [opened, setOpened] = useState<{ date: ISODate; hours: number[] }>({ date, hours: [] })
   const nowHour = useCurrentHour()
   const before = foldBefore(date, today, nowHour)
@@ -213,7 +215,14 @@ export function FoodLog() {
   const yesterdayIds = useStore((s) => s.foodLogs)
     .filter((e) => e.date === addDays(today, -1))
     .map((e) => e.id)
-  const title = date === today ? t('Today') : date === addDays(today, -1) ? t('Yesterday') : formatDate(date, 'weekday').replace(/[.,]/g, '')
+  const title =
+    date === today
+      ? t('Today')
+      : date === addDays(today, -1)
+        ? t('Yesterday')
+        : date === addDays(today, 1)
+          ? t('Tomorrow')
+          : formatDate(date, 'weekday').replace(/[.,]/g, '')
 
   return (
     <div className="min-h-dvh overflow-x-clip">
@@ -260,7 +269,8 @@ export function FoodLog() {
               })}
             </div>
           </div>
-          {/* One line of energy stays put; macros and day values scroll with the timeline ([J-01], [J-02]). */}
+          {/* One line of energy stays put; macros and day values scroll with the timeline ([J-01], [J-02]),
+              unless the macros are pinned (More → Logging). */}
           <div className="flex h-10 items-center gap-3 px-4 pb-1" data-testid="day-kcal">
             <KcalLine eaten={totals.calories} target={dayTargets?.kcal} left={mode === 'remaining'} />
             {dayTargets && (
@@ -276,14 +286,13 @@ export function FoodLog() {
               />
             )}
           </div>
+          {pinMacros && <MacroSummary totals={totals} mode={mode} date={date} />}
         </div>
       </header>
 
       <main ref={dayPage} className="mx-auto max-w-xl pb-dock-12">
         <div ref={dayContent}>
-          <div className="pt-2">
-            <MacroSummary totals={totals} mode={mode} date={date} />
-          </div>
+          <div className="pt-2">{!pinMacros && <MacroSummary totals={totals} mode={mode} date={date} />}</div>
           <DayValues date={date} />
           {date === today && selection == null && <NextMealCard date={date} hour={nowHour} primary={logs.length > 0} />}
           <GestureHint />

@@ -1,7 +1,28 @@
+<div align="center">
+
+<img src="docs/screenshots/hero.png" alt="openMacro – adaptive nutrition and TDEE tracker" width="100%">
+
+</div>
+
 # openMacro
 
 **Local-first nutrition, trend-weight and adaptive expenditure tracker — as an installable PWA.**
 Open source, no account, no tracking: your data stays in your browser.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/dashboard.png" alt="Overview"></td>
+<td width="25%"><img src="docs/screenshots/food-log.png" alt="Journal"></td>
+<td width="25%"><img src="docs/screenshots/food-detail.png" alt="Log food"></td>
+<td width="25%"><img src="docs/screenshots/expenditure.png" alt="Expenditure"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Overview</b>: today, targets, last week</sub></td>
+<td align="center"><sub><b>Journal</b>: 24 h timeline</sub></td>
+<td align="center"><sub><b>Log food</b>: impact on targets</sub></td>
+<td align="center"><sub><b>Expenditure</b>: adaptive TDEE</sub></td>
+</tr>
+</table>
 
 - 📈 **Weight trend** – EWMA trend weight (α = 0.10) with linear interpolation over missing weigh-ins
 - 🔥 **Adaptive expenditure** – Expenditure Engine V3 learns your real TDEE from logged calories + trend weight, optionally with *step-informed* daily feedforward
@@ -13,6 +34,23 @@ Open source, no account, no tracking: your data stays in your browser.
 - 📥 **Import from other apps** – Cronometer, MyFitnessPal, Lose It, openGym and compatible spreadsheet exports; parsed client-side, nothing is uploaded
 - 💾 **JSON backup / restore**, works fully **offline**, installable on Android/iOS/desktop
 - 🫥 **Adherence-neutral** dark UI – going over a target is shown neutrally, never in red
+
+### 🤖 AI assistant: optional, any OpenAI-compatible model, cloud or local
+
+AI in openMacro does the annoying parts of logging. The numbers always come from your catalogue and the app's own math, never from the model.
+
+- **📷 Nutrition label → new food:** a barcode Open Food Facts doesn't know? Photograph the nutrition table (and optionally the front). The model reads the values, the app checks them for plausibility (kJ → kcal, macro sums, outliers) and opens the food editor pre-filled. Questionable fields are marked *"Check this value"*, and the next scan of that barcode finds the product locally.
+- **🎙️ Describe or say what you ate:** *"2 eggs, a slice of wholegrain bread, coffee with 50 ml milk"*, typed or spoken. The model only splits the text into items. Matching happens **on the device** against your own catalogue (then Open Food Facts), you pick an option when it's ambiguous, and the result lands on the plate with the totals for the rest of the day.
+- **🍽️ "What fits?" / "Rest of the day":** suggestions that fill your remaining macros, built only from up to 40 foods you actually eat. The app plans how many meals are left and recalculates every suggestion. Unknown IDs or absurd amounts are dropped.
+- **Privacy by design:** each feature sends only what it needs (a photo, a sentence, or your remaining macros plus candidate foods). It never sends your weight, goals or history.
+- **Your choice of provider:** OpenRouter, OpenAI, or **any OpenAI-compatible address, e.g. a local Ollama / LM Studio** (`http://localhost:11434/v1`). Self-hosters can keep the key on their own server and route all devices through it.
+- **Off by default:** without a key the AI features are invisible, and a one-time consent explains what is sent where. End-to-end tests make sure the app sends no AI request while the module is off.
+
+### 🎨 Make it yours
+
+- **Four themes** (Dark, Light, Navy, Sand) plus **your own colours** for the accent and each macro, set per theme. Every theme passes automated WCAG contrast tests.
+- **Modular overview:** sort, show and hide sections and cards. Pin the macros you care about.
+- English and German, with all algorithm parameters adjustable under *Settings → Algorithm*.
 
 > Checked against the reference values contained in a real 924-day imported export: trend weight MAE **0.001 kg** (continuing the exported trend at the import start; 0.0025 kg from a cold start), expenditure MAE **15.3 kcal**.
 
@@ -60,7 +98,7 @@ Signing: the keystore lives **outside** the repository in `~/openmacro-signing/`
 Want the same data on phone and laptop? Run the tiny sync server (plain `node:http`, zero dependencies) plus the PWA on a Pi (arm64) or any Docker host:
 
 ```bash
-git clone https://github.com/<github-user>/<repo>.git openmacro && cd openmacro
+git clone https://github.com/LouIsMuench/openMakro.git openmacro && cd openmacro
 echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env      # required: protects your data
 docker compose up -d --build
 ```
@@ -206,6 +244,10 @@ All parameters are adjustable under **Settings → Algorithmus**.
 
 ---
 
+## How it was built
+
+openMacro was built **spec-first with AI coding agents**. I write the plans and acceptance criteria, the agent implements them, and every change is checked against unit tests, visual screenshot baselines and the reference values from a real 924-day export (see *Algorithms* above). Planning documents: [`Planung.md`](Planung.md), [`Revamp_Planung.md`](Revamp_Planung.md), [`docs/`](docs) and [`CLAUDE.md`](CLAUDE.md).
+
 ## Privacy
 
 - No analytics, no accounts, no third-party requests except Open Food Facts lookups you trigger.
@@ -213,7 +255,7 @@ All parameters are adjustable under **Settings → Algorithmus**.
 
 ## License
 
-See [`LICENSE`](LICENSE) (to be added by the project owner before publishing). Third-party components and their licenses are listed in [`NOTICE.md`](NOTICE.md).
+[MIT](LICENSE) © 2026 Louis Münch. Third-party components and their licenses are listed in [`NOTICE.md`](NOTICE.md).
 
 openMacro is an independent open-source project. It is not affiliated with, endorsed by or derived from any commercial nutrition app. All product names mentioned are trademarks of their respective owners.
 

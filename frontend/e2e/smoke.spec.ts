@@ -942,6 +942,33 @@ test('multi-select: copy several entries to another hour, delete with undo, back
   await expect(page.getByRole('button', { name: 'Edit Toast' }).first()).toBeVisible()
 })
 
+test('copy a day to several days (single dates and a range) in one step, with undo', async ({ page }) => {
+  await seedAtNoon(page) // Wednesday, 11 Nov 2026
+  await page.getByLabel('Edit day').click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Copy day to/ }).click()
+  const where = page.getByRole('dialog', { name: 'Where to?' })
+  await where.getByRole('radio', { name: 'Several days' }).click()
+  // The source day cannot be chosen; Friday as a single date, then Mon 16 – Wed 18 as a range
+  await expect(where.getByRole('button', { name: /Nov 11, 2026/ })).toBeDisabled()
+  await where.getByRole('button', { name: /Nov 13, 2026/ }).click()
+  await where.getByRole('radio', { name: 'Ranges' }).click()
+  await where.getByRole('button', { name: /Nov 18, 2026/ }).click()
+  await where.getByRole('button', { name: /Nov 16, 2026/ }).click()
+  await expect(where.getByText('4 days selected')).toBeVisible()
+  await where.getByRole('button', { name: 'Copy to 4 days' }).click()
+  await expect(page.getByText('Copied to 4 days')).toBeVisible()
+  // The journal stays on the source day; the copies are on the chosen days
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await page.getByTestId('week-strip').getByRole('button').nth(4).click() // Friday
+  await expect(page.getByText('Toast').first()).toBeVisible()
+  await page.getByTestId('week-strip').getByRole('button').nth(3).click() // Thursday: not chosen
+  await expect(page.getByRole('heading', { name: 'Tomorrow' })).toBeVisible()
+  await expect(page.locator('[data-entry]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByTestId('week-strip').getByRole('button').nth(4).click()
+  await expect(page.locator('[data-entry]')).toHaveCount(0)
+})
+
 test('edit entry: nothing changes before Save; copy to tomorrow via "Where to?"', async ({ page }) => {
   await seed(page)
   const noon = page.locator('[data-hour="12"]')

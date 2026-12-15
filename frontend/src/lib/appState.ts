@@ -7,7 +7,7 @@ import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, SavedMea
 import type { ReminderSettings } from './reminders'
 import { computeTrendWeight } from './weightTrend'
 import type { DietBreak, ProgramSettings } from './program'
-import type { ThemeChoice } from './theme'
+import type { CustomColors, ThemeChoice } from './theme'
 import type { AiFeature, AiModelEntry } from './ai/models'
 import type { UnitSystem } from './units'
 import type { ManualTargets } from './coachedProgram'
@@ -50,6 +50,8 @@ export interface Settings {
   autoBackupLastAt?: number
   /** Device-local: show every hour in the food log (no folding of empty runs). */
   showAllHours?: boolean
+  /** Device-local: protein, fat and carbs stay pinned in the journal header with the energy line. */
+  pinMacros?: boolean
   /** Energy unit for display and input (data stays in kcal). */
   energyUnit?: 'kcal' | 'kJ'
   /** Day value from several weigh-ins: first of the day (default), average or last (lib/weighIns). */
@@ -76,6 +78,8 @@ export interface Settings {
   healthLastSyncAt?: number
   /** Device-local: colour theme (default: follows the system). */
   theme?: ThemeChoice
+  /** Device-local: own action and macro colours per theme (More → Appearance; absent = the theme's colours). */
+  colors?: CustomColors
   /** Device-local: write daily nutrition totals to Health Connect, and what was last written (date → fingerprint). */
   healthWriteNutrition?: boolean
   healthWrittenMemo?: Record<string, string>
@@ -185,9 +189,11 @@ export const DEVICE_LOCAL_SETTINGS = [
   'reminders',
   'language',
   'theme',
+  'colors',
   'healthWriteNutrition',
   'healthWrittenMemo',
   'showAllHours',
+  'pinMacros',
   'keyboard',
   'dismissedActions',
   'scanToPlate',

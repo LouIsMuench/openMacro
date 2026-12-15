@@ -66,12 +66,16 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
     window.addEventListener('touchmove', onTouchMove, { passive: true })
     window.addEventListener('pointerup', cancel)
     window.addEventListener('touchend', cancel)
+    window.addEventListener('touchcancel', cancel)
+    window.addEventListener('pointercancel', cancel)
     window.addEventListener('scroll', cancel, { passive: true })
     return () => {
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('pointerup', cancel)
       window.removeEventListener('touchend', cancel)
+      window.removeEventListener('touchcancel', cancel)
+      window.removeEventListener('pointercancel', cancel)
       window.removeEventListener('scroll', cancel)
     }
   }, [])
@@ -86,6 +90,12 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
       const d = dragRef.current
       if (d && d.hour != null && d.hour !== d.fromHour) onDropRef.current(d.id, d.hour)
       suppressClick.current = true // the click that follows a drag must not open the entry
+      update(null)
+    }
+    // The system took the touch away (app switch, notification, gesture): drop nothing, but end the drag — a drag
+    // left running blocks every later scroll of the page.
+    const abort = () => {
+      suppressClick.current = true
       update(null)
     }
     const onPointerMove = (e: PointerEvent) => move(e.clientX, e.clientY)
@@ -107,6 +117,8 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
     window.addEventListener('touchmove', onTouchMove, { passive: true })
     window.addEventListener('pointerup', end)
     window.addEventListener('touchend', end)
+    window.addEventListener('touchcancel', abort)
+    window.addEventListener('blur', abort)
     document.body.style.userSelect = 'none'
     return () => {
       cancelAnimationFrame(raf)
@@ -114,6 +126,8 @@ export function useEntryDrag(onDrop: (id: string, hour: number) => void) {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('pointerup', end)
       window.removeEventListener('touchend', end)
+      window.removeEventListener('touchcancel', abort)
+      window.removeEventListener('blur', abort)
       document.body.style.userSelect = ''
     }
   }, [active])

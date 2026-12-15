@@ -345,6 +345,28 @@ export function copyLogs(data: AppData, ids: string[], date: ISODate, time: stri
   return addLogs(data, copies, now)
 }
 
+/**
+ * Copies entries onto several days at once (each day gets its own copies, `time` as in `copyLogs`). With
+ * `removeSource` the originals are taken out afterwards: "move" to several days. One recompute for all touched days.
+ */
+export function copyLogsToDates(
+  data: AppData,
+  ids: string[],
+  dates: ISODate[],
+  time: string | undefined,
+  newId: () => string,
+  { removeSource = false } = {},
+  now = Date.now(),
+): AppData {
+  const set = new Set(ids)
+  const sources = data.foodLogs.filter((l) => set.has(l.id))
+  const targets = [...new Set(dates)]
+  if (!sources.length || !targets.length) return data
+  const copies = targets.flatMap((date) => sources.map((l) => ({ ...l, id: newId(), date, time: time ?? l.time })))
+  const next = addLogs(data, copies, now)
+  return removeSource ? deleteLogs(next, ids, now) : next
+}
+
 export function deleteLogs(data: AppData, ids: string[], now = Date.now()): AppData {
   const set = new Set(ids)
   const touched = data.foodLogs.filter((l) => set.has(l.id)).map((l) => l.date)

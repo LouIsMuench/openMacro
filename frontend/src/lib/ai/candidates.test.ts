@@ -31,7 +31,26 @@ describe('buildCandidates', () => {
     const c = buildCandidates(foods, meals, logs, '2026-11-12')
     // The five chosen by score, returned (and sent) in name order.
     expect(c.map((x) => x.id)).toEqual(['fav', 'meal', 'often', 'old', 'recent'])
-    expect(buildCandidates(foods, meals, logs, '2026-11-12', 2).map((x) => x.id)).toEqual(['fav', 'often'])
+    expect(buildCandidates(foods, meals, logs, '2026-11-12', { limit: 2 }).map((x) => x.id)).toEqual(['fav', 'often'])
+  })
+
+  it('fills places with foods named in the question first, then foods rich in the focus macro, then by usage', () => {
+    const per = (calories: number, protein: number, fat: number, carbs: number) => ({ per100g: { calories, protein, fat, carbs } })
+    const foods = [
+      food('Toast', 90, per(260, 9, 3, 48)),
+      food('Butter', 80, per(740, 1, 82, 1)),
+      food('Skyr Natur', 1, per(63, 11, 0.2, 4)),
+      food('Hähnchenbrust', 2, per(110, 23, 2, 0)),
+      food('Apfel', 70, per(52, 0.3, 0.2, 14)),
+    ]
+    // Question word "skyr" (short words like "mit" are ignored), then the best protein shares.
+    const c = buildCandidates(foods, [], [], '2026-11-12', { question: 'Was mit Skyr?', macro: 'protein', limit: 3 })
+    expect(c.map((x) => x.id)).toEqual(['Hähnchenbrust', 'Skyr Natur', 'Toast'])
+    // Without focus: usage only.
+    expect(buildCandidates(foods, [], [], '2026-11-12', { limit: 3 }).map((x) => x.id)).toEqual(['Apfel', 'Butter', 'Toast'])
+    // Umlauts and case do not matter; a word shorter than four letters never matches.
+    expect(buildCandidates(foods, [], [], '2026-11-12', { question: 'HAHNCHENBRUST', limit: 1 }).map((x) => x.id)).toEqual(['Hähnchenbrust'])
+    expect(buildCandidates(foods, [], [], '2026-11-12', { question: 'mit', limit: 1 }).map((x) => x.id)).toEqual(['Apfel'])
   })
 
   it('sends name, per 100 g rounded to one decimal and the usual amount only', () => {

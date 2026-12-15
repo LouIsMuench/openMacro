@@ -10,7 +10,7 @@ import { DetailStack } from './components/DetailStack'
 import type { Detail, SheetKind } from './store/useUI'
 import { setSystemBarsTheme } from './platform'
 import { useStore } from './store/useStore'
-import { isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
+import { CUSTOM_COLOR_PROPS, customColorVars, isLightTheme, resolveTheme, THEME_BG } from './lib/theme'
 import { useUI } from './store/useUI'
 import { FoodLog } from './views/FoodLog'
 import { setEnergyUnit, setUnitSystem } from './lib/format'
@@ -157,7 +157,7 @@ const subscribeScheme = (fn: () => void) => {
   return () => darkQuery?.removeEventListener('change', fn)
 }
 
-/** Applies the colour theme: data-theme for an explicit choice, the browser bar colour and the Android system bars. */
+/** Applies the colour theme: data-theme for an explicit choice, own colours, the browser bar colour and the Android system bars. */
 function useTheme() {
   const choice = useStore((s) => s.settings.theme) ?? 'system'
   const systemDark = useSyncExternalStore(subscribeScheme, () => darkQuery?.matches ?? true)
@@ -170,6 +170,13 @@ function useTheme() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BG[theme])
     void setSystemBarsTheme(isLightTheme(theme) ? 'light' : 'dark')
   }, [choice, theme])
+  // Own colours (More → Appearance) for the active theme, on top of the stylesheet; removed again when reset.
+  const colors = useStore((s) => s.settings.colors)
+  useEffect(() => {
+    const style = document.documentElement.style
+    for (const prop of CUSTOM_COLOR_PROPS) style.removeProperty(prop)
+    for (const [prop, value] of Object.entries(customColorVars(colors, theme))) style.setProperty(prop, value)
+  }, [colors, theme])
 }
 
 export function App() {

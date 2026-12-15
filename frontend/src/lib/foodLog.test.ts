@@ -24,6 +24,7 @@ import {
   recipeToCustom,
   removeFood,
   copyLogs,
+  copyLogsToDates,
   amountWeight,
   defaultAmount,
   startAmount,
@@ -175,6 +176,26 @@ describe('log mutations keep day totals in sync', () => {
     d = deleteLogs(d, ['o1', 'o2'])
     expect(d.foodLogs).toHaveLength(0)
     expect(d.days['2026-11-05'].calories).toBeNull()
+  })
+
+  it('copy to several days: own copies per day, keeps times; move removes the originals', () => {
+    let n = 0
+    const nid = () => `c${++n}`
+    let d = addLogs(base(), [entryFromFood(oats, 100, '2026-11-04', '08:00', 'o1'), entryFromFood(skyr, 200, '2026-11-04', '09:00', 's1')])
+    const dates = ['2026-11-09', '2026-11-10', '2026-11-10']
+    d = copyLogsToDates(d, ['o1', 's1'], dates, undefined, nid)
+    expect(d.foodLogs).toHaveLength(6) // duplicates in `dates` count once
+    expect(d.foodLogs.filter((l) => l.date === '2026-11-10').map((l) => l.time)).toEqual(['08:00', '09:00'])
+    expect(d.days['2026-11-09'].calories).toBe(d.days['2026-11-04'].calories)
+    expect(new Set(d.foodLogs.map((l) => l.id)).size).toBe(6)
+
+    d = copyLogsToDates(d, ['o1', 's1'], ['2026-11-12'], '18:00', nid, { removeSource: true })
+    expect(d.foodLogs.some((l) => l.id === 'o1' || l.id === 's1')).toBe(false)
+    expect(d.days['2026-11-04'].calories).toBeNull()
+    expect(d.foodLogs.filter((l) => l.date === '2026-11-12').map((l) => l.time)).toEqual(['18:00', '18:00'])
+
+    expect(copyLogsToDates(d, ['missing'], ['2026-11-13'], undefined, nid)).toBe(d)
+    expect(copyLogsToDates(d, ['c1'], [], undefined, nid)).toBe(d)
   })
 
   it('upsertFood merges by barcode and keeps usage', () => {
