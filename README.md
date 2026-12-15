@@ -98,7 +98,7 @@ Signing: the keystore lives **outside** the repository in `~/openmacro-signing/`
 Want the same data on phone and laptop? Run the tiny sync server (plain `node:http`, zero dependencies) plus the PWA on a Pi (arm64) or any Docker host:
 
 ```bash
-git clone https://github.com/<github-user>/<repo>.git openmacro && cd openmacro
+git clone https://github.com/LouIsMuench/openMakro.git openmacro && cd openmacro
 echo "SYNC_TOKEN=$(openssl rand -hex 24)" > .env      # required: protects your data
 docker compose up -d --build
 ```
@@ -255,7 +255,7 @@ openMacro was built **spec-first with AI coding agents**. I write the plans and 
 
 ## License
 
-See [`LICENSE`](LICENSE) (to be added by the project owner before publishing). Third-party components and their licenses are listed in [`NOTICE.md`](NOTICE.md).
+[MIT](LICENSE) © 2026 Louis Münch. Third-party components and their licenses are listed in [`NOTICE.md`](NOTICE.md).
 
 openMacro is an independent open-source project. It is not affiliated with, endorsed by or derived from any commercial nutrition app. All product names mentioned are trademarks of their respective owners.
 
