@@ -945,7 +945,10 @@ test('multi-select: copy several entries to another hour, delete with undo, back
 test('copy a day to several days (single dates and a range) in one step, with undo', async ({ page }) => {
   await seedAtNoon(page) // Wednesday, 11 Nov 2026
   await page.getByLabel('Edit day').click()
-  await page.getByRole('dialog').getByRole('button', { name: /^Copy day to/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Copy day to/ })
+    .click()
   const where = page.getByRole('dialog', { name: 'Where to?' })
   await where.getByRole('radio', { name: 'Several days' }).click()
   // The source day cannot be chosen; Friday as a single date, then Mon 16 – Wed 18 as a range
