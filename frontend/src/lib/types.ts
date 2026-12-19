@@ -60,7 +60,7 @@ export interface WorkoutSummary {
 }
 
 /** Day fields a health store can fill. */
-export type HealthField = 'scaleWeight' | 'fatPercent' | 'steps'
+export type HealthField = 'scaleWeight' | 'fatPercent' | 'steps' | 'calories'
 
 export interface Nutrients {
   calories: number | null

@@ -104,7 +104,7 @@
     <uses-permission android:name="android.permission.health.WRITE_MINDFULNESS" tools:node="remove" />
     <uses-permission android:name="android.permission.health.READ_HYDRATION" tools:node="remove" />
     <uses-permission android:name="android.permission.health.WRITE_HYDRATION" tools:node="remove" />
-    <uses-permission android:name="android.permission.health.READ_NUTRITION" tools:node="remove" />
+    <uses-permission android:name="android.permission.health.READ_NUTRITION" />
     <!-- Optional (More → Health Connect → "Write nutrition"): daily kcal / protein / fat / carbs totals. -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
     <!-- Workouts (e.g. openGym trainings) are read; nothing is written. -->

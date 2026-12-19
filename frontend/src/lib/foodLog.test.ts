@@ -40,6 +40,7 @@ import {
   groupByHour,
   portionLabel,
   portionsFor,
+  scaleQuickValues,
   setEntryPortion,
   kcalFromMacros,
   moveLogs,
@@ -375,6 +376,15 @@ describe('portions', () => {
     const g = setEntryPortion(e, 100, GRAMS)
     expect(g).toMatchObject({ servingSize: 'g', servingQty: 100, servingWeightG: 1, calories: 260 })
     expect(setEntryPortion(g, 3, { label: 'portion', grams: 37.5 }).calories).toBe(293)
+  })
+
+  it('scales a quick entry by a factor, always from the same base', () => {
+    const base = { name: 'Quick Add', calories: 290, protein: 20, carbs: 30, fat: 10 }
+    expect(scaleQuickValues(base, 2)).toEqual({ name: 'Quick Add', calories: 580, protein: 40, carbs: 60, fat: 20 })
+    expect(scaleQuickValues(base, 0.5)).toEqual({ name: 'Quick Add', calories: 145, protein: 10, carbs: 15, fat: 5 })
+    // Grams keep one decimal, like typed macros; the calories stay exact.
+    expect(scaleQuickValues({ ...base, protein: 20, calories: 0.3 }, 1 / 3).protein).toBe(6.7)
+    expect(scaleQuickValues(scaleQuickValues(base, 2), 1)).toMatchObject({ calories: 580 }) // applied to its own base
   })
 })
 

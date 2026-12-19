@@ -34,6 +34,16 @@ describe('nutrition write plan', () => {
     expect(plan.memo).toEqual({})
   })
 
+  it('never writes back a day whose energy came from the health store', () => {
+    const imported = day('2026-11-05', 2100, { sources: { calories: 'health' } })
+    expect(nutritionTotals(imported)).toBeNull()
+    const plan = planNutritionWrite({ '2026-11-05': imported }, {}, '2026-11-06')
+    expect(plan.write).toEqual([])
+    // A day imported earlier and written before is taken out again, so no copy of it is left there.
+    const memo = planNutritionWrite({ '2026-11-05': day('2026-11-05', 2100) }, {}, '2026-11-06').memo
+    expect(planNutritionWrite({ '2026-11-05': imported }, memo, '2026-11-06').remove).toEqual(['2026-11-05'])
+  })
+
   it('only looks at the last 30 days', () => {
     const plan = planNutritionWrite({ '2026-10-01': day('2026-10-01', 2000), '2026-10-08': day('2026-10-08', 2000) }, {}, '2026-11-06')
     expect(plan.write.map((w) => w.date)).toEqual(['2026-10-08'])

@@ -10,9 +10,9 @@ describe('MacroLine', () => {
   it('reads "kcal · P · F · C" in one order, colour only on the macro spans', () => {
     const html = renderToStaticMarkup(createElement(MacroLine, { values: { calories: 317.4, protein: 15.2, fat: 7, carbs: 44.6 } }))
     expect(text(html)).toBe('317 kcal · 15 P · 7 F · 45 C')
-    expect(html).toContain('<span class="text-protein">15 P</span>')
-    expect(html).toContain('<span class="text-fat">7 F</span>')
-    expect(html).toContain('<span class="text-carbs">45 C</span>')
+    expect(html).toContain('<span class="whitespace-nowrap text-protein">15 P</span>')
+    expect(html).toContain('<span class="whitespace-nowrap text-fat">7 F</span>')
+    expect(html).toContain('<span class="whitespace-nowrap text-carbs">45 C</span>')
     expect(html).not.toContain('text-kcal')
   })
 

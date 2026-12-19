@@ -11,6 +11,8 @@ import {
   syncHealth,
   allowWorkouts,
   workoutsAllowed,
+  enableNutritionRead,
+  disableNutritionRead,
 } from '../../store/health'
 import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
@@ -90,7 +92,7 @@ function WorkoutsPermission({ onMessage }: { onMessage(m: string): void }) {
 }
 
 /** The import changed something (only then is there anything to undo). */
-const changedAny = (c: HealthChanges) => c.weights + c.steps + c.bodyFat + (c.workouts ?? 0) > 0
+const changedAny = (c: HealthChanges) => c.weights + c.steps + c.bodyFat + c.calories + (c.workouts ?? 0) > 0
 
 /**
  * Health Connect (Android app): read steps, weight, body fat and workouts; optionally write daily nutrition totals
@@ -163,6 +165,7 @@ export function HealthSettings() {
               </button>
             </div>
             <WorkoutsPermission onMessage={setMsg} />
+            <NutritionReadToggle onMessage={setMsg} />
             <NutritionWriteToggle onMessage={setMsg} />
             <button
               className="mt-2 w-full text-label text-muted underline underline-offset-4"
@@ -216,6 +219,38 @@ export function HealthSettings() {
         </label>
       </Section>
     </>
+  )
+}
+
+/** Optional: take the energy eaten from Health Connect, for people who log their food in another app. */
+function NutritionReadToggle({ onMessage }: { onMessage(m: string | null): void }) {
+  const on = useStore((s) => !!s.settings.healthReadNutrition)
+  const { busy, run } = useBusy(onMessage)
+  return (
+    <div className="mt-3 flex items-start gap-3 rounded-control bg-surface-2 p-3 text-body">
+      <span className="min-w-0 flex-1">
+        {t('Take calories from Health Connect')}
+        <span className="block text-label text-muted">
+          {t(
+            'For food you log in another app: its daily calories fill days you have no entries for here, so expenditure keeps running. Days you log here are never touched.',
+          )}
+        </span>
+      </span>
+      <Switch
+        checked={on}
+        disabled={busy}
+        label={t('Take calories from Health Connect')}
+        className="mt-0.5"
+        onChange={async (checked) => {
+          if (!checked) return disableNutritionRead()
+          await run(async () =>
+            (await enableNutritionRead())
+              ? t('Calories are imported from Health Connect.')
+              : t('No access granted. You can allow it in Health Connect at any time.'),
+          )
+        }}
+      />
+    </div>
   )
 }
 

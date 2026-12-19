@@ -1,6 +1,6 @@
 import { readingsOf, replaceSourceReadings, timeOf, type WeighIn } from './weighIns'
 import { emptyDay, type AppData } from './appState'
-import { MIN_VALID_STEPS } from './cleaning'
+import { isPartialDay, MIN_VALID_STEPS } from './cleaning'
 import { isPlausibleDate, todayISO } from './dates'
 import type { DayLog, HealthField, ISODate } from './types'
 import { isPlausibleKg } from './units'
@@ -32,12 +32,15 @@ export interface HealthInput {
   /** `untimed`: the source only knew the day (CSV with plain dates). */
   weights?: { time: string; kg: number; untimed?: boolean }[]
   bodyFat?: { time: string; percent: number }[]
+  /** Energy consumed per local day (Health Connect's daily total), for people who log food in another app. */
+  calories?: { date: ISODate; kcal: number }[]
 }
 
 export interface HealthChanges {
   weights: number
   steps: number
   bodyFat: number
+  calories: number
   skippedManual: number
   /** Days with new or changed workouts (Health Connect only, lib/healthWorkouts). */
   workouts?: number
@@ -60,7 +63,7 @@ const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 *
 
 export function mergeHealthData(data: AppData, input: HealthInput, now = Date.now()): { data: AppData; changes: HealthChanges } {
   const days = { ...data.days }
-  const changes: HealthChanges = { weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 }
+  const changes: HealthChanges = { weights: 0, steps: 0, bodyFat: 0, calories: 0, skippedManual: 0 }
   let startDate = data.startDate
   const today = todayISO(new Date(now))
 
@@ -113,12 +116,23 @@ export function mergeHealthData(data: AppData, input: HealthInput, now = Date.no
     if (!own) changes.weights++
     if (!startDate || date < startDate) startDate = date
   }
+  // Calories: only for days with no food entries of your own — there the totals come from the entries
+  // (lib/foodLog recomputeDays, which also drops the import marker). This is what makes expenditure work for
+  // someone who logs their food in another app and only wants the TDEE here.
+  const loggedDates = new Set(data.foodLogs.map((l) => l.date))
+  for (const c of input.calories ?? []) {
+    const kcal = Math.round(c.kcal)
+    if (!(kcal > 0) || loggedDates.has(c.date)) continue
+    if (!put(c.date, 'calories', kcal)) continue
+    days[c.date] = { ...days[c.date], isPartial: isPartialDay(kcal) }
+    changes.calories++
+  }
   for (const [date, f] of firstPerDay(input.bodyFat ?? [])) {
     if (!(f.percent > 0 && f.percent < 70) || days[date]?.scaleWeight == null) continue
     if (put(date, 'fatPercent', round(f.percent, 1))) changes.bodyFat++
   }
 
-  const changed = changes.steps + changes.weights + changes.bodyFat > 0
+  const changed = changes.steps + changes.weights + changes.bodyFat + changes.calories > 0
   return { data: changed ? { ...data, days, startDate, updatedAt: now } : data, changes }
 }
 
@@ -143,7 +157,7 @@ export function parseHealthCsv(text: string): HealthInput {
     const n = Number(s.replace(',', '.'))
     return Number.isFinite(n) ? n : null
   }
-  const out: Required<HealthInput> = { steps: [], weights: [], bodyFat: [] }
+  const out: Required<Omit<HealthInput, 'calories'>> = { steps: [], weights: [], bodyFat: [] }
   for (const line of lines.slice(1)) {
     const c = cells(line)
     const raw = c[iDate]
