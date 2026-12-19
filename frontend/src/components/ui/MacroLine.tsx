@@ -19,8 +19,12 @@ export function MacroLine({
 }) {
   return (
     <span className={className}>
-      {fmtE(values.calories)} {eu()} · <span className="text-protein">{`${format(values.protein)} ${t('P')}`}</span> ·{' '}
-      <span className="text-fat">{`${format(values.fat)} ${t('F')}`}</span> · <span className="text-carbs">{`${format(values.carbs)} ${t('C')}`}</span>
+      <span className="whitespace-nowrap">
+        {fmtE(values.calories)} {eu()}
+      </span>{' '}
+      · <span className="whitespace-nowrap text-protein">{`${format(values.protein)} ${t('P')}`}</span> ·{' '}
+      <span className="whitespace-nowrap text-fat">{`${format(values.fat)} ${t('F')}`}</span> ·{' '}
+      <span className="whitespace-nowrap text-carbs">{`${format(values.carbs)} ${t('C')}`}</span>
     </span>
   )
 }

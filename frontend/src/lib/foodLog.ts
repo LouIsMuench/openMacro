@@ -2,7 +2,7 @@ import { mergeRefreshedFood } from './foodEdits'
 import { isPartialDay } from './cleaning'
 import type { AppData } from './appState'
 import { emptyDay } from './appState'
-import type { FoodItem, FoodLogEntry, ISODate, Nutrients, Portion } from './types'
+import type { DayLog, FoodItem, FoodLogEntry, ISODate, Nutrients, Portion } from './types'
 import { locale, t } from '../i18n'
 import { fromEnergy, parseNum } from './format'
 import { normName } from './text'
@@ -198,6 +198,15 @@ export function setEntryPortion(e: FoodLogEntry, qty: number, portion: Portion):
   return { ...scaled, servingSize: portion.label, servingQty: qty, servingWeightG: portion.grams }
 }
 
+/**
+ * "× 2", "÷ 3" on a quick entry: its four numbers, scaled from the values it was opened with. Grams stay whole
+ * tenths like typed macros; the calories follow only when they were typed by hand (otherwise 4P + 4C + 9F does it).
+ */
+export function scaleQuickValues<T extends { calories: number; protein: number; carbs: number; fat: number }>(base: T, factor: number): T {
+  const g = (v: number) => Math.round(v * factor * 10) / 10
+  return { ...base, calories: base.calories * factor, protein: g(base.protein), carbs: g(base.carbs), fat: g(base.fat) }
+}
+
 /** Scales a per-100 g micronutrient map; values keep 3 decimals (µg-level nutrients stay meaningful). */
 export function scaleMicros(micros: Record<string, number> | undefined, factor: number): Record<string, number> {
   const out: Record<string, number> = {}
@@ -275,14 +284,23 @@ export function recomputeDays(data: AppData, dates: Iterable<ISODate>): AppData 
     const logs = data.foodLogs.filter((l) => l.date === date)
     const t = sumNutrients(logs)
     const has = logs.length > 0
-    days[date] = {
-      ...(days[date] ?? emptyDay(date)),
+    const prev = days[date] ?? emptyDay(date)
+    const day: DayLog = {
+      ...prev,
       calories: has ? t.calories : null,
       protein: has ? t.protein : null,
       carbs: has ? t.carbs : null,
       fat: has ? t.fat : null,
       isPartial: has && isPartialDay(t.calories),
     }
+    // The day's energy now comes from the entries, so it is no longer a health import (it must not be overwritten
+    // by the next sync, lib/healthImport).
+    if (prev.sources?.calories) {
+      const { calories: _, ...rest } = prev.sources
+      if (Object.keys(rest).length) day.sources = rest
+      else delete day.sources
+    }
+    days[date] = day
     if (!startDate || date < startDate) startDate = date
   }
   return { ...data, days, startDate }

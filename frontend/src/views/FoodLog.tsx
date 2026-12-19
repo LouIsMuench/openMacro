@@ -25,6 +25,7 @@ import { t, tn } from '../i18n'
 import { usePageSwipe } from '../components/usePageSwipe'
 import { DayPill } from './foodlog/DayPill'
 import { EntryAvatar, EntryCard } from './foodlog/EntryCard'
+import { MacroLine } from '../components/ui/MacroLine'
 import { MacroSummary } from './foodlog/MacroSummary'
 import { NextMealCard } from './foodlog/NextMealCard'
 
@@ -360,9 +361,7 @@ export function FoodLog() {
                     </IconButton>
                     {/* The hour's total only when it adds something: from two entries on ([J-05]). */}
                     {sum && entries.length >= 2 && (
-                      <span className="ml-auto text-label font-semibold tabular-nums">
-                        {fmtE(sum.calories)} {eu()}
-                      </span>
+                      <MacroLine className="ml-auto min-w-0 text-right text-label font-semibold leading-tight tabular-nums" values={sum} />
                     )}
                     {entries.length > 0 && (
                       <IconButton

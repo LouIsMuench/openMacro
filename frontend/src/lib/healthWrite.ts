@@ -21,6 +21,9 @@ const fingerprint = (t: DayTotals) => [t.kcal, t.protein, t.fat, t.carbs].map((v
 
 export function nutritionTotals(day: DayLog | undefined): DayTotals | null {
   if (!day || !(day.calories != null && day.calories > 0)) return null
+  // Energy that came from the health store itself is never written back: with both directions on, each sync would
+  // otherwise read its own record again and add it on top.
+  if (day.sources?.calories) return null
   return { kcal: day.calories, protein: day.protein ?? 0, fat: day.fat ?? 0, carbs: day.carbs ?? 0 }
 }
 

@@ -81,6 +81,8 @@ export interface Settings {
   /** Device-local: own action and macro colours per theme (More → Appearance; absent = the theme's colours). */
   colors?: CustomColors
   /** Device-local: write daily nutrition totals to Health Connect, and what was last written (date → fingerprint). */
+  /** Device-local: also import the energy eaten from Health Connect (off; for people who log food elsewhere). */
+  healthReadNutrition?: boolean
   healthWriteNutrition?: boolean
   healthWrittenMemo?: Record<string, string>
   /** Device-local: UI language (default: the browser language). */
@@ -190,6 +192,7 @@ export const DEVICE_LOCAL_SETTINGS = [
   'language',
   'theme',
   'colors',
+  'healthReadNutrition',
   'healthWriteNutrition',
   'healthWrittenMemo',
   'showAllHours',
@@ -323,7 +326,7 @@ export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayL
   // A manual change of a health-imported value makes it yours (later imports leave it alone).
   if (day.sources && !('sources' in patch)) {
     const sources = { ...day.sources }
-    for (const k of ['scaleWeight', 'fatPercent', 'steps'] as const) if (k in patch && !(k === 'scaleWeight' && readingsDay)) delete sources[k]
+    for (const k of ['scaleWeight', 'fatPercent', 'steps', 'calories'] as const) if (k in patch && !(k === 'scaleWeight' && readingsDay)) delete sources[k]
     if (Object.keys(sources).length) day.sources = sources
     else delete day.sources
   }

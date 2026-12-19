@@ -99,11 +99,11 @@ describe('goal phases', () => {
 
   it('editing changes only the open phase', () => {
     const d = startGoal(base(), { rate: -0.5, goalWeight: 75 }, '2026-11-02', 2)
-    const e = editCurrentGoal(d, { goalWeight: 74, rate: -0.75 }, 3)
+    const e = editCurrentGoal(d, { goalWeight: 74, rate: -0.75 }, '2026-11-02', 3)
     expect(e.goals.at(-1)).toMatchObject({ goalWeight: 74, rate: -0.75 })
     expect(e.goals.slice(0, -1)).toEqual(d.goals.slice(0, -1))
     expect(e.settings.goalRatePctPerWeek).toBe(-0.75)
-    expect(editCurrentGoal(d, { goalWeight: 70 }, 4).settings.goalRatePctPerWeek).toBe(-0.5)
+    expect(editCurrentGoal(d, { goalWeight: 70 }, '2026-11-02', 4).settings.goalRatePctPerWeek).toBe(-0.5)
   })
 
   it('the closed phase ends where the new one starts', () => {
@@ -127,6 +127,20 @@ describe('goal phases', () => {
     expect(g.goals[0].endWeight).toBeCloseTo(g.goals[1].startWeight, 6)
     expect(g.goals[1]).toMatchObject({ start: '2026-10-10', end: null, rate: -0.75, goalWeight: 82 })
     expect(g.settings.goalRatePctPerWeek).toBe(-0.75)
+  })
+
+  it('a changed rate moves the stored targets at once, without a check-in', () => {
+    let d = upsertDay(base(), '2026-11-08', { scaleWeight: 79 })
+    d = performCheckIn(d, '2026-11-08', 2)
+    const before = d.targets!
+    const e = editCurrentGoal(d, { rate: -1 }, '2026-11-09', 3)
+    const want = coachedTargetsFor(checkInBasis(e, '2026-11-09')!, e.settings, -1)
+    expect(e.targets).toMatchObject({ kcal: want.kcal, carbsG: want.carbsG, basisGoalRate: -1 })
+    expect(e.targets!.kcal).toBeLessThan(before.kcal)
+    expect(e.targets!.setOn).toBe(before.setOn) // the check-in countdown is untouched
+    expect(e.checkIns).toEqual(d.checkIns)
+    // Only the rate moves them: a goal weight on its own leaves the targets exactly as they are.
+    expect(editCurrentGoal(d, { goalWeight: 70 }, '2026-11-09', 4).targets).toEqual(before)
   })
 
   it('editing leaves the closed phase untouched', () => {

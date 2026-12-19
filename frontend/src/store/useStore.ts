@@ -17,6 +17,7 @@ import {
   type OnboardingInput,
   type Settings,
 } from '../lib/appState'
+import { todayISO } from '../lib/dates'
 import { declineCheckIn, editCurrentGoal, endDietBreak, performCheckIn, startDietBreakOn, startGoal } from '../lib/checkIn'
 import { clearNutrition, setCompletion, setDayTotals, setWeighIn, type CompletionChoice } from '../lib/dataManager'
 import { addLogs, copyLogs, copyLogsToDates, deleteLogs, fillMissingTotals, moveLogs, setEntryPortion, updateLog, removeFood, upsertFood } from '../lib/foodLog'
@@ -50,6 +51,8 @@ export interface StoreActions {
   addFoodLogs(entries: FoodLogEntry[]): void
   /** Re-express an entry as `qty` × `portion` (unit change in the entry sheet). */
   setFoodLogPortion(id: string, qty: number, portion: Portion): void
+  /** Replaces an entry's own calories and macros (quick entries and imports have no food to scale from). */
+  setFoodLogValues(id: string, values: { name: string; calories: number; protein: number; carbs: number; fat: number }): void
   moveFoodLogs(ids: string[], date: ISODate, time?: string): void
   copyFoodLogs(ids: string[], date: ISODate, time?: string): void
   /** Copies entries onto several days; `move` takes the originals out afterwards. */
@@ -191,6 +194,17 @@ export function createAppStore(storage: StateStorage = idbStorage) {
 
           addFoodLogs: (entries) => set((s) => addLogs(selectData(s), entries)),
           setFoodLogPortion: (id, qty, portion) => set((s) => updateLog(selectData(s), id, (e) => setEntryPortion(e, qty, portion))),
+          setFoodLogValues: (id, v) =>
+            set((s) =>
+              updateLog(selectData(s), id, (e) => ({
+                ...e,
+                foodName: v.name.trim() || e.foodName,
+                calories: v.calories,
+                protein: v.protein,
+                carbs: v.carbs,
+                fat: v.fat,
+              })),
+            ),
           moveFoodLogs: (ids, date, time) => set((s) => moveLogs(selectData(s), ids, date, time)),
           copyFoodLogs: (ids, date, time) => set((s) => copyLogs(selectData(s), ids, date, time, newId)),
           copyFoodLogsToDates: (ids, dates, time, move) => set((s) => copyLogsToDates(selectData(s), ids, dates, time, newId, { removeSource: !!move })),
@@ -214,7 +228,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
           checkIn: (today) => set((s) => performCheckIn(selectData(s), today)),
           declineCheckIn: (today) => set((s) => declineCheckIn(selectData(s), today)),
           startGoal: (goal, today) => set((s) => startGoal(selectData(s), goal, today)),
-          editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch)),
+          editGoal: (patch) => set((s) => editCurrentGoal(selectData(s), patch, todayISO())),
           startDietBreak: (weeks, today) => set((s) => startDietBreakOn(selectData(s), weeks, today)),
           endDietBreak: () => set((s) => endDietBreak(selectData(s))),
 

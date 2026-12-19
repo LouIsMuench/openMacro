@@ -63,6 +63,17 @@ export async function syncHealth({ days = REGULAR_DAYS } = {}): Promise<HealthCh
   if (steps.status === 'fulfilled') input.steps = steps.value.samples.map((s) => ({ date: todayISO(new Date(s.startDate)), count: s.value }))
   if (weights.status === 'fulfilled') input.weights = weights.value.samples.map((s) => ({ time: s.startDate, kg: s.value }))
   if (fat.status === 'fulfilled') input.bodyFat = fat.value.samples.map((s) => ({ time: s.startDate, percent: s.value }))
+  // Energy eaten: a separate permission and off by default (most people log their food here). Days you logged
+  // yourself keep their own totals (lib/healthImport); an imported day is never written back (lib/healthWrite),
+  // so the two directions cannot feed each other.
+  if (settings.healthReadNutrition) {
+    try {
+      const cal = await Health.queryAggregated({ dataType: 'dietaryEnergyConsumed', startDate, endDate, bucket: 'day', aggregation: 'sum' })
+      input.calories = cal.samples.map((s) => ({ date: todayISO(new Date(s.startDate)), kcal: s.value }))
+    } catch {
+      /* no nutrition read permission */
+    }
+  }
   const changes = applyHealthInput(input, { remember: true })
   // Workouts: a separate permission (older connections may not have it) — a refusal just skips them.
   try {
@@ -102,6 +113,20 @@ export async function workoutsAllowed(): Promise<boolean> {
   return status.readAuthorized.includes('workouts')
 }
 
+/** Asks for the nutrition read permission and imports the energy of the last year (false = not granted). */
+export async function enableNutritionRead(): Promise<boolean> {
+  const { Health } = await plugin()
+  const status = await Health.requestAuthorization({ read: ['dietaryEnergyConsumed'], requestHistoryAccess: true })
+  if (!status.readAuthorized.includes('dietaryEnergyConsumed')) return false
+  useStore.getState().updateSettings({ healthReadNutrition: true })
+  await syncHealth({ days: FIRST_IMPORT_DAYS })
+  return true
+}
+
+export function disableNutritionRead() {
+  useStore.getState().updateSettings({ healthReadNutrition: false })
+}
+
 /** Asks for the workout permission and imports the workouts of the last year. */
 export async function allowWorkouts(): Promise<boolean> {
   const { Health } = await plugin()
@@ -128,6 +153,7 @@ export const describeChanges = (c: HealthChanges) => {
     c.weights && tn(c.weights, '{n} weigh-in', '{n} weigh-ins'),
     c.steps && tn(c.steps, '{n} step day', '{n} step days'),
     c.bodyFat && tn(c.bodyFat, '{n} body-fat value', '{n} body-fat values'),
+    c.calories && tn(c.calories, '{n} nutrition day', '{n} nutrition days'),
     c.workouts && tn(c.workouts, '{n} workout day', '{n} workout days'),
   ].filter(Boolean)
   const kept = c.skippedManual ? ` · ${tn(c.skippedManual, '{n} of your own values kept', '{n} of your own values kept')}` : ''
@@ -145,7 +171,7 @@ export async function installHealthSync() {
       const c = await syncHealth()
       if (!c) return
       const prev = useUI.getState().healthStatus
-      const imported = c.weights + c.steps + c.bodyFat + (c.workouts ?? 0) > 0
+      const imported = c.weights + c.steps + c.bodyFat + c.calories + (c.workouts ?? 0) > 0
       // Keep the last real import in view; "already up to date" alone would hide what came in this morning.
       useUI.getState().set({ healthStatus: { ok: true, text: imported ? describeChanges(c) : prev?.ok ? prev.text : null } })
     } catch {

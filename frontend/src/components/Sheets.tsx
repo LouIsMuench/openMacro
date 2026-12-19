@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { todayISO } from '../lib/dates'
-import { hourOf, hourToTime, sumNutrients } from '../lib/foodLog'
+import { entryGrams, hourOf, hourToTime, sumNutrients } from '../lib/foodLog'
 import { defaultMealName, mealFromEntries } from '../lib/meals'
 import type { ISODate } from '../lib/types'
 import { MIN_VALID_STEPS, sanitizeSteps } from '../lib/cleaning'
@@ -15,7 +15,8 @@ import { lastWeighIn } from '../lib/nextActions'
 import { useDayLogs } from '../store/selectors'
 import { undoable, undoableLog } from '../store/undo'
 import { newId, useStore } from '../store/useStore'
-import { useUI } from '../store/useUI'
+import { useUI, type QuickValues } from '../store/useUI'
+import { QuickAdd } from './drawer/QuickAdd'
 import { IconBarcode, IconBolt, IconBox, IconBurger, IconCalendar, IconChevron, IconCopy, IconMove, IconScale, IconTrash, IconCheck } from './icons'
 import { Sheet } from './Sheet'
 import { IconButton } from './ui/IconButton'
@@ -439,29 +440,63 @@ export function DaySheet() {
   )
 }
 
+const sameValues = (a: QuickValues, b: QuickValues) => a.name === b.name && (['calories', 'protein', 'carbs', 'fat'] as const).every((k) => a[k] === b[k])
+
 /**
- * Entry without a catalog food (quick entry, import): name and values, day and hour as a draft, the entry menu, and
- * "Save" ([C-02]). Entries of a catalog food are edited on their food page in the logger instead.
+ * Entry without a catalog food: day and hour as a draft, the entry menu and "Save" ([C-02]). A quick entry also gets
+ * its values in the quick-entry form (with × and ÷ like every amount); imports keep theirs. Entries of a catalog food are
+ * edited on their food page in the logger instead.
  */
 export function EntrySheet() {
   const id = useUI((s) => s.editEntryId)
   const entry = useStore((s) => (id ? s.foodLogs.find((l) => l.id === id) : undefined))
   const { set } = useUI.getState()
   const [when, setWhen] = useState<{ date: ISODate; hour: number } | null>(null)
+  const [values, setValues] = useState<QuickValues | null>(null)
+  // What the form reported first for this entry. Comparing against the stored entry instead would call rounding in
+  // the form (kcal to whole kJ, "from macros") a change the user never made.
+  const opened = useRef<QuickValues | null>(null)
   const [confirm, setConfirm] = useState(false)
   // biome-ignore lint/correctness/useExhaustiveDependencies: start the draft once per opened entry
   useEffect(() => {
     setWhen(entry ? { date: entry.date, hour: hourOf(entry.time) } : null)
+    setValues(null)
+    opened.current = null
   }, [id])
+  const takeValues = (v: QuickValues) => {
+    opened.current ??= v
+    setValues(v)
+  }
   const close = () => set({ editEntryId: null })
   if (!entry || !when) return null
   const hour = hourOf(entry.time)
-  const changed = when.date !== entry.date || when.hour !== hour
+  const name = values ? values.name.trim() || entry.foodName : entry.foodName
+  const movedTo = when.date !== entry.date || when.hour !== hour
+  // The form edits exactly four numbers, so it is only offered where the entry has no others: a quick entry.
+  // An import carries a weight, micronutrients, fibre or alcohol, which no factor here could keep in step.
+  const editable =
+    entryGrams(entry) == null &&
+    !Object.keys(entry.micros ?? {}).length &&
+    entry.fiber == null &&
+    entry.alcohol == null &&
+    !entry.servingSize &&
+    !entry.servingQty
+  const edited = !!values && !!opened.current && !sameValues(values, opened.current)
+  const changed = movedTo || edited
   const save = () => {
     close()
     if (!changed) return
     useUI.getState().selectDate(when.date)
-    undoableLog(t('Saved'), when.hour, () => useStore.getState().moveFoodLogs([entry.id], when.date, hourToTime(when.hour)), [entry.id])
+    const { setFoodLogValues, moveFoodLogs } = useStore.getState()
+    undoableLog(
+      t('Saved'),
+      when.hour,
+      () => {
+        if (edited && values) setFoodLogValues(entry.id, values)
+        if (movedTo) moveFoodLogs([entry.id], when.date, hourToTime(when.hour))
+      },
+      [entry.id],
+    )
   }
 
   return (
@@ -484,10 +519,10 @@ export function EntrySheet() {
         </div>
       }
     >
-      <div className="flex items-center gap-2 px-4 pb-4 pt-1">
+      <div className="flex items-center gap-2 px-4 pb-1 pt-1">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-section font-semibold">{entry.foodName}</div>
-          <MacroLine className="block text-label text-muted tabular-nums" values={entry} />
+          <div className="truncate text-section font-semibold">{name}</div>
+          <MacroLine className="block text-label text-muted tabular-nums" values={values ?? entry} />
         </div>
         <Menu
           label={t('More actions')}
@@ -504,6 +539,19 @@ export function EntrySheet() {
           ]}
         />
       </div>
+      {editable && (
+        <QuickAdd
+          key={entry.id}
+          initial={{
+            name: entry.foodName,
+            calories: entry.calories ?? 0,
+            protein: entry.protein ?? 0,
+            carbs: entry.carbs ?? 0,
+            fat: entry.fat ?? 0,
+          }}
+          onValues={takeValues}
+        />
+      )}
       <DiscardSheet open={confirm} onClose={() => setConfirm(false)} onDiscard={close} />
     </Sheet>
   )

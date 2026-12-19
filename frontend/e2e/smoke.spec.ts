@@ -889,7 +889,7 @@ test('food log: small header with one energy line, day values, hour row without 
   const noon = page.locator('[data-hour="12"]')
   await expect(noon.getByRole('button', { name: '12:00', exact: true })).toHaveCount(0)
   await expect(noon.getByText(/^195 kcal$/)).toHaveCount(1) // only the entry's own kcal
-  await expect(page.locator('[data-hour="8"]').getByText(/^419 kcal$/)).toBeVisible()
+  await expect(page.locator('[data-hour="8"]').getByText(/^419 kcal · /)).toBeVisible() // the hour total carries the macros too
   // Weight chip opens the weight sheet for the shown day
   await dayPill(page, localIso(-1, MIDWEEK)).click()
   await page
@@ -2636,13 +2636,24 @@ test('a quick entry can be saved as a food', async ({ page }) => {
     .locator('[data-hour="20"]')
     .getByRole('button', { name: /^Edit Quick Add/ })
     .click()
+  // "Times" scales the whole entry (a quick entry's answer to a food's amount), and Save keeps it.
+  const sheet = page.getByRole('dialog', { name: 'Entry' })
+  await typeOnPad(sheet.getByLabel('Times'), '2')
+  await expect(sheet.getByLabel('Calories')).toHaveValue('840')
+  await expect(sheet.getByLabel('Protein (g)')).toHaveValue('60')
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('[data-hour="20"]').getByText('840 kcal')).toBeVisible()
+  await page
+    .locator('[data-hour="20"]')
+    .getByRole('button', { name: /^Edit Quick Add/ })
+    .click()
   await page.getByRole('dialog', { name: 'Entry' }).getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('dialog', { name: 'More actions' }).getByRole('button', { name: 'Save as a food' }).click()
   const editor = page.getByRole('dialog', { name: 'Log food' })
   await expect(editor.getByRole('heading', { name: 'New food' })).toBeVisible()
   // No weight: the entry's values with one unit "serving = 100 g"
-  await expect(editor.getByLabel('kcal', { exact: true })).toHaveValue('420')
-  await expect(editor.getByLabel('Protein', { exact: true })).toHaveValue('30')
+  await expect(editor.getByLabel('kcal', { exact: true })).toHaveValue('840')
+  await expect(editor.getByLabel('Protein', { exact: true })).toHaveValue('60')
   await editor.getByRole('textbox', { name: /^Name/ }).fill('Shake')
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(editor.getByRole('heading', { name: /Shake/ })).toBeVisible() // its page, ready to log

@@ -291,6 +291,7 @@ export const de = {
   'Calories ({unit})': 'Kalorien ({unit})',
   'from macros ({n})': 'aus Makros ({n})',
   '= 4·P + 4·C + 9·F': '= 4·P + 4·K + 9·F',
+  Times: 'Mal',
   'Name (optional)': 'Name (optional)',
   serving: 'Portion',
 
@@ -781,6 +782,8 @@ export const de = {
   '{n} step days': '{n} Schritt-Tage',
   '{n} body-fat value': '{n} Körperfettwert',
   '{n} body-fat values': '{n} Körperfettwerte',
+  '{n} nutrition day': '{n} Ernährungstag',
+  '{n} nutrition days': '{n} Ernährungstage',
   '{n} of your own values kept': '{n} deiner eigenen Werte behalten',
   'Imported {items}': '{items} importiert',
   'Already up to date': 'Schon aktuell',
@@ -793,6 +796,12 @@ export const de = {
   'Anything left to log today? Complete days make your expenditure more accurate.':
     'Noch etwas einzutragen? Vollständige Tage machen deinen Verbrauch genauer.',
   'Your check-in is due – see your updated targets.': 'Dein Check-in ist fällig – sieh dir deine neuen Ziele an.',
+
+  // ---- health nutrition read
+  'Take calories from Health Connect': 'Kalorien aus Health Connect übernehmen',
+  'For food you log in another app: its daily calories fill days you have no entries for here, so expenditure keeps running. Days you log here are never touched.':
+    'Für Essen, das du in einer anderen App einträgst: deren Tageskalorien füllen Tage ohne Einträge hier, damit der Verbrauch weiterläuft. Tage, die du hier einträgst, bleiben unberührt.',
+  'Calories are imported from Health Connect.': 'Kalorien werden aus Health Connect importiert.',
 
   // ---- health write
   'Nutrition is written to Health Connect.': 'Ernährung wird nach Health Connect geschrieben.',

@@ -1,6 +1,7 @@
 import { deriveSeries, type AppData, type CheckInRecord, type Settings } from './appState'
 import { computeCoachedTargets, type MacroTargets } from './coachedProgram'
 import { latestBasis } from './progress'
+import { todayISO } from './dates'
 import type { ISODate } from './types'
 import { effectiveGoalRate, endDietBreakIfOver, startDietBreak } from './program'
 
@@ -51,32 +52,56 @@ export function endDietBreak(data: AppData, now = Date.now()): AppData {
   return { ...data, settings: { ...data.settings, dietBreak: undefined }, updatedAt: now }
 }
 
+/**
+ * A changed goal takes effect at once: the stored daily targets follow the new rate, on the same basis
+ * (expenditure + trend weight) the check-in would use, so they match the budget the goal sheet shows. The check-in
+ * countdown (`setOn`) and the history stay untouched; without stored targets they already follow the settings
+ * (lib/progress currentTargets).
+ */
+export function retargetForGoal(data: AppData, today: ISODate): AppData {
+  if (!data.targets || data.settings.manualTargets) return data
+  const goalRate = effectiveGoalRate(data.settings.goalRatePctPerWeek, data.settings.dietBreak, today)
+  // Only the rate moves the targets. A goal weight on its own changes nothing, and must not pull in the
+  // expenditure drift since the last check-in.
+  if (goalRate === data.targets.basisGoalRate) return data
+  const basis = checkInBasis(data, today)
+  if (!basis) return data
+  const next = coachedTargetsFor(basis, data.settings, goalRate)
+  return { ...data, targets: { ...data.targets, ...next, basisTdee: basis.tdee, basisTrendWeight: basis.trendWeight, basisGoalRate: goalRate } }
+}
+
 /** Starts a new goal phase: closes the open one at the current trend weight and sets the new rate. */
 export function startGoal(data: AppData, { rate, goalWeight }: { rate: number; goalWeight: number | null }, today: ISODate, now = Date.now()): AppData {
   const current = checkInBasis(data, today)?.trendWeight
   const goals = data.goals.map((g) => (g.end == null ? { ...g, end: today, ...(current != null ? { endWeight: current } : {}) } : g))
   const startWeight = current ?? data.goals.at(-1)?.startWeight ?? 0
-  return {
-    ...data,
-    goals: [...goals, { start: today, end: null, startWeight, rate, goalWeight }],
-    settings: { ...data.settings, goalRatePctPerWeek: rate },
-    updatedAt: now,
-  }
+  return retargetForGoal(
+    {
+      ...data,
+      goals: [...goals, { start: today, end: null, startWeight, rate, goalWeight }],
+      settings: { ...data.settings, goalRatePctPerWeek: rate },
+      updatedAt: now,
+    },
+    today,
+  )
 }
 
 /** Edits the open goal phase in place (rate / goal weight) without starting a new phase. */
-export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeight?: number | null }, now = Date.now()): AppData {
+export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeight?: number | null }, today: ISODate = todayISO(), now = Date.now()): AppData {
   let idx = -1
   data.goals.forEach((g, i) => {
     if (g.end == null) idx = i
   })
   const goals = idx < 0 ? data.goals : data.goals.map((g, i) => (i === idx ? { ...g, ...patch } : g))
-  return {
-    ...data,
-    goals,
-    settings: patch.rate != null ? { ...data.settings, goalRatePctPerWeek: patch.rate } : data.settings,
-    updatedAt: now,
-  }
+  return retargetForGoal(
+    {
+      ...data,
+      goals,
+      settings: patch.rate != null ? { ...data.settings, goalRatePctPerWeek: patch.rate } : data.settings,
+      updatedAt: now,
+    },
+    today,
+  )
 }
 
 export interface CheckInPreview {

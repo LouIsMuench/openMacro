@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData, initFromOnboarding, upsertDay } from './appState'
-import { setWeighIn } from './dataManager'
+import { setDayTotals, setWeighIn } from './dataManager'
+import { addLogs } from './foodLog'
 import { assertImportSize, localDate, MAX_IMPORT_BYTES, mergeHealthData, parseHealthCsv } from './healthImport'
 
 /** A fixed clock for mergeHealthData: its date check accepts days up to the day after this. */
@@ -50,7 +51,7 @@ describe('health data import', () => {
     })
     expect(data.days['2026-11-03']).toMatchObject({ scaleWeight: 79.7, steps: null }) // < 1,000 steps = dropout
     expect(data.days['2026-11-04']).toBeUndefined() // body fat without a weigh-in is not imported
-    expect(changes).toEqual({ weights: 2, steps: 1, bodyFat: 1, skippedManual: 0 })
+    expect(changes).toEqual({ weights: 2, steps: 1, bodyFat: 1, calories: 0, skippedManual: 0 })
     expect(data.updatedAt).toBe(NOW + 5)
   })
 
@@ -78,7 +79,7 @@ describe('health data import', () => {
     const once = mergeHealthData(base(), input, NOW + 3).data
     const twice = mergeHealthData(once, input, NOW + 9)
     expect(twice.data).toBe(once)
-    expect(twice.changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
+    expect(twice.changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, calories: 0, skippedManual: 0 })
   })
 
   it('keeps weigh-ins from 20 to 400 kg including both bounds', () => {
@@ -91,6 +92,39 @@ describe('health data import', () => {
   it('extends the start date for older history', () => {
     const { data } = mergeHealthData(base(), { weights: [{ time: '2026-10-20T07:00:00', kg: 81 }] }, NOW + 3)
     expect(data.startDate).toBe('2026-10-20')
+  })
+
+  it('fills calories only on days without entries or own totals, and marks partial days', () => {
+    let d = setDayTotals(base(), '2026-11-04', { calories: 2100, protein: 150, fat: 70, carbs: 200 }) // own total
+    d = addLogs(d, [
+      {
+        id: 'l1',
+        date: '2026-11-03',
+        time: '12:00',
+        foodName: 'Lunch',
+        calories: 500,
+        protein: 30,
+        carbs: 50,
+        fat: 15,
+        servingSize: null,
+        servingQty: null,
+        servingWeightG: null,
+        micros: {},
+      },
+    ])
+    const calories = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'].map((date, i) => ({ date, kcal: [2345.4, 1800, 1900, 400][i] }))
+    const { data, changes } = mergeHealthData(d, { calories }, NOW + 3)
+    expect(changes.calories).toBe(2)
+    expect(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'].map((x) => data.days[x]?.calories ?? null)).toEqual([2345, 500, 2100, 400])
+    expect(data.days['2026-11-02'].isPartial).toBe(false)
+    expect(data.days['2026-11-05'].isPartial).toBe(true)
+    expect(data.days['2026-11-02'].sources?.calories).toBe('health')
+
+    // Importing again changes nothing; a value of yours on an imported day wins from then on.
+    expect(mergeHealthData(data, { calories }, NOW + 4).changes.calories).toBe(0)
+    const mine = upsertDay(data, '2026-11-02', { calories: 2500 })
+    expect(mine.days['2026-11-02'].sources?.calories).toBeUndefined()
+    expect(mergeHealthData(mine, { calories }, NOW + 5).data.days['2026-11-02'].calories).toBe(2500)
   })
 
   it('uses the local calendar day of a timestamp', () => {
@@ -132,7 +166,7 @@ describe('health CSV import', () => {
     )
     expect(data.startDate).toBe('2026-11-01')
     expect(Object.keys(data.days)).toEqual(['2026-11-01'])
-    expect(changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, skippedManual: 0 })
+    expect(changes).toEqual({ weights: 0, steps: 0, bodyFat: 0, calories: 0, skippedManual: 0 })
   })
 
   it('body fat on a far-off day is skipped by the date check, even with a weight that day', () => {
