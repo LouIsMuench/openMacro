@@ -1951,6 +1951,15 @@ test('weight sheet starts today with a date picker; goal editor; program update'
   await goal.getByLabel('kg Per Week').fill('1.5')
   await goal.getByLabel('kg Per Week').press('Enter')
   await expect(goal.getByTestId('goal-pace')).toHaveText('Faster (Use Caution)')
+  // Target weight from a body-fat goal: the lean mass stays, so the goal weight follows the wanted body fat
+  await goal.getByText('Set via body fat').click()
+  await goal.getByLabel('Body fat now').fill('30')
+  await goal.getByLabel('Body fat now').press('Enter')
+  await goal.getByLabel('Target body fat').fill('12')
+  await goal.getByLabel('Target body fat').press('Enter')
+  await expect(goal.getByTestId('goal-fat-result')).toContainText('kg')
+  await expect(goal.getByLabel('Goal weight')).not.toHaveValue('70')
+  await expect(goal.getByTestId('goal-end')).not.toHaveText('–')
   await closeSheet(page)
 
   // Program update: bars, what changed, accept

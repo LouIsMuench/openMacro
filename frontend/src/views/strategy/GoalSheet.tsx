@@ -4,7 +4,8 @@ import { Sheet } from '../../components/Sheet'
 import { clampGoalRate, coachedTargetsFor, GOALS, goalTypeOf, type GoalType } from '../../lib/checkIn'
 import { todayISO } from '../../lib/dates'
 import { eu, fmtE, formatDate, parseNum, fmtW, fromW, isImperial, toW, wu } from '../../lib/format'
-import { kgPerWeek, type Pace, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH } from '../../lib/goalPlan'
+import { kgPerWeek, type Pace, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH, weightForBodyFat } from '../../lib/goalPlan'
+import { bodyComposition } from '../../lib/insights'
 import { WeightRuler } from '../../components/WeightRuler'
 import { useBasis } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
@@ -13,6 +14,8 @@ import { undoable } from '../../store/undo'
 import { Segmented } from '../../components/Segmented'
 import { IconInfo } from '../../components/icons'
 import { OptionTile } from '../../components/ui/OptionTile'
+import { FieldLabel } from '../../components/ui/FieldLabel'
+import { Notice } from '../../components/ui/Notice'
 import { pct, Slider, TYPE_LABEL } from './shared'
 import { DraftNumInput } from '../../components/Numpad'
 
@@ -66,12 +69,34 @@ function RateField({ value, unit, onCommit, label }: { value: number; unit: stri
   )
 }
 
+/** A percentage field that keeps what was typed and reports it when the field is left. */
+function PctField({ label, value, onCommit }: { label: string; value: string; onCommit(v: string): void }) {
+  return (
+    <div className="min-w-0">
+      <FieldLabel text={label} />
+      <label className="flex min-w-0 items-center gap-1 rounded-control border border-line px-3">
+        <DraftNumInput
+          className="h-11 w-full min-w-0 bg-transparent text-body tabular-nums outline-none"
+          aria-label={label}
+          placeholder="–"
+          initial={value}
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          onCommit={onCommit}
+        />
+        <span className="shrink-0 text-label text-muted">%</span>
+      </label>
+    </div>
+  )
+}
+
 /** Goal sheet: new goal phase or edit the current one — target weight on a ruler, rate in % and kg, budget and end date. */
 export function GoalSheet() {
   const sheet = useUI((s) => s.sheet)
   const open = sheet === 'goal'
   const goals = useStore((s) => s.goals)
   const settings = useStore((s) => s.settings)
+  const days = useStore((s) => s.days)
   const basis = useBasis()
   const { startGoal, editGoal } = useStore.getState()
   const { openSheet } = useUI.getState()
@@ -80,6 +105,8 @@ export function GoalSheet() {
   const [type, setType] = useState<GoalType>('maintain')
   const [rate, setRate] = useState(0)
   const [goalWeight, setGoalWeight] = useState<number | null>(null)
+  const [fatNow, setFatNow] = useState('')
+  const [fatGoal, setFatGoal] = useState('')
   const trend = basis?.trendWeight ?? null
   const today = todayISO()
 
@@ -91,6 +118,9 @@ export function GoalSheet() {
     setRate(r)
     setGoalWeight(current?.goalWeight ?? null)
     setMode(current ? 'edit' : 'new')
+    const last = bodyComposition(days).at(-1)
+    setFatNow(last ? String(last.pct) : '')
+    setFatGoal('')
   }, [open])
 
   const sign = type === 'cut' ? -1 : 1
@@ -121,6 +151,17 @@ export function GoalSheet() {
     }
   }
   const setRateAbs = (pctAbs: number) => setRate(clampGoalRate(type, sign * pctAbs))
+  // The weight at the wanted body fat, and when it would be reached at the chosen rate.
+  const fatWeight = trend != null ? weightForBodyFat(trend, parseNum(fatNow) ?? Number.NaN, parseNum(fatGoal) ?? Number.NaN) : null
+  const fatEnd = fatWeight != null && trend != null ? projectedEndDate(trend, fatWeight, rate, today) : null
+  /** Only a committed body-fat field moves the target weight, so opening the fold-out leaves a saved goal alone. */
+  const applyFat = (now: string, goal: string) => {
+    if (trend == null) return
+    const kg = weightForBodyFat(trend, parseNum(now) ?? Number.NaN, parseNum(goal) ?? Number.NaN)
+    const shown = kg != null ? toW(kg)! : null
+    if (shown != null && shown >= minShown && shown <= maxShown) pickWeight(kg!)
+  }
+
   const setKgAbs = (kgAbs: number) => {
     if (trend != null) setRateAbs(Math.abs(rateFromKgPerWeek(kgAbs, trend)))
   }
@@ -197,6 +238,35 @@ export function GoalSheet() {
                 label={t('Target weight')}
                 unit={wu()}
               />
+              {trend != null && (
+                <details className="mt-3">
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center text-label font-medium">{t('Set via body fat')}</summary>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <PctField
+                        label={t('Body fat now')}
+                        value={fatNow}
+                        onCommit={(v) => {
+                          setFatNow(v)
+                          applyFat(v, fatGoal)
+                        }}
+                      />
+                      <PctField
+                        label={t('Target body fat')}
+                        value={fatGoal}
+                        onCommit={(v) => {
+                          setFatGoal(v)
+                          applyFat(fatNow, v)
+                        }}
+                      />
+                    </div>
+                    <p className="text-body tabular-nums" data-testid="goal-fat-result">
+                      {fatWeight != null ? `${fmtW(fatWeight)} ${wu()}${fatEnd ? ` · ${formatDate(fatEnd, 'medium')}` : ''}` : '–'}
+                    </p>
+                    <Notice className="text-label">{t('Assumes your lean mass stays as it is, so only fat changes.')}</Notice>
+                  </div>
+                </details>
+              )}
             </section>
 
             <section className="space-y-3">
