@@ -871,6 +871,10 @@ export const de = {
   'Target weight': 'Zielgewicht',
   'What is your target goal rate?': 'Wie schnell willst du dein Ziel erreichen?',
   'What is your target weight?': 'Was ist dein Zielgewicht?',
+  'Set via body fat': 'Über Körperfett festlegen',
+  'Body fat now': 'Körperfett heute',
+  'Target body fat': 'Körperfett-Ziel',
+  'Assumes your lean mass stays as it is, so only fat changes.': 'Nimmt an, dass deine fettfreie Masse bleibt wie sie ist, sich also nur Fett ändert.',
   'initial daily budget': 'anfängliches Tagesbudget',
   'projected end date': 'voraussichtliches Enddatum',
 

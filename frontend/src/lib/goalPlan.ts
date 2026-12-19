@@ -53,3 +53,13 @@ export function projectedEndDate(trendWeight: number, goalWeight: number | null,
   const p = projectGoalDate(trendWeight, ratePct, goalWeight, today)
   return p.status === 'on-track' ? p.date : null
 }
+
+/**
+ * The weight at a target body fat, with the lean mass left as it is today: only fat is lost or gained.
+ * null when a value is missing or outside 1 … 69 % (the range a weigh-in accepts).
+ */
+export function weightForBodyFat(trendWeight: number, fatNowPct: number, fatGoalPct: number): number | null {
+  const ok = (p: number) => Number.isFinite(p) && p >= 1 && p < 70
+  if (!(trendWeight > 0) || !ok(fatNowPct) || !ok(fatGoalPct)) return null
+  return Math.round(((trendWeight * (1 - fatNowPct / 100)) / (1 - fatGoalPct / 100)) * 100) / 100
+}
