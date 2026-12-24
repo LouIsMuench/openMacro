@@ -61,7 +61,7 @@ describe('overview layout', () => {
     l = setCardVisible(l, 'foodLogging', false)
     const v = visibleOverview(l)
     expect(v.map((s) => s.id)).toEqual(['trends', 'nutrients', 'body'])
-    expect(v.find((s) => s.id === 'nutrients')!.cards).toEqual(['protein', 'fiber', 'macros'])
+    expect(v.find((s) => s.id === 'nutrients')!.cards).toEqual(['protein', 'fiber', 'micros', 'macros'])
     expect(isDefaultOverviewLayout(l)).toBe(false)
     l = setSectionVisible(l, 'week', true)
     l = setCardVisible(setCardVisible(setCardVisible(l, 'sugars', true), 'weighIns', true), 'foodLogging', true)

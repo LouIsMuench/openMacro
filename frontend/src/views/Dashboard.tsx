@@ -14,9 +14,9 @@ import { macroKcal } from '../lib/metrics'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { daysBetween } from '../lib/dates'
 import { projectionText, useBasis, useDayLogs, useDayTargets, useGoalProjection, useNutrientContext, useSeries } from '../store/selectors'
-import { nutrientByKey, nutrientTarget, sumNutrient } from '../lib/nutrients'
+import { nutrientByKey, nutrientGaps, nutrientTarget, sumNutrient } from '../lib/nutrients'
 import { nutrientLabel } from '../i18n/nutrients'
-import type { FoodLogEntry } from '../lib/types'
+import type { FoodLogEntry, ISODate } from '../lib/types'
 import { GROUP_COLOR } from '../components/nutrientColors'
 import { TargetBar } from './Nutrients'
 import { useStore } from '../store/useStore'
@@ -133,6 +133,38 @@ function NutrientCard({ nutrientKey, logs, onClick }: { nutrientKey: string; log
   )
 }
 
+/**
+ * The micronutrient the window stayed furthest below its reference value. Nutrients the logged foods barely
+ * report are left out (see nutrientGaps), so the card never calls a missing value a shortfall.
+ */
+function MicroGapCard({ dates, onClick }: { dates: ISODate[]; onClick(): void }) {
+  const { ctx } = useNutrientContext()
+  const foodLogs = useStore((st) => st.foodLogs)
+  const logs = useMemo(() => {
+    const window = new Set(dates)
+    return foodLogs.filter((l) => window.has(l.date))
+  }, [foodLogs, dates])
+  const gap = nutrientGaps(logs, ctx, { days: dates.length, limit: 1 })[0]
+  return (
+    <MetricTile
+      title={t('Micronutrients')}
+      subtitle={t('Last 7 days')}
+      value={
+        gap ? (
+          `${nutrientLabel(gap.def)} ${Math.round(gap.share * 100)} %`
+        ) : (
+          <Hint>{logs.length ? t('All known values reached') : t('Log food to see this')}</Hint>
+        )
+      }
+      onClick={onClick}
+    >
+      <div className="flex h-11 items-center">
+        <div className="w-full">{gap && <TargetBar amount={gap.amount} target={{ kind: 'min', value: gap.target }} color={GROUP_COLOR[gap.def.group]} />}</div>
+      </div>
+    </MetricTile>
+  )
+}
+
 export function Dashboard() {
   const s = useSeries()
   const [balanceOpen, setBalanceOpen] = useState(false)
@@ -165,6 +197,7 @@ export function Dashboard() {
     .slice(-7)
     .map((d) => d.scaleWeight)
   const steps = last7(s.grid).map((d) => d.steps)
+  const dates7 = useMemo(() => s.grid.slice(-7).map((d) => d.date), [s])
   const macros7 = last7(s.grid).map((d) => ({ date: d.date, calories: d.calories, ...macroKcal(d) }))
   const macroMax = Math.max(1, ...macros7.map((d) => d.protein + d.fat + d.carbs))
   const layout = useStore((st) => st.settings.overviewLayout)
@@ -309,6 +342,7 @@ export function Dashboard() {
     ),
     fiber: <NutrientCard nutrientKey="fiber" logs={logsToday} onClick={() => openDetail('nutrient', 'fiber')} />,
     sugars: <NutrientCard nutrientKey="Sugars (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Sugars (g)')} />,
+    micros: <MicroGapCard dates={dates7} onClick={() => openDetail('nutrients')} />,
     macros: (
       <MetricTile
         title={t('Macros')}

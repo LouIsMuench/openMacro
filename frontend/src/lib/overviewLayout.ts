@@ -9,7 +9,7 @@ export const OVERVIEW_SECTIONS = {
   week: ['weekList'],
   trends: ['trendWeight', 'expenditure', 'energyBalance', 'goalProgress', 'balance30'],
   consistency: ['weighIns', 'foodLogging'],
-  nutrients: ['protein', 'fiber', 'sugars', 'macros'],
+  nutrients: ['protein', 'fiber', 'sugars', 'micros', 'macros'],
   body: ['scaleWeight', 'bodyFat', 'steps'],
 } as const
 

@@ -34,6 +34,7 @@ const CARD_TITLE: Record<OverviewCardId, TKey | (() => string)> = {
   protein: 'Protein',
   fiber: () => nutrientLabel(nutrientByKey('fiber')!),
   sugars: () => nutrientLabel(nutrientByKey('Sugars (g)')!),
+  micros: 'Micronutrients',
   macros: 'Macros',
   scaleWeight: 'Scale Weight',
   bodyFat: 'Body Fat',

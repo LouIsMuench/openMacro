@@ -153,3 +153,37 @@ export function nutrientTarget(def: NutrientDef, ctx: TargetContext): ResolvedTa
   const mg = t.perKg * ctx.weightKg
   return { kind: t.kind, value: def.unit === 'g' ? Math.round(mg / 100) / 10 : Math.round(mg) }
 }
+
+export interface NutrientGap {
+  def: NutrientDef
+  /** How much of the reference value the window reached (0 = none, 1 = reached). */
+  share: number
+  amount: number
+  /** The reference value for the whole window (daily value × days). */
+  target: number
+  coverage: number
+}
+
+/**
+ * The nutrients with a minimum reference value that the window stayed furthest below, least first.
+ * Only nutrients known for most of the window's calories are judged (`minCoverage`): below that the foods
+ * simply do not report the value, and a bar would read as a shortfall that is none.
+ */
+export function nutrientGaps(
+  entries: FoodLogEntry[],
+  ctx: TargetContext,
+  { days = 1, limit = 3, minCoverage = 0.5 }: { days?: number; limit?: number; minCoverage?: number } = {},
+): NutrientGap[] {
+  const gaps: NutrientGap[] = []
+  for (const def of NUTRIENTS) {
+    const target = nutrientTarget(def, ctx)
+    if (target?.kind !== 'min') continue
+    const { amount, coverage } = sumNutrient(entries, def.key)
+    if (coverage < minCoverage) continue
+    const total = target.value * Math.max(1, days)
+    const share = total > 0 ? amount / total : 1
+    if (share >= 1) continue
+    gaps.push({ def, share, amount, target: total, coverage })
+  }
+  return gaps.sort((a, b) => a.share - b.share || a.def.key.localeCompare(b.def.key)).slice(0, limit)
+}

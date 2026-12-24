@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { quickAddEntry } from './foodLog'
-import { entryNutrient, netCarbs, NUTRIENTS, nutrientByKey, nutrientTarget, sumNutrient } from './nutrients'
+import { entryNutrient, netCarbs, NUTRIENTS, nutrientByKey, nutrientGaps, nutrientTarget, sumNutrient } from './nutrients'
 import { hasSeed, loadSeed } from './testing/seed'
 import type { FoodLogEntry } from './types'
 
@@ -70,5 +70,35 @@ describe('netCarbs', () => {
     expect(netCarbs({ carbs: 12, fiber: null })).toBe(12)
     expect(netCarbs({ carbs: null, fiber: 3 })).toBeNull()
     expect(netCarbs({})).toBeNull()
+  })
+})
+
+describe('nutrientGaps', () => {
+  const ctx = { kcal: 2000, sex: 'male' as const, weightKg: 80 }
+
+  it('reports the minimum nutrients furthest below their reference, least first', () => {
+    // Iron: 8 mg/day for men, so 7 days ask for 56 mg; 14 mg is a quarter. Vitamin C asks 90/day = 630.
+    const entries = [e(2000, { micros: { 'Iron (mg)': 14, 'Vitamin C (mg)': 315 } })]
+    const gaps = nutrientGaps(entries, ctx, { days: 7 })
+    expect(gaps.map((g) => g.def.key)).toEqual(['Iron (mg)', 'Vitamin C (mg)'])
+    expect(gaps[0].share).toBeCloseTo(0.25, 4)
+    expect(gaps[0].target).toBe(56)
+    expect(gaps[1].share).toBeCloseTo(0.5, 4)
+  })
+
+  it('leaves out reached values, maximum values and nutrients the foods barely report', () => {
+    const reached = [e(1000, { micros: { 'Iron (mg)': 20 } })]
+    expect(nutrientGaps(reached, ctx).map((g) => g.def.key)).toEqual([])
+    // Sodium has a maximum, never a minimum: staying below it is no gap.
+    expect(nutrientGaps([e(1000, { micros: { 'Sodium (mg)': 100 } })], ctx).map((g) => g.def.key)).toEqual([])
+    // Only a fifth of the calories report iron: too little to call it short.
+    const thin = [e(200, { micros: { 'Iron (mg)': 1 } }), e(800)]
+    expect(nutrientGaps(thin, ctx).map((g) => g.def.key)).toEqual([])
+    expect(nutrientGaps([], ctx)).toEqual([])
+  })
+
+  it('keeps at most `limit` nutrients', () => {
+    const entries = [e(2000, { micros: Object.fromEntries(NUTRIENTS.map((n) => [n.key, 0.01])) })]
+    expect(nutrientGaps(entries, ctx, { limit: 3 })).toHaveLength(3)
   })
 })
