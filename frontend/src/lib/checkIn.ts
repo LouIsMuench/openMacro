@@ -86,13 +86,22 @@ export function startGoal(data: AppData, { rate, goalWeight }: { rate: number; g
   )
 }
 
-/** Edits the open goal phase in place (rate / goal weight) without starting a new phase. */
-export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeight?: number | null }, today: ISODate = todayISO(), now = Date.now()): AppData {
+/** The goal phase that is still running, if there is one. Every other goal has already ended. */
+export function openGoalIndex(goals: AppData['goals']): number {
   let idx = -1
-  data.goals.forEach((g, i) => {
+  goals.forEach((g, i) => {
     if (g.end == null) idx = i
   })
-  const goals = idx < 0 ? data.goals : data.goals.map((g, i) => (i === idx ? { ...g, ...patch } : g))
+  return idx
+}
+
+/** Edits the open goal phase in place (rate / goal weight) without starting a new phase. */
+export function editCurrentGoal(data: AppData, patch: { rate?: number; goalWeight?: number | null }, today: ISODate = todayISO(), now = Date.now()): AppData {
+  const idx = openGoalIndex(data.goals)
+  // No open phase (only reachable through an import, a sync or an edited backup): changing the rate alone would
+  // leave a target no goal backs, so the edit does nothing. Starting a phase is "New goal".
+  if (idx < 0) return data
+  const goals = data.goals.map((g, i) => (i === idx ? { ...g, ...patch } : g))
   return retargetForGoal(
     {
       ...data,

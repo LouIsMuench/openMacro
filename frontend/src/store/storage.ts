@@ -1,15 +1,40 @@
-import { del, get, set } from 'idb-keyval'
+import { del, get, keys, set } from 'idb-keyval'
 import { createJSONStorage, type PersistStorage, type StateStorage, type StorageValue } from 'zustand/middleware'
 import { t } from '../i18n'
 import { reportError } from './errorLog'
 
 export const STORAGE_KEY = 'openmacro_state_v1'
 
+/** What the app needs on top of zustand's storage: listing keys, to clean up copies kept aside. */
+export interface ListableStorage extends StateStorage {
+  listKeys?(): Promise<string[]>
+}
+
 /** Zustand `StateStorage` adapter backed by IndexedDB (idb-keyval default store). */
-export const idbStorage: StateStorage = {
+export const idbStorage: ListableStorage = {
   getItem: async (name) => (await get<string>(name)) ?? null,
   setItem: (name, value) => set(name, value),
   removeItem: (name) => del(name),
+  listKeys: async () => (await keys()).map(String),
+}
+
+/** Copies kept aside after an unreadable state; each is a full state, so only the newest few are worth the space. */
+export const KEEP_ASIDE = 3
+
+/**
+ * Removes all but the newest `KEEP_ASIDE` `<name>.corrupt.<time>` copies. Best effort: the data is already safe
+ * when this runs, so a storage that cannot list or delete just keeps what it has.
+ */
+export async function pruneAsideCopies(storage: ListableStorage, name: string, keep = KEEP_ASIDE): Promise<void> {
+  if (!storage.listKeys) return
+  try {
+    const mine = (await storage.listKeys())
+      .filter((k) => k.startsWith(`${name}.corrupt.`))
+      .sort((a, b) => (Number(b.slice(name.length + 9)) || 0) - (Number(a.slice(name.length + 9)) || 0))
+    for (const k of mine.slice(keep)) await storage.removeItem(k)
+  } catch (e) {
+    console.error('Cleaning up the copies kept aside failed', e)
+  }
 }
 
 /**

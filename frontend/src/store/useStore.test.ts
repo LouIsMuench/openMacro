@@ -451,12 +451,17 @@ describe('store actions: import, portions, meals, goal', () => {
     })
   })
 
-  it('editGoal without an open goal changes only the rate setting (current behaviour)', async () => {
+  it('editGoal without an open goal changes nothing: no rate without a goal behind it', async () => {
     const s = await freshStore()
-    s.getState().editGoal({ rate: 0.25, goalWeight: 90 })
-    expect(s.getState().goals).toEqual([])
-    expect(s.getState().settings.goalRatePctPerWeek).toBe(0.25)
-    await persisted((p) => (p.state.settings as { goalRatePctPerWeek: number }).goalRatePctPerWeek === 0.25)
+    s.getState().completeOnboarding(onboarding)
+    // Every phase ended – an import, a sync or a hand-edited backup can leave this behind.
+    s.setState({ goals: s.getState().goals.map((g) => ({ ...g, end: '2026-11-20' })) })
+    const goals = JSON.parse(JSON.stringify(s.getState().goals))
+    const rate = s.getState().settings.goalRatePctPerWeek
+
+    s.getState().editGoal({ rate: rate + 0.25, goalWeight: 90 })
+    expect(s.getState().goals).toEqual(goals)
+    expect(s.getState().settings.goalRatePctPerWeek).toBe(rate)
   })
 })
 

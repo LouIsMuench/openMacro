@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist, type StateStorage, type StorageValue } from 'zustand/middleware'
+import { persist, type StorageValue } from 'zustand/middleware'
 import {
   applySettings,
   createEmptyData,
@@ -31,7 +31,7 @@ import { mergeStates, recordDeletions } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
-import { batchedJSONStorage, idbStorage, saveFailed, STORAGE_KEY } from './storage'
+import { batchedJSONStorage, idbStorage, type ListableStorage, pruneAsideCopies, saveFailed, STORAGE_KEY } from './storage'
 
 export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
 
@@ -121,7 +121,7 @@ export type StoreState = AppData & StoreActions & { storageBlocked?: StorageBloc
 /** Extracts the persisted data part of the store (drops action functions). */
 export const selectData: (s: StoreState) => AppData = pickData
 
-export function createAppStore(storage: StateStorage = idbStorage) {
+export function createAppStore(storage: ListableStorage = idbStorage) {
   // Bursts of everyday changes are written in batches; whole-data replacements (onboarding, imports, restores)
   // are written at once so a closed tab right afterwards cannot lose them.
   const batched = batchedJSONStorage<AppData>(() => storage)
@@ -312,7 +312,7 @@ const UNLOADABLE = Object.freeze({}) as AppData
  *   stored (envelope included) under its own key; only once that write succeeded may the empty start replace it.
  *   If keeping it aside fails, the stored state stays untouched (blocked).
  */
-async function loadStored(storage: StateStorage, name: string, block: (b: StorageBlocked) => void): Promise<StorageValue<AppData> | null> {
+async function loadStored(storage: ListableStorage, name: string, block: (b: StorageBlocked) => void): Promise<StorageValue<AppData> | null> {
   let raw: string | null
   try {
     raw = await storage.getItem(name)
@@ -338,6 +338,7 @@ async function loadStored(storage: StateStorage, name: string, block: (b: Storag
     console.error('Stored state could not be loaded', error)
     try {
       await storage.setItem(`${name}.corrupt.${Date.now()}`, raw)
+      await pruneAsideCopies(storage, name)
     } catch (e) {
       console.error('Keeping the stored state aside failed', e)
       block('aside-failed')

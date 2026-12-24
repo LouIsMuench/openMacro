@@ -1,7 +1,7 @@
 import { locale, t, type TKey } from '../../i18n'
 import { type ComponentProps, useEffect, useState } from 'react'
 import { Sheet } from '../../components/Sheet'
-import { clampGoalRate, coachedTargetsFor, GOALS, goalTypeOf, type GoalType } from '../../lib/checkIn'
+import { clampGoalRate, coachedTargetsFor, GOALS, goalTypeOf, type GoalType, openGoalIndex } from '../../lib/checkIn'
 import { todayISO } from '../../lib/dates'
 import { eu, fmtE, formatDate, parseNum, fmtW, fromW, isImperial, toW, wu } from '../../lib/format'
 import { kgPerWeek, type Pace, paceOf, projectedEndDate, rateFromKgPerWeek, WEEKS_PER_MONTH, weightForBodyFat } from '../../lib/goalPlan'
@@ -101,6 +101,7 @@ export function GoalSheet() {
   const { startGoal, editGoal } = useStore.getState()
   const { openSheet } = useUI.getState()
   const current = goals.at(-1)
+  const openGoal = openGoalIndex(goals) >= 0 // a goal that ended is shown as the starting point, but saving opens a new phase
   const [mode, setMode] = useState<'new' | 'edit'>('edit')
   const [type, setType] = useState<GoalType>('maintain')
   const [rate, setRate] = useState(0)
@@ -117,7 +118,7 @@ export function GoalSheet() {
     setType(goalTypeOf(r))
     setRate(r)
     setGoalWeight(current?.goalWeight ?? null)
-    setMode(current ? 'edit' : 'new')
+    setMode(openGoal ? 'edit' : 'new')
     const last = bodyComposition(days).at(-1)
     setFatNow(last ? String(last.pct) : '')
     setFatGoal('')
