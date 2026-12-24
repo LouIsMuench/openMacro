@@ -12,6 +12,7 @@ import {
   otherDayPill,
   plusButton,
   quickAction,
+  readErrorLog,
   readState,
   scanBarcode,
   seed,
@@ -1183,7 +1184,10 @@ test('settings without data in the store still have "Undo": automatic backup off
   await expect(page.getByText('No errors recorded.')).toBeVisible()
   await page.getByRole('status').getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText('Boom in a test')).toBeVisible()
-  await page.reload() // the log is back on the device, not only on screen
+  // The log is back on the device, not only on screen. Its write runs in the background, so wait for it
+  // instead of reloading into it.
+  await expect.poll(() => readErrorLog(page)).toEqual(['Boom in a test'])
+  await page.reload()
   await tab(page, 'More')
   await page.getByRole('button', { name: /^Device & Data/ }).click()
   await expect(page.getByText('Boom in a test')).toBeVisible()

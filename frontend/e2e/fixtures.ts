@@ -230,6 +230,26 @@ export async function readState(page: Page): Promise<PersistedState | null> {
   return raw == null ? null : (JSON.parse(raw) as PersistedState)
 }
 
+/** Reads the stored error log (own key, store/errorLog); its writes also land after the change, not with it. */
+export async function readErrorLog(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store')
+        open.onupgradeneeded = () => open.result.createObjectStore('keyval')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const req = open.result.transaction('keyval').objectStore('keyval').get('openmacro_errors_v1')
+          req.onsuccess = () => {
+            open.result.close()
+            resolve(((req.result as { message?: string }[] | undefined) ?? []).map((e) => e.message ?? ''))
+          }
+          req.onerror = () => reject(req.error)
+        }
+      }),
+  )
+}
+
 export async function seed(page: Page, today?: Date, opts?: { backedUp?: boolean }) {
   await page.goto('./')
   await writeState(page, syntheticState(today, opts))
