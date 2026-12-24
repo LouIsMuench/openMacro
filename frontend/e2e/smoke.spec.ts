@@ -1163,23 +1163,11 @@ test('settings without data in the store still have "Undo": automatic backup off
   const state = syntheticState()
   ;(state.state.settings as Record<string, unknown>).autoBackupFolder = 'Backups'
   await writeState(page, state)
-  await page.evaluate(async () => {
-    const entry = { at: Date.now(), kind: 'error', message: 'Boom in a test', count: 1 }
-    await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('keyval-store')
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const tx = open.result.transaction('keyval', 'readwrite')
-        tx.objectStore('keyval').put([entry], 'openmacro_errors_v1')
-        tx.oncomplete = () => {
-          open.result.close()
-          resolve()
-        }
-      }
-    })
-  })
   await page.reload()
   await tab(page, 'More')
+  // The error comes through the app's own path (window 'error' → store/errorLog). Writing it straight into
+  // IndexedDB raced with the running app's own write of that key and lost the entry on a slow CI runner.
+  await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'Boom in a test' })))
 
   await page.getByRole('button', { name: /^Backup/ }).click()
   await expect(page.getByText('Weekly into “Backups”', { exact: false })).toBeVisible()

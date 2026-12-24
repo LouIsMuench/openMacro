@@ -5,8 +5,11 @@ import { syntheticState } from '../e2e/fixtures'
 const PKG = process.env.OPENMACRO_TEST_PKG ?? 'io.github.louismuench.openmacro.test'
 const ACTIVITY = `${PKG}/io.github.louismuench.openmacro.MainActivity`
 
-/** Errors that are not app bugs: no network on the emulator, Open Food Facts. */
-const IGNORED = /Failed to load resource|net::ERR_|openfoodfacts/i
+/**
+ * Errors that are not app bugs: no network on the emulator, Open Food Facts, and the Filesystem plugin's
+ * own log line when Documents/openMacro does not exist yet (listLocalBackups treats that as "no backups").
+ */
+const IGNORED = /Failed to load resource|net::ERR_|openfoodfacts|OS-PLUG-FILE-0008/i
 
 type Fixtures = { device: AndroidDevice; app: Page }
 
@@ -157,6 +160,9 @@ test('the Android back button closes sheets and pages before leaving', async ({ 
 
   await plusButton(app).click()
   await expect(app.getByRole('dialog')).toBeVisible()
+  // The logger may put the cursor in its search field; on Android the first BACK then closes the soft
+  // keyboard instead of the app's layer. Give the focus back so this tests the app, not the keyboard.
+  await app.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await pressBack(device)
   await expect(app.getByRole('dialog')).toHaveCount(0)
 })
