@@ -663,6 +663,7 @@ export const de = {
   'Same name and brand. Merging keeps the most used one; logged entries, meals and recipes then point to it.':
     'Gleicher Name und gleiche Marke. Beim Zusammenführen bleibt das meistgenutzte; Einträge, Mahlzeiten und Rezepte zeigen danach darauf.',
   Merge: 'Zusammenführen',
+  'Fits what is left today': 'Passt zum heutigen Rest',
   'Share foods': 'Lebensmittel teilen',
   'Sends the list above as a file – a recipe brings its ingredients. A file you receive goes into your catalog; an entry already there is updated.':
     'Schickt die Liste oben als Datei – ein Rezept bringt seine Zutaten mit. Eine Datei, die du bekommst, landet in deinem Katalog; ein Eintrag, der schon da ist, wird aktualisiert.',

@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { todayISO } from '../lib/dates'
 import { defaultAmount, hourOf, lastAmount, startAmount, hourToTime, plateEntry, plateNutrients, quickAddEntry } from '../lib/foodLog'
 import { defaultMealName, mealFromParts, mealToParts } from '../lib/meals'
+import { restOf } from '../lib/ai/quick'
+import { fittingFoods } from '../lib/fits'
 import { sameHourYesterday, suggestFoods } from '../lib/suggestions'
 import { fmtE, parseNum } from '../lib/format'
 import { fetchOffProduct, findByBarcode } from '../lib/openFoodFacts'
@@ -16,7 +18,7 @@ import { BarcodeScanner } from './BarcodeScanner'
 import { haptic } from './motion'
 import { Notice } from './ui/Notice'
 import { useOnline } from '../store/online'
-import { useDayTargets } from '../store/selectors'
+import { useDayTargets, useDayTotals } from '../store/selectors'
 import { useAiAvailable } from '../platform/ai'
 import { IconCamera } from './icons'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
@@ -104,6 +106,19 @@ export function FoodDrawer() {
   const foodLogs = useStore((s) => s.foodLogs)
   const foods = useStore((s) => s.foods)
   const onPlate = useMemo(() => new Set(plate.flatMap((p) => (p.food ? [p.food.id] : []))), [plate])
+  // "What fits?" without a model: foods from the own catalog for what is left today, the plate counted in.
+  const dayTargets = useDayTargets(date)
+  const eatenToday = useDayTotals(date)
+  const fits = useMemo(() => {
+    if (!dayTargets) return []
+    const rest = restOf(dayTargets, {
+      calories: eatenToday.calories + plateTotals.calories,
+      protein: eatenToday.protein + plateTotals.protein,
+      fat: eatenToday.fat + plateTotals.fat,
+      carbs: eatenToday.carbs + plateTotals.carbs,
+    })
+    return fittingFoods(foods, rest, dayTargets, { limit: 4, skipIds: [...onPlate] }).fits
+  }, [foods, dayTargets, eatenToday, plateTotals, onPlate])
   const suggestions = useMemo(
     () => (hour == null ? [] : suggestFoods(foodLogs, foods, hour, date, { exclude: onPlate })),
     [foodLogs, foods, hour, date, onPlate],
@@ -603,6 +618,7 @@ export function FoodDrawer() {
               onOpenMeal={(m) => setUI({ drawerMealId: m.id })}
               onAddMeal={addMeal}
               suggestions={suggestions}
+              fits={fits}
               hour={hour}
               onPickSuggestion={(sg) => pickFood(sg.food, { amount: sg.qty, portion: sg.portion })}
               yesterday={{

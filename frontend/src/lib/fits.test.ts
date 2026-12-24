@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { amountThatFits, fittingFoods, openMacro } from './fits'
+import type { FoodItem } from './types'
+
+const targets = { kcal: 2400, proteinG: 180, fatG: 70, carbsG: 250 }
+const rest = { kcal: 600, protein: 60, fat: 10, carbs: 40 }
+
+const food = (name: string, per100g: { calories: number; protein: number; fat: number; carbs: number }, extra: Partial<FoodItem> = {}): FoodItem => ({
+  id: name,
+  name,
+  logCount: 0,
+  lastLogged: '2026-12-01',
+  per100g: { ...per100g },
+  ...extra,
+})
+
+const quark = food('Quark', { calories: 67, protein: 12, fat: 0.3, carbs: 4 })
+const oil = food('Oil', { calories: 884, protein: 0, fat: 100, carbs: 0 })
+const rice = food('Rice', { calories: 350, protein: 7, fat: 1, carbs: 77 })
+
+describe('openMacro', () => {
+  it('names the macro with the largest relative gap, or none', () => {
+    // 60/180 protein = 0.33, 40/250 carbs = 0.16, 10/70 fat = 0.14 → protein.
+    expect(openMacro(rest, targets)).toBe('protein')
+    expect(openMacro({ kcal: 600, protein: 60, fat: 40, carbs: 40 }, targets)).toBe('fat')
+    // Everything eaten but calories left: nothing is open.
+    expect(openMacro({ kcal: 300, protein: 2, fat: 1, carbs: 5 }, targets)).toBeNull()
+  })
+})
+
+describe('amountThatFits', () => {
+  it('fills the open macro, but never more calories than are left', () => {
+    // 60 g protein at 12 g/100 g would be 500 g quark = 335 kcal, under the 600 kcal left.
+    expect(amountThatFits(quark, rest, 'protein')).toMatchObject({ qty: 500, grams: 500 })
+    // 60 g protein from rice would be 857 g = 3000 kcal; the 600 kcal cap brings it to 171 g.
+    expect(amountThatFits(rice, rest, 'protein')?.grams).toBeCloseTo(171, 0)
+  })
+
+  it('refuses what it cannot suggest', () => {
+    expect(amountThatFits(oil, rest, 'protein')).toBeNull() // no protein at all
+    expect(amountThatFits(food('Air', { calories: 0, protein: 0, fat: 0, carbs: 0 }), rest, null)).toBeNull()
+    expect(amountThatFits(quark, { ...rest, protein: -5 }, 'protein')).toBeNull() // nothing left to fill
+    // 60 g protein from a 90 % protein powder is 67 g, but the calories left allow only 1.4 g → too little.
+    expect(amountThatFits(food('Trace', { calories: 44000, protein: 90, fat: 0, carbs: 0 }), rest, 'protein')).toBeNull()
+  })
+
+  it('counts in the food’s own unit, in halves', () => {
+    const egg = food(
+      'Egg',
+      { calories: 140, protein: 12, fat: 10, carbs: 1 },
+      { defaultServing: { label: 'egg', qty: 1, grams: 60 }, portions: [{ label: 'egg', grams: 60 }] },
+    )
+    const fit = amountThatFits(egg, rest, 'protein')!
+    expect(fit.portion.label).toBe('egg')
+    expect(fit.qty % 0.5).toBe(0)
+    expect(fit.core.calories).toBeCloseTo((fit.grams * 140) / 100, 4)
+  })
+})
+
+describe('fittingFoods', () => {
+  it('puts the food that carries the open macro with the fewest calories first', () => {
+    const { macro, fits } = fittingFoods([rice, quark, oil], rest, targets)
+    expect(macro).toBe('protein')
+    expect(fits.map((f) => f.food.name)).toEqual(['Quark', 'Rice'])
+  })
+
+  it('without an open macro the most logged food comes first, and the plate is left out', () => {
+    const flat = { kcal: 300, protein: 2, fat: 1, carbs: 5 }
+    const often = food('Often', { calories: 200, protein: 5, fat: 5, carbs: 20 }, { logCount: 9 })
+    const { macro, fits } = fittingFoods([rice, often], flat, targets)
+    expect(macro).toBeNull()
+    expect(fits.map((f) => f.food.name)).toEqual(['Often', 'Rice'])
+    expect(fittingFoods([rice, often], flat, targets, { skipIds: ['Often'] }).fits.map((f) => f.food.name)).toEqual(['Rice'])
+  })
+
+  it('skips quick entries and keeps to the limit', () => {
+    const quick = food('Quick', { calories: 100, protein: 20, fat: 0, carbs: 0 }, { isQuickAdd: true })
+    expect(fittingFoods([quick], rest, targets).fits).toEqual([])
+    expect(
+      fittingFoods([quark, rice, ...[1, 2, 3].map((i) => food(`F${i}`, { calories: 100, protein: 10, fat: 1, carbs: 5 }))], rest, targets, { limit: 2 }).fits,
+    ).toHaveLength(2)
+  })
+})

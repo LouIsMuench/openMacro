@@ -4,6 +4,7 @@ import { defaultAmount, formatEntryAmount, hourToTime, nutrientsForGrams, search
 import { eu, fmtE } from '../../lib/format'
 import { findByBarcode, searchOffProducts, type OffSearch } from '../../lib/openFoodFacts'
 import { mealTotals, searchMeals } from '../../lib/meals'
+import type { Fit } from '../../lib/fits'
 import type { Suggestion } from '../../lib/suggestions'
 import type { FoodItem, Portion, SavedMeal } from '../../lib/types'
 import { useStore } from '../../store/useStore'
@@ -132,6 +133,7 @@ export function CatalogSearch({
   onAddMeal,
   suggestions = [],
   onPickSuggestion,
+  fits = [],
   hour,
   yesterday,
   inPlate,
@@ -155,7 +157,9 @@ export function CatalogSearch({
   onAddMeal?(meal: SavedMeal): void
   /** Shown while the search is empty: foods usually eaten at this hour, and "same as yesterday". */
   suggestions?: Suggestion[]
-  onPickSuggestion?(s: Suggestion): void
+  /** Foods from the own catalog that fit what is left today (lib/fits); shown while the search is empty. */
+  fits?: Fit[]
+  onPickSuggestion?(s: { food: FoodItem; qty: number; portion: Portion }): void
   yesterday?: { count: number; kcal: number; onCopy(): void }
   /** Hour being logged: meals usually eaten then come first. */
   hour?: number | null
@@ -399,6 +403,24 @@ export function CatalogSearch({
                 picked={inPlate?.has(sg.food.id)}
                 onPick={() => toggle(sg.food, () => (onPickSuggestion ? onPickSuggestion(sg) : onPick(sg.food)))}
                 onOpen={onOpen && (() => onOpen(sg.food))}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {fits.length > 0 && (
+        <>
+          <h3 className={HEADING}>{t('Fits what is left today')}</h3>
+          <ul className="px-2">
+            {fits.map((f) => (
+              <FoodRow
+                key={f.food.id}
+                food={f.food}
+                amount={f}
+                picked={inPlate?.has(f.food.id)}
+                onPick={() => toggle(f.food, () => (onPickSuggestion ? onPickSuggestion(f) : onPick(f.food)))}
+                onOpen={onOpen && (() => onOpen(f.food))}
               />
             ))}
           </ul>
