@@ -1266,6 +1266,11 @@ export const de = {
   'Daily data, food logs and catalog will be replaced.': 'Tageswerte, Einträge und Katalog werden ersetzt.',
   'Load dev seed': 'Dev-Seed laden',
   'Dev seed loaded': 'Dev-Seed geladen',
+  'Delete without a backup?': 'Ohne Sicherung löschen?',
+  'The backup file could not be saved. Nothing has been deleted yet – your data on this device would be gone for good.':
+    'Die Sicherungsdatei konnte nicht gespeichert werden. Es wurde noch nichts gelöscht – deine Daten auf diesem Gerät wären endgültig weg.',
+  'Delete anyway': 'Trotzdem löschen',
+  'Keep the data': 'Daten behalten',
   'Delete all local data?': 'Alle lokalen Daten löschen?',
   'A backup file is saved first. This cannot be undone inside the app.':
     'Vorher wird eine Backup-Datei gespeichert. In der App lässt sich das nicht rückgängig machen.',

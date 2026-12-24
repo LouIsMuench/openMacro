@@ -4,7 +4,7 @@ import { type ErrorEntry, formatErrorLog, MAX_ERRORS } from '../../lib/errorLog'
 import { clearAiKey } from '../../platform/secrets'
 import { saveBackupLocally } from '../../store/backup'
 import { useStore } from '../../store/useStore'
-import { clearErrorLog, ERROR_LOG_KEY, useErrorLog } from '../../store/errorLog'
+import { clearErrorLog, ERROR_LOG_KEY, reportError, useErrorLog } from '../../store/errorLog'
 import { useUI } from '../../store/useUI'
 import { locale, t } from '../../i18n'
 import { ConfirmSheet } from '../../components/ConfirmSheet'
@@ -19,7 +19,14 @@ export function DeviceSettings() {
     foods: useStore((s) => s.foods.length),
   }
   const persisted = useUI((s) => s.storagePersisted)
-  const [ask, setAsk] = useState(false)
+  const [ask, setAsk] = useState<false | 'backup' | 'noBackup'>(false)
+
+  // "Everything on this device" includes what lives outside the app state: the AI key and the error log.
+  // allSettled: a failing store must not stop the reset itself.
+  const wipe = async () => {
+    await Promise.allSettled([clearAiKey(), clearErrorLog()])
+    reset()
+  }
 
   return (
     <Section title={t('Device & Data')}>
@@ -34,28 +41,40 @@ export function DeviceSettings() {
         {t('Persistent storage:')}{' '}
         {persisted == null ? t('unknown') : persisted ? t('granted') : t('not granted (the browser may evict data when space runs low – backup recommended)')}
       </p>
-      <button className="btn mt-3 w-full" onClick={() => setAsk(true)}>
+      <button className="btn mt-3 w-full" onClick={() => setAsk('backup')}>
         {t('Reset all data')}
       </button>
       <ConfirmSheet
-        open={ask}
+        open={ask === 'backup'}
         title={t('Delete all local data?')}
         text={t('A backup file is saved first. This cannot be undone inside the app.')}
         confirmLabel={t('Delete everything on this device')}
         cancelLabel={t('Cancel')}
         onCancel={() => setAsk(false)}
         onConfirm={async () => {
-          setAsk(false)
-          // A backup file first (where the platform allows it); the reset itself has no undo.
+          // The backup is the only way back, so a failed one stops the deletion and asks again.
           try {
             await saveBackupLocally()
-          } catch {
-            /* no file access here: reset anyway, as asked */
+          } catch (err) {
+            reportError(err, t('Backup failed'))
+            setAsk('noBackup')
+            return
           }
-          // "Everything on this device" includes what lives outside the app state: the AI key and the error log.
-          // allSettled: a failing store must not stop the reset itself.
-          await Promise.allSettled([clearAiKey(), clearErrorLog()])
-          reset()
+          setAsk(false)
+          await wipe()
+        }}
+      />
+      <ConfirmSheet
+        open={ask === 'noBackup'}
+        title={t('Delete without a backup?')}
+        text={t('The backup file could not be saved. Nothing has been deleted yet – your data on this device would be gone for good.')}
+        confirmLabel={t('Delete anyway')}
+        cancelLabel={t('Keep the data')}
+        safe="cancel"
+        onCancel={() => setAsk(false)}
+        onConfirm={async () => {
+          setAsk(false)
+          await wipe()
         }}
       />
     </Section>

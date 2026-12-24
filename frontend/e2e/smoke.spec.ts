@@ -1794,6 +1794,36 @@ test('More: appearance tiles apply at once; algorithm reset; deleting everything
   await expect(ask).toHaveCount(0)
 })
 
+test('a failed backup stops the reset: nothing is deleted until the user says so again', async ({ page }) => {
+  // The only way back from a reset is that backup file, so make writing it fail.
+  await page.addInitScript(() => {
+    const orig = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = (obj: Blob | MediaSource) => {
+      if (obj instanceof Blob && obj.type === 'application/json') throw new Error('no file access')
+      return orig(obj)
+    }
+  })
+  await seedAtNoon(page)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Device & Data/ }).click()
+  const counts = page.getByText(/days · .* food logs/)
+  const [before] = (await counts.innerText()).split('\n') // "90 days · 9 food logs · …", without the storage line under it
+  await page.getByRole('button', { name: 'Reset all data' }).click()
+  await page.getByRole('dialog', { name: 'Delete all local data?' }).getByRole('button', { name: 'Delete everything on this device' }).click()
+
+  const warn = page.getByRole('dialog', { name: 'Delete without a backup?' })
+  await expect(warn.getByText(/Nothing has been deleted yet/)).toBeVisible()
+  await warn.getByRole('button', { name: 'Keep the data' }).click()
+  await expect(warn).toHaveCount(0)
+  await expect(counts).toContainText(before)
+
+  // Saying it a second time deletes anyway.
+  await page.getByRole('button', { name: 'Reset all data' }).click()
+  await page.getByRole('dialog', { name: 'Delete all local data?' }).getByRole('button', { name: 'Delete everything on this device' }).click()
+  await page.getByRole('dialog', { name: 'Delete without a backup?' }).getByRole('button', { name: 'Delete anyway' }).click()
+  await expect(page.getByRole('button', { name: /^Start fresh/ })).toBeVisible()
+})
+
 test('kJ: every energy number follows the unit', async ({ page }) => {
   await seedAtNoon(page)
   await tab(page, 'More')
