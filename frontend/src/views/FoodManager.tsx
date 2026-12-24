@@ -4,9 +4,11 @@ import { Segmented } from '../components/Segmented'
 import { IconButton } from '../components/ui/IconButton'
 import { findDuplicates, isEdited } from '../lib/foodEdits'
 import { searchFoods } from '../lib/foodLog'
-import { eu, fmtE } from '../lib/format'
+import { errorText, eu, fmtE } from '../lib/format'
 import { searchMeals } from '../lib/meals'
 import type { FoodItem } from '../lib/types'
+import { reportError, runReported } from '../store/errorLog'
+import { importFoodPack, shareFoodPack } from '../store/foodPack'
 import { undoable } from '../store/undo'
 import { useStore } from '../store/useStore'
 import { t, tn, type TKey } from '../i18n'
@@ -161,6 +163,39 @@ export function FoodManager() {
         <button className="btn w-full" onClick={() => setLimit(limit + 100)}>
           {t('Show more ({n} left)', { n: list.length - limit })}
         </button>
+      )}
+      {kind !== 'meals' && (
+        <section className="rounded-card bg-surface p-4" aria-label={t('Share foods')}>
+          <h3 className="font-semibold">{t('Share foods')}</h3>
+          <p className="mb-2 text-label text-muted">
+            {t(
+              'Sends the list above as a file – a recipe brings its ingredients. A file you receive goes into your catalog; an entry already there is updated.',
+            )}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button className="btn" disabled={!list.length} onClick={() => runReported(shareFoodPack(list), t('Sharing failed'))}>
+              {tn(list.length, 'Share {n} item…', 'Share {n} items…')}
+            </button>
+            <label className="btn cursor-pointer">
+              {t('Import from file')}
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="sr-only"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  try {
+                    importFoodPack(JSON.parse(await file.text()))
+                  } catch (err) {
+                    reportError(err, errorText(err))
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </section>
       )}
       <p className="px-1 text-label text-muted">{t('Deleting removes an item from search; days you already logged keep their values.')}</p>
     </>

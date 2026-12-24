@@ -47,12 +47,12 @@ export async function shareText(title: string, text: string): Promise<'shared' |
  * Hands a file to the user: in the app it is written to the cache and opened in the share sheet
  * (Drive, mail, Files …); in the browser the Web Share API is used where it supports files, else a download.
  */
-export async function shareFile(name: string, contents: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+export async function shareFile(name: string, contents: string, dialogTitle = t('Save backup')): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (isNative()) {
     const [{ Filesystem, Directory, Encoding }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
     const { uri } = await Filesystem.writeFile({ path: name, data: contents, directory: Directory.Cache, encoding: Encoding.UTF8 })
     try {
-      await Share.share({ title: name, files: [uri], dialogTitle: t('Save backup') })
+      await Share.share({ title: name, files: [uri], dialogTitle })
       return 'shared'
     } catch {
       return 'cancelled'

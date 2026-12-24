@@ -509,6 +509,7 @@ export const de = {
   'Folder access not granted': 'Kein Zugriff auf den Ordner',
   'Backup to folder failed': 'Backup in den Ordner fehlgeschlagen',
   'Backup failed': 'Backup fehlgeschlagen',
+  'Sharing failed': 'Teilen fehlgeschlagen',
   Micronutrients: 'Mikronährstoffe',
   'All known values reached': 'Alle bekannten Werte erreicht',
   'Could not save on this device': 'Konnte auf diesem Gerät nicht gespeichert werden',
@@ -662,6 +663,15 @@ export const de = {
   'Same name and brand. Merging keeps the most used one; logged entries, meals and recipes then point to it.':
     'Gleicher Name und gleiche Marke. Beim Zusammenführen bleibt das meistgenutzte; Einträge, Mahlzeiten und Rezepte zeigen danach darauf.',
   Merge: 'Zusammenführen',
+  'Share foods': 'Lebensmittel teilen',
+  'Sends the list above as a file – a recipe brings its ingredients. A file you receive goes into your catalog; an entry already there is updated.':
+    'Schickt die Liste oben als Datei – ein Rezept bringt seine Zutaten mit. Eine Datei, die du bekommst, landet in deinem Katalog; ein Eintrag, der schon da ist, wird aktualisiert.',
+  'Share {n} item…': '{n} Eintrag teilen…',
+  'Share {n} items…': '{n} Einträge teilen…',
+  'Import from file': 'Aus Datei einlesen',
+  'This file holds no foods.': 'Diese Datei enthält keine Lebensmittel.',
+  '{n} food added': '{n} Lebensmittel hinzugefügt',
+  '{n} foods added': '{n} Lebensmittel hinzugefügt',
   'Deleting removes an item from search; days you already logged keep their values.':
     'Löschen entfernt es aus der Suche; bereits eingetragene Tage behalten ihre Werte.',
 

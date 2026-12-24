@@ -30,6 +30,12 @@ export function reportError(reason: unknown, message: string) {
   useUI.getState().showToast(message)
 }
 
+/**
+ * Runs a job whose failure the user must see (saving or sharing a file): `void job` would end as a silent
+ * rejection, which only the error log would catch, and only when nobody caught it first.
+ */
+export const runReported = (job: Promise<unknown>, message: string) => void job.catch((err) => reportError(err, message))
+
 /** Loads earlier entries; errors recorded meanwhile are kept (appended after the stored ones). */
 export async function loadErrorLog() {
   try {

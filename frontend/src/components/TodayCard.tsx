@@ -8,7 +8,8 @@ import { actionKey, dismissActions, nextActions, visibleActions, type NextAction
 import { logUsualMeal, mealTitle, openUsualMeal, useUsualMeal } from '../store/usualMeal'
 import { useStore } from '../store/useStore'
 import { backupReminder, snoozeUntil } from '../lib/backup'
-import { exportBackupFile, runBackup } from '../store/backup'
+import { exportBackupFile } from '../store/backup'
+import { runReported } from '../store/errorLog'
 import { useUI } from '../store/useUI'
 import { useCurrentHour } from '../store/clock'
 import { IconCalendar, IconCheck, IconClose, IconPlus, IconScale, IconUpload } from './icons'
@@ -149,7 +150,7 @@ export function NextActions() {
                 title={t('Back up your data')}
                 sub={a.daysSince == null ? t('Not backed up yet') : tn(a.daysSince, 'Last backup {n} day ago', 'Last backup {n} days ago')}
                 action={
-                  <button className="btn !px-4" onClick={() => runBackup(exportBackupFile())}>
+                  <button className="btn !px-4" onClick={() => runReported(exportBackupFile(), t('Backup failed'))}>
                     {t('Back up')}
                   </button>
                 }
