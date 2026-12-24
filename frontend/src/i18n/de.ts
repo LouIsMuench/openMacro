@@ -508,6 +508,8 @@ export const de = {
   'Backup written to the folder': 'Backup in den Ordner geschrieben',
   'Folder access not granted': 'Kein Zugriff auf den Ordner',
   'Backup to folder failed': 'Backup in den Ordner fehlgeschlagen',
+  'Backup failed': 'Backup fehlgeschlagen',
+  'Could not save on this device': 'Konnte auf diesem Gerät nicht gespeichert werden',
   'Automatic backups to a folder need a desktop browser (Chrome or Edge). On phones, use Export – the reminder tells you when it is time.':
     'Automatische Backups in einen Ordner brauchen einen Desktop-Browser (Chrome oder Edge). Auf dem Handy nutze „Exportieren“ – die Erinnerung sagt dir, wann es Zeit ist.',
   'Automatic backup': 'Automatisches Backup',

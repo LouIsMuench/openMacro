@@ -4,7 +4,7 @@ import { chooseBackupFolder, disableAutoBackup, isAutoBackupSupported, runAutoBa
 import { isNative, NATIVE_BACKUP_DIR } from '../../platform'
 import { listLocalBackups, readLocalBackup, saveFileLocally } from '../../platform/localFiles'
 import { todayISO } from '../../lib/dates'
-import { exportBackupFile, saveBackupLocally } from '../../store/backup'
+import { exportBackupFile, runBackup, saveBackupLocally } from '../../store/backup'
 import { undoable } from '../../store/undo'
 import { useSeries } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
@@ -167,11 +167,11 @@ export function Backup() {
     <>
       <Section title={t('JSON Backup')} subtitle={t('Full backup of all data. Sync URL and token are not exported.')}>
         {/* One primary button: while a chosen backup waits, "Restore" is it. */}
-        <button className={`btn mb-2 w-full ${pending == null ? 'btn-primary' : ''}`} onClick={() => void saveBackupLocally()}>
+        <button className={`btn mb-2 w-full ${pending == null ? 'btn-primary' : ''}`} onClick={() => runBackup(saveBackupLocally())}>
           {t('Save on this device')}
         </button>
         <div className="grid grid-cols-2 gap-2">
-          <button className="btn" onClick={() => void exportBackupFile()}>
+          <button className="btn" onClick={() => runBackup(exportBackupFile())}>
             {t('Share…')}
           </button>
           <label className="btn cursor-pointer">

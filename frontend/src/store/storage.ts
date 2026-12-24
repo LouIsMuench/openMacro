@@ -1,5 +1,7 @@
 import { del, get, set } from 'idb-keyval'
 import { createJSONStorage, type PersistStorage, type StateStorage, type StorageValue } from 'zustand/middleware'
+import { t } from '../i18n'
+import { reportError } from './errorLog'
 
 export const STORAGE_KEY = 'openmacro_state_v1'
 
@@ -9,6 +11,12 @@ export const idbStorage: StateStorage = {
   setItem: (name, value) => set(name, value),
   removeItem: (name) => del(name),
 }
+
+/**
+ * A failed write is the one error the user has to see: this device holds the only copy of the data, so a lost
+ * write means losing everything logged since. Also goes to the error log (More → device).
+ */
+export const saveFailed = (e: unknown) => reportError(e, t('Could not save on this device'))
 
 export interface BatchedStorage<S> extends PersistStorage<S, Promise<void>> {
   /** Writes a pending state now (no-op when nothing is pending). */
@@ -51,7 +59,7 @@ export function batchedJSONStorage<S>(
       throw e
     }
   }
-  const flushQuietly = () => void flush().catch((e) => console.error('Saving to IndexedDB failed', e))
+  const flushQuietly = () => void flush().catch(saveFailed)
 
   win.addEventListener?.('pagehide', flushQuietly)
   doc?.addEventListener?.('visibilitychange', () => {

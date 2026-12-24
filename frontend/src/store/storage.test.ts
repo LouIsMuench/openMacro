@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StateStorage } from 'zustand/middleware'
+import { clearErrorLog, useErrorLog } from './errorLog'
 import { batchedJSONStorage } from './storage'
+import { useUI } from './useUI'
 import { createAppStore, whenHydrated } from './useStore'
 
 function memory() {
@@ -61,6 +63,19 @@ describe('batchedJSONStorage', () => {
 
     await vi.runAllTimersAsync() // nothing left to write
     expect(m.setItem).toHaveBeenCalledTimes(3)
+  })
+
+  it('a failed write reaches the user and the error log, not just the console', async () => {
+    await clearErrorLog()
+    useUI.setState({ toast: null })
+    const m = memory()
+    m.setItem.mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    const s = batchedJSONStorage<{ n: number }>(() => m.storage, { delayMs: 5, win: new EventTarget(), doc: undefined })
+    await s.setItem('k', { state: { n: 1 } }).catch(() => {})
+    await vi.waitFor(() => expect(useUI.getState().toast?.text).toBe('Could not save on this device'))
+    expect(useErrorLog.getState().entries.at(-1)?.message).toContain('QuotaExceededError')
   })
 
   it('setItem resolves once its batch is written; flush with nothing pending is a no-op', async () => {

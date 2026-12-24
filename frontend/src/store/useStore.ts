@@ -31,7 +31,7 @@ import { mergeStates, recordDeletions } from '../lib/syncMerge'
 import { markMealLogged, removeMeal, upsertMeal } from '../lib/meals'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Portion, SavedMeal } from '../lib/types'
 import { migrateAppData } from '../lib/migrations'
-import { batchedJSONStorage, idbStorage, STORAGE_KEY } from './storage'
+import { batchedJSONStorage, idbStorage, saveFailed, STORAGE_KEY } from './storage'
 
 export const DEV_SEED_URL = `${import.meta.env.BASE_URL}local_seed.json`
 
@@ -145,7 +145,7 @@ export function createAppStore(storage: StateStorage = idbStorage) {
     removeItem: (name) => whenWritable(() => batched.removeItem(name)),
     flush: () => whenWritable(() => batched.flush()),
   }
-  const writeNow = () => void persistStorage.flush().catch((e) => console.error('Saving to IndexedDB failed', e))
+  const writeNow = () => void persistStorage.flush().catch(saveFailed)
   const store = create<StoreState>()(
     persist(
       (rawSet, get) => {

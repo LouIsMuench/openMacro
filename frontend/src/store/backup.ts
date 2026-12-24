@@ -2,9 +2,16 @@ import type { Settings } from '../lib/appState'
 import { backupFileName } from '../lib/backup'
 import { todayISO } from '../lib/dates'
 import { shareFile } from '../platform'
+import { reportError } from './errorLog'
 import { useStore } from './useStore'
 import { useUI } from './useUI'
 import { t } from '../i18n'
+
+/**
+ * The buttons' path for the two backup actions: a failure says so instead of ending as a silent rejection
+ * (the error log only sees uncaught ones, and `void` hides the rest).
+ */
+export const runBackup = (job: Promise<unknown>) => void job.catch((e) => reportError(e, t('Backup failed')))
 
 /** The content of a backup file: the full data as JSON, device-local settings stripped. */
 export const backupJson = () => JSON.stringify(useStore.getState().exportBackup())
