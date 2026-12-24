@@ -24,6 +24,7 @@ import { SECTION_TITLE } from '../Dashboard'
 
 const CARD_TITLE: Record<OverviewCardId, TKey | (() => string)> = {
   weekList: 'Week list',
+  monthReview: 'Last month',
   trendWeight: 'Trend weight',
   expenditure: 'Expenditure',
   energyBalance: 'Energy balance',

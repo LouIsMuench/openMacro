@@ -6,7 +6,7 @@
  */
 
 export const OVERVIEW_SECTIONS = {
-  week: ['weekList'],
+  week: ['weekList', 'monthReview'],
   trends: ['trendWeight', 'expenditure', 'energyBalance', 'goalProgress', 'balance30'],
   consistency: ['weighIns', 'foodLogging'],
   nutrients: ['protein', 'fiber', 'sugars', 'micros', 'macros'],
@@ -32,7 +32,7 @@ export interface OverviewLayout {
 const SECTION_IDS = Object.keys(OVERVIEW_SECTIONS) as OverviewSectionId[]
 
 /** Cards that span both columns of the tile grid. */
-export const WIDE_CARDS: ReadonlySet<OverviewCardId> = new Set<OverviewCardId>(['weekList', 'balance30'])
+export const WIDE_CARDS: ReadonlySet<OverviewCardId> = new Set<OverviewCardId>(['weekList', 'monthReview', 'balance30'])
 
 export function defaultOverviewLayout(): OverviewLayout {
   return { sections: SECTION_IDS.map((id) => ({ id, cards: OVERVIEW_SECTIONS[id].map((c) => ({ id: c })) })) }

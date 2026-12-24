@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDay } from './appState'
-import { describeCheckIn, explainCheckIn, lastWeekStart, weekEndTarget, weeklyReport } from './coaching'
+import { describeCheckIn, explainCheckIn, lastMonth, lastWeekStart, monthRange, rangeReport, weekEndTarget, weeklyReport } from './coaching'
 import { projectGoalDate } from './goalPlan'
 import { computeCoachedTargets } from './coachedProgram'
 import { addDays } from './dates'
@@ -97,5 +97,28 @@ describe('weekly report', () => {
     expect(weeklyReport(grid, trend, '2026-10-19')!.trendStart).toBeNull()
     expect(weeklyReport(grid, trend, '2027-01-04')).toBeNull()
     expect(weeklyReport([], [], '2026-10-19')).toBeNull()
+  })
+})
+
+describe('month report', () => {
+  it('names a calendar month and the last complete one', () => {
+    expect(monthRange('2026-12-24')).toEqual({ start: '2026-12-01', end: '2026-12-31' })
+    expect(monthRange('2026-02-10')).toEqual({ start: '2026-02-01', end: '2026-02-28' })
+    expect(monthRange('2024-02-10').end).toBe('2024-02-29') // leap year
+    expect(lastMonth('2027-01-05')).toEqual({ start: '2026-12-01', end: '2026-12-31' })
+  })
+
+  it('sums a whole month the way the week does', () => {
+    // The grid starts on 31 December, so the trend of the day before the month is in it.
+    const grid: DayLog[] = Array.from({ length: 6 }, (_, i) => ({ ...emptyDay(addDays('2025-12-31', i)) }))
+    const trend = [80.5, 80.4, 80.3, 80.2, 80.1, 80]
+    grid[1] = { ...grid[1], calories: 2000, protein: 150, steps: 9000 }
+    grid[2] = { ...grid[2], calories: 2200, protein: 160, scaleWeight: 80 }
+    grid[3] = { ...grid[3], steps: 500 }
+    grid[4] = { ...grid[4], calories: 1800, protein: 140 }
+    const r = rangeReport(grid, trend, '2026-01-01', '2026-01-31')!
+    expect(r).toMatchObject({ start: '2026-01-01', end: '2026-01-31', loggedDays: 3, avgKcal: 2000, avgProtein: 150, weighIns: 1 })
+    expect(r.avgSteps).toBe(9000) // the 500-step day does not count as recorded
+    expect(r.trendChange).toBe(-0.5) // 80.5 on 31 December, 80 on the month's last day in the grid
   })
 })

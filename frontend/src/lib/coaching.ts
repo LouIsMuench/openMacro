@@ -109,9 +109,28 @@ export const lastWeekStart = (today: ISODate): ISODate => weekOf(addDays(today, 
  * day grid and trend weight series (same length, oldest first).
  */
 export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart: ISODate, targetKcal: number | null = null): WeeklyReport | null {
+  return rangeReport(grid, trend, weekStart, addDays(weekStart, 6), targetKcal)
+}
+
+/** The calendar month Thu Dec 24 16:37:35     2026 falls in, as its first and last day. */
+export function monthRange(date: ISODate): { start: ISODate; end: ISODate } {
+  const start = `${date.slice(0, 7)}-01` as ISODate
+  const nextMonth =
+    Number(date.slice(5, 7)) === 12
+      ? `${Number(date.slice(0, 4)) + 1}-01-01`
+      : `${date.slice(0, 4)}-${String(Number(date.slice(5, 7)) + 1).padStart(2, '0')}-01`
+  return { start, end: addDays(nextMonth as ISODate, -1) }
+}
+
+/** The month before the one that the given day falls in (the last complete one). */
+export const lastMonth = (today: ISODate) => monthRange(addDays(monthRange(today).start, -1))
+
+/**
+ * The same numbers as the weekly report over any range: days logged, averages over the logged days, weigh-ins
+ * and the trend weight from the day before the range to its last day. null when the grid has no day in it.
+ */
+export function rangeReport(grid: DayLog[], trend: (number | null)[], start: ISODate, end: ISODate, targetKcal: number | null = null): WeeklyReport | null {
   if (!grid.length) return null
-  const start = weekStart
-  const end = addDays(start, 6)
   const first = grid[0].date
   const idx = (d: ISODate) => daysBetween(first, d)
   const days = grid.filter((d) => d.date >= start && d.date <= end)

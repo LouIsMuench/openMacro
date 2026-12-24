@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { IconChevron } from '../components/icons'
 import { DailyNutrition, EnergyBalance } from './DashboardPages'
 import { NextActions } from '../components/TodayCard'
-import { WeeklyReportCard } from '../components/WeeklyReport'
+import { MonthReportCard, WeeklyReportCard } from '../components/WeeklyReport'
 import { WeekList } from '../components/WeekList'
 import { MiniBars, Sparkline } from '../components/charts'
 import { hasValidCalories } from '../lib/cleaning'
@@ -211,6 +211,7 @@ export function Dashboard() {
   // Every card of the Overview, by id; the layout (settings.overviewLayout) decides order and visibility.
   const cards: Record<OverviewCardId, ReactNode> = {
     weekList: <WeekList />,
+    monthReview: <MonthReportCard />,
     trendWeight: (
       <MetricTile
         title={t('Trend weight')}

@@ -228,6 +228,8 @@ export function CatalogSearch({
   const usual = !term && filter === 'all'
   const showYesterday = usual && !!yesterday && yesterday.count > 0
   const shownSuggestions = usual ? suggestions : []
+  // Only while the search is empty, and never a food the hour's suggestions already offer above.
+  const shownFits = usual ? fits.filter((f) => !shownSuggestions.some((sg) => sg.food.id === f.food.id)) : []
   const time = hourToTime(hour ?? 12)
 
   // A new query invalidates old online results and cancels a running request (the user re-triggers explicitly —
@@ -297,7 +299,9 @@ export function CatalogSearch({
   }
 
   const knownBarcodes = new Set(results.map((f) => f.barcode).filter(Boolean))
-  const foodsHere = term ? results : results.filter((f) => !shownSuggestions.some((sg) => sg.food.id === f.id))
+  const foodsHere = term
+    ? results
+    : results.filter((f) => !shownSuggestions.some((sg) => sg.food.id === f.id) && !shownFits.some((fit) => fit.food.id === f.id))
   const emptyText =
     filter === 'favorites'
       ? t('No favorites yet – tap the heart on a food.')
@@ -310,7 +314,7 @@ export function CatalogSearch({
             : t('Your catalog is still empty. Type a name and search Open Food Facts online, scan a barcode or create a custom food.')
   // A text with a comma or an amount with a unit ("2 eggs, toast", "150 g skyr") and nothing in the catalog: offer F1.
   const severalFoods = filter === 'all' && !results.length && (term.includes(',') || /\d\s*[a-zäöüß]+/i.test(term))
-  const nothingHere = !foodsHere.length && !mealHits.length && !shownSuggestions.length && !showYesterday && !canSearchOnline
+  const nothingHere = !foodsHere.length && !mealHits.length && !shownSuggestions.length && !shownFits.length && !showYesterday && !canSearchOnline
 
   return (
     <div className="flex flex-col">
@@ -409,11 +413,11 @@ export function CatalogSearch({
         </>
       )}
 
-      {fits.length > 0 && (
+      {shownFits.length > 0 && (
         <>
           <h3 className={HEADING}>{t('Fits what is left today')}</h3>
           <ul className="px-2">
-            {fits.map((f) => (
+            {shownFits.map((f) => (
               <FoodRow
                 key={f.food.id}
                 food={f.food}

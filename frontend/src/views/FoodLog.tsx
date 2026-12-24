@@ -10,6 +10,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { IconButton } from '../components/ui/IconButton'
 import { macroProgress } from '../lib/progress'
 import { useDayView } from '../store/viewPrefs'
+import { DayNote } from './foodlog/DayNote'
 import { DayValues } from './foodlog/DayValues'
 import { addDays, todayISO } from '../lib/dates'
 import { groupByHour, hourToTime, sumNutrients } from '../lib/foodLog'
@@ -295,6 +296,7 @@ export function FoodLog() {
         <div ref={dayContent}>
           <div className="pt-2">{!pinMacros && <MacroSummary totals={totals} mode={mode} date={date} />}</div>
           <DayValues date={date} />
+          <DayNote date={date} />
           {date === today && selection == null && <NextMealCard date={date} hour={nowHour} primary={logs.length > 0} />}
           <GestureHint />
           {logs.length === 0 && (

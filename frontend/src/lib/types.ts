@@ -16,6 +16,8 @@ export interface DayLog {
   markedComplete?: boolean
   /** User says the day is incomplete (e.g. unlogged meal): never feeds the expenditure model. */
   markedIncomplete?: boolean
+  /** A line of your own about the day (illness, travel, a salty meal) – shown in the journal and at the weigh-in. */
+  note?: string
   /** Water in ml (optional tracking, More → Water). */
   waterMl?: number | null
   /** Reference values contained in an imported export (only present for imported data). */

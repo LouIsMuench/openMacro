@@ -40,7 +40,7 @@ describe('overview layout', () => {
     expect(order(l)).toEqual(['body', 'week', 'trends', 'consistency', 'nutrients'])
     expect(cardsOf(l, 'body')).toEqual(['steps', 'scaleWeight', 'bodyFat'])
     expect(l.sections[0].hidden).toBeUndefined()
-    expect(l.sections[1]).toEqual({ id: 'week', hidden: true, cards: [{ id: 'weekList' }] })
+    expect(l.sections[1]).toEqual({ id: 'week', hidden: true, cards: [{ id: 'weekList' }, { id: 'monthReview' }] })
   })
 
   it('moves sections and cards (clamped, cards stay in their section)', () => {

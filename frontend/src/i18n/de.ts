@@ -161,12 +161,13 @@ export const de = {
   'Last backup {n} days ago': 'Letztes Backup vor {n} Tagen',
   'Back up now': 'Jetzt sichern',
   'Days logged': 'Eingetragene Tage',
-  '{n} of 7': '{n} von 7',
+  '{n} of {days}': '{n} von {days}',
   'Avg. intake': 'Ø Aufnahme',
   'target {n}': 'Ziel {n}',
   'Avg. protein': 'Ø Protein',
   'Avg. steps': 'Ø Schritte',
   'Weekly report': 'Wochenbericht',
+  'Last month': 'Letzter Monat',
   'Last week': 'Letzte Woche',
 
   // ---- strategy
@@ -664,6 +665,11 @@ export const de = {
     'Gleicher Name und gleiche Marke. Beim Zusammenführen bleibt das meistgenutzte; Einträge, Mahlzeiten und Rezepte zeigen danach darauf.',
   Merge: 'Zusammenführen',
   'Fits what is left today': 'Passt zum heutigen Rest',
+  'Add a note': 'Notiz hinzufügen',
+  'Note for this day': 'Notiz zu diesem Tag',
+  'Sick, travelling, ate out …': 'Krank, unterwegs, auswärts gegessen …',
+  'Note saved': 'Notiz gespeichert',
+  'Note removed': 'Notiz entfernt',
   'Share foods': 'Lebensmittel teilen',
   'Sends the list above as a file – a recipe brings its ingredients. A file you receive goes into your catalog; an entry already there is updated.':
     'Schickt die Liste oben als Datei – ein Rezept bringt seine Zutaten mit. Eine Datei, die du bekommst, landet in deinem Katalog; ein Eintrag, der schon da ist, wird aktualisiert.',

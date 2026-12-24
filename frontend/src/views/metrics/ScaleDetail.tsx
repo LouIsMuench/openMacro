@@ -82,6 +82,7 @@ export function ScaleDetail() {
                     {readingsText(d.weighIns)}
                   </div>
                 )}
+                {d.note && <div className="text-label text-muted">{d.note}</div>}
                 <div className="flex items-center gap-2 text-label text-muted">
                   {formatDate(d.date, 'weekday')}
                   {d.sources?.scaleWeight === 'health' && <SourceBadge health />}
