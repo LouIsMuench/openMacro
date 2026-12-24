@@ -8,7 +8,8 @@ import { useStore } from '../../store/useStore'
 import { useUI } from '../../store/useUI'
 import { t } from '../../i18n'
 
-const CHIP = 'pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 text-label tabular-nums'
+/** The look of a day value: also used by the note under the row. */
+export const CHIP = 'pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 text-label tabular-nums'
 
 function Chip({ Icon, label, onClick, children }: { Icon: ComponentType<SVGProps<SVGSVGElement>>; label: string; onClick?(): void; children: ReactNode }) {
   const body = (

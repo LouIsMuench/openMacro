@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { IconPlus } from '../../components/icons'
 import type { ISODate } from '../../lib/types'
+import { CHIP } from './DayValues'
 import { undoable } from '../../store/undo'
 import { useStore } from '../../store/useStore'
 import { t } from '../../i18n'
@@ -26,14 +28,15 @@ export function DayNote({ date }: { date: ISODate }) {
 
   if (!open)
     return (
-      <div className="px-4 pb-3">
-        <button type="button" className="btn-text hit-44" onClick={() => setOpen(true)}>
-          {t('Add a note')}
+      <div className="-mt-1 px-4 pb-3">
+        <button type="button" className={CHIP} onClick={() => setOpen(true)}>
+          {t('Note')}
+          <IconPlus width={16} height={16} aria-hidden />
         </button>
       </div>
     )
   return (
-    <div className="px-4 pb-3">
+    <div className="-mt-1 px-4 pb-3">
       <input
         className="field !mb-0"
         value={text}

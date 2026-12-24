@@ -20,6 +20,11 @@ export interface Fit {
 /** Below this the suggestion is not worth logging, above it the unit gets silly. */
 const MIN_GRAMS = 5
 const MAX_GRAMS = 1000
+/**
+ * A suggestion is a portion, not the whole day: at most twice what you normally take of this food. Without it,
+ * an empty day asks for the entire open macro from one food (780 g of quark for 180 g of protein).
+ */
+const MAX_USUAL = 2
 
 /** Share of a food's energy that comes from `macro` (0 without energy). */
 export const macroShare = (food: FoodItem, macro: FitMacro): number => {
@@ -52,9 +57,10 @@ export function amountThatFits(food: FoodItem, rest: Rest, macro: FitMacro | nul
   if (needed <= 0) return null
   const byNeed = (needed / want) * 100
   const byKcal = rest.kcal > 0 ? (rest.kcal / per.calories) * 100 : 0
-  const grams = Math.min(byNeed, byKcal)
+  const { amount: usual, portion: usualPortion } = defaultAmount(food)
+  const grams = Math.min(byNeed, byKcal, MAX_USUAL * usual * usualPortion.grams)
   if (!(grams >= MIN_GRAMS) || grams > MAX_GRAMS) return null
-  const { portion } = defaultAmount(food)
+  const portion = usualPortion
   const qty = roundQty(grams / portion.grams, portion)
   if (qty <= 0) return null
   const real = qty * portion.grams
@@ -81,7 +87,10 @@ export function fittingFoods(
     const fit = amountThatFits(food, rest, macro)
     if (fit) fits.push(fit)
   }
+  // Foods you have actually eaten come first: a catalog import must not push a staple off the list.
   fits.sort((a, b) => {
+    const known = Number(b.food.logCount > 0) - Number(a.food.logCount > 0)
+    if (known) return known
     if (macro) {
       const d = macroShare(b.food, macro) - macroShare(a.food, macro)
       if (Math.abs(d) > 0.001) return d

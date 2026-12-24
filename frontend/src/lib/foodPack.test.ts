@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { FOOD_PACK_KIND, packFoods, parseFoodPack } from './foodPack'
 import type { FoodItem } from './types'
 
+const TODAY = '2026-12-24'
+
 const food = (id: string, extra: Partial<FoodItem> = {}): FoodItem => ({
   id,
   name: id,
@@ -25,34 +27,90 @@ describe('packFoods', () => {
       }),
       food('unrelated'),
     ]
-    const pack = packFoods(catalog, [catalog[2], catalog[0]])
+    const pack = packFoods(catalog, [catalog[2], catalog[0]], TODAY)
     expect(pack.kind).toBe(FOOD_PACK_KIND)
     expect(pack.foods.map((f) => f.id)).toEqual(['porridge', 'oats', 'milk'])
   })
 
+  it('carries none of the sender’s own use of a food', () => {
+    const pack = packFoods([food('oats', { favorite: true })], [food('oats', { favorite: true })], TODAY)
+    expect(pack.foods[0]).toMatchObject({ logCount: 0, lastLogged: TODAY })
+    expect(pack.foods[0].favorite).toBeUndefined()
+  })
+
   it('ignores an ingredient that is no longer in the catalog', () => {
     const recipe = food('soup', { source: 'recipe', ingredients: [{ foodId: 'gone', name: 'gone', grams: 50 }] })
-    expect(packFoods([recipe], [recipe]).foods.map((f) => f.id)).toEqual(['soup'])
+    expect(packFoods([recipe], [recipe], TODAY).foods.map((f) => f.id)).toEqual(['soup'])
   })
 })
 
 describe('parseFoodPack', () => {
   it('reads a pack and starts its usage history fresh on this device', () => {
-    const pack = packFoods([food('oats', { favorite: true })], [food('oats', { favorite: true })])
-    const foods = parseFoodPack(JSON.parse(JSON.stringify(pack)), '2026-12-24')!
+    const pack = packFoods([food('oats', { brand: 'Shop', portions: [{ label: 'cup', grams: 40 }] })], [food('oats')], TODAY)
+    const foods = parseFoodPack(JSON.parse(JSON.stringify(pack)), TODAY)!
     expect(foods).toHaveLength(1)
-    expect(foods[0]).toMatchObject({ id: 'oats', logCount: 0, lastLogged: '2026-12-24', favorite: false })
+    expect(foods[0]).toMatchObject({ id: 'oats', logCount: 0, lastLogged: TODAY, per100g: { calories: 100, protein: 5 } })
+    expect(foods[0].favorite).toBeUndefined()
   })
 
-  it('refuses anything that is not a pack, and drops unusable entries', () => {
-    expect(parseFoodPack(null, '2026-12-24')).toBeNull()
-    expect(parseFoodPack({ foods: [] }, '2026-12-24')).toBeNull()
-    expect(parseFoodPack({ kind: 'openmacro-state', foods: [] }, '2026-12-24')).toBeNull()
-    const mixed = {
+  it('refuses anything that is not a pack', () => {
+    expect(parseFoodPack(null, TODAY)).toBeNull()
+    expect(parseFoodPack({ foods: [] }, TODAY)).toBeNull()
+    expect(parseFoodPack({ kind: 'openmacro-state', foods: [] }, TODAY)).toBeNull()
+    expect(parseFoodPack({ kind: FOOD_PACK_KIND, foods: 'nope' }, TODAY)).toBeNull()
+  })
+
+  it('drops entries without an id, a name or calories', () => {
+    const pack = {
       kind: FOOD_PACK_KIND,
       version: 1,
-      foods: [food('ok'), { id: '', name: 'x' }, { id: 'y' }, { id: 'z', name: 'z', per100g: { calories: 'lots' } }],
+      foods: [
+        food('ok'),
+        { id: '', name: 'x', per100g: { calories: 1 } },
+        { id: 'y', per100g: { calories: 1 } },
+        { id: 'z', name: 'z' },
+        { id: 'q', name: 'q', per100g: { calories: 'lots' } },
+      ],
     }
-    expect(parseFoodPack(mixed, '2026-12-24')!.map((f) => f.id)).toEqual(['ok'])
+    expect(parseFoodPack(pack, TODAY)!.map((f) => f.id)).toEqual(['ok'])
+  })
+
+  it('takes only known fields, and only sane values', () => {
+    const hostile = {
+      kind: FOOD_PACK_KIND,
+      version: 1,
+      foods: [
+        {
+          id: 'x',
+          name: '  Spaced  ',
+          per100g: { calories: 120, protein: -5, carbs: Number.POSITIVE_INFINITY, fat: 3, fiber: 2 },
+          micros100g: { 'Iron (mg)': 4, 'Bad (mg)': 'x', 'Huge (mg)': 1e9 },
+          portions: [
+            { label: 'slice', grams: 30 },
+            { label: '', grams: 10 },
+            { label: 'zero', grams: 0 },
+          ],
+          defaultServing: { label: 'slice', qty: 1, grams: 30 },
+          source: 'nonsense',
+          favorite: true,
+          logCount: 999,
+          isQuickAdd: true,
+          sources: { steps: 'health' },
+          __proto__: { polluted: true },
+          somethingElse: 'dropped',
+        },
+      ],
+    }
+    const f = parseFoodPack(hostile, TODAY)![0] as FoodItem & { somethingElse?: unknown; sources?: unknown }
+    expect(f.name).toBe('Spaced')
+    expect(f.per100g).toEqual({ calories: 120, protein: 0, carbs: 0, fat: 3, fiber: 2 })
+    expect(f.micros100g).toEqual({ 'Iron (mg)': 4 })
+    expect(f.portions).toEqual([{ label: 'slice', grams: 30 }])
+    expect(f.source).toBe('custom')
+    expect(f.favorite).toBeUndefined()
+    expect(f.logCount).toBe(0)
+    expect(f.isQuickAdd).toBeUndefined()
+    expect(f.sources).toBeUndefined()
+    expect(f.somethingElse).toBeUndefined()
   })
 })

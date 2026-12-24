@@ -144,7 +144,9 @@ function MicroGapCard({ dates, onClick }: { dates: ISODate[]; onClick(): void })
     const window = new Set(dates)
     return foodLogs.filter((l) => window.has(l.date))
   }, [foodLogs, dates])
-  const gap = nutrientGaps(logs, ctx, { days: dates.length, limit: 1 })[0]
+  // Only days with entries are measured: an unlogged day (and most of today) would make every nutrient look short.
+  const loggedDays = new Set(logs.map((l) => l.date)).size
+  const gap = loggedDays ? nutrientGaps(logs, ctx, { days: loggedDays, limit: 1 })[0] : undefined
   return (
     <MetricTile
       title={t('Micronutrients')}

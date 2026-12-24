@@ -210,6 +210,29 @@ describe('food logging actions', () => {
   })
 })
 
+describe('the day note', () => {
+  it('survives a weigh-in, clearing the nutrition and a backup round trip', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    s.getState().logDay('2026-11-04', { note: 'Travelling' })
+    // Another value of the same day must not take it with it.
+    s.getState().setWeighIn('2026-11-04', 79.4)
+    s.getState().logDay('2026-11-04', { steps: 9000 })
+    expect(s.getState().days['2026-11-04']).toMatchObject({ note: 'Travelling', steps: 9000, scaleWeight: 79.4 })
+    s.getState().clearNutrition('2026-11-04')
+    expect(s.getState().days['2026-11-04'].note).toBe('Travelling')
+
+    const backup = JSON.parse(JSON.stringify(s.getState().exportBackup()))
+    const t = await freshStore()
+    t.getState().restoreBackup(backup)
+    expect(t.getState().days['2026-11-04'].note).toBe('Travelling')
+
+    // Emptying it takes it out again.
+    s.getState().logDay('2026-11-04', { note: undefined })
+    expect(s.getState().days['2026-11-04'].note).toBeUndefined()
+  })
+})
+
 describe('selectData (the persisted data part of the store)', () => {
   // Written out on purpose: deriving the list from createEmptyData() would only test the code against itself.
   const KEYS = [

@@ -30,9 +30,11 @@ describe('openMacro', () => {
 
 describe('amountThatFits', () => {
   it('fills the open macro, but never more calories than are left', () => {
-    // 60 g protein at 12 g/100 g would be 500 g quark = 335 kcal, under the 600 kcal left.
-    expect(amountThatFits(quark, rest, 'protein')).toMatchObject({ qty: 500, grams: 500 })
-    // 60 g protein from rice would be 857 g = 3000 kcal; the 600 kcal cap brings it to 171 g.
+    // 60 g protein at 12 g/100 g would be 500 g quark, but a suggestion stays at twice the usual 100 g.
+    expect(amountThatFits(quark, rest, 'protein')).toMatchObject({ qty: 200, grams: 200 })
+    // Half the protein left needs 250 g, which is inside the cap.
+    expect(amountThatFits(quark, { ...rest, protein: 24 }, 'protein')).toMatchObject({ grams: 200 })
+    // 60 g protein from rice would be 857 g = 3000 kcal; the 600 kcal left bring it to 171 g.
     expect(amountThatFits(rice, rest, 'protein')?.grams).toBeCloseTo(171, 0)
   })
 
@@ -62,6 +64,12 @@ describe('fittingFoods', () => {
     const { macro, fits } = fittingFoods([rice, quark, oil], rest, targets)
     expect(macro).toBe('protein')
     expect(fits.map((f) => f.food.name)).toEqual(['Quark', 'Rice'])
+  })
+
+  it('puts a food you have eaten before ahead of one you never logged', () => {
+    const importedPowder = food('Powder', { calories: 380, protein: 80, fat: 3, carbs: 8 })
+    const eatenQuark = { ...quark, logCount: 4 }
+    expect(fittingFoods([importedPowder, eatenQuark], rest, targets).fits.map((f) => f.food.name)).toEqual(['Quark', 'Powder'])
   })
 
   it('without an open macro the most logged food comes first, and the plate is left out', () => {

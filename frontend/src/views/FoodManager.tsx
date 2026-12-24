@@ -176,12 +176,13 @@ export function FoodManager() {
             <button className="btn" disabled={!list.length} onClick={() => runReported(shareFoodPack(list), t('Sharing failed'))}>
               {tn(list.length, 'Share {n} item…', 'Share {n} items…')}
             </button>
-            <label className="btn cursor-pointer">
+            <label className="btn relative cursor-pointer">
               {t('Import from file')}
               <input
                 type="file"
                 accept="application/json,.json"
-                className="sr-only"
+                className="absolute inset-0 cursor-pointer opacity-0"
+                aria-label={t('Import from file')}
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
                   e.target.value = ''

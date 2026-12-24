@@ -10,7 +10,7 @@ export const foodPackFileName = (today = todayISO()) => `openmacro-foods-${today
 
 /** Shares catalog entries as a pack file; a recipe among them brings its ingredients (lib/foodPack). */
 export async function shareFoodPack(chosen: FoodItem[]): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const pack = packFoods(useStore.getState().foods, chosen)
+  const pack = packFoods(useStore.getState().foods, chosen, todayISO())
   return shareFile(foodPackFileName(), JSON.stringify(pack), t('Share foods'))
 }
 

@@ -296,7 +296,7 @@ export function FoodLog() {
         <div ref={dayContent}>
           <div className="pt-2">{!pinMacros && <MacroSummary totals={totals} mode={mode} date={date} />}</div>
           <DayValues date={date} />
-          <DayNote date={date} />
+          <DayNote key={date} date={date} />
           {date === today && selection == null && <NextMealCard date={date} hour={nowHour} primary={logs.length > 0} />}
           <GestureHint />
           {logs.length === 0 && (
