@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { BlockedScreen } from './components/BlockedScreen'
-import { FoodDrawer } from './components/FoodDrawer'
+import { FoodDrawer, preloadDrawer } from './components/FoodDrawer'
 import { NumpadHost } from './components/Numpad'
 import { DaySheet, EntrySheet, HourSheet, QuickActionsSheet, WeightSheet } from './components/Sheets'
 import { TargetSheet } from './components/TargetSheet'
@@ -73,9 +73,18 @@ const Onboarding = lazy(() => import('./views/Onboarding').then((m) => ({ defaul
 
 function preloadScreens() {
   const run = () =>
-    void Promise.all([loadDashboard(), loadStrategy(), loadDetails(), loadMetrics(), loadBody(), loadNutrients(), loadMore(), loadSheets(), loadData()]).catch(
-      () => {},
-    )
+    void Promise.all([
+      loadDashboard(),
+      loadStrategy(),
+      loadDetails(),
+      loadMetrics(),
+      loadBody(),
+      loadNutrients(),
+      loadMore(),
+      loadSheets(),
+      loadData(),
+      preloadDrawer(),
+    ]).catch(() => {})
   if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 })
   else setTimeout(run, 1500)
 }

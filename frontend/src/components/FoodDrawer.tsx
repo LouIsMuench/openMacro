@@ -14,7 +14,6 @@ import { entryMenu } from './entryMenu'
 import { newId, useStore } from '../store/useStore'
 import { undoable, undoableLog } from '../store/undo'
 import { type QuickValues, type ReviewLine, useUI, type PlateItem } from '../store/useUI'
-import { BarcodeScanner } from './BarcodeScanner'
 import { haptic } from './motion'
 import { Notice } from './ui/Notice'
 import { useOnline } from '../store/online'
@@ -24,8 +23,6 @@ import { IconCamera } from './icons'
 import { CatalogSearch, type CatalogFilter } from './drawer/CatalogSearch'
 import { foodActions, leaveRemovedFood, toggleFavorite, undoableInDrawer } from './drawer/foodActions'
 import { FoodDetail } from './drawer/FoodDetail'
-import { MealDetail } from './drawer/MealDetail'
-import { CustomFoodEditor } from './drawer/FoodEditor'
 import { PlateFooter, PlateLogButton, PlatePage } from './drawer/Plate'
 import { addQuickToPlate, addToPlate } from './drawer/plateActions'
 import { QuickAdd } from './drawer/QuickAdd'
@@ -35,7 +32,19 @@ import { Sheet } from './Sheet'
 import { t, tn } from '../i18n'
 
 // Recipe editor and AI pages are loaded when first opened (start bundle budget, scripts/check-bundle.mjs).
-const RecipeBuilder = lazy(() => import('./drawer/RecipeBuilder').then((m) => ({ default: m.RecipeBuilder })))
+/** Drawer pages outside the startup bundle; `preloadDrawer` fetches them when the app is idle, so they also open offline. */
+const pages = {
+  scanner: () => import('./BarcodeScanner'),
+  meal: () => import('./drawer/MealDetail'),
+  editor: () => import('./drawer/FoodEditor'),
+  recipe: () => import('./drawer/RecipeBuilder'),
+}
+export const preloadDrawer = () => Promise.all(Object.values(pages).map((load) => load()))
+
+const BarcodeScanner = lazy(() => pages.scanner().then((m) => ({ default: m.BarcodeScanner })))
+const MealDetail = lazy(() => pages.meal().then((m) => ({ default: m.MealDetail })))
+const CustomFoodEditor = lazy(() => pages.editor().then((m) => ({ default: m.CustomFoodEditor })))
+const RecipeBuilder = lazy(() => pages.recipe().then((m) => ({ default: m.RecipeBuilder })))
 const DescribeFlow = lazy(() => import('./ai/DescribeFlow').then((m) => ({ default: m.DescribeFlow })))
 
 /** Pages of the logger below the food/meal pages: the search (start), and the scan and quick-entry sub-pages. */
@@ -475,7 +484,11 @@ export function FoodDrawer() {
         </>
       )}
 
-      {page === 'meal' && meal && <MealDetail key={meal.id} meal={meal} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} withPlate={plate.length > 0} />}
+      {page === 'meal' && meal && (
+        <Suspense fallback={null}>
+          <MealDetail key={meal.id} meal={meal} onAdd={() => addMeal(meal)} onLog={() => logMeal(meal)} withPlate={plate.length > 0} />
+        </Suspense>
+      )}
 
       {page === 'recipe' && editor?.kind === 'recipe' && (
         <Suspense fallback={null}>
@@ -491,17 +504,19 @@ export function FoodDrawer() {
       )}
 
       {page === 'food' && editor?.kind === 'food' && (
-        <CustomFoodEditor
-          key={editorFood?.id ?? `new-${editor.stamp ?? 0}`}
-          barcode={editor.barcode}
-          name={editor.name}
-          prefill={editor.prefill}
-          onPhoto={aiOn && !editorFood ? () => setUI({ labelPhoto: { barcode: editor.barcode } }) : undefined}
-          initial={editorFood}
-          onSave={editorFood ? saveEdited : saveNew}
-          onCancel={leaveEditor}
-          onDirty={setEditorDirty}
-        />
+        <Suspense fallback={null}>
+          <CustomFoodEditor
+            key={editorFood?.id ?? `new-${editor.stamp ?? 0}`}
+            barcode={editor.barcode}
+            name={editor.name}
+            prefill={editor.prefill}
+            onPhoto={aiOn && !editorFood ? () => setUI({ labelPhoto: { barcode: editor.barcode } }) : undefined}
+            initial={editorFood}
+            onSave={editorFood ? saveEdited : saveNew}
+            onCancel={leaveEditor}
+            onDirty={setEditorDirty}
+          />
+        </Suspense>
       )}
 
       <DiscardSheet draft open={confirmDraft} onClose={() => setConfirmDraft(false)} onDiscard={closeEditor} />
@@ -536,7 +551,9 @@ export function FoodDrawer() {
               <div className="space-y-3 p-4">
                 {scan.state === 'scanning' ? (
                   // With a plate, its footer holds the one primary button (here and in the two ways on below).
-                  <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} primary={!plate.length} />
+                  <Suspense fallback={null}>
+                    <BarcodeScanner key={scanKey} onDetected={(c) => void onBarcode(c)} primary={!plate.length} />
+                  </Suspense>
                 ) : (
                   // Unknown or not reachable ([B-02], [B-03]): plain words and the same two ways on, announced politely.
                   <div className="space-y-3" role="status">
