@@ -2800,3 +2800,23 @@ test('a shared food file adds what is missing and leaves your own entries alone'
   await expect(page.getByText('Shared honey')).toBeVisible()
   await expect(page.getByText('Renamed by someone else')).toHaveCount(0)
 })
+
+test('a day note is saved without leaving the field: swiping to another day, sending the app to the background', async ({ page }) => {
+  await seedAtNoon(page)
+  await tab(page, 'Journal')
+  const notes = async () => (await readState(page))!.state.days as Record<string, { note?: string }>
+  await page.getByRole('button', { name: 'Note', exact: true }).click()
+  await page.getByLabel('Note for this day').fill('sick')
+  // Start beside the hour rows' entries: they have their own swipe.
+  await swipe(page, { x: 130, y: (await page.getByLabel('Note for this day').boundingBox())!.y + 100 }, 220)
+  await expect(page.locator('h1')).toHaveText('Yesterday')
+  await expect.poll(async () => (await notes())[localIso(0, MIDWEEK)]?.note).toBe('sick')
+
+  await page.getByRole('button', { name: 'Note', exact: true }).click()
+  await page.getByLabel('Note for this day').fill('travelling')
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect.poll(async () => (await notes())[localIso(-1, MIDWEEK)]?.note).toBe('travelling')
+})

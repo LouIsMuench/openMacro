@@ -307,3 +307,11 @@ describe('entry times at the data boundary (time is HH:MM or null)', () => {
     expect(out.foodLogs[1]).toBe(logs[1])
   })
 })
+
+it('a note before the start leaves the start (and so trend and expenditure) alone; a weigh-in moves it', () => {
+  const d = { ...createEmptyData(), startDate: '2026-12-01' }
+  const noted = upsertDay(d, '2026-11-20', { note: 'sick' })
+  expect(noted.startDate).toBe('2026-12-01')
+  expect(noted.days['2026-11-20'].note).toBe('sick')
+  expect(upsertDay(noted, '2026-11-20', { scaleWeight: 80 }).startDate).toBe('2026-11-20')
+})

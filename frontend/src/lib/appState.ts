@@ -330,7 +330,9 @@ export function upsertDay(data: AppData, date: ISODate, patch: Partial<Omit<DayL
     if (Object.keys(sources).length) day.sources = sources
     else delete day.sources
   }
-  const startDate = !data.startDate || date < data.startDate ? date : data.startDate
+  // A note measures nothing: written on a day before the start, it must not move the start of trend and expenditure.
+  const onlyNote = Object.keys(patch).every((k) => k === 'note')
+  const startDate = !data.startDate || (date < data.startDate && !onlyNote) ? date : data.startDate
   return { ...data, startDate, days: { ...data.days, [date]: day }, updatedAt: now }
 }
 
