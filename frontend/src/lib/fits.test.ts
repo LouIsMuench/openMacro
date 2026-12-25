@@ -30,12 +30,12 @@ describe('openMacro', () => {
 
 describe('amountThatFits', () => {
   it('fills the open macro, but never more calories than are left', () => {
-    // 60 g protein at 12 g/100 g would be 500 g quark, but a suggestion stays at twice the usual 100 g.
-    expect(amountThatFits(quark, rest, 'protein')).toMatchObject({ qty: 200, grams: 200 })
-    // Half the protein left needs 250 g, which is inside the cap.
-    expect(amountThatFits(quark, { ...rest, protein: 24 }, 'protein')).toMatchObject({ grams: 200 })
-    // 60 g protein from rice would be 857 g = 3000 kcal; the 600 kcal left bring it to 171 g.
-    expect(amountThatFits(rice, rest, 'protein')?.grams).toBeCloseTo(171, 0)
+    // 60 g protein at 12 g/100 g would be 500 g quark, but a suggestion stays at the usual 100 g.
+    expect(amountThatFits(quark, rest, 'protein')).toMatchObject({ qty: 100, grams: 100 })
+    // 6 g protein left need only 50 g.
+    expect(amountThatFits(quark, { ...rest, protein: 6 }, 'protein')).toMatchObject({ grams: 50 })
+    // 175 kcal left allow only 50 g of rice.
+    expect(amountThatFits(rice, { ...rest, kcal: 175 }, 'protein')).toMatchObject({ grams: 50 })
   })
 
   it('refuses what it cannot suggest', () => {
@@ -70,6 +70,13 @@ describe('fittingFoods', () => {
     const importedPowder = food('Powder', { calories: 380, protein: 80, fat: 3, carbs: 8 })
     const eatenQuark = { ...quark, logCount: 4 }
     expect(fittingFoods([importedPowder, eatenQuark], rest, targets).fits.map((f) => f.food.name)).toEqual(['Quark', 'Powder'])
+  })
+
+  it('weighs habit against fit: a staple beats a rarely used powder, but not without the macro', () => {
+    const powder = food('Powder', { calories: 380, protein: 80, fat: 3, carbs: 8 }, { logCount: 5 })
+    const staple = { ...quark, logCount: 60 }
+    const dailyRice = { ...rice, logCount: 300 }
+    expect(fittingFoods([powder, dailyRice, staple], rest, targets).fits.map((f) => f.food.name)).toEqual(['Quark', 'Powder', 'Rice'])
   })
 
   it('without an open macro the most logged food comes first, and the plate is left out', () => {

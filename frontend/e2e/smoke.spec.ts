@@ -2779,3 +2779,24 @@ test('overview layout: sections and cards can be moved, hidden, undone and reset
   await tab(page, 'Overview')
   await expect.poll(sections).toEqual(['Trends', 'Week', 'Consistency', 'Nutrients', 'Body'])
 })
+
+test('a shared food file adds what is missing and leaves your own entries alone', async ({ page }) => {
+  await seedAtNoon(page)
+  await tab(page, 'More')
+  await page.getByRole('button', { name: /^Foods & recipes/i }).click()
+  const pack = {
+    kind: 'openmacro-foods',
+    version: 1,
+    foods: [{ id: 'shared-honey', name: 'Shared honey', per100g: { calories: 320, protein: 0, carbs: 80, fat: 0 } }],
+  }
+  const send = () =>
+    page.getByLabel('Import from file').setInputFiles({ name: 'foods.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
+  await send()
+  await expect(page.getByText('1 food added')).toBeVisible()
+  await expect(page.getByText('Shared honey')).toBeVisible()
+  pack.foods[0].name = 'Renamed by someone else'
+  await send()
+  await expect(page.getByText(/Nothing new/)).toBeVisible()
+  await expect(page.getByText('Shared honey')).toBeVisible()
+  await expect(page.getByText('Renamed by someone else')).toHaveCount(0)
+})

@@ -20,11 +20,6 @@ export interface Fit {
 /** Below this the suggestion is not worth logging, above it the unit gets silly. */
 const MIN_GRAMS = 5
 const MAX_GRAMS = 1000
-/**
- * A suggestion is a portion, not the whole day: at most twice what you normally take of this food. Without it,
- * an empty day asks for the entire open macro from one food (780 g of quark for 180 g of protein).
- */
-const MAX_USUAL = 2
 
 /** Share of a food's energy that comes from `macro` (0 without energy). */
 export const macroShare = (food: FoodItem, macro: FitMacro): number => {
@@ -58,7 +53,9 @@ export function amountThatFits(food: FoodItem, rest: Rest, macro: FitMacro | nul
   const byNeed = (needed / want) * 100
   const byKcal = rest.kcal > 0 ? (rest.kcal / per.calories) * 100 : 0
   const { amount: usual, portion: usualPortion } = defaultAmount(food)
-  const grams = Math.min(byNeed, byKcal, MAX_USUAL * usual * usualPortion.grams)
+  // A suggestion is a portion, not the whole day: at most the usual serving. Without it, an empty day asks for the
+  // entire open macro from one food (kilos of quark).
+  const grams = Math.min(byNeed, byKcal, usual * usualPortion.grams)
   if (!(grams >= MIN_GRAMS) || grams > MAX_GRAMS) return null
   const portion = usualPortion
   const qty = roundQty(grams / portion.grams, portion)
@@ -70,7 +67,7 @@ export function amountThatFits(food: FoodItem, rest: Rest, macro: FitMacro | nul
 
 /**
  * Foods from the own catalog that fit what is left today, best first – without any model: for an open macro the
- * foods that carry it with the fewest calories come first, otherwise the ones you log most. Quick entries and
+ * foods you log often that carry it with few calories come first, otherwise simply the ones you log most. Quick entries and
  * foods without nutrition are left out; so is every food already on today's plate (`skipIds`).
  */
 export function fittingFoods(
@@ -87,10 +84,12 @@ export function fittingFoods(
     const fit = amountThatFits(food, rest, macro)
     if (fit) fits.push(fit)
   }
-  // Foods you have actually eaten come first: a catalog import must not push a staple off the list.
+  // What you eat often counts as much as how well it fits: by share alone, protein powders fill the whole list.
+  // The logarithm keeps a daily staple without the macro (oats, rice) from winning by habit. Never logged = 0 = last.
+  const score = (f: FoodItem) => (macro ? macroShare(f, macro) : 1) * Math.log2(1 + f.logCount)
   fits.sort((a, b) => {
-    const known = Number(b.food.logCount > 0) - Number(a.food.logCount > 0)
-    if (known) return known
+    const s = score(b.food) - score(a.food)
+    if (Math.abs(s) > 0.001) return s
     if (macro) {
       const d = macroShare(b.food, macro) - macroShare(a.food, macro)
       if (Math.abs(d) > 0.001) return d

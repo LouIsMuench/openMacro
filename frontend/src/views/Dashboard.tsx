@@ -6,7 +6,7 @@ import { MonthReportCard, WeeklyReportCard } from '../components/WeeklyReport'
 import { WeekList } from '../components/WeekList'
 import { MiniBars, Sparkline } from '../components/charts'
 import { hasValidCalories } from '../lib/cleaning'
-import { todayISO } from '../lib/dates'
+import { addDays, todayISO } from '../lib/dates'
 import { sumNutrients } from '../lib/foodLog'
 import { eu, fmt0, fmt1, fmtAmount, fmtE, formatDate, fmtW1, wu } from '../lib/format'
 import { avgOf, bodyComposition, countThisWeek, energyBalance, goalProgress, habitDays } from '../lib/insights'
@@ -144,13 +144,13 @@ function MicroGapCard({ dates, onClick }: { dates: ISODate[]; onClick(): void })
     const window = new Set(dates)
     return foodLogs.filter((l) => window.has(l.date))
   }, [foodLogs, dates])
-  // Only days with entries are measured: an unlogged day (and most of today) would make every nutrient look short.
+  // Only days with entries are measured: an unlogged day would make every nutrient look short.
   const loggedDays = new Set(logs.map((l) => l.date)).size
   const gap = loggedDays ? nutrientGaps(logs, ctx, { days: loggedDays, limit: 1 })[0] : undefined
   return (
     <MetricTile
       title={t('Micronutrients')}
-      subtitle={t('Last 7 days')}
+      subtitle={t('7 days before today')}
       value={
         gap ? (
           `${nutrientLabel(gap.def)} ${Math.round(gap.share * 100)} %`
@@ -199,7 +199,8 @@ export function Dashboard() {
     .slice(-7)
     .map((d) => d.scaleWeight)
   const steps = last7(s.grid).map((d) => d.steps)
-  const dates7 = useMemo(() => s.grid.slice(-7).map((d) => d.date), [s])
+  // Without today: a day that has only had breakfast would count as a full one.
+  const daysBefore = useMemo(() => s.grid.filter((d) => d.date < today && d.date >= addDays(today, -7)).map((d) => d.date), [s, today])
   const macros7 = last7(s.grid).map((d) => ({ date: d.date, calories: d.calories, ...macroKcal(d) }))
   const macroMax = Math.max(1, ...macros7.map((d) => d.protein + d.fat + d.carbs))
   const layout = useStore((st) => st.settings.overviewLayout)
@@ -345,7 +346,7 @@ export function Dashboard() {
     ),
     fiber: <NutrientCard nutrientKey="fiber" logs={logsToday} onClick={() => openDetail('nutrient', 'fiber')} />,
     sugars: <NutrientCard nutrientKey="Sugars (g)" logs={logsToday} onClick={() => openDetail('nutrient', 'Sugars (g)')} />,
-    micros: <MicroGapCard dates={dates7} onClick={() => openDetail('nutrients')} />,
+    micros: <MicroGapCard dates={daysBefore} onClick={() => openDetail('nutrients')} />,
     macros: (
       <MetricTile
         title={t('Macros')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOOD_PACK_KIND, packFoods, parseFoodPack } from './foodPack'
+import { FOOD_PACK_KIND, newFromPack, packFoods, parseFoodPack } from './foodPack'
 import type { FoodItem } from './types'
 
 const TODAY = '2026-12-24'
@@ -46,11 +46,13 @@ describe('packFoods', () => {
 
 describe('parseFoodPack', () => {
   it('reads a pack and starts its usage history fresh on this device', () => {
-    const pack = packFoods([food('oats', { brand: 'Shop', portions: [{ label: 'cup', grams: 40 }] })], [food('oats')], TODAY)
+    const oats = food('oats', { brand: 'Shop', userPortions: [{ label: 'cup', grams: 40 }] })
+    const pack = packFoods([oats], [oats], TODAY)
     const foods = parseFoodPack(JSON.parse(JSON.stringify(pack)), TODAY)!
     expect(foods).toHaveLength(1)
     expect(foods[0]).toMatchObject({ id: 'oats', logCount: 0, lastLogged: TODAY, per100g: { calories: 100, protein: 5 } })
     expect(foods[0].favorite).toBeUndefined()
+    expect(foods[0].userPortions).toEqual([{ label: 'cup', grams: 40 }])
   })
 
   it('refuses anything that is not a pack', () => {
@@ -112,5 +114,26 @@ describe('parseFoodPack', () => {
     expect(f.isQuickAdd).toBeUndefined()
     expect(f.sources).toBeUndefined()
     expect(f.somethingElse).toBeUndefined()
+  })
+})
+
+describe('newFromPack', () => {
+  it('adds only what the catalog does not have, by id and by barcode', () => {
+    const catalog = [food('oats'), food('my-milk', { barcode: '4001' })]
+    const pack = [food('oats', { name: 'their oats' }), food('their-milk', { barcode: '4001' }), food('honey')]
+    expect(newFromPack(catalog, pack).map((f) => f.id)).toEqual(['honey'])
+    expect(newFromPack([...catalog, food('honey')], pack)).toEqual([])
+  })
+
+  it('a recipe uses your copy of a product you already have', () => {
+    const recipe = food('porridge', {
+      source: 'recipe',
+      ingredients: [
+        { foodId: 'their-milk', name: 'milk', grams: 200 },
+        { foodId: 'honey', name: 'honey', grams: 10 },
+      ],
+    })
+    const [added] = newFromPack([food('my-milk', { barcode: '4001' })], [recipe, food('their-milk', { barcode: '4001' })])
+    expect(added.ingredients?.map((i) => i.foodId)).toEqual(['my-milk', 'honey'])
   })
 })

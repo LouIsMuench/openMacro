@@ -169,7 +169,7 @@ export function FoodManager() {
           <h3 className="font-semibold">{t('Share foods')}</h3>
           <p className="mb-2 text-label text-muted">
             {t(
-              'Sends the list above as a file – a recipe brings its ingredients. A file you receive goes into your catalog; an entry already there is updated.',
+              'Sends the list above as a file – a recipe brings its ingredients. A file you receive adds what you do not have yet; your own entries stay as they are.',
             )}
           </p>
           <div className="grid grid-cols-2 gap-2">

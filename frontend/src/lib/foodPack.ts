@@ -2,8 +2,8 @@ import type { FoodItem, Nutrients, Portion } from './types'
 
 /**
  * A handful of foods and recipes as a file, to send to someone else or to another device: the catalog entries
- * themselves, nothing about days, logs or settings. Ids are kept, so importing the same pack twice updates the
- * same foods instead of doubling them, and a recipe still finds its ingredients.
+ * themselves, nothing about days, logs or settings. Ids are kept, so importing the same pack twice adds nothing
+ * the second time, and a recipe still finds its ingredients.
  */
 export interface FoodPack {
   kind: 'openmacro-foods'
@@ -129,6 +129,7 @@ function cleanFood(x: unknown, today: string): FoodItem | null {
         }
       : {}),
     ...(cleanPortions(f.portions) ? { portions: cleanPortions(f.portions) } : {}),
+    ...(cleanPortions(f.userPortions) ? { userPortions: cleanPortions(f.userPortions) } : {}),
     ...(cleanIngredients(f.ingredients) ? { ingredients: cleanIngredients(f.ingredients) } : {}),
     ...(num(f.recipeServings, 500) ? { recipeServings: num(f.recipeServings, 500) } : {}),
     ...(num(f.recipeWeightG, 1e5) ? { recipeWeightG: num(f.recipeWeightG, 1e5) } : {}),
@@ -155,4 +156,28 @@ export function parseFoodPack(x: unknown, today: string): FoodItem[] | null {
     .slice(0, 5000)
     .map((f) => cleanFood(f, today))
     .filter((f): f is FoodItem => f != null)
+}
+
+/**
+ * The foods of a pack that this catalog does not have yet (by id, then by barcode). Your own entries always win:
+ * a file from someone else never changes values you may have corrected. A recipe that used the sender's copy of a
+ * product you have under another id points to yours.
+ */
+export function newFromPack(catalog: FoodItem[], pack: FoodItem[]): FoodItem[] {
+  const ids = new Set(catalog.map((f) => f.id))
+  const byBarcode = new Map(catalog.flatMap((f) => (f.barcode ? [[f.barcode, f.id] as const] : [])))
+  const mine = new Map<string, string>()
+  const fresh: FoodItem[] = []
+  for (const f of pack) {
+    if (ids.has(f.id)) continue
+    const known = f.barcode ? byBarcode.get(f.barcode) : undefined
+    if (known) {
+      mine.set(f.id, known)
+      continue
+    }
+    ids.add(f.id)
+    if (f.barcode) byBarcode.set(f.barcode, f.id)
+    fresh.push(f)
+  }
+  return fresh.map((f) => (f.ingredients ? { ...f, ingredients: f.ingredients.map((i) => ({ ...i, foodId: mine.get(i.foodId) ?? i.foodId })) } : f))
 }

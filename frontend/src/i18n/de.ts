@@ -128,6 +128,7 @@ export const de = {
   General: 'Allgemein',
   steps: 'Schritte',
   'Last 7 days': 'Letzte 7 Tage',
+  '7 days before today': '7 Tage vor heute',
   'Goal Progress': 'Zielfortschritt',
   'Weigh-ins': 'Wiegungen',
   'Food Logging': 'Essen eintragen',
@@ -671,11 +672,12 @@ export const de = {
   'Note saved': 'Notiz gespeichert',
   'Note removed': 'Notiz entfernt',
   'Share foods': 'Lebensmittel teilen',
-  'Sends the list above as a file – a recipe brings its ingredients. A file you receive goes into your catalog; an entry already there is updated.':
-    'Schickt die Liste oben als Datei – ein Rezept bringt seine Zutaten mit. Eine Datei, die du bekommst, landet in deinem Katalog; ein Eintrag, der schon da ist, wird aktualisiert.',
+  'Sends the list above as a file – a recipe brings its ingredients. A file you receive adds what you do not have yet; your own entries stay as they are.':
+    'Schickt die Liste oben als Datei – ein Rezept bringt seine Zutaten mit. Eine Datei, die du bekommst, ergänzt, was dir noch fehlt; deine eigenen Einträge bleiben, wie sie sind.',
   'Share {n} item…': '{n} Eintrag teilen…',
   'Share {n} items…': '{n} Einträge teilen…',
   'Import from file': 'Aus Datei einlesen',
+  'Nothing new – you already have these foods.': 'Nichts Neues – diese Lebensmittel hast du schon.',
   'This file holds no foods.': 'Diese Datei enthält keine Lebensmittel.',
   '{n} food added': '{n} Lebensmittel hinzugefügt',
   '{n} foods added': '{n} Lebensmittel hinzugefügt',
