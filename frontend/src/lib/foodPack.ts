@@ -1,3 +1,4 @@
+import { normName } from './text'
 import type { FoodItem, Nutrients, Portion } from './types'
 
 /**
@@ -158,26 +159,36 @@ export function parseFoodPack(x: unknown, today: string): FoodItem[] | null {
     .filter((f): f is FoodItem => f != null)
 }
 
+/** Start of the ids a spreadsheet import gives its foods; the number behind it is only a rank in that file. */
+export const IMPORT_ID_PREFIX = 'imp-food-'
+
 /**
- * The foods of a pack that this catalog does not have yet (by id, then by barcode). Your own entries always win:
- * a file from someone else never changes values you may have corrected. A recipe that used the sender's copy of a
+ * The foods of a pack that this catalog does not have yet (by id, then by barcode, imported ones by name). Your own
+ * entries always win: a file from someone else never changes values you may have corrected. A recipe that used the sender's copy of a
  * product you have under another id points to yours.
  */
 export function newFromPack(catalog: FoodItem[], pack: FoodItem[]): FoodItem[] {
   const ids = new Set(catalog.map((f) => f.id))
   const byBarcode = new Map(catalog.flatMap((f) => (f.barcode ? [[f.barcode, f.id] as const] : [])))
+  const byName = new Map(catalog.filter((f) => !f.isQuickAdd).map((f) => [normName(f.name), f.id] as const))
+  /** Pack id → id here, where they differ. */
   const mine = new Map<string, string>()
   const fresh: FoodItem[] = []
   for (const f of pack) {
-    if (ids.has(f.id)) continue
-    const known = f.barcode ? byBarcode.get(f.barcode) : undefined
+    // Spreadsheet imports number their foods, so the same id means another food on another device: the name decides.
+    const numbered = f.id.startsWith(IMPORT_ID_PREFIX)
+    if (!numbered && ids.has(f.id)) continue
+    const known = (f.barcode ? byBarcode.get(f.barcode) : undefined) ?? (numbered ? byName.get(normName(f.name)) : undefined)
     if (known) {
       mine.set(f.id, known)
       continue
     }
-    ids.add(f.id)
-    if (f.barcode) byBarcode.set(f.barcode, f.id)
-    fresh.push(f)
+    let id = f.id
+    for (let n = 2; ids.has(id); n++) id = `${f.id}-p${n}`
+    if (id !== f.id) mine.set(f.id, id)
+    ids.add(id)
+    if (f.barcode) byBarcode.set(f.barcode, id)
+    fresh.push({ ...f, id })
   }
   return fresh.map((f) => (f.ingredients ? { ...f, ingredients: f.ingredients.map((i) => ({ ...i, foodId: mine.get(i.foodId) ?? i.foodId })) } : f))
 }

@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import { detectTrackingStart, isPartialDay, sanitizeSteps } from './cleaning'
 import { dateRange, isPlausibleDate, todayISO } from './dates'
+import { IMPORT_ID_PREFIX } from './foodPack'
 import { assertImportSize } from './healthImport'
 import type { DayLog, FoodItem, FoodLogEntry, ImportedDataset, ISODate, Nutrients } from './types'
 import { t } from '../i18n'
@@ -302,7 +303,7 @@ export function buildDataset({ workbook, foodLogCsv = [], sources = [], keepEarl
 
   const foods = [...catalog.values()]
     .sort((a, b) => b.logCount - a.logCount || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
-    .map((f, i) => ({ ...f, id: `imp-food-${i}` }))
+    .map((f, i) => ({ ...f, id: `${IMPORT_ID_PREFIX}${i}` }))
 
   return {
     version: 1,

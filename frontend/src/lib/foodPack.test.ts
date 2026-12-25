@@ -125,6 +125,28 @@ describe('newFromPack', () => {
     expect(newFromPack([...catalog, food('honey')], pack)).toEqual([])
   })
 
+  it('numbered ids of two spreadsheet imports are not the same food: the name decides', () => {
+    const catalog = [food('imp-food-0', { name: 'Apple' }), food('imp-food-1', { name: 'Rice' })]
+    const pack = [
+      food('imp-food-0', { name: 'Quark' }),
+      food('imp-food-5', { name: 'rice' }),
+      food('bowl', {
+        source: 'recipe',
+        ingredients: [
+          { foodId: 'imp-food-0', name: 'Quark', grams: 200 },
+          { foodId: 'imp-food-5', name: 'rice', grams: 100 },
+        ],
+      }),
+    ]
+    const added = newFromPack(catalog, pack)
+    expect(added.map((f) => [f.id, f.name])).toEqual([
+      ['imp-food-0-p2', 'Quark'],
+      ['bowl', 'bowl'],
+    ])
+    expect(added[1].ingredients?.map((i) => i.foodId)).toEqual(['imp-food-0-p2', 'imp-food-1'])
+    expect(newFromPack([...catalog, ...added], pack)).toEqual([]) // the same file again adds nothing
+  })
+
   it('a recipe uses your copy of a product you already have', () => {
     const recipe = food('porridge', {
       source: 'recipe',
