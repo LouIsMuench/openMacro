@@ -5,6 +5,8 @@ Release: bump the version here and in `package.json`, commit, then `git tag vX.Y
 
 ## Unreleased
 
+- Sync: a device that has not seen the other one's latest upload no longer overwrites it; it merges first. Update the server (`api`) and the app together: with an older server the app syncs as before.
+- Fixes: saved meals keep their foods after a replacing import; shared foods from someone who also imported a spreadsheet are no longer mixed up with yours; a day note survives swiping to another day, and a note before the first day no longer changes the expenditure; "Fits what is left today" never goes over the calories left; the micronutrient tile says "no data" when too little is known.
 - Android back button: no longer closes the app unexpectedly. Closing several layers at once (e.g. the drawer with a food page open) used to swallow the next back press; quick close-then-open no longer desyncs the history. Back on Dashboard, Strategy or More returns to the Food Log first; local overlays (numpad, nutrient history, prepare mode, expanded plate) close before what is below them.
 - In-app numpad for amounts (food page, plate, saved meals, Quick Add, recipes) instead of the system keyboard on touch devices: shows the field, value, unit and the result of × / ÷; the first digit replaces the value. More → Number entry switches back to the system keyboard.
 - "Up next": tick off single lines (× or swipe) or the whole block ("All done") for today, with Undo.
