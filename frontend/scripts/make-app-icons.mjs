@@ -11,8 +11,8 @@ mkdirSync(out, { recursive: true })
 const file = (name) => fileURLToPath(new URL(name, out))
 
 await sharp(Buffer.from(svg)).resize(1024, 1024).png().toFile(file('icon-only.png'))
-// Foreground: the artwork's own margins are wide, so it is rendered nearly full size; the content then
-// spans about half the canvas, inside the ~66 % circle Android keeps visible.
+// Foreground: rendered nearly full size. The launcher XML insets it to the visible area, where the ring then
+// spans about 60 % and stays clear of every mask.
 const fg = await sharp(Buffer.from(art)).resize(1000, 1000).png().toBuffer()
 await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
   .composite([{ input: fg, gravity: 'center' }]).png().toFile(file('icon-foreground.png'))

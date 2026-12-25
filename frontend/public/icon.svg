@@ -1,20 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#151312"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M120 360 L120 152" stroke="#36312e" stroke-width="20"/>
-    <path d="M120 360 L392 360" stroke="#36312e" stroke-width="20"/>
-    <path d="M150 196 C200 206 222 262 262 270 C304 278 322 238 382 250" stroke="#d6a8e4" stroke-width="30"/>
+  <!-- Open ring: protein, carbs, fat, then the main colour; each arc runs 1° under the next, circles round the ends. -->
+  <g fill="none" stroke-width="44">
+    <path d="M388 256 A132 132 0 0 1 349.34 349.34" stroke="#45b8ac"/>
+    <path d="M350.95 347.69 A132 132 0 0 1 237.63 386.72" stroke="#e3b341"/>
+    <path d="M239.91 387.02 A132 132 0 0 1 140.55 319.99" stroke="#7c9cf0"/>
+    <path d="M141.68 322 A132 132 0 0 1 301.15 131.96" stroke="#d6a8e4"/>
   </g>
-  <g fill="#f4efe9">
-    <circle cx="170" cy="214" r="13" opacity=".55"/>
-    <circle cx="214" cy="244" r="13" opacity=".55"/>
-    <circle cx="262" cy="284" r="13" opacity=".55"/>
-    <circle cx="310" cy="252" r="13" opacity=".55"/>
-    <circle cx="356" cy="262" r="13" opacity=".55"/>
-  </g>
-  <g>
-    <rect x="164" y="300" width="40" height="40" rx="10" fill="#45b8ac"/>
-    <rect x="230" y="300" width="40" height="40" rx="10" fill="#e3b341"/>
-    <rect x="296" y="300" width="40" height="40" rx="10" fill="#7c9cf0"/>
-  </g>
+  <circle cx="388" cy="256" r="22" fill="#45b8ac"/>
+  <circle cx="301.15" cy="131.96" r="22" fill="#d6a8e4"/>
 </svg>
