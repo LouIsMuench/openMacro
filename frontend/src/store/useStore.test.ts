@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto'
 import { readFileSync } from 'node:fs'
 import { clear, get, keys, set } from 'idb-keyval'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createEmptyData, pickData, SCHEMA_VERSION } from '../lib/appState'
-import { entryFromFood } from '../lib/foodLog'
+import { createEmptyData, pickData, SCHEMA_VERSION, upsertDay } from '../lib/appState'
+import { addLogs, entryFromFood, quickAddEntry } from '../lib/foodLog'
 import { SchemaError } from '../lib/migrations'
 import type { ImportedDataset } from '../lib/types'
 import { hasSeed, loadSeed, SEED_PATH } from '../lib/testing/seed'
@@ -207,6 +207,30 @@ describe('food logging actions', () => {
     expect(s.getState().days['2026-11-04'].calories).toBe(380)
     expect(s.getState().foods).toEqual(before.foods)
     expect(s.getState().updatedAt).toBeGreaterThan(before.updatedAt) // so sync pushes the restored state
+  })
+
+  it('undo after a sync takes back only the own change, not what came from the other device', async () => {
+    const s = await freshStore()
+    s.getState().completeOnboarding(onboarding)
+    const day = '2026-11-04'
+    const entry = (id: string, calories: number) => quickAddEntry({ calories }, day, '08:00', id)
+    s.getState().addFoodLogs([entry('old', 100)])
+    const undo = s.getState().checkpoint()
+    s.getState().deleteFoodLogs(['old'])
+    s.getState().addFoodLogs([entry('mine', 200)])
+    // The sync brings an entry of the same day and a weigh-in of another one.
+    const merged = upsertDay(addLogs(selectData(s.getState()), [entry('theirs', 300)]), '2026-11-05', { scaleWeight: 79 })
+    s.getState().applyRemote(merged)
+    undo()
+    expect(
+      s
+        .getState()
+        .foodLogs.map((l) => l.id)
+        .sort(),
+    ).toEqual(['old', 'theirs'])
+    expect(s.getState().days[day].calories).toBe(400)
+    expect(s.getState().days['2026-11-05'].scaleWeight).toBe(79)
+    expect(Object.keys(s.getState().deleted?.foodLogs ?? {})).toEqual(['mine'])
   })
 })
 

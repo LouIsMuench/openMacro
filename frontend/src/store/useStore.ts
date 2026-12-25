@@ -145,6 +145,8 @@ export function createAppStore(storage: ListableStorage = idbStorage) {
     removeItem: (name) => whenWritable(() => batched.removeItem(name)),
     flush: () => whenWritable(() => batched.flush()),
   }
+  /** The state the latest "Undo" goes back to (only one toast shows at a time). */
+  let undoSnap: { data: AppData } | null = null
   const writeNow = () => void persistStorage.flush().catch(saveFailed)
   const store = create<StoreState>()(
     persist(
@@ -218,8 +220,9 @@ export function createAppStore(storage: ListableStorage = idbStorage) {
           // Full snapshot of the synced data (imports and restores also change start date, profile …);
           // device-local settings are kept as they are now.
           checkpoint: () => {
-            const snap = selectData(get())
-            return () => set((s) => ({ ...fromPortable(selectData(s), snap), updatedAt: Date.now() }))
+            const snap = { data: selectData(get()) }
+            undoSnap = snap
+            return () => set((s) => ({ ...fromPortable(selectData(s), snap.data), updatedAt: Date.now() }))
           },
           setWeighIn: (date, kg, fatPercent = null) => set((s) => setWeighIn(selectData(s), date, kg, fatPercent)),
           setCompletion: (date, choice) => set((s) => setCompletion(selectData(s), date, choice)),
@@ -272,7 +275,14 @@ export function createAppStore(storage: ListableStorage = idbStorage) {
           },
 
           // `updatedAt` as the syncer decided (already clamped in lib/api parseRemote; a merge result is clamped + 1).
-          applyRemote: (payload) => set((s) => ({ ...fromPortable(selectData(s), payload), updatedAt: payload.updatedAt, deleted: payload.deleted })),
+          applyRemote: (payload) =>
+            set((s) => {
+              const now = selectData(s)
+              const next = { ...fromPortable(now, payload), updatedAt: payload.updatedAt, deleted: payload.deleted }
+              // What the other device changed also belongs into the state "Undo" goes back to, or undo would delete it there.
+              if (undoSnap) undoSnap.data = mergeStates(now, undoSnap.data, next).data
+              return next
+            }),
 
           reset: () => {
             set((s) => ({ ...createEmptyData(), deleted: undefined, settings: { ...createEmptyData().settings, ...pickSync(s.settings) } }))
