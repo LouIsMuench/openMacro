@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkServer, createSyncer, fetchRemoteState, isInsecureSyncUrl, pushRemoteState, stateEndpoint, type SyncConfig, type SyncStatus } from './api'
 import { createEmptyData, initFromOnboarding, upsertDay, type AppData } from './appState'
+import { addLogs, deleteLogs, quickAddEntry } from './foodLog'
 
 const LOCAL: SyncConfig = { syncMode: 'local', serverUrl: '/api', syncToken: '' }
 const SERVER: SyncConfig = { syncMode: 'server', serverUrl: 'http://pi:8787/api/', syncToken: 'tok' }
@@ -25,7 +26,7 @@ const json = (status: number, body?: unknown) =>
 
 /**
  * In-memory fake of api/server.js: GET answers 404 while empty; a POST older than the stored copy gets 409 with
- * that copy, unless `?force=1` overwrites it.
+ * that copy, and so does one whose `?base=` is not the stored `updatedAt`, unless `?force=1` overwrites it.
  */
 function fakeServer(initial: AppData | null = null) {
   let stored = initial && (JSON.parse(JSON.stringify(initial)) as AppData)
@@ -34,7 +35,8 @@ function fakeServer(initial: AppData | null = null) {
     if (init?.method !== 'POST') return stored ? json(200, stored) : json(404, {})
     const force = String(url).endsWith('?force=1')
     const body = JSON.parse(String(init.body)) as AppData
-    if (!force && stored && stored.updatedAt > body.updatedAt) {
+    const base = new URL(String(url), 'http://x').searchParams.get('base')
+    if (!force && stored && (stored.updatedAt > body.updatedAt || (base != null && Number(base) !== stored.updatedAt))) {
       posts.push({ force, status: 409 })
       return json(409, { error: 'conflict', state: stored })
     }
@@ -279,6 +281,35 @@ describe('syncer in server mode', () => {
     expect(srv.posts.length).toBe(2)
     expect(srv.stored()?.updatedAt).toBe(local.updatedAt)
     expect(local.updatedAt).toBeGreaterThan(100)
+  })
+
+  it('a push whose answer got lost is recognised as our own: no merge, and a deletion since then stays', async () => {
+    const srv = fakeServer()
+    const day = '2026-11-02'
+    let local = addLogs(data(10), [quickAddEntry({ calories: 100 }, day, '08:00', 'x')], 20)
+    let lose = true
+    const statuses: SyncStatus[] = []
+    const s = createSyncer({
+      getConfig: () => SERVER,
+      getData: () => local,
+      applyRemote: (d) => {
+        local = d
+      },
+      onStatus: (x) => statuses.push(x),
+      fetchImpl: async (...a) => {
+        const r = await srv.f(...a)
+        if (lose) throw new TypeError('Failed to fetch')
+        return r
+      },
+    })
+    await s.flush()
+    expect(statuses.at(-1)?.state).toBe('error')
+    lose = false
+    local = deleteLogs(local, ['x'], 30)
+    await s.flush()
+    expect(srv.stored()?.foodLogs).toEqual([])
+    expect(local.foodLogs).toEqual([])
+    expect(statuses.at(-1)).not.toHaveProperty('merged')
   })
 
   it('reports errors and retries on the next flush', async () => {

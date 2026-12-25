@@ -178,6 +178,43 @@ describe.skipIf(!existsSync(SERVER_JS))('server mode end-to-end against api/serv
     b.app.dispose()
   })
 
+  it('a device that has not seen the other one’s push merges instead of overwriting it', async () => {
+    const memBase = () => {
+      let v: import('../lib/appState').AppData | null = null
+      return {
+        get: async () => v,
+        set: async (d: import('../lib/appState').AppData) => {
+          v = d
+        },
+      }
+    }
+    const device = async () => {
+      const store = createAppStore(memoryStorage())
+      await whenHydrated(store)
+      store.getState().updateSettings({ syncMode: 'server', serverUrl: base, syncToken: 'pi-token' })
+      return { store, app: await bootApp({ store, isDev: false, syncBase: memBase() }) }
+    }
+    const a = await device()
+    if (!a.store.getState().initialized) a.store.getState().completeOnboarding({ ...onboarding, date: '2026-12-01' })
+    await a.app.syncer.flush()
+    const b = await device()
+
+    // Both open and in sync. B logs and uploads; A, still on the older state, logs later: its state is the newer one.
+    b.store.getState().logDay('2026-12-05', { scaleWeight: 65.1 })
+    await b.app.syncer.flush()
+    await new Promise((r) => setTimeout(r, 5))
+    a.store.getState().logDay('2026-12-06', { scaleWeight: 65.2 })
+    await a.app.syncer.flush()
+    await b.app.syncer.pullOnBoot()
+
+    for (const s of [a.store.getState(), b.store.getState()]) {
+      expect(s.days['2026-12-05']?.scaleWeight).toBe(65.1)
+      expect(s.days['2026-12-06']?.scaleWeight).toBe(65.2)
+    }
+    a.app.dispose()
+    b.app.dispose()
+  })
+
   it('reports an auth error with a wrong token', async () => {
     const c = createAppStore(memoryStorage())
     await whenHydrated(c)

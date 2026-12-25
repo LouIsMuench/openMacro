@@ -99,15 +99,18 @@ function parseRemote(body: unknown): AppData {
 
 export type PushResult = { status: 'ok' | 'skipped' } | { status: 'conflict'; remote: AppData }
 
-/** POST {serverUrl}/state. A 409 means the server holds newer data, which is returned for the caller to apply. */
+/**
+ * POST {serverUrl}/state. A 409 means the server holds data this device has not seen, which is returned for the caller
+ * to merge. `base` is the `updatedAt` of the server state seen last: the server refuses the push when it holds another.
+ */
 export async function pushRemoteState(
   c: SyncConfig,
   data: AppData,
-  { force = false }: { force?: boolean } = {},
+  { force = false, base }: { force?: boolean; base?: number } = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<PushResult> {
   if (!isServerMode(c)) return { status: 'skipped' }
-  const url = stateEndpoint(c) + (force ? '?force=1' : '')
+  const url = stateEndpoint(c) + (force ? '?force=1' : base != null ? `?base=${base}` : '')
   const res = await fetchImpl(url, { method: 'POST', headers: headers(c, true), body: JSON.stringify(toPortable(data)) })
   if (res.status === 409) {
     const body = (await res.json()) as { state?: unknown }
@@ -204,6 +207,9 @@ export function createSyncer({
     lastMerge = null
   }
 
+  /** Last state sent without an answer. If the server turns out to hold it, it is our own copy, nothing to merge. */
+  let unanswered: AppData | null = null
+
   /** The server holds a far-future `updatedAt` (see clampedRemotes): push even when not newer than it. */
   let healServer = false
 
@@ -216,6 +222,10 @@ export function createSyncer({
 
   /** Both sides changed since the last sync: merge per record, apply locally; the next push uploads it. */
   async function merge(remote: AppData) {
+    if (unanswered?.updatedAt === remote.updatedAt) {
+      serverUpdatedAt = remote.updatedAt
+      return saveBase(unanswered)
+    }
     if (clampedRemotes.has(remote)) healServer = true
     const { data, conflicts } = mergeStates(await loadBase(), getData(), remote)
     serverUpdatedAt = remote.updatedAt
@@ -236,9 +246,15 @@ export function createSyncer({
       for (let attempt = 0; attempt < 3; attempt++) {
         const data = getData()
         if (!data.initialized || (!healServer && data.updatedAt <= serverUpdatedAt)) break
-        const r = await pushRemoteState(cfg, data, { force: forceNext }, fetchImpl)
+        // Nothing seen since the start (e.g. offline then): the last synced state is what this device knows.
+        const seen = serverUpdatedAt >= 0 ? serverUpdatedAt : (await loadBase())?.updatedAt
+        const r = await pushRemoteState(cfg, data, { force: forceNext, base: seen ?? -1 }, fetchImpl).catch((e) => {
+          unanswered = data
+          throw e
+        })
         if (r.status !== 'conflict') {
           healServer = false
+          unanswered = null
           serverUpdatedAt = data.updatedAt
           await saveBase(data)
           break

@@ -79,6 +79,15 @@ describe('sync server (no auth via ALLOW_NO_TOKEN, CORS *)', () => {
     assert.equal((await (await s.req('/api/state')).json()).updatedAt, 500)
   })
 
+  it('rejects a newer state that was not based on the stored one (?base=)', async () => {
+    const at = (updatedAt) => post({ schemaVersion: 1, updatedAt, days: {} })
+    assert.equal((await s.req('/api/state?force=1', at(600))).status, 200)
+    const res = await s.req('/api/state?base=500', at(900))
+    assert.equal(res.status, 409)
+    assert.equal((await res.json()).state.updatedAt, 600)
+    assert.equal((await s.req('/api/state?base=600', at(900))).status, 200)
+  })
+
   it('validates payloads', async () => {
     assert.equal((await s.req('/api/state', post('{nope'))).status, 400)
     assert.equal((await s.req('/api/state', post({ days: {} }))).status, 400)

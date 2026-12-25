@@ -2,7 +2,8 @@
 //
 //   GET    /api/health   → { ok: true }
 //   GET    /api/state    → stored state JSON | 404 | 500 corrupt_state (POST replaces a corrupt file)
-//   POST   /api/state    → store state (last-writer-wins on `updatedAt`; 409 + server copy if older; ?force=1 overrides)
+//   POST   /api/state    → store state (409 + server copy if it is older than the stored one, or if
+//                            ?base=<updatedAt> names another state than the stored one; ?force=1 overrides)
 //   POST   /api/ai/v1/chat/completions → optional AI route: forwards the body to ${AI_BASE_URL}/chat/completions
 //                                         with the server's AI_API_KEY (same bearer token as /api/state; 503 without key)
 //   GET    /api/ai/v1/models → model list from ${AI_BASE_URL}/models (same token and key rules)
@@ -190,6 +191,8 @@ export function createServer({
         throw new HttpError(400, 'invalid_state')
       }
       const force = url.searchParams.get('force') === '1'
+      // The state the client last saw. Without it (older apps) only `updatedAt` decides.
+      const base = url.searchParams.get('base')
       return exclusive(async () => {
         const stored = await readState()
         let current = stored ? parseStored(stored) : null
@@ -200,7 +203,8 @@ export function createServer({
           console.error(`state.json was not valid JSON — moved to ${aside}`)
           current = null
         }
-        if (!force && current && current.updatedAt > incoming.updatedAt) {
+        const unseen = base != null && current != null && current.updatedAt !== Number(base)
+        if (!force && current && (unseen || current.updatedAt > incoming.updatedAt)) {
           return send(res, 409, { error: 'conflict', state: current })
         }
         await atomicWrite(stateFile, JSON.stringify(incoming))
