@@ -37,7 +37,7 @@ export function openMacro(rest: Rest, targets: RestTargets): FitMacro | null {
 }
 
 /** Rounds an amount the way the unit asks for it: grams and millilitres whole, own units in halves. */
-const roundQty = (qty: number, portion: Portion) => (portion.grams === 1 ? Math.round(qty) : Math.round(qty * 2) / 2)
+const roundQty = (qty: number, portion: Portion, round = Math.round) => (portion.grams === 1 ? round(qty) : round(qty * 2) / 2)
 
 /**
  * How much of `food` fills `macro` (or, without one, the remaining calories) without going over the calories
@@ -58,7 +58,9 @@ export function amountThatFits(food: FoodItem, rest: Rest, macro: FitMacro | nul
   const grams = Math.min(byNeed, byKcal, usual * usualPortion.grams)
   if (!(grams >= MIN_GRAMS) || grams > MAX_GRAMS) return null
   const portion = usualPortion
-  const qty = roundQty(grams / portion.grams, portion)
+  // Down for the calories, or half a unit could go over what is left (the epsilon absorbs float noise like 1.9999…).
+  const most = roundQty(byKcal / portion.grams + 1e-9, portion, Math.floor)
+  const qty = Math.min(roundQty(grams / portion.grams, portion), most)
   if (qty <= 0) return null
   const real = qty * portion.grams
   if (real < MIN_GRAMS || real > MAX_GRAMS) return null

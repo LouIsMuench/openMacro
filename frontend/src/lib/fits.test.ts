@@ -46,6 +46,17 @@ describe('amountThatFits', () => {
     expect(amountThatFits(food('Trace', { calories: 44000, protein: 90, fat: 0, carbs: 0 }), rest, 'protein')).toBeNull()
   })
 
+  it('rounds down where rounding up would go over the calories left', () => {
+    const pizza = food(
+      'Pizza',
+      { calories: 250, protein: 10, fat: 10, carbs: 30 },
+      { defaultServing: { label: 'piece', qty: 1, grams: 400 }, portions: [{ label: 'piece', grams: 400 }] },
+    )
+    expect(amountThatFits(pizza, { ...rest, kcal: 750 }, null)).toMatchObject({ qty: 0.5, core: { calories: 500 } })
+    expect(amountThatFits(pizza, { ...rest, kcal: 250 }, null)).toBeNull()
+    expect(amountThatFits(pizza, { ...rest, kcal: 1000 }, null)).toMatchObject({ qty: 1 })
+  })
+
   it('counts in the food’s own unit, in halves', () => {
     const egg = food(
       'Egg',
