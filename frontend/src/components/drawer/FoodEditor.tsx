@@ -108,8 +108,7 @@ export function CustomFoodEditor({
           ...(!initial && prefill?.micros100g ? { micros100g: prefill.micros100g } : {}),
           per100g: { ...(initial?.per100g ?? prefill?.per100g ?? {}), calories, protein: parseNum(p) ?? 0, carbs: parseNum(c) ?? 0, fat: parseNum(f) ?? 0 },
           portions,
-          // Default: one of the first unit (e.g. "1 serving"), otherwise 100 g.
-          defaultServing: defaultServingFor(portions),
+          defaultServing: defaultServingFor(portions, initial),
         })
       }}
     >

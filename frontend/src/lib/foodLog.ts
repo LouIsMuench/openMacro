@@ -170,8 +170,19 @@ export function editorPortions(units: { label: string; grams: string }[], liquid
   return portions
 }
 
-/** Default serving of an edited food: one of its first unit (250 of "ml"), otherwise 100 g. */
-export function defaultServingFor(portions: Portion[]): { label: string; qty: number; grams: number } {
+/**
+ * Default serving of a food from the editor: the one it had (`before`), as long as its unit is still there; otherwise
+ * one of the first unit (250 of "ml"), or 100 g. A plain 100 g is no choice of its own: a unit added later replaces it.
+ */
+export function defaultServingFor(portions: Portion[], before?: Pick<FoodItem, 'portions' | 'defaultServing'>): NonNullable<FoodItem['defaultServing']> {
+  const d = before?.defaultServing
+  if (d) {
+    const unit = portions.find((p) => p.label === d.label)
+    if (unit && d.qty) return { ...d, grams: d.qty * unit.grams }
+    const removed = before.portions?.some((p) => p.label === d.label)
+    const plain = (d.label ?? 'g') === 'g' && d.grams === 100
+    if (!removed && !plain) return d
+  }
   const first = portions[0]
   return first
     ? { label: first.label, qty: first.label === 'ml' ? 250 : 1, grams: first.label === 'ml' ? 250 * first.grams : first.grams }

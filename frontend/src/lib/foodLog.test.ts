@@ -657,6 +657,18 @@ describe('food editor units', () => {
     expect(defaultServingFor([{ label: 'ml', grams: 1.03 }])).toEqual({ label: 'ml', qty: 250, grams: 257.5 })
     expect(defaultServingFor([])).toEqual({ label: 'g', qty: 100, grams: 100 })
   })
+  it('an edited food keeps its serving while the unit is there', () => {
+    const slice = { label: 'slice', grams: 30 }
+    const cup = { label: 'cup', grams: 200 }
+    const two = { portions: [cup, slice], defaultServing: { label: 'slice', qty: 2, grams: 60 } }
+    expect(defaultServingFor([cup, slice], two)).toEqual({ label: 'slice', qty: 2, grams: 60 })
+    expect(defaultServingFor([cup, { label: 'slice', grams: 35 }], two)).toEqual({ label: 'slice', qty: 2, grams: 70 })
+    expect(defaultServingFor([cup], two)).toEqual({ label: 'cup', qty: 1, grams: 200 }) // unit removed
+    const oats80 = { defaultServing: { label: 'g', qty: 80, grams: 80 } }
+    expect(defaultServingFor([], oats80)).toEqual(oats80.defaultServing)
+    // 100 g is only what a food without units starts with: the first unit added becomes the serving.
+    expect(defaultServingFor([slice], { defaultServing: { label: 'g', qty: 100, grams: 100 } })).toEqual({ label: 'slice', qty: 1, grams: 30 })
+  })
 })
 
 describe('usage counts match the catalog food by id, then by normalised name', () => {
