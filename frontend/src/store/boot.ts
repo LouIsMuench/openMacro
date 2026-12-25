@@ -100,8 +100,8 @@ export async function bootApp({
   await syncer.pullOnBoot()
 
   const unsubscribe = store.subscribe((s, prev) => {
-    const modeChanged = s.settings.syncMode !== prev.settings.syncMode || s.settings.serverUrl !== prev.settings.serverUrl
-    if (modeChanged) void syncer.pullOnBoot()
+    const accessChanged = (['syncMode', 'serverUrl', 'syncToken'] as const).some((k) => s.settings[k] !== prev.settings[k])
+    if (accessChanged) void syncer.pullOnBoot()
     else if (s.updatedAt !== prev.updatedAt) syncer.schedule()
   })
 

@@ -221,6 +221,9 @@ describe.skipIf(!existsSync(SERVER_JS))('server mode end-to-end against api/serv
     c.getState().updateSettings({ syncMode: 'server', serverUrl: base, syncToken: 'wrong' })
     const app = await bootApp({ store: c, isDev: false })
     expect(useUI.getState().sync).toMatchObject({ state: 'error', error: expect.stringContaining('401') })
+    // The right token syncs at once, without a restart or "Sync now".
+    c.getState().updateSettings({ syncToken: 'pi-token' })
+    await vi.waitFor(() => expect(useUI.getState().sync.state).toBe('synced'))
     app.dispose()
   })
 })
