@@ -14,7 +14,7 @@ import { macroKcal } from '../lib/metrics'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { daysBetween } from '../lib/dates'
 import { projectionText, useBasis, useDayLogs, useDayTargets, useGoalProjection, useNutrientContext, useSeries } from '../store/selectors'
-import { nutrientByKey, nutrientGaps, nutrientTarget, sumNutrient } from '../lib/nutrients'
+import { hasKnownMinimum, nutrientByKey, nutrientGaps, nutrientTarget, sumNutrient } from '../lib/nutrients'
 import { nutrientLabel } from '../i18n/nutrients'
 import type { FoodLogEntry, ISODate } from '../lib/types'
 import { GROUP_COLOR } from '../components/nutrientColors'
@@ -155,7 +155,7 @@ function MicroGapCard({ dates, onClick }: { dates: ISODate[]; onClick(): void })
         gap ? (
           `${nutrientLabel(gap.def)} ${Math.round(gap.share * 100)} %`
         ) : (
-          <Hint>{logs.length ? t('All known values reached') : t('Log food to see this')}</Hint>
+          <Hint>{!logs.length ? t('Log food to see this') : hasKnownMinimum(logs, ctx) ? t('All known values reached') : t('no data')}</Hint>
         )
       }
       onClick={onClick}

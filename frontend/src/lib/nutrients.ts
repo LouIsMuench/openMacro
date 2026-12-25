@@ -164,6 +164,13 @@ export interface NutrientGap {
   coverage: number
 }
 
+/** Below this share of the calories a nutrient is not judged. */
+const MIN_COVERAGE = 0.5
+
+/** Whether any nutrient with a minimum is known well enough to be judged: without one, "no gap" says nothing. */
+export const hasKnownMinimum = (entries: FoodLogEntry[], ctx: TargetContext): boolean =>
+  NUTRIENTS.some((def) => nutrientTarget(def, ctx)?.kind === 'min' && sumNutrient(entries, def.key).coverage >= MIN_COVERAGE)
+
 /**
  * The nutrients with a minimum reference value that the window stayed furthest below, least first.
  * Only nutrients known for most of the window's calories are judged (`minCoverage`): below that the foods
@@ -172,7 +179,7 @@ export interface NutrientGap {
 export function nutrientGaps(
   entries: FoodLogEntry[],
   ctx: TargetContext,
-  { days = 1, limit = 3, minCoverage = 0.5 }: { days?: number; limit?: number; minCoverage?: number } = {},
+  { days = 1, limit = 3, minCoverage = MIN_COVERAGE }: { days?: number; limit?: number; minCoverage?: number } = {},
 ): NutrientGap[] {
   const gaps: NutrientGap[] = []
   for (const def of NUTRIENTS) {

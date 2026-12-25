@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { quickAddEntry } from './foodLog'
-import { entryNutrient, netCarbs, NUTRIENTS, nutrientByKey, nutrientGaps, nutrientTarget, sumNutrient } from './nutrients'
+import { entryNutrient, netCarbs, NUTRIENTS, nutrientByKey, hasKnownMinimum, nutrientGaps, nutrientTarget, sumNutrient } from './nutrients'
 import { hasSeed, loadSeed } from './testing/seed'
 import type { FoodLogEntry } from './types'
 
@@ -95,6 +95,12 @@ describe('nutrientGaps', () => {
     const thin = [e(200, { micros: { 'Iron (mg)': 1 } }), e(800)]
     expect(nutrientGaps(thin, ctx).map((g) => g.def.key)).toEqual([])
     expect(nutrientGaps([], ctx)).toEqual([])
+  })
+
+  it('hasKnownMinimum tells "all reached" from "nothing known"', () => {
+    expect(hasKnownMinimum([e(1000, { micros: { 'Iron (mg)': 20 } })], ctx)).toBe(true)
+    expect(hasKnownMinimum([e(200, { micros: { 'Iron (mg)': 1 } }), e(800)], ctx)).toBe(false)
+    expect(hasKnownMinimum([e(1000, { micros: { 'Sodium (mg)': 100 } })], ctx)).toBe(false)
   })
 
   it('keeps at most `limit` nutrients', () => {
