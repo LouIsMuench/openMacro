@@ -106,19 +106,19 @@ export function mergeStates(base: AppData | null, local: AppData, remote: AppDat
   }
 
   // Day totals follow the merged entries wherever entries changed on either side.
-  const logsOf = (xs: AppData['foodLogs'], date: ISODate) =>
-    JSON.stringify(
-      xs
-        .filter((l) => l.date === date)
-        .map((l) => l.id)
-        .sort(),
-    )
+  const idsByDate = (xs: AppData['foodLogs']) => {
+    const byDate = new Map<ISODate, string[]>()
+    for (const l of xs) {
+      const ids = byDate.get(l.date)
+      if (ids) ids.push(l.id)
+      else byDate.set(l.date, [l.id])
+    }
+    return (date: ISODate) => JSON.stringify((byDate.get(date) ?? []).sort())
+  }
   data = mergeDeletions(base, local, remote, data, localWins, now)
-  const touched = new Set<ISODate>()
-  for (const l of [...local.foodLogs, ...remote.foodLogs, ...data.foodLogs]) touched.add(l.date)
-  const recompute = [...touched].filter(
-    (d) => logsOf(data.foodLogs, d) !== logsOf(local.foodLogs, d) || logsOf(data.foodLogs, d) !== logsOf(remote.foodLogs, d),
-  )
+  const [mine, theirs, merged] = [local.foodLogs, remote.foodLogs, data.foodLogs].map(idsByDate)
+  const touched = new Set([...local.foodLogs, ...remote.foodLogs, ...data.foodLogs].map((l) => l.date))
+  const recompute = [...touched].filter((d) => merged(d) !== mine(d) || merged(d) !== theirs(d))
   if (recompute.length) data = { ...recomputeDays(data, recompute), updatedAt: data.updatedAt }
   return { data, conflicts }
 }
