@@ -112,7 +112,7 @@ export function weeklyReport(grid: DayLog[], trend: (number | null)[], weekStart
   return rangeReport(grid, trend, weekStart, addDays(weekStart, 6), targetKcal)
 }
 
-/** The calendar month Thu Dec 24 16:37:35     2026 falls in, as its first and last day. */
+/** The calendar month `date` falls in, as its first and last day. */
 export function monthRange(date: ISODate): { start: ISODate; end: ISODate } {
   const start = `${date.slice(0, 7)}-01` as ISODate
   const nextMonth =

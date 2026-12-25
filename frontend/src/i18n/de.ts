@@ -665,7 +665,7 @@ export const de = {
   'Same name and brand. Merging keeps the most used one; logged entries, meals and recipes then point to it.':
     'Gleicher Name und gleiche Marke. Beim Zusammenführen bleibt das meistgenutzte; Einträge, Mahlzeiten und Rezepte zeigen danach darauf.',
   Merge: 'Zusammenführen',
-  'Fits what is left today': 'Passt zum heutigen Rest',
+  'Fits what is left': 'Passt zum Rest',
   Note: 'Notiz',
   'Note for this day': 'Notiz zu diesem Tag',
   'Sick, travelling, ate out …': 'Krank, unterwegs, auswärts gegessen …',

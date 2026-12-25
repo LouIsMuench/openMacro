@@ -157,7 +157,7 @@ export function CatalogSearch({
   onAddMeal?(meal: SavedMeal): void
   /** Shown while the search is empty: foods usually eaten at this hour, and "same as yesterday". */
   suggestions?: Suggestion[]
-  /** Foods from the own catalog that fit what is left today (lib/fits); shown while the search is empty. */
+  /** Foods from the own catalog that fit what is left on the shown day (lib/fits); shown while the search is empty. */
   fits?: Fit[]
   onPickSuggestion?(s: { food: FoodItem; qty: number; portion: Portion }): void
   yesterday?: { count: number; kcal: number; onCopy(): void }
@@ -415,7 +415,7 @@ export function CatalogSearch({
 
       {shownFits.length > 0 && (
         <>
-          <h3 className={HEADING}>{t('Fits what is left today')}</h3>
+          <h3 className={HEADING}>{t('Fits what is left')}</h3>
           <ul className="px-2">
             {shownFits.map((f) => (
               <FoodRow
