@@ -9,6 +9,7 @@ import {
   mealFromParts,
   mealToParts,
   mealTotals,
+  relinkMeals,
   removeMeal,
   searchMeals,
   upsertMeal,
@@ -133,5 +134,22 @@ describe('saved meals', () => {
     const { meals: _m, ...v1 } = { ...createEmptyData(), schemaVersion: 1 }
     expect(migrateAppData(v1).meals).toEqual([])
     expect(migrateAppData(v1).schemaVersion).toBe(SCHEMA_VERSION)
+  })
+})
+
+describe('relinkMeals', () => {
+  it('follows the name into a replaced catalog; a food that is gone is missing, never another one', () => {
+    const meal = mealFromParts('m', 'M', [
+      { food: { ...oats, id: 'imp-food-0' }, qty: 80, portion: GRAMS },
+      { food: { ...toast, id: 'imp-food-1' }, qty: 50, portion: GRAMS },
+    ])
+    const foods = [
+      { ...oats, id: 'imp-food-1' },
+      { ...toast, id: 'imp-food-0', name: 'Eel' },
+    ]
+    const [linked] = relinkMeals({ ...createEmptyData(), foods, meals: [meal] }).meals
+    const { parts, missing } = mealToParts(linked, foods)
+    expect(parts.map((p) => p.food.name)).toEqual(['Haferflocken'])
+    expect(missing).toEqual(['Toast'])
   })
 })

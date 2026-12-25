@@ -1,5 +1,5 @@
 import type { AppData } from './appState'
-import { findFoodFor, GRAMS, nutrientsForGrams, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
+import { findFoodFor, foodMatcher, GRAMS, nutrientsForGrams, portionsFor, sumNutrients, type MacroTotals } from './foodLog'
 import { normName } from './text'
 import type { FoodItem, FoodLogEntry, ISODate, MealItem, Portion, SavedMeal } from './types'
 
@@ -89,6 +89,16 @@ export function withItemQty(meal: SavedMeal, foodId: string, qty: number): Saved
 }
 
 // ---------------------------------------------------------------- AppData mutations
+
+/**
+ * Points saved meals at a replaced catalog, by name: imports number their foods, so an old id can now belong to
+ * another food. Items without a match get an id no food has (the meal then names them as missing).
+ */
+export function relinkMeals(data: AppData): AppData {
+  const match = foodMatcher(data.foods)
+  const relink = (i: MealItem): MealItem => ({ ...i, foodId: match({ foodName: i.name })?.id ?? `missing-${i.foodId}` })
+  return { ...data, meals: data.meals.map((m) => ({ ...m, items: m.items.map(relink) })) }
+}
 
 export function upsertMeal(data: AppData, meal: SavedMeal, now = Date.now()): AppData {
   const exists = data.meals.some((m) => m.id === meal.id)
